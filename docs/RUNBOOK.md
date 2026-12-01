@@ -38,18 +38,18 @@ Use `.env.example` como base local, sem copiar valores reais de `.env`. API e wo
 
 ### Root compartilhado
 
-| Variável                    | Uso                                                                       | Default/placeholder local                                                        |
-| --------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `NODE_ENV`                  | Seleciona comportamento de dev/test/prod em API, worker e checkout        | `development`                                                                    |
-| `DATABASE_URL`              | PostgreSQL usado por Prisma, API, worker e migrations                     | `postgresql://hockpay:hockpay_dev_password@localhost:5432/hockpay?schema=public` |
-| `JWT_SECRET`                | Assinatura de JWT do dashboard                                            | placeholder forte local                                                          |
-| `OPERATOR_JWT_SECRET`       | Assinatura de JWT do operador; a API nao sobe sem ele e nao cai no `JWT_SECRET` | placeholder forte local, diferente do `JWT_SECRET`                          |
-| `ENCRYPTION_KEY`            | Chave hex de 32 bytes para segredos sensíveis                             | 64 caracteres hex placeholder                                                    |
-| `REDIS_URL`                 | Redis operacional de API, worker, throttling, idempotência/cache e BullMQ | `redis://localhost:6379`                                                         |
-| `REDIS_HOST` / `REDIS_PORT` | Forma alternativa para o mesmo Redis operacional                          | `localhost` / `6379`                                                             |
-| `THROTTLE_LIMIT`            | Requisicoes por IP em cada janela do rate limit da API                    | `100`                                                                            |
-| `THROTTLE_TTL_MS`           | Tamanho da janela do rate limit da API, em ms                             | `60000`                                                                          |
-| `THROTTLE_LOGIN_LIMIT`      | Tentativas de `POST /auth/login` e `POST /operator/auth/login` por IP na mesma janela | `5`                                                                   |
+| Variável                    | Uso                                                                                   | Default/placeholder local                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NODE_ENV`                  | Seleciona comportamento de dev/test/prod em API, worker e checkout                    | `development`                                                                    |
+| `DATABASE_URL`              | PostgreSQL usado por Prisma, API, worker e migrations                                 | `postgresql://hockpay:hockpay_dev_password@localhost:5432/hockpay?schema=public` |
+| `JWT_SECRET`                | Assinatura de JWT do dashboard                                                        | placeholder forte local                                                          |
+| `OPERATOR_JWT_SECRET`       | Assinatura de JWT do operador; a API nao sobe sem ele e nao cai no `JWT_SECRET`       | placeholder forte local, diferente do `JWT_SECRET`                               |
+| `ENCRYPTION_KEY`            | Chave hex de 32 bytes para segredos sensíveis                                         | 64 caracteres hex placeholder                                                    |
+| `REDIS_URL`                 | Redis operacional de API, worker, throttling, idempotência/cache e BullMQ             | `redis://localhost:6379`                                                         |
+| `REDIS_HOST` / `REDIS_PORT` | Forma alternativa para o mesmo Redis operacional                                      | `localhost` / `6379`                                                             |
+| `THROTTLE_LIMIT`            | Requisicoes por IP em cada janela do rate limit da API                                | `100`                                                                            |
+| `THROTTLE_TTL_MS`           | Tamanho da janela do rate limit da API, em ms                                         | `60000`                                                                          |
+| `THROTTLE_LOGIN_LIMIT`      | Tentativas de `POST /auth/login` e `POST /operator/auth/login` por IP na mesma janela | `5`                                                                              |
 
 > `NODE_ENV` nao e cosmetico no worker: fora de `development`/`dev`/`local`/`test` a politica de URL recusa todo destino HTTP, inclusive `127.0.0.1`. Um worker sem `NODE_ENV` entrega zero webhook em dev, e a falha aparece so no `last_error` do `webhook_logs`.
 
@@ -70,22 +70,22 @@ API e worker aceitam `REDIS_URL` somente, `REDIS_HOST`/`REDIS_PORT` somente, ou 
 
 ### Worker
 
-| Variável                                   | Uso                                                 | Default local                                    |
-| ------------------------------------------ | --------------------------------------------------- | ------------------------------------------------ |
-| `PORT`                                     | Listener Nest do worker                             | `3001`                                           |
-| `REDIS_URL` ou `REDIS_HOST` / `REDIS_PORT` | BullMQ, locks distribuídos, jobs e health readiness | `redis://localhost:6379` ou `localhost` / `6379` |
-| `WORKER_CRON_OUTBOX_DISPATCHER`            | Dispatcher de outbox                                | `*/10 * * * * *`                                 |
-| `WORKER_CRON_PAYMENT_EXPIRATION`           | Expiração de pagamentos pendentes                   | `* * * * *`                                      |
-| `WORKER_CRON_SETTLEMENT`                   | Settlement simulado                                 | `0 0 * * *`                                      |
-| `WORKER_CRON_WITHDRAWAL_PROCESSING`        | Processamento de saques simulados                   | `*/15 * * * * *`                                 |
-| `WORKER_CRON_CLEANUP_LOGS`                 | Limpeza de logs                                     | `0 3 * * *`                                      |
-| `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS`     | Limpeza de chaves idempotentes                      | `0 4 * * *`                                      |
-| `WORKER_CRON_LOCK_TTL_MS`                  | TTL do lock distribuído                             | `300000`                                         |
-| `WEBHOOK_DELIVERY_CONCURRENCY`             | Entregas de webhook em paralelo por worker          | `5`                                              |
-| `WEBHOOK_CIRCUIT_FAILURE_THRESHOLD`        | Falhas de transporte seguidas antes de abrir o circuito de um destino | `5`                     |
-| `WEBHOOK_CIRCUIT_OPEN_MS`                  | Quanto tempo o destino fica aberto antes de nova tentativa | `60000`                                   |
-| `WEBHOOK_DELIVERY_TIMEOUT_MS`              | Timeout de cada entrega de webhook. E ele que define quanto tempo um destino pendurado ocupa um slot | `30000`                |
-| `WITHDRAWAL_SIMULATOR_FORCE_FAILURE`       | Força falha técnica de saque quando `true`          | `false`                                          |
+| Variável                                   | Uso                                                                                                  | Default local                                    |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `PORT`                                     | Listener Nest do worker                                                                              | `3001`                                           |
+| `REDIS_URL` ou `REDIS_HOST` / `REDIS_PORT` | BullMQ, locks distribuídos, jobs e health readiness                                                  | `redis://localhost:6379` ou `localhost` / `6379` |
+| `WORKER_CRON_OUTBOX_DISPATCHER`            | Dispatcher de outbox                                                                                 | `*/10 * * * * *`                                 |
+| `WORKER_CRON_PAYMENT_EXPIRATION`           | Expiração de pagamentos pendentes                                                                    | `* * * * *`                                      |
+| `WORKER_CRON_SETTLEMENT`                   | Settlement simulado                                                                                  | `0 0 * * *`                                      |
+| `WORKER_CRON_WITHDRAWAL_PROCESSING`        | Processamento de saques simulados                                                                    | `*/15 * * * * *`                                 |
+| `WORKER_CRON_CLEANUP_LOGS`                 | Limpeza de logs                                                                                      | `0 3 * * *`                                      |
+| `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS`     | Limpeza de chaves idempotentes                                                                       | `0 4 * * *`                                      |
+| `WORKER_CRON_LOCK_TTL_MS`                  | TTL do lock distribuído                                                                              | `300000`                                         |
+| `WEBHOOK_DELIVERY_CONCURRENCY`             | Entregas de webhook em paralelo por worker                                                           | `5`                                              |
+| `WEBHOOK_CIRCUIT_FAILURE_THRESHOLD`        | Falhas de transporte seguidas antes de abrir o circuito de um destino                                | `5`                                              |
+| `WEBHOOK_CIRCUIT_OPEN_MS`                  | Quanto tempo o destino fica aberto antes de nova tentativa                                           | `60000`                                          |
+| `WEBHOOK_DELIVERY_TIMEOUT_MS`              | Timeout de cada entrega de webhook. E ele que define quanto tempo um destino pendurado ocupa um slot | `30000`                                          |
+| `WITHDRAWAL_SIMULATOR_FORCE_FAILURE`       | Força falha técnica de saque quando `true`                                                           | `false`                                          |
 
 Health do worker:
 
@@ -187,19 +187,19 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 
 ## Smokes
 
-| Script                                         | Valida                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST e webhook entregue pelo worker.  |
-| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`. |
+| Script                                         | Valida                                                                                                                                 |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST e webhook entregue pelo worker.                                             |
+| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                            |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker. |
-| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.       |
-| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.        |
-| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.   |
-| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.     |
-| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                      |
-| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.              |
-| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                             |
-| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                          |
+| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                  |
+| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                   |
+| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                              |
+| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                |
+| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                 |
+| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                         |
+| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                        |
+| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                     |
 
 ## Smoke de Withdrawals
 
@@ -266,13 +266,28 @@ curl -X POST http://localhost:3000/api/v1/payments/PAYMENT_ID/simulate/confirm \
   }'
 ```
 
+### Abrir sessao de dashboard
+
+Algumas rotas so aceitam a sessao do dashboard (cookie JWT), e nunca API key: criar saque, criar estorno e mexer em destino Pix. O login grava os cookies `hockpay_at` e `hockpay_rt` no arquivo indicado por `-c`; os exemplos seguintes reusam esse arquivo com `-b`.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/login \
+  -c /tmp/hockpay.cookies \
+  -H "Content-Type: application/json" \
+  -d '{"email":"lojista@hockpay.local","password":"SENHA"}'
+```
+
+A sessao vale para a loja e o ambiente correntes do lojista (`currentStoreId`, `currentEnvironment`). Sem loja ainda, crie uma em `POST /api/v1/stores` com o mesmo `-b`/`-c`: a resposta re-emite os cookies ja com a loja nova.
+
 ### Criar Payment Link
+
+Aceita sessao ou API key, e exige `Idempotency-Key`.
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/payment-links \
   -b /tmp/hockpay.cookies \
-  -c /tmp/hockpay.cookies \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: link-123" \
   -d '{"amount":2500,"title":"Cobranca avulsa"}'
 ```
 
@@ -284,9 +299,25 @@ http://localhost:3333/pay/PUBLIC_TOKEN
 
 ### Criar saque
 
+Saque e **so sessao de dashboard**: com API key a API recusa (`INSUFFICIENT_PERMISSIONS`). Primeiro o destino Pix, que tambem e so sessao. O titular tem de ser o documento do lojista, e saque so sai para destino verificado -- o que hoje so acontece quando a chave e CPF/CNPJ igual a esse documento. Chave de e-mail, telefone ou aleatoria e aceita, mas fica sem verificacao e o saque responde `BANK_ACCOUNT_NOT_VERIFIED`.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/bank-accounts \
+  -b /tmp/hockpay.cookies \
+  -H "Content-Type: application/json" \
+  -d '{
+    "pixKey": "DOCUMENTO_DO_LOJISTA",
+    "pixKeyType": "CPF",
+    "holderName": "Lojista Demo",
+    "holderDocument": "DOCUMENTO_DO_LOJISTA"
+  }'
+```
+
+Depois o saque, com o `id` devolvido acima e saldo disponivel no ambiente da sessao:
+
 ```bash
 curl -X POST http://localhost:3000/api/v1/withdrawals \
-  -H "Authorization: Bearer hk_test_xxx" \
+  -b /tmp/hockpay.cookies \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: saque-123" \
   -d '{
@@ -294,6 +325,41 @@ curl -X POST http://localhost:3000/api/v1/withdrawals \
     "amount": 10000
   }'
 ```
+
+### Mesa do operador
+
+O operador e outro principal: cookie, segredo e rotas proprios, todos sob `/api/v1/operator`. Ele nao se cadastra pela API; cria-se pela linha de comando, com a senha pedida no terminal (ou lida do stdin):
+
+```bash
+pnpm operator:create --email operador@hockpay.local --name "Mesa"
+```
+
+Login (os cookies `hockpay_op_at` e `hockpay_op_rt` tem path proprio, entao use um arquivo separado do lojista):
+
+```bash
+curl -X POST http://localhost:3000/api/v1/operator/auth/login \
+  -c /tmp/hockpay-op.cookies \
+  -H "Content-Type: application/json" \
+  -d '{"email":"operador@hockpay.local","password":"SENHA"}'
+```
+
+| Rota                                                             | O que faz                                                                                 |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /operator/me`                                               | Quem esta logado.                                                                         |
+| `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                    |
+| `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                   |
+| `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                             |
+| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                    |
+| `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                |
+| `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                          |
+| `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                |
+| `GET /operator/stores/:id/bank-accounts`                         | Destinos Pix da loja (sem ambiente).                                                      |
+| `GET /operator/stores/:id/webhooks`, `/webhooks/logs`            | Configuracao (sem secret) e entregas.                                                     |
+| `POST /operator/stores/:id/withdrawals`                          | Saque pela loja: `{"bankAccountId","amount","environment","reason"}` e `Idempotency-Key`. |
+| `POST /operator/stores/:id/refunds`                              | Estorno pela loja: `{"paymentId","amount","environment","reason"}` e `Idempotency-Key`.   |
+| `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                       |
+
+Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
 
 ## CI
 

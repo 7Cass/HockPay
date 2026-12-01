@@ -89,10 +89,10 @@ dinheiro pela loja.
 - **`GET /dashboard/metrics` e orfao** -- o servico tem o metodo, ninguem chama.
 - **Cliente e so leitura no dashboard**: `PATCH /customers/:externalId` existe na API
   e nao esta na tela.
-- **Nao existe eslint em lugar nenhum do repositorio.** `apps/web` entrou no gate
-  com `format:check` na fatia 7, mas `lint:check` continua sendo uma promessa sem
-  linter por tras: nao ha `.eslintrc` nem `eslint.config` em nenhum app. O gate de
-  lint da CI passa porque nao tem o que checar.
+- **Os fronts nao tem linter no gate.** `apps/api`, `apps/worker` e os tres
+  pacotes tem `eslint.config.mjs` e `lint:check`, e a CI os roda. `apps/web` nao
+  tem eslint nenhum (so `format:check`, desde a fatia 7); checkout e demo tem
+  `next lint`, mas sem `lint:check`, entao ficam fora do gate.
 - **Nada revoga um access token em voo.** Consequencia de D1/D2 do PRD do seletor.
   Desde `2026-09-09` a janela nao custa dinheiro, porque todo caminho que move
   dinheiro rele a loja.
@@ -101,8 +101,6 @@ dinheiro pela loja.
 - **Deletar store com saque falha mesmo com tudo em CASCADE** --
   `withdrawals.bank_account_id` e `RESTRICT`. So aparece em delete de store, que a
   aplicacao nao faz.
-- **O exemplo de saque no `RUNBOOK` esta errado** -- usa API key, e saque e JWT-only.
-  O `RUNBOOK` tambem nao documenta nenhuma rota de operador.
 - **A decisao da mesa nao revoga a sessao do lojista.** Quem rebaixa e o proximo
   login ou refresh.
 - **`?limit=abc` vira `NaN`** na fila e na trilha.
