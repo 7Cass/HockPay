@@ -12,6 +12,7 @@ type PrismaLike = PrismaClient | Prisma.TransactionClient;
 
 type DateRange = {
   storeId: string;
+  environment: Environment;
   startDate: Date;
   endDate: Date;
 };
@@ -49,37 +50,28 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
   }
 
   async getPerformance(input: DashboardRange): Promise<DashboardPerformanceProjection> {
-    const [paymentReceived, feeCharged] = await Promise.all([
-      this.prisma.transaction.aggregate({
-        where: {
-          accountId: input.accountId,
-          type: 'PAYMENT_RECEIVED' as any,
-          createdAt: dateRange(input),
-        },
-        _sum: {
-          amount: true,
-          netAmount: true,
-        },
-        _count: {
-          id: true,
-        },
-      }),
-      this.prisma.transaction.aggregate({
-        where: {
-          accountId: input.accountId,
-          type: 'FEE_CHARGED' as any,
-          createdAt: dateRange(input),
-        },
-        _sum: {
-          amount: true,
-        },
-      }),
-    ]);
+    const paymentReceived = await this.prisma.transaction.aggregate({
+      where: {
+        accountId: input.accountId,
+        type: 'PAYMENT_RECEIVED' as any,
+        createdAt: dateRange(input),
+      },
+      // A taxa vive em `fee` da propria linha de recebimento: o ledger nao
+      // grava `FEE_CHARGED`, entao somar esse tipo devolvia sempre 0.
+      _sum: {
+        amount: true,
+        fee: true,
+        netAmount: true,
+      },
+      _count: {
+        id: true,
+      },
+    });
 
     return {
       grossVolume: paymentReceived._sum.amount ?? 0,
       netVolume: paymentReceived._sum.netAmount ?? 0,
-      feeVolume: Math.abs(feeCharged._sum.amount ?? 0),
+      feeVolume: Math.abs(paymentReceived._sum.fee ?? 0),
       salesCount: paymentReceived._count.id,
     };
   }
@@ -143,6 +135,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
   async getConversion(input: DateRange): Promise<DashboardOverviewDto['conversion']> {
     const paymentWhere = {
       storeId: input.storeId,
+      environment: input.environment as any,
       createdAt: dateRange(input),
     };
 
@@ -158,12 +151,14 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         this.prisma.paymentLink.count({
           where: {
             storeId: input.storeId,
+            environment: input.environment as any,
             createdAt: dateRange(input),
           },
         }),
         this.prisma.paymentLink.count({
           where: {
             storeId: input.storeId,
+            environment: input.environment as any,
             OR: [
               { openedAt: dateRange(input) },
               {
@@ -176,6 +171,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         this.prisma.paymentLink.count({
           where: {
             storeId: input.storeId,
+            environment: input.environment as any,
             createdAt: dateRange(input),
             ...paidPaymentLinkWhere(input.storeId),
           },
@@ -200,6 +196,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       by: ['status'],
       where: {
         storeId: input.storeId,
+        environment: input.environment as any,
         createdAt: dateRange(input),
       },
       _count: {
@@ -245,6 +242,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       this.prisma.paymentLink.count({
         where: {
           storeId: input.storeId,
+          environment: input.environment as any,
           cancelledAt: dateRange(input),
         },
       }),
@@ -295,10 +293,11 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
 
   async getRecentPayments(
     storeId: string,
+    environment: Environment,
     limit: number,
   ): Promise<DashboardOverviewDto['recentPayments']> {
     const payments = await this.prisma.payment.findMany({
-      where: { storeId },
+      where: { storeId, environment: environment as any },
       select: {
         id: true,
         amount: true,
@@ -340,6 +339,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     return this.prisma.payment.count({
       where: {
         storeId: input.storeId,
+        environment: input.environment as any,
         status: status as any,
         createdAt: dateRange(input),
       },
@@ -408,6 +408,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     return this.prisma.paymentLink.count({
       where: {
         storeId: input.storeId,
+        environment: input.environment as any,
         cancelledAt: null,
         expiresAt: {
           gte: input.startDate,

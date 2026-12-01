@@ -51,6 +51,15 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
     });
   }
 
+  async markOpened(id: string, openedAt: Date): Promise<void> {
+    // `openedAt: null` no filtro faz da primeira abertura a que fica, mesmo
+    // com duas abas abrindo o link no mesmo instante.
+    await this.prisma.paymentLink.updateMany({
+      where: { id, openedAt: null },
+      data: { openedAt, updatedAt: openedAt },
+    });
+  }
+
   async findById(id: string): Promise<PaymentLink | null> {
     const row = await this.prisma.paymentLink.findUnique({
       where: { id },

@@ -37,20 +37,16 @@ export class GetDashboardMetricsUseCase {
       throw new AccountNotFoundError(storeId);
     }
 
-    // 2. Processing metrics (from transactions marked as PAYMENT_RECEIVED in this period)
-    const totalVolume = await this.transactionRepo.sumByTypeAndDateRange(
+    // 2. Processing metrics (from transactions marked as PAYMENT_RECEIVED in this period).
+    // A taxa sai da mesma linha: o ledger nao grava `FEE_CHARGED`, ele guarda a
+    // taxa em `fee` do `PAYMENT_RECEIVED`. Somar `FEE_CHARGED` devolvia sempre 0.
+    const received = await this.transactionRepo.sumByTypeAndDateRange(
       account.id,
       TransactionType.PAYMENT_RECEIVED,
       startDate,
       endDate,
     );
-
-    const feeVolume = await this.transactionRepo.sumByTypeAndDateRange(
-      account.id,
-      TransactionType.FEE_CHARGED,
-      startDate,
-      endDate,
-    );
+    const totalVolume = received.netAmount;
 
     // To get the transaction count efficiently, we can use countWithFilters
     const salesCount = await this.transactionRepo.countWithFilters({
@@ -73,7 +69,7 @@ export class GetDashboardMetricsUseCase {
         totalVolume: totalVolume,
         salesCount: salesCount,
         averageTicket: salesCount > 0 ? Math.round(totalVolume / salesCount) : 0,
-        feeVolume: Math.abs(feeVolume),
+        feeVolume: Math.abs(received.fee),
       },
       chartData,
     };

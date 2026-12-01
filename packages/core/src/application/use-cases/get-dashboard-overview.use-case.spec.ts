@@ -119,10 +119,32 @@ describe('GetDashboardOverviewUseCase', () => {
     expect(result.integrationsHealth.environment).toBe('LIVE');
     expect(repository.getPerformance).toHaveBeenNthCalledWith(2, {
       storeId: 'store-1',
+      environment: Environment.LIVE,
       accountId: 'account-1',
       startDate: new Date('2026-05-05T00:00:00.000Z'),
       endDate: new Date('2026-05-09T23:59:59.999Z'),
     });
+  });
+
+  it('scopes payment and link reads to the session environment, not only the ledger', async () => {
+    // Pagamento e link tem coluna de ambiente. Antes, so o ledger chegava
+    // escopado (pelo accountId): a sessao LIVE via conversao, status e
+    // recentes do TEST na mesma tela.
+    const repository = emptyRepository();
+    const useCase = new GetDashboardOverviewUseCase(repository);
+
+    await useCase.execute({
+      storeId: 'store-1',
+      startDate: new Date('2026-05-10T00:00:00.000Z'),
+      endDate: new Date('2026-05-14T23:59:59.999Z'),
+      environment: Environment.LIVE,
+    });
+
+    const scoped = expect.objectContaining({ storeId: 'store-1', environment: Environment.LIVE });
+    expect(repository.getConversion).toHaveBeenCalledWith(scoped);
+    expect(repository.getPaymentStatusBreakdown).toHaveBeenCalledWith(scoped);
+    expect(repository.getAttention).toHaveBeenCalledWith(scoped);
+    expect(repository.getRecentPayments).toHaveBeenCalledWith('store-1', Environment.LIVE, 10);
   });
 
   it('uses the required zero-base delta semantics', () => {
@@ -131,3 +153,48 @@ describe('GetDashboardOverviewUseCase', () => {
     expect(calculateDelta(15, 10)).toBe(0.5);
   });
 });
+
+function emptyRepository(): IDashboardOverviewRepository {
+  const performance = { grossVolume: 0, netVolume: 0, feeVolume: 0, salesCount: 0 };
+  return {
+    getAccountBalanceByStoreId: vi.fn().mockResolvedValue({
+      accountId: 'account-live',
+      available: 0,
+      pending: 0,
+      blocked: 0,
+      currency: 'BRL',
+    }),
+    getBalanceMovement: vi.fn().mockResolvedValue({ available: 0, pending: 0 }),
+    getPerformance: vi.fn().mockResolvedValue(performance),
+    getConversion: vi.fn().mockResolvedValue({
+      paymentApprovalRate: 0,
+      paymentAttempts: 0,
+      approvedPayments: 0,
+      linkConversionRate: 0,
+      linksCreated: 0,
+      linksOpened: 0,
+      linksPaid: 0,
+    }),
+    getChart: vi.fn().mockResolvedValue([]),
+    getPaymentStatusBreakdown: vi.fn().mockResolvedValue([]),
+    getAttention: vi.fn().mockResolvedValue({
+      pendingPayments: 0,
+      failedPayments: 0,
+      expiredPayments: 0,
+      refundedPayments: 0,
+      failedWebhookDeliveries: 0,
+      pendingWebhookDeliveries: 0,
+      failedAlertDeliveries: 0,
+      pendingAlertDeliveries: 0,
+      expiredLinks: 0,
+      cancelledLinks: 0,
+    }),
+    getIntegrationsHealth: vi.fn().mockResolvedValue({
+      activeWebhooks: 0,
+      activeAlerts: 0,
+      failedWebhookDeliveries: 0,
+      failedAlertDeliveries: 0,
+    }),
+    getRecentPayments: vi.fn().mockResolvedValue([]),
+  };
+}

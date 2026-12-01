@@ -1,5 +1,11 @@
 import { Transaction, TransactionType, DailyVolume } from '../entities/transaction.entity';
 
+export interface TransactionSums {
+  amount: number;
+  fee: number;
+  netAmount: number;
+}
+
 export interface ITransactionFilters {
   accountId: string;
   startDate?: Date;
@@ -50,13 +56,16 @@ export interface ITransactionRepository {
 
   /**
    * Sum transactions by type for an account within a date range.
+   *
+   * Devolve as tres colunas porque a taxa nao tem linha propria no ledger: ela
+   * vive em `fee` da linha que a cobrou (o `PAYMENT_RECEIVED`).
    */
   sumByTypeAndDateRange(
     accountId: string,
     type: TransactionType,
     startDate: Date,
     endDate: Date,
-  ): Promise<number>;
+  ): Promise<TransactionSums>;
 
   /**
    * Find transactions with arbitrary filters and pagination.

@@ -1,4 +1,4 @@
-import { PaymentLinkListItem, PaymentLinkStatus } from '../../domain/entities/payment-link.entity';
+import { PaymentLinkStatus } from '../../domain/entities/payment-link.entity';
 import { PixChargeObject } from '../../domain/entities/pix-charge.entity';
 import { PaymentObject } from '../../domain/entities/payment.entity';
 import { PublicLineItem, toPublicLineItem } from '../../domain/entities/line-item.entity';
@@ -43,6 +43,16 @@ export class OpenPaymentLinkUseCase {
       throw new PaymentLinkUnavailableError('Payment link has expired');
     }
 
+    // A abertura e o passo do meio do funil da visao geral (`linksOpened`), e
+    // esta leitura e o unico lugar em que o comprador aparece antes de pagar.
+    // So conta link ainda cobravel: reabrir o comprovante de um link pago nao
+    // e abertura.
+    let status = item.status;
+    if (!item.openedAt && (status === 'ACTIVE' || status === 'OPENED')) {
+      await this.paymentLinkRepository.markOpened(item.id, new Date());
+      status = 'OPENED';
+    }
+
     return {
       paymentLink: {
         id: item.id,
@@ -52,23 +62,20 @@ export class OpenPaymentLinkUseCase {
         title: item.title,
         description: item.description,
         items: item.items.map(toPublicLineItem),
-        status: item.status,
+        status,
         expiresAt: item.expiresAt,
         cancelledAt: item.cancelledAt,
       },
       pixCharge: item.pixCharge,
       lastPayment: item.lastPayment ?? null,
       actions: {
-        canPay: this.canSimulate(item),
-        canFail: this.canSimulate(item),
+        canPay: this.canSimulate(item.environment, status),
+        canFail: this.canSimulate(item.environment, status),
       },
     };
   }
 
-  private canSimulate(item: PaymentLinkListItem): boolean {
-    return (
-      item.environment === Environment.TEST &&
-      (item.status === 'ACTIVE' || item.status === 'OPENED')
-    );
+  private canSimulate(environment: Environment, status: PaymentLinkStatus): boolean {
+    return environment === Environment.TEST && (status === 'ACTIVE' || status === 'OPENED');
   }
 }

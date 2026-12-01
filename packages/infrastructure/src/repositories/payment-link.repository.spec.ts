@@ -47,6 +47,24 @@ describe('PaymentLinkRepository', () => {
     expect(item?.pixCharge.status).toBe(PixChargeStatus.OPEN);
   });
 
+  it('records only the first opening of a link', async () => {
+    const prisma = {
+      paymentLink: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const repository = new PaymentLinkRepository(prisma as any, 'http://localhost:3333');
+    const openedAt = new Date('2026-12-01T12:00:00.000Z');
+
+    await repository.markOpened('link-1', openedAt);
+
+    // O `openedAt: null` no filtro e o que faz a primeira abertura ficar.
+    expect(prisma.paymentLink.updateMany).toHaveBeenCalledWith({
+      where: { id: 'link-1', openedAt: null },
+      data: { openedAt, updatedAt: openedAt },
+    });
+  });
+
   it('calculates conversion from paid links over created links', () => {
     const repository = new PaymentLinkRepository({} as any, 'http://localhost:3333');
 

@@ -449,7 +449,7 @@ describe('PaymentLink use cases', () => {
     });
   });
 
-  it('opens a payment link without creating a payment or mutating the link', async () => {
+  it('records the first opening without creating a payment', async () => {
     const paymentLinkRepository = {
       findPublicByToken: vi.fn().mockResolvedValue({
         id: 'link-1',
@@ -492,6 +492,7 @@ describe('PaymentLink use cases', () => {
         lastFailedAt: null,
       }),
       update: vi.fn(),
+      markOpened: vi.fn(),
     };
 
     const useCase = new OpenPaymentLinkUseCase(paymentLinkRepository as any);
@@ -500,7 +501,12 @@ describe('PaymentLink use cases', () => {
       publicToken: 'public-token',
     });
 
+    // A abertura alimenta `linksOpened` da visao geral, que voltava sempre 0
+    // porque nada gravava `openedAt`. A escrita e a dedicada, nunca o
+    // `update(link)` com o agregado lido sem lock.
     expect(paymentLinkRepository.update).not.toHaveBeenCalled();
+    expect(paymentLinkRepository.markOpened).toHaveBeenCalledWith('link-1', expect.any(Date));
+    expect(result.paymentLink.status).toBe('OPENED');
     expect(result.paymentLink.id).toBe('link-1');
     expect(result.pixCharge.pixTxId).toBe('pix-tx-id');
     expect(result.lastPayment).toBeNull();
@@ -563,6 +569,7 @@ describe('PaymentLink use cases', () => {
         },
         lastFailedAt: new Date(),
       }),
+      markOpened: vi.fn(),
     };
 
     const useCase = new OpenPaymentLinkUseCase(paymentLinkRepository as any);
@@ -570,6 +577,38 @@ describe('PaymentLink use cases', () => {
 
     expect(result.lastPayment?.status).toBe(PaymentStatus.FAILED);
     expect(result.actions.canPay).toBe(true);
+  });
+
+  it('keeps the first opening when the link is opened again', async () => {
+    const openedAt = new Date('2026-05-15T12:02:00.000Z');
+    const paymentLinkRepository = {
+      findPublicByToken: vi
+        .fn()
+        .mockResolvedValue(makeOpenableLinkItem({ openedAt, status: 'OPENED' })),
+      markOpened: vi.fn(),
+    };
+
+    const useCase = new OpenPaymentLinkUseCase(paymentLinkRepository as any);
+    const result = await useCase.execute({ publicToken: 'public-token' });
+
+    expect(paymentLinkRepository.markOpened).not.toHaveBeenCalled();
+    expect(result.paymentLink.status).toBe('OPENED');
+  });
+
+  it('does not count reopening a paid link as an opening', async () => {
+    // O lojista pode forcar o desfecho pelo console sem que ninguem abra o
+    // link; o comprador que depois abre o comprovante nao e abertura do funil.
+    const paymentLinkRepository = {
+      findPublicByToken: vi.fn().mockResolvedValue(makeOpenableLinkItem({ status: 'PAID' })),
+      markOpened: vi.fn(),
+    };
+
+    const useCase = new OpenPaymentLinkUseCase(paymentLinkRepository as any);
+    const result = await useCase.execute({ publicToken: 'public-token' });
+
+    expect(paymentLinkRepository.markOpened).not.toHaveBeenCalled();
+    expect(result.paymentLink.status).toBe('PAID');
+    expect(result.actions.canPay).toBe(false);
   });
 
   it('returns payment link detail attempts from the repository', async () => {
@@ -1141,4 +1180,47 @@ function makePixChargeFromItem(item: any) {
     createdAt: item.pixCharge.createdAt,
     updatedAt: item.pixCharge.updatedAt,
   });
+}
+
+function makeOpenableLinkItem(overrides: { openedAt?: Date | null; status?: string } = {}) {
+  return {
+    id: 'link-1',
+    storeId: 'store-1',
+    pixChargeId: 'charge-1',
+    publicToken: 'public-token',
+    amount: 5000,
+    currency: 'BRL',
+    environment: Environment.TEST,
+    title: null,
+    description: null,
+    internalReference: null,
+    expiresAt: null,
+    openedAt: overrides.openedAt ?? null,
+    cancelledAt: null,
+    items: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    checkoutUrl: 'http://localhost:3333/pay/public-token',
+    status: overrides.status ?? 'ACTIVE',
+    paymentId: null,
+    paymentStatus: null,
+    pixCharge: {
+      id: 'charge-1',
+      storeId: 'store-1',
+      amount: 5000,
+      currency: 'BRL',
+      status: PixChargeStatus.OPEN,
+      pixQrCode: 'qr-code',
+      pixCopyPaste: 'pix-copy-paste',
+      pixTxId: 'pix-tx-id',
+      expiresAt: new Date(Date.now() + 60_000),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    failedPaymentCount: 0,
+    lastPaymentId: null,
+    lastPaymentStatus: null,
+    lastPayment: null,
+    lastFailedAt: null,
+  };
 }

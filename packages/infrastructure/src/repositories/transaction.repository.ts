@@ -4,6 +4,7 @@ import {
   TransactionType,
   ITransactionFilters,
   DailyVolume,
+  TransactionSums,
 } from '@hockpay/core';
 import { PrismaClient, Prisma, Transaction as PrismaTransaction } from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
@@ -101,7 +102,7 @@ export class TransactionRepository implements ITransactionRepository {
     type: TransactionType,
     startDate: Date,
     endDate: Date,
-  ): Promise<number> {
+  ): Promise<TransactionSums> {
     const aggregation = await this.prisma.transaction.aggregate({
       where: {
         accountId,
@@ -112,11 +113,17 @@ export class TransactionRepository implements ITransactionRepository {
         },
       },
       _sum: {
+        amount: true,
+        fee: true,
         netAmount: true,
       },
     });
 
-    return aggregation._sum.netAmount ?? 0;
+    return {
+      amount: aggregation._sum.amount ?? 0,
+      fee: aggregation._sum.fee ?? 0,
+      netAmount: aggregation._sum.netAmount ?? 0,
+    };
   }
 
   private toDomain(prismaTransaction: PrismaTransaction): DomainTransaction {

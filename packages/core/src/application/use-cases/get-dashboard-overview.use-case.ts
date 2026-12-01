@@ -104,6 +104,12 @@ export interface DashboardBalanceMovementProjection {
 
 export interface DashboardDateRangeInput {
   storeId: string;
+  /**
+   * Pagamentos e links tem coluna de ambiente; o ledger ja chega escopado pelo
+   * `accountId`. Sem este campo, conversao, status e recentes misturavam TEST e
+   * LIVE na mesma visao geral.
+   */
+  environment: Environment;
   accountId: string;
   startDate: Date;
   endDate: Date;
@@ -131,6 +137,7 @@ export interface IDashboardOverviewRepository {
   ): Promise<Omit<DashboardOverviewDto['integrationsHealth'], 'environment'>>;
   getRecentPayments(
     storeId: string,
+    environment: Environment,
     limit: number,
   ): Promise<DashboardOverviewDto['recentPayments']>;
 }
@@ -166,6 +173,7 @@ export class GetDashboardOverviewUseCase {
 
     const currentRange = {
       storeId: input.storeId,
+      environment,
       accountId: balance.accountId,
       startDate: input.startDate,
       endDate: input.endDate,
@@ -197,7 +205,7 @@ export class GetDashboardOverviewUseCase {
       this.dashboardOverviewRepository.getPaymentStatusBreakdown(currentRange),
       this.dashboardOverviewRepository.getAttention(currentRange),
       this.dashboardOverviewRepository.getIntegrationsHealth(currentRange),
-      this.dashboardOverviewRepository.getRecentPayments(input.storeId, 10),
+      this.dashboardOverviewRepository.getRecentPayments(input.storeId, environment, 10),
     ]);
 
     const currentAverageTicket = calculateAverageTicket(

@@ -103,12 +103,13 @@ export interface FunnelStep {
  * diferente de trinta criados, vinte e um abertos e vinte e um pagos: no
  * primeiro caso o problema é a página de pagamento, no segundo é a divulgação.
  *
- * **O passo "Abertos" só aparece quando a API o alimenta.** Medido em
- * `2026-09-16`: `linksOpened` volta `0` com 21 links pagos na mesma resposta —
- * o campo existe no contrato e ninguém o preenche. Desenhar
- * "30 criados → 0 abertos → 21 pagos" seria um funil que se desmente sozinho,
- * e o lojista acreditaria no zero. Um passo que não se sabe medir não vira
- * gráfico; vira ausência.
+ * **O passo "Abertos" só aparece quando cobre os pagos.** A API conta como
+ * aberto o link que o comprador carregou no checkout (desde `2026-12-01`; antes
+ * disso o campo voltava sempre `0`). Mas um link pode ser pago sem ser aberto:
+ * o lojista força o desfecho pelo console, e os links pagos antes da medição
+ * não têm abertura gravada. Desenhar "30 criados → 5 abertos → 21 pagos" seria
+ * um funil que se desmente sozinho. Quando os abertos não cobrem os pagos, o
+ * passo não sabe medir o que promete; vira ausência, não gráfico.
  *
  * Os passos também nunca crescem: a API pode devolver mais abertos do que
  * criados quando um link nascido antes da janela é aberto dentro dela, e um
@@ -133,9 +134,9 @@ export function linkFunnel(conversion: {
     { label: 'Criados', value: created, percent: 100, fromPrevious: null },
   ];
 
-  // Zero abertos com link pago é campo não alimentado, não é aviso de que
-  // ninguém abriu: não dá para pagar um link sem abrir.
-  const medeAbertura = opened > 0 || paid === 0;
+  // Menos abertos do que pagos é abertura não medida (link antigo, desfecho
+  // forçado), não perda: o passo some em vez de mentir.
+  const medeAbertura = opened >= paid;
 
   if (medeAbertura) {
     steps.push({

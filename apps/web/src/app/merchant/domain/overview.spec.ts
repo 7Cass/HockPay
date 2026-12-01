@@ -139,10 +139,19 @@ describe('o funil de um link', () => {
   });
 
   it('omite "Abertos" quando a API nao alimenta o campo', () => {
-    // Medido na API em 2026-09-16: `linksOpened` volta 0 com 21 links pagos na
-    // mesma resposta. Nao da para pagar um link sem abrir, entao zero ali e
-    // campo vazio, e nao "ninguem abriu".
+    // Medido na API em 2026-09-16: `linksOpened` voltava 0 com 21 links pagos na
+    // mesma resposta. Zero ali e campo vazio, e nao "ninguem abriu".
     const steps = linkFunnel({ linksCreated: 30, linksOpened: 0, linksPaid: 21 });
+
+    expect(steps.map((s) => s.label)).toEqual(['Criados', 'Pagos']);
+    expect(steps[1].fromPrevious).toBeCloseTo(0.7);
+  });
+
+  it('omite "Abertos" quando ha mais pagos do que abertos', () => {
+    // Desde 2026-12-01 a abertura e medida, mas so a partir dali, e o lojista
+    // pode forcar o pagamento pelo console sem ninguem abrir o link. Cinco
+    // abertos para vinte e um pagos nao e perda; e abertura que nao se mediu.
+    const steps = linkFunnel({ linksCreated: 30, linksOpened: 5, linksPaid: 21 });
 
     expect(steps.map((s) => s.label)).toEqual(['Criados', 'Pagos']);
     expect(steps[1].fromPrevious).toBeCloseTo(0.7);

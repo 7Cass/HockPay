@@ -69,7 +69,7 @@ Este documento e a fonte canonica do runtime atual. Ele descreve o que pode ser 
 ### Payment Link
 
 1. Merchant cria link autenticado em `POST /api/v1/payment-links`, com exatamente um de `amount` ou `items`.
-2. Comprador abre `apps/checkout` em `/pay/:token`, que consulta `GET /api/v1/payment-links/public/:token`.
+2. Comprador abre `apps/checkout` em `/pay/:token`, que consulta `GET /api/v1/payment-links/public/:token`. A primeira leitura de um link ainda cobravel grava `openedAt` (so a primeira, por escrita condicional), move o link para `OPENED` e alimenta `conversion.linksOpened` da visao geral. Pagamento forcado pelo lojista (`POST /payment-links/:id/pay`) nao conta como abertura.
 3. Checkout publico `/pay/:token` coleta documento do pagador; `pay` associa um `Customer` a tentativa.
 4. Acoes publicas TEST de `pay` e `fail` criam tentativas `Payment` que herdam o snapshot de items do link, quando ele tem items.
 5. Falha nao encerra o link; pagamento confirmado marca a `PixCharge` como `PAID`.
@@ -195,7 +195,7 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - Entidades com coluna `environment` (`Payment`, `PaymentLink`, `CheckoutSession`, `Product`, `ApiKey`): list/get autenticados (incluindo timeline de payment) filtram pelo environment da request.
 - `Payment.externalId` e `Idempotency-Key` sao unicos por `storeId + environment`. Customer continua store-wide (sem coluna de environment).
 - `Account` e unica por `storeId + environment`: cada loja tem um ledger TEST e um LIVE, e nenhuma escrita de saldo resolve conta sem informar ambiente. A porta nao tem lookup so por loja.
-- Saldo, transacoes, metricas e saque do dashboard sao do ledger do ambiente da sessao. O seletor da topbar troca de ambiente re-emitindo o par de tokens; nenhuma tela filtra os dois ledgers no cliente.
+- Saldo, transacoes, metricas e saque do dashboard sao do ledger do ambiente da sessao. A visao geral (`/dashboard/overview`) filtra pagamentos e links pelo mesmo ambiente: conversao, status, atencao e recentes nao misturam TEST e LIVE. A taxa (`feeVolume`) sai da coluna `fee` do `PAYMENT_RECEIVED`; o ledger nao grava linha `FEE_CHARGED`. O seletor da topbar troca de ambiente re-emitindo o par de tokens; nenhuma tela filtra os dois ledgers no cliente.
 - Estorno e liquidacao seguem o ambiente do pagamento, nao o da request: dinheiro volta para o ledger de onde saiu.
 - `Transaction` nao tem coluna de ambiente; herda o da conta em que esta pendurada.
 - Entidades sem coluna de environment (`Customer`, `WebhookConfig`, `Refund`, `BankAccount`) sao escopadas por store. `Receipt` herda `payment.environment` em list/get e no customer-history.

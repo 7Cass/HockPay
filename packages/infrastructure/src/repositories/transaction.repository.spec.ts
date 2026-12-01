@@ -3,11 +3,13 @@ import { TransactionType } from '@hockpay/core';
 import { TransactionRepository } from './transaction.repository';
 
 describe('TransactionRepository', () => {
-  it('sums net amounts for financial dashboard metrics', async () => {
+  it('sums amount, fee and net amount for financial dashboard metrics', async () => {
     const prisma = {
       transaction: {
         aggregate: vi.fn().mockResolvedValue({
           _sum: {
+            amount: 8000,
+            fee: 145,
             netAmount: 7855,
           },
         }),
@@ -24,7 +26,8 @@ describe('TransactionRepository', () => {
       endDate,
     );
 
-    expect(total).toBe(7855);
+    // A taxa nao tem linha propria no ledger: ela sai de `fee` do recebimento.
+    expect(total).toEqual({ amount: 8000, fee: 145, netAmount: 7855 });
     expect(prisma.transaction.aggregate).toHaveBeenCalledWith({
       where: {
         accountId: 'account-1',
@@ -35,6 +38,8 @@ describe('TransactionRepository', () => {
         },
       },
       _sum: {
+        amount: true,
+        fee: true,
         netAmount: true,
       },
     });

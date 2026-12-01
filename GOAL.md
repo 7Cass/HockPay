@@ -78,16 +78,6 @@ dinheiro pela loja.
 
 ## Achados abertos, sem dono
 
-- **`performance.feeVolume` de `/dashboard/overview` volta sempre `0`.** Medido
-  em `2026-09-16`: `grossVolume` 3.378.850 e `netVolume` 3.325.674 na mesma
-  resposta, ou seja, R$ 531,76 de taxa que o campo proprio nao carrega. A visao
-  geral deriva o valor de `bruto - liquido`, que e exato por definicao, mas o
-  campo continua orfao para quem consumir a API.
-- **`conversion.linksOpened` volta sempre `0`.** Medido no mesmo dia, com 21
-  links pagos na mesma resposta -- e nao da para pagar um link sem abrir. O
-  funil da visao geral omite o passo em vez de desenhar um zero que se desmente
-  sozinho; medir abertura de link continua sendo trabalho de backend.
-
 - **`/dashboard/payments/:id` corta conteudo em 1440px.** A area de conteudo tem
   1.168px e um painel da coluna direita termina em 1.499px; a casca esconde o estouro
   com `overflow: hidden`, entao o texto some em silencio em vez de rolar. **Fecha na
