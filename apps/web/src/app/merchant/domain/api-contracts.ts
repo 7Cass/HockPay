@@ -19,8 +19,10 @@
  *   `EnvironmentService`), e estes são o que distingue esta costura da do
  *   admin. A mesa tem sessão própria; o lojista **é** a sessão que `core/`
  *   guarda hoje. Eles atravessam a costura de propósito e **em caráter
- *   temporário**: a fatia 7 os traz para `merchant/data/session`, e o dia em
- *   que isso acontecer estas três linhas somem daqui.
+ *   temporário**: o plano era trazê-los para `merchant/data/session` na fatia
+ *   7, que fechou sem isso. Enquanto `core/guards` e o login usarem os mesmos
+ *   serviços, a mudança é de casa, não de dono; quando acontecer, estas três
+ *   linhas somem daqui.
  *
  * O que deliberadamente NÃO passa: `shared/ui`, `styles/primitives.css`,
  * `libs/ui` e qualquer peça de tela de fora. Essas o console tem as suas, em
@@ -40,7 +42,7 @@ export { createIdempotencyKey } from '../../core/http/idempotency-key';
    em `core/` desde `2026-09-11`, e as duas superfícies usam o mesmo. */
 export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
 
-/* ── Sessão (temporário, sai na fatia 7) ──────────────────────────────────── */
+/* ── Sessão (temporário; ver o cabeçalho) ─────────────────────────────────── */
 export { AuthService } from '../../core/services/auth.service';
 export { StoreService, type Store, type StoreLiveStatus } from '../../core/services/store.service';
 export { EnvironmentService, type ApiEnvironment } from '../../core/services/environment.service';
@@ -51,7 +53,7 @@ export type {
   ListPaymentsResponseDto,
   PaymentLineItem,
   PaymentObject,
-} from '../../core/services/payment.service';
+} from '../../core/models/payment';
 // Valor, e não só tipo: é um enum, e comparar status pede os membros.
-export { PaymentStatus } from '../../core/services/payment.service';
+export { PaymentStatus } from '../../core/models/payment';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';

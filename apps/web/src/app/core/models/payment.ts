@@ -1,10 +1,12 @@
-import { Injectable, computed, signal, inject } from '@angular/core';
-import { ApiClientService } from './api-client.service';
-import { finalize } from 'rxjs';
-import { toHttpParams } from '../http/list-query';
-import type { ReceiptObject } from './receipt.service';
-import type { TransactionObject } from '../models/transaction';
-export type { TransactionObject } from '../models/transaction';
+/**
+ * DTOs de pagamento como a API os devolve.
+ *
+ * Moravam em `services/payment.service.ts`, ao lado de um servico que nenhuma
+ * tela usa mais desde a fatia 7 do console. O servico saiu; a forma do contrato
+ * fica aqui, onde as duas costuras (`merchant/` e `admin/`) a buscam.
+ */
+import type { ReceiptObject } from './receipt';
+import type { TransactionObject } from './transaction';
 
 export enum PaymentStatus {
   PENDING = 'PENDING',
@@ -173,98 +175,4 @@ export interface ListPaymentsQueryDto {
   externalId?: string;
   startDate?: string;
   endDate?: string;
-}
-
-@Injectable({
-  providedIn: 'root',
-})
-export class PaymentService {
-  private apiClient = inject(ApiClientService);
-
-  private paymentsState = signal<PaymentObject[]>([]);
-  private totalState = signal<number>(0);
-  private pageState = signal<number>(1);
-  private limitState = signal<number>(20);
-  private totalPagesState = signal<number>(1);
-  private isLoadingState = signal<boolean>(false);
-  private errorState = signal<string | null>(null);
-  private currentTimelineState = signal<GetPaymentTimelineResponseDto | null>(null);
-  private isTimelineLoadingState = signal<boolean>(false);
-  private timelineErrorState = signal<string | null>(null);
-
-  // Expose computed signals for components to consume
-  readonly payments = computed(() => this.paymentsState());
-  readonly total = computed(() => this.totalState());
-  readonly page = computed(() => this.pageState());
-  readonly limit = computed(() => this.limitState());
-  readonly totalPages = computed(() => this.totalPagesState());
-  readonly isLoading = computed(() => this.isLoadingState());
-  readonly error = computed(() => this.errorState());
-  readonly currentTimeline = computed(() => this.currentTimelineState());
-  readonly isTimelineLoading = computed(() => this.isTimelineLoadingState());
-  readonly timelineError = computed(() => this.timelineErrorState());
-
-  /**
-   * Fetches paginated payments from the backend API.
-   * Updates local signals on success or error.
-   */
-  loadPayments(query: ListPaymentsQueryDto = {}): void {
-    this.isLoadingState.set(true);
-    this.errorState.set(null);
-
-    const params = toHttpParams({
-      page: query.page,
-      limit: query.limit,
-      status: query.status,
-      customerId: query.customerId,
-      externalId: query.externalId,
-      startDate: query.startDate,
-      endDate: query.endDate,
-    });
-
-    this.apiClient
-      .get<ListPaymentsResponseDto>('/payments', { params })
-      .pipe(finalize(() => this.isLoadingState.set(false)))
-      .subscribe({
-        next: (response) => {
-          this.paymentsState.set(response.payments);
-          this.totalState.set(response.total);
-          this.pageState.set(response.page);
-          this.limitState.set(response.limit);
-          this.totalPagesState.set(Math.max(response.totalPages, 1));
-        },
-        error: (err) => {
-          console.error('Failed to load payments:', err);
-          this.errorState.set(err.message || 'Erro ao carregar os pagamentos');
-        },
-      });
-  }
-
-  getPaymentTimeline(paymentId: string) {
-    return this.apiClient.get<GetPaymentTimelineResponseDto>(`/payments/${paymentId}/timeline`);
-  }
-
-  loadPaymentTimeline(paymentId: string): void {
-    this.isTimelineLoadingState.set(true);
-    this.timelineErrorState.set(null);
-    this.currentTimelineState.set(null);
-
-    this.getPaymentTimeline(paymentId)
-      .pipe(finalize(() => this.isTimelineLoadingState.set(false)))
-      .subscribe({
-        next: (response) => {
-          this.currentTimelineState.set(response);
-        },
-        error: (err) => {
-          console.error('Failed to load payment timeline:', err);
-          this.timelineErrorState.set(err.message || 'Erro ao carregar o pagamento');
-        },
-      });
-  }
-
-  clearTimelineState(): void {
-    this.currentTimelineState.set(null);
-    this.timelineErrorState.set(null);
-    this.isTimelineLoadingState.set(false);
-  }
 }

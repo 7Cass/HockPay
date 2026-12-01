@@ -30,10 +30,10 @@ export type {
   GetPaymentTimelineResponseDto,
   PaymentObject,
   RefundObject,
-} from '../../core/services/payment.service';
+} from '../../core/models/payment';
 // Valor, e não só tipo: é um enum, e comparar status pede os membros.
-export { PaymentStatus } from '../../core/services/payment.service';
-export type { WebhookConfig, WebhookLog } from '../../core/services/webhook.service';
+export { PaymentStatus } from '../../core/models/payment';
+export type { WebhookConfig, WebhookLog } from '../../core/models/webhook';
 export type { TransactionObject } from '../../core/models/transaction';
-export type { BankAccount } from '../../core/services/bank-account.service';
-export type { Withdrawal } from '../../core/services/withdrawal.service';
+export type { BankAccount } from '../../core/models/bank-account';
+export type { Withdrawal } from '../../core/models/withdrawal';
