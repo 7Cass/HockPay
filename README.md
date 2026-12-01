@@ -1,86 +1,154 @@
-# Hockpay
+# HockPay
 
 [![CI](https://github.com/7Cass/HockPay/actions/workflows/ci.yml/badge.svg)](https://github.com/7Cass/HockPay/actions/workflows/ci.yml)
 
-Hockpay e uma plataforma dev-first de pagamentos simulados. O monorepo usa `pnpm` + Turborepo com API NestJS, worker NestJS, dashboard Angular, checkout Next.js e pacotes compartilhados.
+HockPay is a developer-first **simulated Pix payments platform**: a full-stack TypeScript monorepo with a payments API, an asynchronous worker, a merchant dashboard, a hosted checkout and an internal operator console.
 
-Este projeto nao processa dinheiro real. Pix, Payment Links, checkout e saques existem como simulacao local/TEST para desenvolvimento, demos e estudo.
+> **No real money moves through HockPay.** Pix charges, payment links, checkout and withdrawals are simulated for development, demos and study. Pix is Brazil's instant payment system, so the product UI is in Brazilian Portuguese.
+
+![Merchant dashboard overview](docs/assets/dashboard-overview.png)
+
+## Highlights
+
+- **Idempotent payments API.** `POST /api/v1/payments` requires an `Idempotency-Key`. Concurrency and Redis-unavailable scenarios each have a dedicated smoke test.
+- **Reliable webhooks.** Events are written to a transactional outbox in the same database transaction as the state change, then delivered by a BullMQ worker with HMAC signatures, retries, a dead-letter queue and a per-destination circuit breaker in Redis. Every event shares a versioned envelope (`{ id, type, version, created_at, data }`) documented in an event catalog.
+- **Ledger-based financials.** Each store has separate TEST and LIVE accounts with `pending`, `available` and `blocked` balances, plus refunds, receipts, bank accounts and simulated withdrawals that reserve balance through the ledger.
+- **TEST/LIVE environments.** Stores start in TEST. LIVE requires operator approval, and the dashboard session carries the active environment.
+- **Operator console.** A separate principal with its own authentication approves stores for LIVE, changes commercial terms, investigates stores and moves money on a store's behalf. Every decision is written to an append-only audit trail in the same transaction.
+- **Clean architecture.** Domain rules, ports and use cases live in `packages/core`. Prisma repositories, a `UnitOfWork` and the other adapters live in `packages/infrastructure`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    WEB["apps/web<br/>Angular dashboard + operator console"]
+    CHK["apps/checkout<br/>Next.js hosted checkout"]
+    INT["Merchant integrations<br/>(API keys)"]
+  end
+
+  API["apps/api<br/>NestJS REST API"]
+  WRK["apps/worker<br/>NestJS + BullMQ"]
+  PG[("PostgreSQL<br/>Prisma")]
+  RD[("Redis")]
+  HOOK["Merchant webhook endpoints"]
+
+  WEB --> API
+  CHK --> API
+  INT --> API
+  API -->|"state change + outbox event<br/>(same transaction)"| PG
+  API -->|"jobs"| RD
+  WRK -->|"dispatch outbox"| PG
+  WRK <-->|"queues, circuit breaker"| RD
+  WRK -->|"signed webhooks (HMAC)"| HOOK
+```
+
+## Tech Stack
+
+| Layer                                   | Technologies                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------- |
+| API and worker                          | Node.js, NestJS 11, BullMQ, Redis                                           |
+| Data                                    | PostgreSQL 15, Prisma                                                       |
+| Merchant dashboard and operator console | Angular 21, Tailwind CSS, in-house design system with light and dark themes |
+| Hosted checkout                         | Next.js, React                                                              |
+| Monorepo and tooling                    | TypeScript, pnpm workspaces, Turborepo, Docker Compose                      |
+| Quality                                 | Jest, Vitest, API end-to-end tests, smoke test suites, GitHub Actions       |
+
+## Monorepo Layout
+
+| Path                      | Role                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`                | REST API: auth, stores, products, payments, payment links, checkout sessions, webhooks, alerts, receipts, financials, bank accounts, withdrawals and operator endpoints. |
+| `apps/worker`             | Async jobs: outbox dispatch, webhook delivery, alerts, expiration, settlement, simulated withdrawals and cleanup.                                                        |
+| `apps/web`                | Landing page, auth, merchant dashboard and operator console (`/operator`).                                                                                               |
+| `apps/checkout`           | Buyer checkout for checkout sessions and public payment links (`/pay/:token`).                                                                                           |
+| `apps/demo-mediakit`      | Reference study case: a merchant integrating hosted checkout and signed webhooks.                                                                                        |
+| `packages/core`           | Domain entities, errors, ports, services and use cases.                                                                                                                  |
+| `packages/database`       | Prisma schema, migrations and client.                                                                                                                                    |
+| `packages/infrastructure` | Prisma repositories, `UnitOfWork`, encryption, HMAC, webhook HTTP client and queue adapters.                                                                             |
 
 ## Quick Start
 
+Requirements: Node.js, pnpm 9 and Docker.
+
 ```bash
 pnpm install
-docker compose -f infrastructure/docker/docker-compose.yml up -d
+docker compose -f infrastructure/docker/docker-compose.yml up -d   # PostgreSQL + Redis
 pnpm run db:generate
 pnpm run db:migrate
 pnpm run dev
 ```
 
-Base local da API:
+The API runs at `http://localhost:3000/api/v1`. Copy `.env.example` to `.env` to start. Per-app environment variables are listed in the [Runbook](./docs/RUNBOOK.md#vari%C3%A1veis-de-ambiente-por-app).
 
-```text
-http://localhost:3000/api/v1
-```
-
-Para variáveis de ambiente por app e opções de smoke local, use a matriz do [Runbook](./docs/RUNBOOK.md#vari%C3%A1veis-de-ambiente-por-app). A raiz também possui `.env.example` com placeholders seguros.
-
-## Monorepo
-
-| Caminho | Papel |
-| --- | --- |
-| `apps/api` | API REST com auth, stores, products, payments, Payment Links, checkout sessions, webhooks, alerts, receipts, financials, bank accounts e withdrawals. |
-| `apps/worker` | Jobs assincronos com BullMQ/Redis: outbox, webhooks, alertas, expiracao, settlement, saques simulados e limpeza. |
-| `apps/web` | Landing, auth e dashboard do merchant. |
-| `apps/checkout` | Checkout do comprador para checkout sessions e Payment Links publicos. |
-| `apps/demo-mediakit` | Study-case de referencia. |
-| `packages/core` | Dominio, portas e use cases. |
-| `packages/database` | Prisma schema, migrations e cliente. |
-| `packages/infrastructure` | Repositorios Prisma, `UnitOfWork` e adapters compartilhados. |
-
-## Capacidades Atuais
-
-- Pagamentos Pix simulados com idempotencia, customer on-the-fly, receipt, timeline e webhooks.
-- Products como catalogo opcional store-scoped para checkout sessions, separado por TEST/LIVE.
-- Payment Links publicos em `/pay/:token`, com `PixCharge` e tentativas de pagamento por valor avulso ou por itens do catalogo, e ciclo de vida proprio em `payment_link.*`.
-- Webhooks com envelope versionado por tipo de evento e catalogo em [docs/EVENTS.md](docs/EVENTS.md).
-- Checkout sessions hospedadas para demos e integracoes, com valor direto ou itens de produtos.
-- Dashboard para payments, customers, products, API keys, webhooks, alerts, receipts, financials e withdrawals.
-- Saques simulados com bank accounts, reserva de saldo, ledger, summary, timeline, worker e acoes TEST.
-- `POST /api/v1/payments` segue como API direta de baixo nivel, sem `items` neste corte.
-- Settings edita nome e cidade da loja; fee/settlement continuam imutaveis. Marketplace, split e multi-seller estao fora do escopo atual.
-
-## Smokes
+To load a demo merchant with sample data:
 
 ```bash
-pnpm run smoke:p0
-pnpm run smoke:payment-link
-pnpm run smoke:webhook-isolation
-pnpm run smoke:p3:visual
-pnpm run smoke:studycase:mediakit
-pnpm run smoke:system
-pnpm run smoke:withdrawals
-pnpm run smoke:docker
+pnpm run seed:demo
 ```
 
-`pnpm run smoke:docker` sobe Postgres/Redis em Docker e roda API, worker e checkout como processos Node no host. A suite default e `p0,payment-link,p3,studycase,system,withdrawals`.
-Para a suite default completa, siga os defaults e timeout recomendados no [Runbook](./docs/RUNBOOK.md#smoke-docker-local).
+## Testing and CI
 
-## CI
+GitHub Actions runs on every pull request:
 
-GitHub Actions roda lint/format (API/worker), build, testes de core/infrastructure/api/worker, testes do dashboard e API e2e em todo PR. Smoke `p0,payment-link` roda no cron diario e em `workflow_dispatch`.
+- lint and format checks;
+- a full workspace build;
+- unit tests for `core`, `infrastructure`, `api`, `worker` and the Angular dashboard;
+- API end-to-end tests.
 
-## Documentacao
+A smaller smoke suite (`p0`, `payment-link`) also runs daily on a schedule and on demand.
 
-- [Estado atual](./docs/CURRENT_STATE.md)
-- [Produto](./docs/PRODUCT.md)
-- [Modelo de dados](./docs/DATA_MODEL.md)
-- [Catalogo de eventos](./docs/EVENTS.md)
-- [PRD - Superficie de operador](./docs/PRD_OPERATOR_SURFACE.md) (proposta, nao implementada)
-- [PRD - Fronteira de autorizacao de operador](./docs/PRD_OPERATOR_AUTHZ.md) (fatia 1 da superficie de operador, implementada)
-- [PRD - Ledger por ambiente](./docs/PRD_ENVIRONMENT_LEDGER.md) (proposta, fatia 2 da superficie de operador)
+Run the same checks locally:
+
+```bash
+pnpm build
+pnpm test
+pnpm --filter @hockpay/api test:e2e
+```
+
+Smoke suites exercise full flows against running services:
+
+```bash
+pnpm run smoke:p0                 # core payment flow
+pnpm run smoke:payment-link       # payment link lifecycle
+pnpm run smoke:webhook-isolation  # a hanging webhook endpoint must not block other stores
+pnpm run smoke:idempotency        # concurrent requests with the same Idempotency-Key
+pnpm run smoke:db-concurrency     # database concurrency
+pnpm run smoke:withdrawals        # withdrawal lifecycle
+pnpm run smoke:system             # higher-volume system run
+pnpm run smoke:docker             # starts PostgreSQL/Redis in Docker and runs the default suite
+```
+
+## Scope
+
+Implemented and covered by tests:
+
+- simulated Pix payments and payment links;
+- checkout sessions and a product catalog;
+- webhooks, alerts, receipts and refunds;
+- financials and withdrawals;
+- TEST/LIVE environments and the operator console.
+
+Out of scope for now:
+
+- real card, boleto or debit processing (modeled in the schema only);
+- anti-fraud;
+- marketplace and split payments.
+
+[Current State](./docs/CURRENT_STATE.md) is the canonical, feature-by-feature status.
+
+## Documentation
+
+The detailed docs are written in Portuguese:
+
+- [Current State](./docs/CURRENT_STATE.md): what the code does today
+- [Product](./docs/PRODUCT.md)
+- [Data Model](./docs/DATA_MODEL.md)
+- [Event Catalog](./docs/EVENTS.md)
 - [Runbook](./docs/RUNBOOK.md)
-- [Arquitetura alvo](./docs/TARGET_ARCHITECTURE.md)
+- [Target Architecture](./docs/TARGET_ARCHITECTURE.md)
+- Product requirement documents (PRDs): [Operator Surface](./docs/PRD_OPERATOR_SURFACE.md), [Operator Authorization](./docs/PRD_OPERATOR_AUTHZ.md), [Environment Ledger](./docs/PRD_ENVIRONMENT_LEDGER.md)
 
-## Licença
+## License
 
-MIT
+[MIT](./LICENSE)
