@@ -340,7 +340,9 @@
     }
 
     <ng-container sheetActions>
-      @if (canRefund(payment)) {
+      <!-- Só com a linha do tempo lida: a prévia do estorno precisa das linhas
+           de estorno que ela traz. -->
+      @if (timeline() && canRefund(payment)) {
         <button
           admButton
           type="button"
@@ -363,6 +365,7 @@
     [storeName]="storeName()"
     [environment]="environment()"
     [payment]="payment"
+    [refunds]="timeline()?.refunds ?? []"
     (done)="onRefunded($event)"
     (closed)="refundFor.set(null)"
   />

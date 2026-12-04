@@ -31,3 +31,37 @@ export const WITHDRAWAL_POLICY = {
   minAmountInCents: 1000,
   maxAmountInCents: 500000,
 } as const;
+
+/**
+ * A parte da taxa que um estorno devolve, como o core a calcula
+ * (`refundFeeShare`, no `CreateRefundUseCase`).
+ *
+ * A conta é sobre o acumulado, não sobre o estorno sozinho: a fração da taxa
+ * proporcional a tudo o que foi estornado até aqui, menos o que os estornos
+ * anteriores já devolveram, presa entre zero e o valor que falta estornar. O
+ * estorno que zera o pagamento devolve exatamente o resto da taxa.
+ *
+ * É cópia, como a política de saque acima. A tela a usa para mostrar na
+ * confirmação o que vai ser lançado; quem lança é a API.
+ */
+export function refundFeeShare(input: {
+  paymentAmount: number;
+  paymentFee: number;
+  alreadyRefunded: number;
+  feeAlreadyRefunded: number;
+  refundAmount: number;
+}): number {
+  const refundedAfter = input.alreadyRefunded + input.refundAmount;
+  const amountLeftAfter = input.paymentAmount - refundedAfter;
+  const feeLeft = Math.max(0, input.paymentFee - input.feeAlreadyRefunded);
+
+  const cumulativeTarget =
+    amountLeftAfter === 0
+      ? input.paymentFee
+      : Math.round((input.paymentFee * refundedAfter) / input.paymentAmount);
+
+  const lower = Math.max(0, feeLeft - amountLeftAfter);
+  const upper = Math.min(input.refundAmount, feeLeft);
+
+  return Math.min(upper, Math.max(lower, cumulativeTarget - input.feeAlreadyRefunded));
+}

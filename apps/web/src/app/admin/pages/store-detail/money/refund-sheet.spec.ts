@@ -3,7 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OperatorRefundSheet } from './refund-sheet';
-import { PaymentStatus, type PaymentObject } from '../../../domain/api-contracts';
+import {
+  PaymentStatus,
+  type PaymentObject,
+  type RefundObject,
+} from '../../../domain/api-contracts';
 import type { OperatorRefundResult } from '../../../services/operator-money.service';
 
 const API = 'http://localhost:3000/api/v1';
@@ -37,6 +41,7 @@ function payment(overrides: Partial<PaymentObject> = {}): PaymentObject {
       storeName="Ateliê Corvo"
       [environment]="environment()"
       [payment]="payment()"
+      [refunds]="refunds()"
       (done)="done.set($event)"
       (closed)="closed.set(true)"
     />
@@ -45,6 +50,7 @@ function payment(overrides: Partial<PaymentObject> = {}): PaymentObject {
 class Host {
   readonly environment = signal<'TEST' | 'LIVE'>('TEST');
   readonly payment = signal(payment());
+  readonly refunds = signal<readonly RefundObject[]>([]);
   readonly done = signal<OperatorRefundResult | null>(null);
   readonly closed = signal(false);
 }
@@ -54,7 +60,7 @@ describe('OperatorRefundSheet', () => {
   let httpMock: HttpTestingController;
   let el: HTMLElement;
 
-  async function open(overrides: Partial<PaymentObject> = {}) {
+  async function open(overrides: Partial<PaymentObject> = {}, refunds: RefundObject[] = []) {
     TestBed.configureTestingModule({
       imports: [Host],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -63,6 +69,7 @@ describe('OperatorRefundSheet', () => {
     httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.payment.set(payment(overrides));
+    fixture.componentInstance.refunds.set(refunds);
     el = fixture.nativeElement as HTMLElement;
     await settle();
   }
@@ -117,6 +124,27 @@ describe('OperatorRefundSheet', () => {
     expect(summary.textContent).toMatch(/0[.,]83/);
     expect(summary.textContent).toMatch(/49[.,]17/);
     expect(el.querySelector('[data-testid="full-refund"]')).toBeNull();
+  });
+
+  it('returns the rest of the fee on the refund that closes the payment, as the core posts it', async () => {
+    // O primeiro estorno de 50,00 devolveu 0,83 da taxa de 1,65. O segundo
+    // devolve o resto, 0,82 — e não outro 0,83, que somaria mais que a taxa.
+    await open({ totalRefunded: 5000 }, [
+      {
+        id: 'rf-0',
+        paymentId: 'pay-1',
+        amount: 5000,
+        feeRefunded: 83,
+        status: 'PROCESSED',
+        createdAt: '2026-09-05T13:00:00.000Z',
+      },
+    ]);
+    await review();
+
+    const summary = el.querySelector('[data-testid="refund-confirm"]')!;
+    expect(summary.textContent).toMatch(/0[.,]82/);
+    expect(summary.textContent).toMatch(/49[.,]18/);
+    expect(summary.textContent).not.toMatch(/0[.,]83/);
   });
 
   it('says a released payment is refunded from the available balance', async () => {

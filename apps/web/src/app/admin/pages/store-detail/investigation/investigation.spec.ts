@@ -275,7 +275,15 @@ describe('OperatorInvestigation', () => {
     expect(el.querySelector('.ledger-actions')?.textContent).toContain('abaixo do mínimo');
   });
 
-  async function openTimelineOf(payment: Record<string, unknown>) {
+  async function openTimelineOf(payment: Record<string, unknown>, refunds: unknown[] = []) {
+    await openTimelineRead(payment);
+
+    expectRead('/payments/pay-1/timeline').flush({ timeline: [], refunds });
+    await settle();
+  }
+
+  /** Abre a linha do tempo e para antes de a leitura dela voltar. */
+  async function openTimelineRead(payment: Record<string, unknown>) {
     await open();
     await flushPayments([
       {
@@ -291,9 +299,6 @@ describe('OperatorInvestigation', () => {
 
     click('tbody tr.is-clickable');
     await settle();
-
-    expectRead('/payments/pay-1/timeline').flush({ timeline: [] });
-    await settle();
   }
 
   it('offers a refund from the timeline of a payment that still has something to return', async () => {
@@ -305,6 +310,34 @@ describe('OperatorInvestigation', () => {
     const sheet = el.querySelector('app-operator-refund-sheet')!;
     expect(sheet.textContent).toContain('Ateliê Corvo · ledger TEST');
     expect(sheet.querySelector<HTMLInputElement>('#rf-amount')!.value).toBe('75,00');
+  });
+
+  it('waits for the timeline before offering a refund, because the preview needs its refunds', async () => {
+    await openTimelineRead({ status: 'CONFIRMED', totalRefunded: 5000 });
+
+    expect(el.querySelector('[data-testid="open-refund"]')).toBeNull();
+
+    expectRead('/payments/pay-1/timeline').flush({
+      timeline: [],
+      refunds: [
+        { id: 'rf-0', paymentId: 'pay-1', amount: 5000, feeRefunded: 83, status: 'PROCESSED' },
+      ],
+    });
+    await settle();
+
+    click('[data-testid="open-refund"]');
+    await settle();
+
+    const reason = el.querySelector<HTMLTextAreaElement>('#rf-reason')!;
+    reason.value = 'Chamado 5102';
+    reason.dispatchEvent(new Event('input'));
+    await settle();
+    click('[data-testid="refund-review"]');
+    await settle();
+
+    // O resto da taxa de 1,65 depois dos 0,83 que o primeiro estorno devolveu.
+    const summary = el.querySelector('[data-testid="refund-confirm"]')!;
+    expect(summary.textContent).toMatch(/0[.,]82/);
   });
 
   it('offers no refund for a payment already returned in full', async () => {

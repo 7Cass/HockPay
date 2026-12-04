@@ -2,8 +2,17 @@ import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 
-import { PaymentStatus, type PaymentObject } from '../../../domain/api-contracts';
-import { centsToReaisText, formatCents, parseReaisToCents } from '../../../domain/money';
+import {
+  PaymentStatus,
+  type PaymentObject,
+  type RefundObject,
+} from '../../../domain/api-contracts';
+import {
+  centsToReaisText,
+  formatCents,
+  parseReaisToCents,
+  refundFeeShare,
+} from '../../../domain/money';
 import {
   OperatorMoneyService,
   type OperatorRefundResult,
@@ -38,6 +47,8 @@ export class OperatorRefundSheet implements OnInit {
   readonly storeName = input.required<string>();
   readonly environment = input.required<OperatorEnvironment>();
   readonly payment = input.required<PaymentObject>();
+  /** Os estornos que o pagamento já tem, como a linha do tempo os devolve. */
+  readonly refunds = input.required<readonly RefundObject[]>();
 
   readonly done = output<OperatorRefundResult>();
   readonly closed = output<void>();
@@ -74,13 +85,25 @@ export class OperatorRefundSheet implements OnInit {
   });
 
   /**
-   * A taxa volta na proporção do estorno, arredondada — a mesma conta do
-   * `CreateRefundUseCase`. O que sai do saldo da loja é o valor menos essa
-   * parte, porque a taxa nunca chegou a ser dela.
+   * A taxa volta na proporção do que já foi estornado somado a este estorno,
+   * menos o que os estornos anteriores devolveram — a mesma conta do
+   * `CreateRefundUseCase`. Por isso a tela precisa das linhas de estorno, e
+   * não só do total: linha antiga seguiu a regra antiga. O que sai do saldo da
+   * loja é o valor menos essa parte, porque a taxa nunca chegou a ser dela.
    */
   protected readonly feeRefunded = computed(() => {
     const payment = this.payment();
-    return Math.round(payment.fee * ((this.amount() ?? 0) / payment.amount));
+    const feeAlreadyRefunded = this.refunds()
+      .filter((refund) => refund.status === 'PROCESSED')
+      .reduce((total, refund) => total + refund.feeRefunded, 0);
+
+    return refundFeeShare({
+      paymentAmount: payment.amount,
+      paymentFee: payment.fee,
+      alreadyRefunded: payment.totalRefunded ?? 0,
+      feeAlreadyRefunded,
+      refundAmount: this.amount() ?? 0,
+    });
   });
 
   protected readonly deduction = computed(() => (this.amount() ?? 0) - this.feeRefunded());
