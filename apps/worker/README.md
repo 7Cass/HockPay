@@ -134,6 +134,13 @@ pnpm dlq requeue webhook <dlqJobId> --remove
 pnpm dlq list alert
 ```
 
+O script importa `@hockpay/infrastructure` (que carrega `@hockpay/core`) e `@hockpay/database` pelo `dist/`. Num clone novo ou depois de limpar os builds, ele falha com `ERR_MODULE_NOT_FOUND` ate esses pacotes serem gerados:
+
+```bash
+pnpm db:generate
+pnpm --filter "@hockpay/infrastructure..." build   # ou pnpm build
+```
+
 O script le o Redis com as mesmas regras do worker (`REDIS_URL`, ou `REDIS_HOST`/`REDIS_PORT`) e carrega `.env` e `apps/worker/.env` quando existem; variavel do shell tem precedencia.
 
 O job original (`webhook-<eventId>`, `alert-<eventId>`) fica retido em `failed` por 7 dias com o mesmo id, e o BullMQ descarta em silencio um `add` com id repetido. Por isso o `requeue`:
