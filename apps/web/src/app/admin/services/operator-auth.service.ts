@@ -1,4 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { ApiClientService } from '../domain/api-contracts';
 
@@ -69,7 +70,11 @@ export class OperatorAuthService {
       this.refreshRequest$ = this.api.post('/operator/auth/refresh', {}).pipe(
         tap(() => this.isAuthenticated.set(true)),
         catchError((err) => {
-          this.clear();
+          // 401 pode ser só a corrida entre abas (o browser já tem o par novo):
+          // o interceptor repete a requisição antes de chamar markSignedOut().
+          if (!(err instanceof HttpErrorResponse && err.status === 401)) {
+            this.clear();
+          }
           return throwError(() => err);
         }),
         finalize(() => {
@@ -80,6 +85,11 @@ export class OperatorAuthService {
     }
 
     return this.refreshRequest$;
+  }
+
+  /** Encerra o estado local: o refresh falhou e a repetição confirmou. */
+  markSignedOut(): void {
+    this.clear();
   }
 
   /** Carrega o operador da sessão e, com isso, confirma que ela existe. */

@@ -1,6 +1,6 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { catchError, map, of, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { OperatorAuthService } from '../../admin/services/operator-auth.service';
 
@@ -11,7 +11,8 @@ import { OperatorAuthService } from '../../admin/services/operator-auth.service'
  * 1. Attach `withCredentials: true` to every request (sends HTTP-only cookies).
  * 2. On 401 (except refresh/login): attempt a transparent token refresh, with
  *    the session that owns the route — merchant or operator, never crossed.
- * 3. On refresh failure: update that session's state and propagate the error.
+ * 3. On refresh failure: replay the request once (another tab may have
+ *    renewed the cookies); sign that session out only if it is still 401.
  *
  * This interceptor NEVER does routing (no `router.navigate`). Routing decisions
  * belong to the Guards and Components that consume the auth state.
@@ -43,12 +44,30 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         const session = isOperatorRoute ? operatorAuthService : authService;
 
         return session.handleTokenRefresh().pipe(
-          switchMap(() => next(clonedRequest)),
+          map(() => true),
           catchError((refreshError) => {
-            // Refresh failed — state is already set to false by handleTokenRefresh.
-            // Propagate the error so guards/components can react.
-            return throwError(() => refreshError);
+            // A refresh that is not a 401 already cleared the session state.
+            if (!(refreshError instanceof HttpErrorResponse && refreshError.status === 401)) {
+              return throwError(() => refreshError);
+            }
+            // A 401 may mean another tab rotated the refresh token first: the
+            // server keeps the cookies on that answer and the browser already
+            // holds the new pair. One replay tells a lost race from a dead
+            // session; only the latter signs this session out.
+            return of(false);
           }),
+          switchMap((renewed) =>
+            renewed
+              ? next(clonedRequest)
+              : next(clonedRequest).pipe(
+                  catchError((replayError: HttpErrorResponse) => {
+                    if (replayError.status === 401) {
+                      session.markSignedOut();
+                    }
+                    return throwError(() => replayError);
+                  }),
+                ),
+          ),
         );
       }
 

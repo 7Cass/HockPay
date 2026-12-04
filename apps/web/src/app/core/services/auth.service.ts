@@ -1,4 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService } from './api-client.service';
 import {
   catchError,
@@ -98,8 +99,13 @@ export class AuthService {
       this.refreshRequest$ = this.api.post('/auth/refresh', {}).pipe(
         tap(() => this.isAuthenticated.set(true)),
         catchError((err) => {
-          this.isAuthenticated.set(false);
-          this.currentUser.set(null);
+          // Um 401 aqui pode ser só a corrida entre abas: outra aba girou o
+          // refresh token e o browser já guarda o par novo. Quem decide é o
+          // interceptor, que repete a requisição original antes de chamar
+          // markSignedOut().
+          if (!isUnauthorized(err)) {
+            this.markSignedOut();
+          }
           return throwError(() => err);
         }),
         finalize(() => {
@@ -110,6 +116,12 @@ export class AuthService {
     }
 
     return this.refreshRequest$;
+  }
+
+  /** Marks the session as gone (refresh failed and the replay confirmed it). */
+  markSignedOut(): void {
+    this.isAuthenticated.set(false);
+    this.currentUser.set(null);
   }
 
   /**
@@ -158,4 +170,8 @@ export class AuthService {
       }),
     );
   }
+}
+
+function isUnauthorized(err: unknown): boolean {
+  return err instanceof HttpErrorResponse && err.status === 401;
 }

@@ -87,6 +87,9 @@ describe('authInterceptor', () => {
     httpMock
       .expectOne(`${API}/operator/auth/refresh`)
       .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock
+      .expectOne(`${API}/operator/stores`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
 
     await failed;
 
@@ -103,6 +106,7 @@ describe('authInterceptor', () => {
     httpMock
       .expectOne(`${API}/auth/refresh`)
       .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne(`${API}/payments`).flush(null, { status: 401, statusText: 'Unauthorized' });
 
     await failed;
 
@@ -136,7 +140,60 @@ describe('authInterceptor', () => {
     httpMock
       .expectOne(`${API}/auth/refresh`)
       .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock
+      .expectOne(`${API}/payments/operator-report-42`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
 
     await failed;
+  });
+
+  it('a merchant refresh that lost the race to another tab replays and keeps the session', async () => {
+    merchant.currentUser.set({ id: 'merchant-1' } as never);
+    const done = new Promise<unknown>((resolve) => http.get(`${API}/payments`).subscribe(resolve));
+
+    httpMock.expectOne(`${API}/payments`).flush(null, { status: 401, statusText: 'Unauthorized' });
+    // The other tab rotated the refresh token first: 401, cookies kept.
+    httpMock
+      .expectOne(`${API}/auth/refresh`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne(`${API}/payments`).flush({ payments: [] });
+
+    await expect(done).resolves.toEqual({ payments: [] });
+    expect(merchant.isAuthenticated()).toBe(true);
+    expect(merchant.currentUser()).not.toBeNull();
+  });
+
+  it('a desk refresh that lost the race to another tab replays and keeps the session', async () => {
+    operator.currentOperator.set({ id: 'op-1', name: 'Op', email: 'op@example.com' });
+    const done = new Promise<unknown>((resolve) =>
+      http.get(`${API}/operator/stores`).subscribe(resolve),
+    );
+
+    httpMock
+      .expectOne(`${API}/operator/stores`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock
+      .expectOne(`${API}/operator/auth/refresh`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne(`${API}/operator/stores`).flush({ data: [] });
+
+    await expect(done).resolves.toEqual({ data: [] });
+    expect(operator.isAuthenticated()).toBe(true);
+    expect(operator.currentOperator()).not.toBeNull();
+  });
+
+  it('a refresh that fails for another reason signs out without a replay', async () => {
+    const failed = new Promise<HttpErrorResponse>((resolve) =>
+      http.get(`${API}/payments`).subscribe({ error: resolve }),
+    );
+
+    httpMock.expectOne(`${API}/payments`).flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock
+      .expectOne(`${API}/auth/refresh`)
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect((await failed).status).toBe(500);
+    httpMock.expectNone(`${API}/payments`);
+    expect(merchant.isAuthenticated()).toBe(false);
   });
 });
