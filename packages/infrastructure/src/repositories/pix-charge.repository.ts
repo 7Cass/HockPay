@@ -1,12 +1,13 @@
-import { IPixChargeRepository, PixCharge, PixChargeProps, PixChargeStatus } from '@hockpay/core';
-import { Prisma, PrismaClient } from '@hockpay/database';
+import { IPixChargeRepository, PixCharge, PixChargeProps } from '@hockpay/core';
+import { Prisma, PrismaClient, PixCharge as PrismaPixCharge } from '@hockpay/database';
+import { toDomainPixChargeStatus } from './prisma-mapping';
 
 type PixChargeRow = {
   id: string;
   storeId: string;
   amount: number;
   currency: string;
-  status: string;
+  status: PrismaPixCharge['status'];
   pixQrCode: string;
   pixCopyPaste: string;
   pixTxId: string;
@@ -103,13 +104,13 @@ export class PixChargeRepository implements IPixChargeRepository {
     };
   }
 
-  private toDomain(row: any): PixCharge {
+  private toDomain(row: PrismaPixCharge): PixCharge {
     const props: PixChargeProps = {
       id: row.id,
       storeId: row.storeId,
       amount: row.amount,
       currency: row.currency,
-      status: row.status as PixChargeStatus,
+      status: toDomainPixChargeStatus(row.status),
       pixQrCode: row.pixQrCode,
       pixCopyPaste: row.pixCopyPaste,
       pixTxId: row.pixTxId,

@@ -25,8 +25,8 @@ export default tseslint.config(
   },
   {
     // Mesmo recorte de regras de apps/api: o gate existe para pegar
-    // formatacao, imports mortos e promises soltas, nao para forcar a
-    // remocao dos `as any` de fronteira core<->Prisma (item separado).
+    // formatacao, imports mortos e promises soltas. `any` em codigo de
+    // producao e barrado no bloco seguinte.
     rules: {
       // `_input`/`_ctx` ja e a convencao do codebase para parametro
       // deliberadamente ignorado (ex.: DetectAnomaliesUseCase, ainda stub).
@@ -47,6 +47,16 @@ export default tseslint.config(
       '@typescript-eslint/require-await': 'off',
       '@typescript-eslint/unbound-method': 'off',
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
+    },
+  },
+  {
+    // Sem `any` fora de spec. A fronteira core<->Prisma, onde os `as any`
+    // se concentravam, passa por src/repositories/prisma-mapping.ts (no
+    // infrastructure). Spec continua livre para montar mocks.
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
     },
   },
 );

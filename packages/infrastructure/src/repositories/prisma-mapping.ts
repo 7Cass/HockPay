@@ -1,0 +1,116 @@
+/**
+ * Fronteira de tipos entre o dominio (`@hockpay/core`) e o client do Prisma.
+ *
+ * Os repositorios usavam `as any` nos dois sentidos, e o cast escondia
+ * justamente o que deveria quebrar a compilacao: enum do dominio e enum do
+ * banco saindo de sincronia. Este modulo concentra as unicas conversoes
+ * nao verificadas, cada uma com o motivo, e prova em tempo de compilacao o
+ * que da para provar.
+ *
+ * Sentido dominio -> Prisma: um string enum do TS ja e atribuivel a union de
+ * literais do Prisma, entao escrita nao precisa de cast nenhum.
+ *
+ * Sentido Prisma -> dominio: a union de literais nao e atribuivel ao enum do
+ * TS. `enumFromPrisma` faz essa conversao, e so compila quando os dois lados
+ * tem exatamente o mesmo conjunto de valores.
+ */
+import {
+  CustomerCollectionMode,
+  Environment,
+  IdempotencyKeyStatus,
+  OutboxEventStatus,
+  PaymentMethod,
+  PaymentStatus,
+  PixChargeStatus,
+  PixKeyType,
+  ReceiptStatus,
+  RefundStatus,
+  SessionStatus,
+  StoreLiveStatus,
+  TransactionType,
+  WebhookDeliveryStatus,
+  WithdrawalStatus,
+} from '@hockpay/core';
+import { Prisma, type $Enums } from '@hockpay/database';
+
+/** `true` so quando A e B sao exatamente o mesmo conjunto de literais. */
+type SameValues<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+/**
+ * Conversor Prisma -> dominio para um enum. O argumento so aceita `true`
+ * quando `${Domain}` e `Prisma` coincidem; um valor novo em um lado e nao no
+ * outro vira erro de compilacao aqui, e nao estado invalido em runtime.
+ */
+function enumFromPrisma<Domain extends string, PrismaEnum extends string>(
+  _sameValues: SameValues<`${Domain}`, PrismaEnum>,
+): (value: PrismaEnum) => Domain {
+  // Seguro pela prova acima: todo valor do Prisma e um valor do dominio.
+  return (value) => value as string as Domain;
+}
+
+export const toDomainEnvironment = enumFromPrisma<Environment, $Enums.Environment>(true);
+export const toDomainPaymentStatus = enumFromPrisma<PaymentStatus, $Enums.PaymentStatus>(true);
+export const toDomainPaymentMethod = enumFromPrisma<PaymentMethod, $Enums.PaymentMethod>(true);
+export const toDomainPixChargeStatus = enumFromPrisma<PixChargeStatus, $Enums.PixChargeStatus>(
+  true,
+);
+export const toDomainSessionStatus = enumFromPrisma<SessionStatus, $Enums.SessionStatus>(true);
+export const toDomainCustomerCollectionMode = enumFromPrisma<
+  CustomerCollectionMode,
+  $Enums.CustomerCollectionMode
+>(true);
+export const toDomainRefundStatus = enumFromPrisma<RefundStatus, $Enums.RefundStatus>(true);
+export const toDomainWithdrawalStatus = enumFromPrisma<WithdrawalStatus, $Enums.WithdrawalStatus>(
+  true,
+);
+export const toDomainTransactionType = enumFromPrisma<TransactionType, $Enums.TransactionType>(
+  true,
+);
+export const toDomainPixKeyType = enumFromPrisma<PixKeyType, $Enums.PixKeyType>(true);
+export const toDomainStoreLiveStatus = enumFromPrisma<StoreLiveStatus, $Enums.StoreLiveStatus>(
+  true,
+);
+export const toDomainReceiptStatus = enumFromPrisma<ReceiptStatus, $Enums.ReceiptStatus>(true);
+export const toDomainWebhookDeliveryStatus = enumFromPrisma<
+  WebhookDeliveryStatus,
+  $Enums.WebhookDeliveryStatus
+>(true);
+export const toDomainIdempotencyKeyStatus = enumFromPrisma<
+  IdempotencyKeyStatus,
+  $Enums.IdempotencyKeyStatus
+>(true);
+export const toDomainOutboxStatus = enumFromPrisma<OutboxEventStatus, $Enums.OutboxStatus>(true);
+
+/**
+ * Valor do dominio -> coluna `Json` do Prisma.
+ *
+ * O dominio guarda metadata/payload como `Record<string, unknown>` (ou
+ * `unknown`), que o TS nao consegue provar serializavel. Quem garante que e
+ * JSON e a origem (body HTTP ja parseado, objetos montados pelo proprio
+ * dominio). O cast e so de tipo: o valor passa intacto, como passava com o
+ * `as any`, inclusive `undefined` (campo omitido).
+ */
+export function toPrismaJson(value: unknown): Prisma.InputJsonValue {
+  return value as Prisma.InputJsonValue;
+}
+
+/** Igual a `toPrismaJson`, mas `undefined` continua `undefined` no tipo. */
+export function toOptionalPrismaJson(value: unknown): Prisma.InputJsonValue | undefined {
+  return value === undefined ? undefined : toPrismaJson(value);
+}
+
+/**
+ * Coluna `Json?` lida do Prisma -> objeto opcional do dominio; SQL NULL vira
+ * `undefined`. Mesma ressalva de `toPrismaJson` no sentido contrario: o banco
+ * so tem o que o dominio gravou, entao o formato e o do dominio.
+ */
+export function fromPrismaJsonObject<T extends object = Record<string, unknown>>(
+  value: Prisma.JsonValue | null | undefined,
+): T | undefined {
+  return value === null || value === undefined ? undefined : (value as T);
+}
+
+/** Coluna `Json` obrigatoria lida do Prisma -> valor do dominio. */
+export function fromPrismaJson<T>(value: Prisma.JsonValue): T {
+  return value as T;
+}

@@ -5,8 +5,14 @@ import {
   OutboxEventProps,
   OutboxEventStatus,
 } from '@hockpay/core';
-import { PrismaClient, OutboxStatus, Prisma } from '@hockpay/database';
+import {
+  PrismaClient,
+  OutboxStatus,
+  Prisma,
+  OutboxEvent as PrismaOutboxEvent,
+} from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
+import { fromPrismaJson, toDomainOutboxStatus, toPrismaJson } from './prisma-mapping';
 
 type OutboxEventRow = {
   id: string;
@@ -15,7 +21,7 @@ type OutboxEventRow = {
   eventType: string;
   version: number;
   requestId: string | null;
-  payload: unknown;
+  payload: Prisma.JsonValue;
   status: OutboxStatus;
   processedAt: Date | null;
   retryCount: number;
@@ -45,8 +51,8 @@ export class OutboxRepository implements IOutboxRepository {
         eventType: event.eventType,
         version: event.version,
         requestId: event.requestId,
-        payload: event.payload as any,
-        status: event.status as OutboxStatus,
+        payload: toPrismaJson(event.payload),
+        status: event.status,
         processedAt: event.processedAt,
         retryCount: event.retryCount,
         maxRetries: event.maxRetries,
@@ -61,7 +67,7 @@ export class OutboxRepository implements IOutboxRepository {
     await this.prisma.outboxEvent.update({
       where: { id: event.id },
       data: {
-        status: event.status as OutboxStatus,
+        status: event.status,
         processedAt: event.processedAt,
         retryCount: event.retryCount,
         nextRetryAt: event.nextRetryAt,
@@ -231,7 +237,7 @@ export class OutboxRepository implements IOutboxRepository {
 
   async countByStatus(status: OutboxEventStatus): Promise<number> {
     return this.prisma.outboxEvent.count({
-      where: { status: status as OutboxStatus },
+      where: { status: status },
     });
   }
 
@@ -249,7 +255,7 @@ export class OutboxRepository implements IOutboxRepository {
     return result.count;
   }
 
-  private toDomain(prismaEvent: any): OutboxEvent {
+  private toDomain(prismaEvent: PrismaOutboxEvent): OutboxEvent {
     const props: OutboxEventProps = {
       id: prismaEvent.id,
       aggregateType: prismaEvent.aggregateType,
@@ -257,8 +263,8 @@ export class OutboxRepository implements IOutboxRepository {
       eventType: prismaEvent.eventType,
       version: prismaEvent.version ?? 1,
       requestId: prismaEvent.requestId ?? undefined,
-      payload: prismaEvent.payload as Record<string, unknown>,
-      status: prismaEvent.status as OutboxEventStatus,
+      payload: fromPrismaJson<Record<string, unknown>>(prismaEvent.payload),
+      status: toDomainOutboxStatus(prismaEvent.status),
       processedAt: prismaEvent.processedAt ?? undefined,
       retryCount: prismaEvent.retryCount,
       maxRetries: prismaEvent.maxRetries,

@@ -2,7 +2,22 @@ import {
   ICheckoutSessionRepository,
   CheckoutSession as DomainCheckoutSession,
 } from '@hockpay/core';
-import { PrismaClient, Prisma, CheckoutSession } from '@hockpay/database';
+import { PrismaClient, Prisma } from '@hockpay/database';
+import {
+  fromPrismaJsonObject,
+  toDomainCustomerCollectionMode,
+  toDomainEnvironment,
+  toDomainSessionStatus,
+  toOptionalPrismaJson,
+} from './prisma-mapping';
+
+const checkoutSessionInclude = {
+  items: { orderBy: { createdAt: 'asc' } },
+} as const satisfies Prisma.CheckoutSessionInclude;
+
+type CheckoutSessionWithItems = Prisma.CheckoutSessionGetPayload<{
+  include: typeof checkoutSessionInclude;
+}>;
 
 export class CheckoutSessionRepository implements ICheckoutSessionRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -11,12 +26,12 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
     await this.prisma.checkoutSession.upsert({
       where: { id: session.id },
       update: {
-        status: session.status as any,
+        status: session.status,
         paymentId: session.paymentId,
-        customerCollectionMode: session.customerCollectionMode as any,
-        prefillCustomer: session.prefillCustomer as any,
-        metadata: session.metadata as any,
-        environment: session.environment as any,
+        customerCollectionMode: session.customerCollectionMode,
+        prefillCustomer: toOptionalPrismaJson(session.prefillCustomer),
+        metadata: toOptionalPrismaJson(session.metadata),
+        environment: session.environment,
         updatedAt: session.updatedAt,
       },
       create: {
@@ -24,16 +39,16 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
         storeId: session.storeId,
         amount: session.amount,
         currency: session.currency,
-        environment: session.environment as any,
+        environment: session.environment,
         description: session.description,
-        customerCollectionMode: session.customerCollectionMode as any,
-        prefillCustomer: session.prefillCustomer as any,
+        customerCollectionMode: session.customerCollectionMode,
+        prefillCustomer: toOptionalPrismaJson(session.prefillCustomer),
         checkoutToken: session.checkoutToken,
         expiresAt: session.expiresAt,
         successUrl: session.successUrl,
         cancelUrl: session.cancelUrl,
-        metadata: session.metadata as any,
-        status: session.status as any,
+        metadata: toOptionalPrismaJson(session.metadata),
+        status: session.status,
         createdAt: session.createdAt,
         updatedAt: session.updatedAt,
         items: {
@@ -47,7 +62,7 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
             unitPrice: item.unitPrice,
             totalPrice: item.totalPrice,
             imageUrl: item.imageUrl ?? null,
-            metadata: item.metadata as any,
+            metadata: toOptionalPrismaJson(item.metadata),
             createdAt: item.createdAt ?? new Date(),
             updatedAt: item.updatedAt ?? new Date(),
           })),
@@ -80,7 +95,7 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
     const result = await this.prisma.checkoutSession.updateMany({
       where: {
         checkoutToken: token,
-        status: 'OPEN' as any,
+        status: 'OPEN',
         paymentId: null,
         expiresAt: { gt: now },
       },
@@ -100,11 +115,11 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
     const result = await this.prisma.checkoutSession.updateMany({
       where: {
         checkoutToken: token,
-        status: 'OPEN' as any,
+        status: 'OPEN',
         expiresAt: { lte: now },
       },
       data: {
-        status: 'EXPIRED' as any,
+        status: 'EXPIRED',
         updatedAt: now,
       },
     });
@@ -127,26 +142,26 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
   }
 
   private includeItems() {
-    return { items: { orderBy: { createdAt: 'asc' as const } } };
+    return checkoutSessionInclude;
   }
 
-  private toDomain(prismaSession: CheckoutSession & { items?: any[] }): DomainCheckoutSession {
+  private toDomain(prismaSession: CheckoutSessionWithItems): DomainCheckoutSession {
     return DomainCheckoutSession.create({
       id: prismaSession.id,
       storeId: prismaSession.storeId,
       amount: prismaSession.amount,
       currency: prismaSession.currency,
-      environment: (prismaSession as any).environment,
+      environment: toDomainEnvironment(prismaSession.environment),
       description: prismaSession.description ?? undefined,
-      customerCollectionMode: prismaSession.customerCollectionMode as any,
-      prefillCustomer: (prismaSession.prefillCustomer as Record<string, unknown>) ?? undefined,
+      customerCollectionMode: toDomainCustomerCollectionMode(prismaSession.customerCollectionMode),
+      prefillCustomer: fromPrismaJsonObject(prismaSession.prefillCustomer),
       paymentId: prismaSession.paymentId ?? undefined,
       checkoutToken: prismaSession.checkoutToken,
-      status: prismaSession.status as any,
+      status: toDomainSessionStatus(prismaSession.status),
       expiresAt: prismaSession.expiresAt,
       successUrl: prismaSession.successUrl ?? undefined,
       cancelUrl: prismaSession.cancelUrl ?? undefined,
-      metadata: (prismaSession.metadata as Record<string, unknown>) ?? undefined,
+      metadata: fromPrismaJsonObject(prismaSession.metadata),
       items: (prismaSession.items ?? []).map((item) => ({
         id: item.id,
         productId: item.productId ?? undefined,
@@ -157,7 +172,7 @@ export class CheckoutSessionRepository implements ICheckoutSessionRepository {
         unitPrice: item.unitPrice,
         totalPrice: item.totalPrice,
         imageUrl: item.imageUrl ?? undefined,
-        metadata: (item.metadata as Record<string, unknown>) ?? undefined,
+        metadata: fromPrismaJsonObject(item.metadata),
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
       })),

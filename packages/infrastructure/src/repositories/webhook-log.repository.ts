@@ -1,4 +1,4 @@
-import { PrismaClient } from '@hockpay/database';
+import { Prisma, PrismaClient, WebhookLog as PrismaWebhookLog } from '@hockpay/database';
 import {
   IWebhookLogRepository,
   FindWebhookLogsByConfigIdOptions,
@@ -7,7 +7,13 @@ import {
   WebhookDeliveryStatus,
   WebhookLogProps,
 } from '@hockpay/core';
-import { Prisma } from '@hockpay/database';
+import {
+  fromPrismaJson,
+  fromPrismaJsonObject,
+  toDomainWebhookDeliveryStatus,
+  toOptionalPrismaJson,
+  toPrismaJson,
+} from './prisma-mapping';
 
 /**
  * Infrastructure implementation of IWebhookLogRepository.
@@ -41,7 +47,7 @@ export class WebhookLogRepository implements IWebhookLogRepository {
           configId: log.configId,
           outboxEventId: log.outboxEventId,
         },
-      } as any,
+      },
       create: this.toCreateData(log),
       update: this.toUpdateData(log),
     });
@@ -114,7 +120,7 @@ export class WebhookLogRepository implements IWebhookLogRepository {
   async findFailedPendingRetry(limit: number): Promise<WebhookLog[]> {
     const logs = await this.prisma.webhookLog.findMany({
       where: {
-        status: WebhookDeliveryStatus.FAILED_RETRYABLE as any,
+        status: WebhookDeliveryStatus.FAILED_RETRYABLE,
         nextRetryAt: { lte: new Date() },
       },
       orderBy: { createdAt: 'asc' },
@@ -151,10 +157,10 @@ export class WebhookLogRepository implements IWebhookLogRepository {
     const result = await this.prisma.webhookLog.updateMany({
       where: {
         outboxEventId,
-        status: { not: WebhookDeliveryStatus.DELIVERED as any },
+        status: { not: WebhookDeliveryStatus.DELIVERED },
       },
       data: {
-        status: WebhookDeliveryStatus.FAILED_FINAL as any,
+        status: WebhookDeliveryStatus.FAILED_FINAL,
         ...(attemptsMade !== undefined ? { attempt: attemptsMade } : {}),
         nextRetryAt: null,
         failedAt: new Date(),
@@ -172,11 +178,11 @@ export class WebhookLogRepository implements IWebhookLogRepository {
     const result = await this.prisma.webhookLog.updateMany({
       where: {
         outboxEventId,
-        status: { not: WebhookDeliveryStatus.DELIVERED as any },
+        status: { not: WebhookDeliveryStatus.DELIVERED },
         ...(configIds && configIds.length > 0 ? { configId: { in: configIds } } : {}),
       },
       data: {
-        status: WebhookDeliveryStatus.PENDING as any,
+        status: WebhookDeliveryStatus.PENDING,
         attempt: 0,
         nextRetryAt: null,
         failedAt: null,
@@ -213,7 +219,7 @@ export class WebhookLogRepository implements IWebhookLogRepository {
     }
   }
 
-  private toCreateData(log: WebhookLog) {
+  private toCreateData(log: WebhookLog): Prisma.WebhookLogUncheckedCreateInput {
     return {
       id: log.id,
       configId: log.configId,
@@ -223,11 +229,11 @@ export class WebhookLogRepository implements IWebhookLogRepository {
       outboxEventId: log.outboxEventId,
       requestId: log.requestId,
       eventType: log.eventType,
-      payload: log.payload as any,
-      requestHeaders: log.requestHeaders as any,
+      payload: toPrismaJson(log.payload),
+      requestHeaders: toOptionalPrismaJson(log.requestHeaders),
       responseStatus: log.responseStatus,
       responseBody: log.responseBody,
-      status: log.status as any,
+      status: log.status,
       attempt: log.attempt,
       maxAttempts: log.maxAttempts,
       nextRetryAt: log.nextRetryAt,
@@ -235,49 +241,28 @@ export class WebhookLogRepository implements IWebhookLogRepository {
       failedAt: log.failedAt,
       lastError: log.lastError,
       createdAt: log.createdAt,
-    } as any;
+    };
   }
 
-  private toUpdateData(log: WebhookLog) {
+  private toUpdateData(log: WebhookLog): Prisma.WebhookLogUncheckedUpdateInput {
     return {
       requestId: log.requestId,
       aggregateType: log.aggregateType,
       aggregateId: log.aggregateId,
-      requestHeaders: log.requestHeaders as any,
+      requestHeaders: toOptionalPrismaJson(log.requestHeaders),
       responseStatus: log.responseStatus,
       responseBody: log.responseBody,
-      status: log.status as any,
+      status: log.status,
       attempt: log.attempt,
       maxAttempts: log.maxAttempts,
       nextRetryAt: log.nextRetryAt,
       deliveredAt: log.deliveredAt,
       failedAt: log.failedAt,
       lastError: log.lastError,
-    } as any;
+    };
   }
 
-  private toDomain(prismaLog: {
-    id: string;
-    configId: string;
-    paymentId: string | null;
-    aggregateType?: string | null;
-    aggregateId?: string | null;
-    outboxEventId: string | null;
-    requestId: string | null;
-    eventType: string;
-    payload: any;
-    requestHeaders: any;
-    responseStatus: number | null;
-    responseBody: string | null;
-    status?: string | null;
-    attempt: number;
-    maxAttempts: number;
-    nextRetryAt: Date | null;
-    deliveredAt: Date | null;
-    failedAt?: Date | null;
-    lastError?: string | null;
-    createdAt: Date;
-  }): WebhookLog {
+  private toDomain(prismaLog: PrismaWebhookLog): WebhookLog {
     const props: WebhookLogProps = {
       id: prismaLog.id,
       configId: prismaLog.configId,
@@ -287,11 +272,11 @@ export class WebhookLogRepository implements IWebhookLogRepository {
       outboxEventId: prismaLog.outboxEventId ?? undefined,
       requestId: prismaLog.requestId ?? undefined,
       eventType: prismaLog.eventType,
-      payload: prismaLog.payload as Record<string, unknown>,
-      requestHeaders: prismaLog.requestHeaders as Record<string, string> | undefined,
+      payload: fromPrismaJson<Record<string, unknown>>(prismaLog.payload),
+      requestHeaders: fromPrismaJsonObject<Record<string, string>>(prismaLog.requestHeaders),
       responseStatus: prismaLog.responseStatus ?? undefined,
       responseBody: prismaLog.responseBody ?? undefined,
-      status: prismaLog.status as WebhookDeliveryStatus | undefined,
+      status: toDomainWebhookDeliveryStatus(prismaLog.status),
       attempt: prismaLog.attempt,
       maxAttempts: prismaLog.maxAttempts,
       nextRetryAt: prismaLog.nextRetryAt ?? undefined,
@@ -299,7 +284,7 @@ export class WebhookLogRepository implements IWebhookLogRepository {
       failedAt: prismaLog.failedAt ?? undefined,
       lastError: prismaLog.lastError ?? undefined,
       createdAt: prismaLog.createdAt,
-    } as any;
+    };
 
     return WebhookLog.reconstitute(props);
   }

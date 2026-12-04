@@ -5,7 +5,7 @@ import {
   Environment,
   IDashboardOverviewRepository,
 } from '@hockpay/core';
-import { Prisma, PrismaClient } from '@hockpay/database';
+import { Prisma, PrismaClient, type $Enums } from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
 
 type PrismaLike = PrismaClient | Prisma.TransactionClient;
@@ -53,7 +53,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     const paymentReceived = await this.prisma.transaction.aggregate({
       where: {
         accountId: input.accountId,
-        type: 'PAYMENT_RECEIVED' as any,
+        type: 'PAYMENT_RECEIVED',
         createdAt: dateRange(input),
       },
       // A taxa vive em `fee` da propria linha de recebimento: o ledger nao
@@ -135,7 +135,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
   async getConversion(input: DateRange): Promise<DashboardOverviewDto['conversion']> {
     const paymentWhere = {
       storeId: input.storeId,
-      environment: input.environment as any,
+      environment: input.environment,
       createdAt: dateRange(input),
     };
 
@@ -145,20 +145,20 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         this.prisma.payment.count({
           where: {
             ...paymentWhere,
-            status: { in: [...APPROVED_PAYMENT_STATUSES] as any },
+            status: { in: [...APPROVED_PAYMENT_STATUSES] },
           },
         }),
         this.prisma.paymentLink.count({
           where: {
             storeId: input.storeId,
-            environment: input.environment as any,
+            environment: input.environment,
             createdAt: dateRange(input),
           },
         }),
         this.prisma.paymentLink.count({
           where: {
             storeId: input.storeId,
-            environment: input.environment as any,
+            environment: input.environment,
             OR: [
               { openedAt: dateRange(input) },
               {
@@ -171,7 +171,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         this.prisma.paymentLink.count({
           where: {
             storeId: input.storeId,
-            environment: input.environment as any,
+            environment: input.environment,
             createdAt: dateRange(input),
             ...paidPaymentLinkWhere(input.storeId),
           },
@@ -196,7 +196,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       by: ['status'],
       where: {
         storeId: input.storeId,
-        environment: input.environment as any,
+        environment: input.environment,
         createdAt: dateRange(input),
       },
       _count: {
@@ -242,7 +242,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       this.prisma.paymentLink.count({
         where: {
           storeId: input.storeId,
-          environment: input.environment as any,
+          environment: input.environment,
           cancelledAt: dateRange(input),
         },
       }),
@@ -297,7 +297,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     limit: number,
   ): Promise<DashboardOverviewDto['recentPayments']> {
     const payments = await this.prisma.payment.findMany({
-      where: { storeId, environment: environment as any },
+      where: { storeId, environment },
       select: {
         id: true,
         amount: true,
@@ -335,22 +335,25 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     }));
   }
 
-  private countPaymentsByStatus(input: DateRange, status: string): Promise<number> {
+  private countPaymentsByStatus(input: DateRange, status: $Enums.PaymentStatus): Promise<number> {
     return this.prisma.payment.count({
       where: {
         storeId: input.storeId,
-        environment: input.environment as any,
-        status: status as any,
+        environment: input.environment,
+        status,
         createdAt: dateRange(input),
       },
     });
   }
 
-  private async sumTransactionNetAmount(input: DashboardRange, type: string): Promise<number> {
+  private async sumTransactionNetAmount(
+    input: DashboardRange,
+    type: $Enums.TransactionType,
+  ): Promise<number> {
     const result = await this.prisma.transaction.aggregate({
       where: {
         accountId: input.accountId,
-        type: type as any,
+        type,
         createdAt: dateRange(input),
       },
       _sum: {
@@ -367,7 +370,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         config: {
           storeId: input.storeId,
         },
-        status: { in: ['FAILED_RETRYABLE', 'FAILED_FINAL'] as any },
+        status: { in: ['FAILED_RETRYABLE', 'FAILED_FINAL'] },
         createdAt: dateRange(input),
       },
     });
@@ -379,19 +382,22 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         config: {
           storeId: input.storeId,
         },
-        status: 'PENDING' as any,
+        status: 'PENDING',
         createdAt: dateRange(input),
       },
     });
   }
 
-  private countAlertDeliveries(input: DateRange, status: string): Promise<number> {
+  private countAlertDeliveries(
+    input: DateRange,
+    status: $Enums.AlertDeliveryStatus,
+  ): Promise<number> {
     return this.prisma.alertDeliveryLog.count({
       where: {
         alertConfig: {
           storeId: input.storeId,
         },
-        status: status as any,
+        status,
         createdAt: dateRange(input),
       },
     });
@@ -408,7 +414,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     return this.prisma.paymentLink.count({
       where: {
         storeId: input.storeId,
-        environment: input.environment as any,
+        environment: input.environment,
         cancelledAt: null,
         expiresAt: {
           gte: input.startDate,
@@ -427,12 +433,12 @@ function dateRange(input: DateRange): { gte: Date; lte: Date } {
   };
 }
 
-function paidPaymentLinkWhere(storeId: string) {
+function paidPaymentLinkWhere(storeId: string): Prisma.PaymentLinkWhereInput {
   return {
     OR: [
       {
         pixCharge: {
-          status: 'PAID' as any,
+          status: 'PAID',
         },
       },
       {
@@ -440,7 +446,7 @@ function paidPaymentLinkWhere(storeId: string) {
           payments: {
             some: {
               storeId,
-              status: { in: [...APPROVED_PAYMENT_STATUSES] as any },
+              status: { in: [...APPROVED_PAYMENT_STATUSES] },
             },
           },
         },

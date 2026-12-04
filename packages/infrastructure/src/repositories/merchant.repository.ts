@@ -6,6 +6,7 @@ import {
   Merchant as DomainMerchant,
 } from '@hockpay/core';
 import { Merchant as PrismaMerchant, Prisma, PrismaClient } from '@hockpay/database';
+import { toDomainEnvironment } from './prisma-mapping';
 
 type MerchantRow = {
   id: string;
@@ -143,7 +144,7 @@ export class MerchantRepository implements IMerchantRepository {
       name: prismaMerchant.name,
       isActive: prismaMerchant.isActive,
       currentStoreId: prismaMerchant.currentStoreId ?? undefined,
-      currentEnvironment: prismaMerchant.currentEnvironment as Environment,
+      currentEnvironment: toDomainEnvironment(prismaMerchant.currentEnvironment),
       createdAt: prismaMerchant.createdAt,
       updatedAt: prismaMerchant.updatedAt,
     });

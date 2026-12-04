@@ -5,7 +5,8 @@ import {
   ListProductsResult,
   Product,
 } from '@hockpay/core';
-import { Prisma, PrismaClient } from '@hockpay/database';
+import { Prisma, PrismaClient, Product as PrismaProduct } from '@hockpay/database';
+import { fromPrismaJsonObject, toDomainEnvironment, toOptionalPrismaJson } from './prisma-mapping';
 
 export class ProductRepository implements IProductRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -26,7 +27,7 @@ export class ProductRepository implements IProductRepository {
         price: product.price,
         currency: product.currency,
         imageUrl: product.imageUrl,
-        metadata: product.metadata as any,
+        metadata: toOptionalPrismaJson(product.metadata),
         isActive: product.isActive,
         updatedAt: product.updatedAt,
       },
@@ -87,7 +88,7 @@ export class ProductRepository implements IProductRepository {
     const page = options.page ?? 1;
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
-    const where: any = {
+    const where: Prisma.ProductWhereInput = {
       storeId: options.storeId,
       environment: options.environment,
     };
@@ -113,7 +114,7 @@ export class ProductRepository implements IProductRepository {
     ]);
 
     return {
-      products: rows.map((row: any) => this.toDomain(row)),
+      products: rows.map((row) => this.toDomain(row)),
       total,
       page,
       limit,
@@ -131,15 +132,15 @@ export class ProductRepository implements IProductRepository {
       price: product.price,
       currency: product.currency,
       imageUrl: product.imageUrl,
-      metadata: product.metadata as any,
-      environment: product.environment as any,
+      metadata: toOptionalPrismaJson(product.metadata),
+      environment: product.environment,
       isActive: product.isActive,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
     };
   }
 
-  private toDomain(row: any): Product {
+  private toDomain(row: PrismaProduct): Product {
     return Product.reconstitute({
       id: row.id,
       storeId: row.storeId,
@@ -149,8 +150,8 @@ export class ProductRepository implements IProductRepository {
       price: row.price,
       currency: row.currency,
       imageUrl: row.imageUrl ?? undefined,
-      metadata: (row.metadata as Record<string, unknown>) ?? undefined,
-      environment: row.environment as Environment,
+      metadata: fromPrismaJsonObject(row.metadata),
+      environment: toDomainEnvironment(row.environment),
       isActive: row.isActive,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

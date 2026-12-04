@@ -3,7 +3,6 @@ import {
   IIdempotencyKeyRepository,
   IdempotencyKey,
   IdempotencyKeyProps,
-  IdempotencyKeyStatus,
   IdempotencyReservation,
   IdempotencyReservationStatus,
   ReserveIdempotencyKeyProps,
@@ -14,6 +13,12 @@ import {
   Prisma,
   PrismaClient,
 } from '@hockpay/database';
+import {
+  fromPrismaJsonObject,
+  toDomainEnvironment,
+  toDomainIdempotencyKeyStatus,
+  toOptionalPrismaJson,
+} from './prisma-mapping';
 
 /**
  * Shared implementation of IIdempotencyKeyRepository using Prisma.
@@ -68,13 +73,13 @@ export class IdempotencyKeyRepository implements IIdempotencyKeyRepository {
         id: props.id,
         key: props.key,
         storeId: props.storeId,
-        environment: props.environment as PrismaEnvironment,
+        environment: props.environment,
         requestMethod: props.requestMethod,
         requestPath: props.requestPath,
         requestHash: props.requestHash,
-        responseBody: props.responseBody as any,
+        responseBody: toOptionalPrismaJson(props.responseBody),
         responseStatus: props.responseStatus,
-        status: props.status as unknown as PrismaIdempotencyKeyStatus,
+        status: props.status,
         completedAt: props.completedAt,
         createdAt: props.createdAt,
         expiresAt: props.expiresAt,
@@ -91,17 +96,17 @@ export class IdempotencyKeyRepository implements IIdempotencyKeyRepository {
       id: props.id,
       key: props.key,
       storeId: props.storeId,
-      environment: props.environment as PrismaEnvironment,
+      environment: props.environment,
       requestMethod: props.requestMethod,
       requestPath: props.requestPath,
       requestHash: props.requestHash,
-      status: props.status as unknown as PrismaIdempotencyKeyStatus,
+      status: props.status,
       createdAt: props.createdAt,
       expiresAt: props.expiresAt,
     };
 
     if (props.responseBody !== undefined) {
-      data.responseBody = props.responseBody as any;
+      data.responseBody = toOptionalPrismaJson(props.responseBody);
     }
     if (props.responseStatus !== undefined) {
       data.responseStatus = props.responseStatus;
@@ -164,7 +169,7 @@ export class IdempotencyKeyRepository implements IIdempotencyKeyRepository {
       data: {
         status: PrismaIdempotencyKeyStatus.COMPLETED,
         completedAt: new Date(),
-        responseBody: responseBody as any,
+        responseBody: toOptionalPrismaJson(responseBody),
         responseStatus,
       },
     });
@@ -201,7 +206,7 @@ export class IdempotencyKeyRepository implements IIdempotencyKeyRepository {
     requestMethod: string;
     requestPath: string;
     requestHash: string;
-    responseBody: any | null;
+    responseBody: Prisma.JsonValue | null;
     responseStatus: number | null;
     status: PrismaIdempotencyKeyStatus;
     completedAt: Date | null;
@@ -212,14 +217,13 @@ export class IdempotencyKeyRepository implements IIdempotencyKeyRepository {
       id: record.id,
       key: record.key,
       storeId: record.storeId,
-      environment: record.environment as Environment,
+      environment: toDomainEnvironment(record.environment),
       requestMethod: record.requestMethod,
       requestPath: record.requestPath,
       requestHash: record.requestHash,
-      responseBody:
-        record.responseBody === null ? undefined : (record.responseBody as Record<string, unknown>),
+      responseBody: fromPrismaJsonObject(record.responseBody),
       responseStatus: record.responseStatus ?? undefined,
-      status: record.status as unknown as IdempotencyKeyStatus,
+      status: toDomainIdempotencyKeyStatus(record.status),
       completedAt: record.completedAt ?? undefined,
       createdAt: record.createdAt,
       expiresAt: record.expiresAt,

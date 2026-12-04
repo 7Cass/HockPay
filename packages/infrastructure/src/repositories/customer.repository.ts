@@ -7,6 +7,7 @@ import {
   ListCustomersResult,
 } from '@hockpay/core';
 import { Customer as PrismaCustomer, Prisma, PrismaClient } from '@hockpay/database';
+import { toOptionalPrismaJson } from './prisma-mapping';
 
 /**
  * Shared implementation of ICustomerRepository using Prisma.
@@ -34,7 +35,7 @@ export class CustomerRepository implements ICustomerRepository {
         state: customer.state,
         zipCode: customer.zipCode,
         country: customer.country,
-        metadata: customer.metadata as any,
+        metadata: toOptionalPrismaJson(customer.metadata),
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,
       },
@@ -91,7 +92,7 @@ export class CustomerRepository implements ICustomerRepository {
         state: customer.state,
         zipCode: customer.zipCode,
         country: customer.country,
-        metadata: customer.metadata as any,
+        metadata: toOptionalPrismaJson(customer.metadata),
         updatedAt: customer.updatedAt,
       },
     });

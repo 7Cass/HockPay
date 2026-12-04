@@ -1,5 +1,6 @@
-import { IRefundRepository, Refund, RefundStatus } from '@hockpay/core';
-import { PrismaClient, Prisma } from '@hockpay/database';
+import { IRefundRepository, Refund } from '@hockpay/core';
+import { PrismaClient, Prisma, Refund as PrismaRefund } from '@hockpay/database';
+import { toDomainRefundStatus } from './prisma-mapping';
 
 export class RefundRepository implements IRefundRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -30,7 +31,7 @@ export class RefundRepository implements IRefundRepository {
         amount: refund.amount,
         feeRefunded: refund.feeRefunded,
         reason: refund.reason,
-        status: refund.status as any,
+        status: refund.status,
         processedAt: refund.processedAt,
         createdAt: refund.createdAt,
       },
@@ -41,20 +42,20 @@ export class RefundRepository implements IRefundRepository {
     await this.prisma.refund.update({
       where: { id: refund.id },
       data: {
-        status: refund.status as any,
+        status: refund.status,
         processedAt: refund.processedAt,
       },
     });
   }
 
-  private toDomain(data: any): Refund {
+  private toDomain(data: PrismaRefund): Refund {
     return Refund.reconstitute({
       id: data.id,
       paymentId: data.paymentId,
       amount: data.amount,
       feeRefunded: data.feeRefunded,
       reason: data.reason ?? undefined,
-      status: data.status as RefundStatus,
+      status: toDomainRefundStatus(data.status),
       processedAt: data.processedAt ?? undefined,
       createdAt: data.createdAt,
     });

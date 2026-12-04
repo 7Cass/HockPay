@@ -1,5 +1,6 @@
-import { Environment, IReceiptRepository, Receipt, ReceiptStatus } from '@hockpay/core';
-import { PrismaClient, Prisma } from '@hockpay/database';
+import { Environment, IReceiptRepository, Receipt } from '@hockpay/core';
+import { PrismaClient, Prisma, Receipt as PrismaReceipt } from '@hockpay/database';
+import { toDomainReceiptStatus } from './prisma-mapping';
 
 export class ReceiptRepository implements IReceiptRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -89,7 +90,7 @@ export class ReceiptRepository implements IReceiptRepository {
         netAmount: receipt.netAmount,
         currency: receipt.currency,
         description: receipt.description,
-        status: receipt.status as any,
+        status: receipt.status,
         issuedAt: receipt.issuedAt,
         createdAt: receipt.createdAt,
         updatedAt: receipt.updatedAt,
@@ -101,7 +102,7 @@ export class ReceiptRepository implements IReceiptRepository {
     await this.prisma.receipt.update({
       where: { id: receipt.id },
       data: {
-        status: receipt.status as any,
+        status: receipt.status,
         updatedAt: receipt.updatedAt,
       },
     });
@@ -119,7 +120,9 @@ export class ReceiptRepository implements IReceiptRepository {
     return result.sequence;
   }
 
-  private toDomain(data: any): Receipt {
+  private toDomain(
+    data: PrismaReceipt & { payment?: { customerId: string | null } | null },
+  ): Receipt {
     return Receipt.reconstitute({
       id: data.id,
       receiptNumber: data.receiptNumber,
@@ -136,7 +139,7 @@ export class ReceiptRepository implements IReceiptRepository {
       netAmount: data.netAmount,
       currency: data.currency,
       description: data.description ?? undefined,
-      status: data.status as ReceiptStatus,
+      status: toDomainReceiptStatus(data.status),
       issuedAt: data.issuedAt,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,

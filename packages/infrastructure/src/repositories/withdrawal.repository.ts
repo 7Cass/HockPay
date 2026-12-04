@@ -7,13 +7,8 @@ import {
   WithdrawalProps,
   WithdrawalStatus,
 } from '@hockpay/core';
-import {
-  Environment,
-  Prisma,
-  PrismaClient,
-  Withdrawal as PrismaWithdrawal,
-} from '@hockpay/database';
-import { Environment as CoreEnvironment } from '@hockpay/core';
+import { Prisma, PrismaClient, Withdrawal as PrismaWithdrawal } from '@hockpay/database';
+import { toDomainEnvironment, toDomainWithdrawalStatus } from './prisma-mapping';
 import { utcTimestamp } from '../sql/utc-timestamp';
 
 export class WithdrawalRepository implements IWithdrawalRepository {
@@ -31,7 +26,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
     await this.prisma.withdrawal.update({
       where: { id: withdrawal.id },
       data: {
-        status: withdrawal.status as any,
+        status: withdrawal.status,
         pixE2eId: withdrawal.pixE2eId,
         paidAt: withdrawal.paidAt,
         failedReason: withdrawal.failedReason,
@@ -39,7 +34,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
         nextProcessAt: withdrawal.nextProcessAt,
         lastProcessingError: withdrawal.lastProcessingError,
         updatedAt: withdrawal.updatedAt,
-      } as any,
+      },
     });
   }
 
@@ -47,7 +42,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
     const withdrawal = await this.prisma.withdrawal.findUnique({
       where: { id },
     });
-    return withdrawal ? this.toDomain(withdrawal as any) : null;
+    return withdrawal ? this.toDomain(withdrawal) : null;
   }
 
   async findByIdForUpdate(id: string): Promise<DomainWithdrawal | null> {
@@ -76,14 +71,14 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       `,
     );
 
-    return withdrawals[0] ? this.toDomain(withdrawals[0] as any) : null;
+    return withdrawals[0] ? this.toDomain(withdrawals[0]) : null;
   }
 
   async findByIdAndAccountId(id: string, accountId: string): Promise<DomainWithdrawal | null> {
     const withdrawal = await this.prisma.withdrawal.findFirst({
       where: { id, accountId },
     });
-    return withdrawal ? this.toDomain(withdrawal as any) : null;
+    return withdrawal ? this.toDomain(withdrawal) : null;
   }
 
   async list(options: ListWithdrawalsOptions): Promise<ListWithdrawalsResult> {
@@ -104,7 +99,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
     ]);
 
     return {
-      withdrawals: withdrawals.map((withdrawal) => this.toDomain(withdrawal as any)),
+      withdrawals: withdrawals.map((withdrawal) => this.toDomain(withdrawal)),
       total,
       page,
       limit,
@@ -145,20 +140,20 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       where: {
         OR: [
           {
-            status: WithdrawalStatus.PENDING as any,
+            status: WithdrawalStatus.PENDING,
             OR: [{ nextProcessAt: null }, { nextProcessAt: { lte: now } }],
           },
           {
-            status: WithdrawalStatus.PROCESSING as any,
+            status: WithdrawalStatus.PROCESSING,
             updatedAt: { lte: staleProcessingCutoff },
           },
         ],
-      } as any,
+      },
       orderBy: { createdAt: 'asc' },
       take: limit,
     });
 
-    return withdrawals.map((withdrawal) => this.toDomain(withdrawal as any));
+    return withdrawals.map((withdrawal) => this.toDomain(withdrawal));
   }
 
   async claimProcessableWithdrawals(
@@ -220,7 +215,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       `,
     );
 
-    return withdrawals.map((withdrawal) => this.toDomain(withdrawal as any));
+    return withdrawals.map((withdrawal) => this.toDomain(withdrawal));
   }
 
   private buildWhere(options: ListWithdrawalsOptions): Prisma.WithdrawalWhereInput {
@@ -229,7 +224,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
     };
 
     if (options.status) {
-      where.status = options.status as any;
+      where.status = options.status;
     }
     if (options.bankAccountId) {
       where.bankAccountId = options.bankAccountId;
@@ -250,12 +245,13 @@ export class WithdrawalRepository implements IWithdrawalRepository {
             ],
           },
         })),
-      ] as any;
+      ];
     }
     if (options.startDate || options.endDate) {
-      where.createdAt = {};
-      if (options.startDate) where.createdAt.gte = options.startDate;
-      if (options.endDate) where.createdAt.lte = options.endDate;
+      const createdAt: Prisma.DateTimeFilter = {};
+      if (options.startDate) createdAt.gte = options.startDate;
+      if (options.endDate) createdAt.lte = options.endDate;
+      where.createdAt = createdAt;
     }
 
     return where;
@@ -285,7 +281,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
 
     const byStatus = new Map(
       groups.map((group) => [
-        group.status as WithdrawalStatus,
+        toDomainWithdrawalStatus(group.status),
         {
           count: group._count._all,
           amount: group._sum.amount ?? 0,
@@ -313,7 +309,7 @@ export class WithdrawalRepository implements IWithdrawalRepository {
     };
   }
 
-  private toPrismaData(withdrawal: DomainWithdrawal) {
+  private toPrismaData(withdrawal: DomainWithdrawal): Prisma.WithdrawalUncheckedCreateInput {
     return {
       id: withdrawal.id,
       accountId: withdrawal.accountId,
@@ -321,8 +317,8 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       amount: withdrawal.amount,
       fee: withdrawal.fee,
       netAmount: withdrawal.netAmount,
-      environment: withdrawal.environment as Environment,
-      status: withdrawal.status as any,
+      environment: withdrawal.environment,
+      status: withdrawal.status,
       pixE2eId: withdrawal.pixE2eId,
       paidAt: withdrawal.paidAt,
       failedReason: withdrawal.failedReason,
@@ -331,10 +327,10 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       lastProcessingError: withdrawal.lastProcessingError,
       createdAt: withdrawal.createdAt,
       updatedAt: withdrawal.updatedAt,
-    } as any;
+    };
   }
 
-  private toDomain(prismaWithdrawal: PrismaWithdrawal & Record<string, any>): DomainWithdrawal {
+  private toDomain(prismaWithdrawal: PrismaWithdrawal): DomainWithdrawal {
     const props: WithdrawalProps = {
       id: prismaWithdrawal.id,
       accountId: prismaWithdrawal.accountId,
@@ -342,8 +338,8 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       amount: prismaWithdrawal.amount,
       fee: prismaWithdrawal.fee,
       netAmount: prismaWithdrawal.netAmount,
-      environment: (prismaWithdrawal.environment ?? 'TEST') as CoreEnvironment,
-      status: prismaWithdrawal.status as WithdrawalStatus,
+      environment: toDomainEnvironment(prismaWithdrawal.environment),
+      status: toDomainWithdrawalStatus(prismaWithdrawal.status),
       pixE2eId: prismaWithdrawal.pixE2eId ?? undefined,
       paidAt: prismaWithdrawal.paidAt ?? undefined,
       failedReason: prismaWithdrawal.failedReason ?? undefined,

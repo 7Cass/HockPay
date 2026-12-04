@@ -6,14 +6,28 @@ import {
   PaymentProps,
   PaymentStatus,
   Environment,
-  PixChargeStatus,
   LineItemObject,
 } from '@hockpay/core';
-import { PrismaClient, Payment as PrismaPayment, Prisma } from '@hockpay/database';
+import { PrismaClient, Prisma } from '@hockpay/database';
+import {
+  fromPrismaJsonObject,
+  toDomainEnvironment,
+  toDomainPaymentMethod,
+  toDomainPaymentStatus,
+  toDomainPixChargeStatus,
+  toOptionalPrismaJson,
+} from './prisma-mapping';
 
 type PaymentLockRow = {
   id: string;
 };
+
+const paymentInclude = {
+  pixCharge: true,
+  items: { orderBy: { createdAt: 'asc' } },
+} as const satisfies Prisma.PaymentInclude;
+
+type PaymentWithRelations = Prisma.PaymentGetPayload<{ include: typeof paymentInclude }>;
 
 /**
  * Shared implementation of IPaymentRepository using Prisma.
@@ -40,17 +54,17 @@ export class PaymentRepository implements IPaymentRepository {
         payerName: payment.payerName,
         payerDocument: payment.payerDocument,
         payerEmail: payment.payerEmail,
-        status: payment.status as any,
-        environment: payment.environment as any,
-        paymentMethod: payment.paymentMethod as any,
-        paymentDetails: payment.paymentDetails as any,
+        status: payment.status,
+        environment: payment.environment,
+        paymentMethod: payment.paymentMethod,
+        paymentDetails: toOptionalPrismaJson(payment.paymentDetails),
         acquirerId: payment.acquirerId,
         totalRefunded: payment.totalRefunded,
         expiresAt: payment.expiresAt,
         paidAt: payment.paidAt,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
-        metadata: payment.metadata as any,
+        metadata: toOptionalPrismaJson(payment.metadata),
         createdAt: payment.createdAt,
         updatedAt: payment.updatedAt,
       },
@@ -71,7 +85,7 @@ export class PaymentRepository implements IPaymentRepository {
         unitPrice: item.unitPrice,
         totalPrice: item.totalPrice,
         imageUrl: item.imageUrl ?? null,
-        metadata: item.metadata as any,
+        metadata: toOptionalPrismaJson(item.metadata),
         createdAt: item.createdAt ?? new Date(),
         updatedAt: item.updatedAt ?? new Date(),
       })),
@@ -167,7 +181,7 @@ export class PaymentRepository implements IPaymentRepository {
     const prismaPayment = await this.prisma.payment.findFirst({
       where: {
         pixCharge: { pixTxId },
-      } as any,
+      },
       include: this.includePixCharge(),
     });
 
@@ -182,7 +196,7 @@ export class PaymentRepository implements IPaymentRepository {
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.PaymentWhereInput = {
       storeId: options.storeId,
     };
 
@@ -203,13 +217,14 @@ export class PaymentRepository implements IPaymentRepository {
     }
 
     if (options.startDate || options.endDate) {
-      where.createdAt = {};
+      const createdAt: Prisma.DateTimeFilter = {};
       if (options.startDate) {
-        where.createdAt.gte = options.startDate;
+        createdAt.gte = options.startDate;
       }
       if (options.endDate) {
-        where.createdAt.lte = options.endDate;
+        createdAt.lte = options.endDate;
       }
+      where.createdAt = createdAt;
     }
 
     const [prismaPayments, total] = await Promise.all([
@@ -273,7 +288,7 @@ export class PaymentRepository implements IPaymentRepository {
     await this.prisma.payment.update({
       where: { id: payment.id },
       data: {
-        status: payment.status as any,
+        status: payment.status,
         paidAt: payment.paidAt,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
@@ -339,43 +354,37 @@ export class PaymentRepository implements IPaymentRepository {
   }
 
   private includePixCharge() {
-    return {
-      pixCharge: true,
-      items: { orderBy: { createdAt: 'asc' as const } },
-    };
+    return paymentInclude;
   }
 
-  private toDomain(
-    prismaPayment: PrismaPayment & { pixCharge?: any; items?: any[] },
-  ): DomainPayment {
+  private toDomain(prismaPayment: PaymentWithRelations): DomainPayment {
     const props: PaymentProps = {
       id: prismaPayment.id,
       storeId: prismaPayment.storeId,
       customerId: prismaPayment.customerId ?? undefined,
-      pixChargeId: (prismaPayment as any).pixChargeId ?? undefined,
+      pixChargeId: prismaPayment.pixChargeId ?? undefined,
       externalId: prismaPayment.externalId ?? undefined,
       amount: prismaPayment.amount,
       fee: prismaPayment.fee,
       netAmount: prismaPayment.netAmount,
       currency: prismaPayment.currency,
       description: prismaPayment.description ?? undefined,
-      payerName: (prismaPayment as any).payerName ?? undefined,
-      payerDocument: (prismaPayment as any).payerDocument ?? undefined,
-      payerEmail: (prismaPayment as any).payerEmail ?? undefined,
-      status: prismaPayment.status as PaymentStatus,
-      environment: (prismaPayment as any).environment as Environment,
-      paymentMethod: (prismaPayment as any).paymentMethod,
-      paymentDetails:
-        ((prismaPayment as any).paymentDetails as Record<string, unknown>) ?? undefined,
-      acquirerId: (prismaPayment as any).acquirerId ?? undefined,
-      totalRefunded: (prismaPayment as any).totalRefunded ?? 0,
+      payerName: prismaPayment.payerName ?? undefined,
+      payerDocument: prismaPayment.payerDocument ?? undefined,
+      payerEmail: prismaPayment.payerEmail ?? undefined,
+      status: toDomainPaymentStatus(prismaPayment.status),
+      environment: toDomainEnvironment(prismaPayment.environment),
+      paymentMethod: toDomainPaymentMethod(prismaPayment.paymentMethod),
+      paymentDetails: fromPrismaJsonObject(prismaPayment.paymentDetails),
+      acquirerId: prismaPayment.acquirerId ?? undefined,
+      totalRefunded: prismaPayment.totalRefunded ?? 0,
       pixCharge: prismaPayment.pixCharge
         ? {
             id: prismaPayment.pixCharge.id,
             storeId: prismaPayment.pixCharge.storeId,
             amount: prismaPayment.pixCharge.amount,
             currency: prismaPayment.pixCharge.currency,
-            status: prismaPayment.pixCharge.status as PixChargeStatus,
+            status: toDomainPixChargeStatus(prismaPayment.pixCharge.status),
             pixQrCode: prismaPayment.pixCharge.pixQrCode,
             pixCopyPaste: prismaPayment.pixCharge.pixCopyPaste,
             pixTxId: prismaPayment.pixCharge.pixTxId,
@@ -386,7 +395,7 @@ export class PaymentRepository implements IPaymentRepository {
             updatedAt: prismaPayment.pixCharge.updatedAt,
           }
         : undefined,
-      items: (prismaPayment.items ?? []).map((item: any) => ({
+      items: (prismaPayment.items ?? []).map((item) => ({
         id: item.id,
         productId: item.productId ?? undefined,
         productExternalId: item.productExternalId ?? undefined,
@@ -396,7 +405,7 @@ export class PaymentRepository implements IPaymentRepository {
         unitPrice: item.unitPrice,
         totalPrice: item.totalPrice,
         imageUrl: item.imageUrl ?? undefined,
-        metadata: (item.metadata as Record<string, unknown>) ?? undefined,
+        metadata: fromPrismaJsonObject(item.metadata),
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
       })),
@@ -404,7 +413,7 @@ export class PaymentRepository implements IPaymentRepository {
       paidAt: prismaPayment.paidAt ?? undefined,
       releasedAt: prismaPayment.releasedAt ?? undefined,
       failedReason: prismaPayment.failedReason ?? undefined,
-      metadata: (prismaPayment.metadata as Record<string, unknown>) ?? undefined,
+      metadata: fromPrismaJsonObject(prismaPayment.metadata),
       createdAt: prismaPayment.createdAt,
       updatedAt: prismaPayment.updatedAt,
     };

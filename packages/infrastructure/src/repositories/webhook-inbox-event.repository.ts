@@ -1,10 +1,16 @@
-import { PrismaClient } from '@hockpay/database';
+import { PrismaClient, WebhookInboxEvent as PrismaWebhookInboxEvent } from '@hockpay/database';
 import {
   IWebhookInboxEventRepository,
   ListWebhookInboxEventsOptions,
   WebhookInboxEvent,
   WebhookInboxEventProps,
 } from '@hockpay/core';
+import {
+  fromPrismaJson,
+  fromPrismaJsonObject,
+  toOptionalPrismaJson,
+  toPrismaJson,
+} from './prisma-mapping';
 
 export class WebhookInboxEventRepository implements IWebhookInboxEventRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -16,8 +22,8 @@ export class WebhookInboxEventRepository implements IWebhookInboxEventRepository
         storeId: event.storeId,
         configId: event.configId,
         eventType: event.eventType,
-        payload: event.payload as any,
-        requestHeaders: event.requestHeaders as any,
+        payload: toPrismaJson(event.payload),
+        requestHeaders: toOptionalPrismaJson(event.requestHeaders),
         requestId: event.requestId,
         deliveryId: event.deliveryId,
         outboxEventId: event.outboxEventId,
@@ -41,7 +47,7 @@ export class WebhookInboxEventRepository implements IWebhookInboxEventRepository
       take: limit,
     });
 
-    return events.map((event: any) => this.toDomain(event));
+    return events.map((event) => this.toDomain(event));
   }
 
   async countByConfigId(configId: string): Promise<number> {
@@ -50,27 +56,14 @@ export class WebhookInboxEventRepository implements IWebhookInboxEventRepository
     });
   }
 
-  private toDomain(prismaEvent: {
-    id: string;
-    storeId: string;
-    configId: string;
-    eventType: string;
-    payload: any;
-    requestHeaders: any;
-    requestId: string | null;
-    deliveryId: string | null;
-    outboxEventId: string | null;
-    paymentId: string | null;
-    signatureValid: boolean;
-    receivedAt: Date;
-  }): WebhookInboxEvent {
+  private toDomain(prismaEvent: PrismaWebhookInboxEvent): WebhookInboxEvent {
     const props: WebhookInboxEventProps = {
       id: prismaEvent.id,
       storeId: prismaEvent.storeId,
       configId: prismaEvent.configId,
       eventType: prismaEvent.eventType,
-      payload: prismaEvent.payload as Record<string, unknown>,
-      requestHeaders: prismaEvent.requestHeaders as Record<string, string> | undefined,
+      payload: fromPrismaJson<Record<string, unknown>>(prismaEvent.payload),
+      requestHeaders: fromPrismaJsonObject<Record<string, string>>(prismaEvent.requestHeaders),
       requestId: prismaEvent.requestId ?? undefined,
       deliveryId: prismaEvent.deliveryId ?? undefined,
       outboxEventId: prismaEvent.outboxEventId ?? undefined,

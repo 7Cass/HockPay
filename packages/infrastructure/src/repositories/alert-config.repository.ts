@@ -7,6 +7,7 @@ import {
   IAlertConfigRepository,
 } from '@hockpay/core';
 import { AlertChannel as PrismaAlertChannel, Prisma, PrismaClient } from '@hockpay/database';
+import { fromPrismaJson, toPrismaJson } from './prisma-mapping';
 
 export class AlertConfigRepository implements IAlertConfigRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -18,8 +19,8 @@ export class AlertConfigRepository implements IAlertConfigRepository {
         storeId: config.storeId,
         name: config.name,
         channel: toPrismaChannel(config.channel),
-        encryptedConfig: config.encryptedConfig as unknown as Prisma.InputJsonValue,
-        configPreview: config.configPreview as unknown as Prisma.InputJsonValue,
+        encryptedConfig: toPrismaJson(config.encryptedConfig),
+        configPreview: toPrismaJson(config.configPreview),
         events: config.events,
         isActive: config.isActive,
         createdAt: config.createdAt,
@@ -33,8 +34,8 @@ export class AlertConfigRepository implements IAlertConfigRepository {
       where: { id: config.id },
       data: {
         name: config.name,
-        encryptedConfig: config.encryptedConfig as unknown as Prisma.InputJsonValue,
-        configPreview: config.configPreview as unknown as Prisma.InputJsonValue,
+        encryptedConfig: toPrismaJson(config.encryptedConfig),
+        configPreview: toPrismaJson(config.configPreview),
         events: config.events,
         isActive: config.isActive,
         updatedAt: config.updatedAt,
@@ -88,8 +89,8 @@ export class AlertConfigRepository implements IAlertConfigRepository {
       storeId: config.storeId,
       name: config.name,
       channel: toDomainChannel(config.channel),
-      encryptedConfig: config.encryptedConfig as unknown as AlertEncryptedConfig,
-      configPreview: config.configPreview as unknown as AlertConfigPreview,
+      encryptedConfig: fromPrismaJson<AlertEncryptedConfig>(config.encryptedConfig),
+      configPreview: fromPrismaJson<AlertConfigPreview>(config.configPreview),
       events: config.events,
       isActive: config.isActive,
       createdAt: config.createdAt,

@@ -1,6 +1,19 @@
 import { IAccountRepository, Account as DomainAccount, Environment } from '@hockpay/core';
 import { PrismaClient, Account as PrismaAccount, Prisma } from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
+import { toDomainEnvironment } from './prisma-mapping';
+
+/** Linha de `SELECT a.*` em `accounts`: nomes de coluna do banco, nao do Prisma. */
+type RawAccountRow = {
+  id: string;
+  store_id: string;
+  environment: Prisma.AccountGetPayload<object>['environment'];
+  available: number | bigint;
+  pending: number | bigint;
+  blocked: number | bigint;
+  currency: string;
+  updated_at: Date;
+};
 
 type AccountRow = {
   id: string;
@@ -119,7 +132,7 @@ export class AccountRepository implements IAccountRepository {
   }
 
   async findWithPendingBalance(cutoffDate: Date): Promise<DomainAccount[]> {
-    const prismaAccounts = await this.prisma.$queryRaw<any[]>`
+    const prismaAccounts = await this.prisma.$queryRaw<RawAccountRow[]>`
             SELECT DISTINCT a.*
             FROM accounts a
             JOIN stores s ON s.id = a.store_id
@@ -136,7 +149,7 @@ export class AccountRepository implements IAccountRepository {
     return DomainAccount.reconstitute({
       id: prismaAccount.id,
       storeId: prismaAccount.storeId,
-      environment: prismaAccount.environment as Environment,
+      environment: toDomainEnvironment(prismaAccount.environment),
       available: prismaAccount.available,
       pending: prismaAccount.pending,
       blocked: prismaAccount.blocked,
@@ -145,11 +158,11 @@ export class AccountRepository implements IAccountRepository {
     });
   }
 
-  private toDomainFromRaw(raw: any): DomainAccount {
+  private toDomainFromRaw(raw: RawAccountRow): DomainAccount {
     return DomainAccount.reconstitute({
       id: raw.id,
       storeId: raw.store_id,
-      environment: raw.environment as Environment,
+      environment: toDomainEnvironment(raw.environment),
       available: Number(raw.available),
       pending: Number(raw.pending),
       blocked: Number(raw.blocked),

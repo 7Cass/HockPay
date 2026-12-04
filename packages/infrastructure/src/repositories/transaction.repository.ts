@@ -8,6 +8,7 @@ import {
 } from '@hockpay/core';
 import { PrismaClient, Prisma, Transaction as PrismaTransaction } from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
+import { toDomainTransactionType } from './prisma-mapping';
 
 /**
  * Shared implementation of ITransactionRepository using Prisma.
@@ -20,7 +21,7 @@ export class TransactionRepository implements ITransactionRepository {
       data: {
         id: transaction.id,
         accountId: transaction.accountId,
-        type: transaction.type as any, // Enum mapping
+        type: transaction.type,
         amount: transaction.amount,
         fee: transaction.fee,
         netAmount: transaction.netAmount,
@@ -75,7 +76,7 @@ export class TransactionRepository implements ITransactionRepository {
   ): Promise<DomainTransaction[]> {
     const prismaTransactions = await this.prisma.transaction.findMany({
       where: {
-        type: type as any,
+        type: type,
         createdAt: {
           gte: startDate,
           lte: endDate,
@@ -106,7 +107,7 @@ export class TransactionRepository implements ITransactionRepository {
     const aggregation = await this.prisma.transaction.aggregate({
       where: {
         accountId,
-        type: type as any,
+        type: type,
         createdAt: {
           gte: startDate,
           lte: endDate,
@@ -130,7 +131,7 @@ export class TransactionRepository implements ITransactionRepository {
     return DomainTransaction.reconstitute({
       id: prismaTransaction.id,
       accountId: prismaTransaction.accountId,
-      type: prismaTransaction.type as TransactionType,
+      type: toDomainTransactionType(prismaTransaction.type),
       amount: prismaTransaction.amount,
       fee: prismaTransaction.fee,
       netAmount: prismaTransaction.netAmount,
@@ -169,7 +170,7 @@ export class TransactionRepository implements ITransactionRepository {
       accountId: filters.accountId,
     };
     if (filters.type) {
-      where.type = filters.type as any;
+      where.type = filters.type;
     }
     if (filters.startDate || filters.endDate) {
       where.createdAt = {};

@@ -17,6 +17,12 @@ pnpm dev
 
 - Keep domain rules in `packages/core`.
 - Keep persistence and framework adapters outside the core package.
+- Convert between domain and Prisma types through
+  `packages/infrastructure/src/repositories/prisma-mapping.ts`, not with
+  `as any`. Writes need no cast (a domain enum already fits the Prisma
+  union). Reads go through a `toDomain*` converter, which only compiles while
+  both enums hold the same values. A new Prisma enum read by a repository gets
+  its converter there.
 - Prefer package-filtered commands while iterating.
 - Add focused tests next to the code under change.
 - Do not commit secrets, local `.env` files, generated build info, or personal

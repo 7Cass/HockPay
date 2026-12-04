@@ -6,6 +6,7 @@ import {
   StoreLiveStatus,
 } from '@hockpay/core';
 import { PrismaClient, Prisma, Store as PrismaStore } from '@hockpay/database';
+import { toDomainStoreLiveStatus } from './prisma-mapping';
 
 interface StoreRow {
   id: string;
@@ -13,7 +14,7 @@ interface StoreRow {
   name: string;
   slug: string;
   isActive: boolean;
-  liveStatus: string;
+  liveStatus: PrismaStore['liveStatus'];
   liveStatusReason: string | null;
   liveStatusChangedAt: Date | null;
   settlementDays: number;
@@ -193,7 +194,7 @@ export class StoreRepository implements IStoreRepository {
       name: row.name,
       slug: row.slug,
       isActive: row.isActive,
-      liveStatus: row.liveStatus as StoreLiveStatus,
+      liveStatus: toDomainStoreLiveStatus(row.liveStatus),
       liveStatusReason: row.liveStatusReason ?? undefined,
       liveStatusChangedAt: row.liveStatusChangedAt ?? undefined,
       settlementDays: row.settlementDays,
@@ -212,7 +213,7 @@ export class StoreRepository implements IStoreRepository {
       name: data.name,
       slug: data.slug,
       isActive: data.isActive,
-      liveStatus: data.liveStatus as StoreLiveStatus,
+      liveStatus: toDomainStoreLiveStatus(data.liveStatus),
       liveStatusReason: data.liveStatusReason ?? undefined,
       liveStatusChangedAt: data.liveStatusChangedAt ?? undefined,
       settlementDays: data.settlementDays,

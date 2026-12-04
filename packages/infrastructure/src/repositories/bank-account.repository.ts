@@ -2,9 +2,9 @@ import {
   IBankAccountRepository,
   BankAccountUsage,
   BankAccount as DomainBankAccount,
-  PixKeyType as DomainPixKeyType,
 } from '@hockpay/core';
 import { PrismaClient, Prisma, BankAccount as PrismaBankAccount } from '@hockpay/database';
+import { toDomainPixKeyType } from './prisma-mapping';
 
 export class BankAccountRepository implements IBankAccountRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -15,7 +15,7 @@ export class BankAccountRepository implements IBankAccountRepository {
       update: {
         storeId: bankAccount.storeId,
         pixKey: bankAccount.pixKey,
-        pixKeyType: bankAccount.pixKeyType as any,
+        pixKeyType: bankAccount.pixKeyType,
         holderName: bankAccount.holderName,
         holderDocument: bankAccount.holderDocument,
         isDefault: bankAccount.isDefault,
@@ -26,7 +26,7 @@ export class BankAccountRepository implements IBankAccountRepository {
         id: bankAccount.id,
         storeId: bankAccount.storeId,
         pixKey: bankAccount.pixKey,
-        pixKeyType: bankAccount.pixKeyType as any,
+        pixKeyType: bankAccount.pixKeyType,
         holderName: bankAccount.holderName,
         holderDocument: bankAccount.holderDocument,
         isDefault: bankAccount.isDefault,
@@ -71,7 +71,7 @@ export class BankAccountRepository implements IBankAccountRepository {
         by: ['bankAccountId'],
         where: {
           bankAccount: { storeId },
-          status: { in: ['PENDING', 'PROCESSING'] as any },
+          status: { in: ['PENDING', 'PROCESSING'] },
         },
         _count: { _all: true },
       }),
@@ -122,7 +122,7 @@ export class BankAccountRepository implements IBankAccountRepository {
       id: prismaBankAccount.id,
       storeId: prismaBankAccount.storeId,
       pixKey: prismaBankAccount.pixKey,
-      pixKeyType: prismaBankAccount.pixKeyType as DomainPixKeyType,
+      pixKeyType: toDomainPixKeyType(prismaBankAccount.pixKeyType),
       holderName: prismaBankAccount.holderName,
       holderDocument: prismaBankAccount.holderDocument,
       isDefault: prismaBankAccount.isDefault,

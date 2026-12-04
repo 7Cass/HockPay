@@ -11,11 +11,44 @@ import {
   PixChargeStatus,
 } from '@hockpay/core';
 import { Prisma, PrismaClient } from '@hockpay/database';
+import {
+  fromPrismaJsonObject,
+  toDomainEnvironment,
+  toDomainPaymentMethod,
+  toDomainPaymentStatus,
+  toDomainPixChargeStatus,
+  toOptionalPrismaJson,
+} from './prisma-mapping';
 import { utcTimestamp } from '../sql/utc-timestamp';
 
 type PaymentLinkLockRow = {
   id: string;
 };
+
+const paymentLinkItemsInclude = {
+  items: { orderBy: { createdAt: 'asc' } },
+} as const satisfies Prisma.PaymentLinkInclude;
+
+const paymentLinkListInclude = {
+  ...paymentLinkItemsInclude,
+  pixCharge: {
+    include: {
+      payments: {
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+        orderBy: { createdAt: 'desc' },
+      },
+    },
+  },
+} as const satisfies Prisma.PaymentLinkInclude;
+
+type PaymentLinkWithItems = Prisma.PaymentLinkGetPayload<{
+  include: typeof paymentLinkItemsInclude;
+}>;
+type PaymentLinkWithPayments = Prisma.PaymentLinkGetPayload<{
+  include: typeof paymentLinkListInclude;
+}>;
+type PaymentLinkPaymentRow = PaymentLinkWithPayments['pixCharge']['payments'][number];
+type LineItemRow = PaymentLinkWithItems['items'][number] | PaymentLinkPaymentRow['items'][number];
 
 type PaymentLinkStatsRow = {
   total: number | bigint;
@@ -153,7 +186,7 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
             where: { id: { in: pageIds } },
             include: this.includePayment(),
           });
-    const byId = new Map<string, any>(hydrated.map((row: any) => [row.id, row]));
+    const byId = new Map(hydrated.map((row) => [row.id, row]));
     const items = pageIds.flatMap((id) => {
       const row = byId.get(id);
       return row ? [this.toListItem(row)] : [];
@@ -320,24 +353,14 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
   }
 
   private includeItems() {
-    return { items: { orderBy: { createdAt: 'asc' as const } } };
+    return paymentLinkItemsInclude;
   }
 
   private includePayment() {
-    return {
-      ...this.includeItems(),
-      pixCharge: {
-        include: {
-          payments: {
-            include: { items: { orderBy: { createdAt: 'asc' as const } } },
-            orderBy: { createdAt: 'desc' as const },
-          },
-        },
-      },
-    };
+    return paymentLinkListInclude;
   }
 
-  private toCreateData(link: PaymentLink) {
+  private toCreateData(link: PaymentLink): Prisma.PaymentLinkUncheckedCreateInput {
     return {
       id: link.id,
       storeId: link.storeId,
@@ -345,7 +368,7 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       publicToken: link.publicToken,
       amount: link.amount,
       currency: link.currency,
-      environment: link.environment as any,
+      environment: link.environment,
       title: link.title,
       description: link.description,
       internalReference: link.internalReference,
@@ -364,13 +387,13 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
           unitPrice: item.unitPrice,
           totalPrice: item.totalPrice,
           imageUrl: item.imageUrl ?? null,
-          metadata: (item.metadata as Prisma.InputJsonValue | undefined) ?? undefined,
+          metadata: toOptionalPrismaJson(item.metadata),
         })),
       },
     };
   }
 
-  private toDomain(row: any): PaymentLink {
+  private toDomain(row: PaymentLinkWithItems): PaymentLink {
     return PaymentLink.reconstitute({
       id: row.id,
       storeId: row.storeId,
@@ -378,7 +401,7 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       publicToken: row.publicToken,
       amount: row.amount,
       currency: row.currency,
-      environment: row.environment,
+      environment: toDomainEnvironment(row.environment),
       title: row.title ?? undefined,
       description: row.description ?? undefined,
       internalReference: row.internalReference ?? undefined,
@@ -391,22 +414,24 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
     });
   }
 
-  private toListItem(row: any): PaymentLinkListItem {
+  private toListItem(row: PaymentLinkWithPayments): PaymentLinkListItem {
     const link = this.toDomain(row).toObject();
     const payments = row.pixCharge?.payments ?? [];
     const payment =
-      payments.find((p: any) =>
-        [PaymentStatus.CONFIRMED, PaymentStatus.RELEASED].includes(p.status as PaymentStatus),
+      payments.find((p) =>
+        [PaymentStatus.CONFIRMED, PaymentStatus.RELEASED].includes(toDomainPaymentStatus(p.status)),
       ) ?? payments[0];
-    const paymentStatus = (payment?.status as PaymentStatus | undefined) ?? null;
-    const failedPayments = payments.filter((p: any) => p.status === PaymentStatus.FAILED);
+    const paymentStatus = payment ? toDomainPaymentStatus(payment.status) : null;
+    const failedPayments = payments.filter(
+      (p) => toDomainPaymentStatus(p.status) === PaymentStatus.FAILED,
+    );
     const lastFailedPayment = failedPayments[0];
     const pixCharge = {
       id: row.pixCharge.id,
       storeId: row.pixCharge.storeId,
       amount: row.pixCharge.amount,
       currency: row.pixCharge.currency,
-      status: row.pixCharge.status as PixChargeStatus,
+      status: toDomainPixChargeStatus(row.pixCharge.status),
       pixQrCode: row.pixCharge.pixQrCode,
       pixCopyPaste: row.pixCharge.pixCopyPaste,
       pixTxId: row.pixCharge.pixTxId,
@@ -418,12 +443,12 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
     };
     const attempts = this.enrichPaymentAttempts(
       [...payments]
-        .sort((a: any, b: any) => {
+        .sort((a, b) => {
           const createdDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
           if (createdDiff !== 0) return createdDiff;
           return a.id.localeCompare(b.id);
         })
-        .map((attempt: any) => this.toPaymentObject(attempt, pixCharge)),
+        .map((attempt) => this.toPaymentObject(attempt, pixCharge)),
     );
 
     return {
@@ -446,7 +471,10 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
     };
   }
 
-  private toPaymentObject(payment: any, pixCharge: PaymentLinkListItem['pixCharge']) {
+  private toPaymentObject(
+    payment: PaymentLinkPaymentRow,
+    pixCharge: PaymentLinkListItem['pixCharge'],
+  ): PaymentObject {
     return {
       id: payment.id,
       storeId: payment.storeId,
@@ -461,10 +489,10 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       payerName: payment.payerName ?? undefined,
       payerDocument: payment.payerDocument ?? undefined,
       payerEmail: payment.payerEmail ?? undefined,
-      status: payment.status as PaymentStatus,
-      environment: payment.environment,
-      paymentMethod: payment.paymentMethod,
-      paymentDetails: payment.paymentDetails ?? undefined,
+      status: toDomainPaymentStatus(payment.status),
+      environment: toDomainEnvironment(payment.environment),
+      paymentMethod: toDomainPaymentMethod(payment.paymentMethod),
+      paymentDetails: fromPrismaJsonObject(payment.paymentDetails),
       acquirerId: payment.acquirerId ?? undefined,
       totalRefunded: payment.totalRefunded ?? 0,
       pixCharge,
@@ -473,13 +501,13 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       paidAt: payment.paidAt ?? undefined,
       releasedAt: payment.releasedAt ?? undefined,
       failedReason: payment.failedReason ?? undefined,
-      metadata: payment.metadata ?? undefined,
+      metadata: fromPrismaJsonObject(payment.metadata),
       createdAt: payment.createdAt,
       updatedAt: payment.updatedAt,
     };
   }
 
-  private toLineItems(rows: any[]) {
+  private toLineItems(rows: LineItemRow[]) {
     return rows.map((item) => ({
       id: item.id,
       productId: item.productId ?? undefined,
@@ -490,7 +518,7 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       unitPrice: item.unitPrice,
       totalPrice: item.totalPrice,
       imageUrl: item.imageUrl ?? undefined,
-      metadata: (item.metadata as Record<string, unknown>) ?? undefined,
+      metadata: fromPrismaJsonObject(item.metadata),
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
     }));
