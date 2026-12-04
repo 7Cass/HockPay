@@ -22,11 +22,21 @@ import { CurrentStore } from '../auth/decorators/current-store.decorator';
 import { CreateBankAccountDto } from './dtos/create-bank-account.dto';
 import { BankAccountResponseDto } from './dtos/bank-account-response.dto';
 
+/**
+ * Pix payout destinations: dashboard (JWT) only, listing included.
+ *
+ * Without `@Public()` the global JwtAuthGuard already demands the session
+ * cookie, so an API key alone never gets here. CombinedAuthGuard stays only to
+ * resolve the session context (store, environment) for the decorators, and
+ * JwtOnlyGuard on the whole class refuses the remaining case -- a session
+ * cookie sent together with a `Bearer hk_*`, which CombinedAuthGuard would
+ * otherwise resolve as the API key.
+ */
 @Controller({
   path: 'bank-accounts',
   version: '1',
 })
-@UseGuards(CombinedAuthGuard)
+@UseGuards(CombinedAuthGuard, JwtOnlyGuard)
 export class BankAccountController {
   constructor(
     private readonly createBankAccountUseCase: CreateBankAccountUseCase,
@@ -36,7 +46,6 @@ export class BankAccountController {
   ) {}
 
   @Post()
-  @UseGuards(JwtOnlyGuard)
   @HttpCode(HttpStatus.CREATED)
   async create(
     @CurrentStore() storeId: string,
@@ -60,7 +69,6 @@ export class BankAccountController {
   }
 
   @Patch(':id/default')
-  @UseGuards(JwtOnlyGuard)
   @HttpCode(HttpStatus.OK)
   async setDefault(
     @Param('id') id: string,
@@ -70,7 +78,6 @@ export class BankAccountController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtOnlyGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(
     @Param('id') id: string,

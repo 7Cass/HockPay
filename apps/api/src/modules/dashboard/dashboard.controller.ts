@@ -15,6 +15,7 @@ import {
   GetDashboardOverviewUseCase,
 } from '@hockpay/core';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
+import { JwtOnlyGuard } from '../auth/guards/jwt-only.guard';
 import { CurrentStore } from '../auth/decorators/current-store.decorator';
 import { CurrentEnvironment } from '../auth/decorators/current-environment.decorator';
 
@@ -30,11 +31,21 @@ class GetMetricsQueryDto {
   endDate?: string;
 }
 
+/**
+ * Dashboard screens: JWT only.
+ *
+ * Without `@Public()` the global JwtAuthGuard already demands the session
+ * cookie, so an API key alone never gets here. CombinedAuthGuard stays only to
+ * resolve the session context (store, environment) for the decorators, and
+ * JwtOnlyGuard refuses the remaining case -- a session cookie sent together
+ * with a `Bearer hk_*`, which CombinedAuthGuard would otherwise resolve as the
+ * API key.
+ */
 @Controller({
   path: 'dashboard',
   version: '1',
 })
-@UseGuards(CombinedAuthGuard)
+@UseGuards(CombinedAuthGuard, JwtOnlyGuard)
 export class DashboardController {
   constructor(
     private readonly getDashboardMetricsUseCase: GetDashboardMetricsUseCase,

@@ -25,7 +25,8 @@ export interface IValidateApiKeyOutput {
  * Use Case: Validate API Key
  *
  * This use case validates an API key for authentication.
- * It is used by the ApiKeyGuard to protect public API endpoints.
+ * It is used by the API's CombinedAuthGuard, which also fills the request
+ * environment and authType from the validated key.
  *
  * Validation steps:
  * 1. Check format: hk_{environment}_{32_chars}

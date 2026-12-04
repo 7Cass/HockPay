@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { ApiKeyController } from './api-key.controller';
-import { ApiKeyGuard } from './guards/api-key.guard';
 import {
   CreateApiKeyUseCase,
   ListApiKeysUseCase,
@@ -21,7 +20,8 @@ import { AuthModule } from '../auth/auth.module';
  * - Create new API keys (via JWT-authenticated dashboard)
  * - List API keys for a store
  * - Revoke API keys
- * - Validate API keys (via ApiKeyGuard for public API authentication)
+ * - Validate API keys (used by CombinedAuthGuard, the only guard that accepts
+ *   an API key and fills store, environment and authType from it)
  *
  * ApiKeyRepository e TokenGeneratorService vem do InfrastructureModule global.
  */
@@ -29,8 +29,6 @@ import { AuthModule } from '../auth/auth.module';
   imports: [AuthModule],
   controllers: [ApiKeyController],
   providers: [
-    ApiKeyGuard,
-
     provideUseCase(CreateApiKeyUseCase, [
       ApiKeyRepository,
       TokenGeneratorService,
@@ -43,7 +41,6 @@ import { AuthModule } from '../auth/auth.module';
     ]),
   ],
   exports: [
-    ApiKeyGuard,
     CreateApiKeyUseCase,
     ListApiKeysUseCase,
     RevokeApiKeyUseCase,
