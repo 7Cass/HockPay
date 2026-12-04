@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebhookConfigNotFoundError } from '../../domain/errors/webhook-config-not-found.error';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { CreateWebhookInboxUseCase } from './create-webhook-inbox.use-case';
-import { ReceiveWebhookInboxEventUseCase } from './receive-webhook-inbox-event.use-case';
+import {
+  ReceiveWebhookInboxEventUseCase,
+  WEBHOOK_INBOX_MAX_INVALID_EVENTS_PER_CONFIG,
+} from './receive-webhook-inbox-event.use-case';
 
 describe('Webhook inbox use cases', () => {
   afterEach(() => {
@@ -112,7 +115,7 @@ describe('Webhook inbox use cases', () => {
       });
 
     const makeUseCase = (config: WebhookConfig) => {
-      const repository = { save: vi.fn() };
+      const repository = { save: vi.fn(), deleteInvalidBeyond: vi.fn() };
       const verify = vi.fn().mockReturnValue(true);
       const useCase = new ReceiveWebhookInboxEventUseCase(
         { findById: vi.fn().mockResolvedValue(config) } as any,
@@ -150,6 +153,53 @@ describe('Webhook inbox use cases', () => {
       });
 
       expect(result.event.signatureValid).toBe(false);
+    });
+
+    it('keeps only the diagnostic headers of an invalid delivery and caps how many stay', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(1770000000 * 1000));
+      const { useCase, repository, verify } = makeUseCase(inboxConfig());
+      verify.mockReturnValue(false);
+
+      const result = await useCase.execute({
+        configId: 'config-1',
+        payload: {},
+        headers: {
+          ...headers(1770000000),
+          'Content-Type': 'application/json',
+          'X-Request-Id': 'req-1',
+          cookie: 'session=abc',
+          'x-anything': 'x'.repeat(4000),
+        },
+      });
+
+      expect(result.event.signatureValid).toBe(false);
+      expect(result.event.requestHeaders).toEqual({
+        'x-hockpay-signature': 'sha256=whatever',
+        'x-hockpay-timestamp': '1770000000',
+        'content-type': 'application/json',
+        'x-request-id': 'req-1',
+      });
+      expect(repository.deleteInvalidBeyond).toHaveBeenCalledWith(
+        'config-1',
+        WEBHOOK_INBOX_MAX_INVALID_EVENTS_PER_CONFIG,
+      );
+    });
+
+    it('keeps the headers of a valid delivery and prunes nothing', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(1770000000 * 1000));
+      const { useCase, repository } = makeUseCase(inboxConfig());
+
+      const result = await useCase.execute({
+        configId: 'config-1',
+        payload: {},
+        headers: { ...headers(1770000000), 'user-agent': 'HockPay-Webhook/1.0' },
+      });
+
+      expect(result.event.signatureValid).toBe(true);
+      expect(result.event.requestHeaders?.['user-agent']).toBe('HockPay-Webhook/1.0');
+      expect(repository.deleteInvalidBeyond).not.toHaveBeenCalled();
     });
 
     it('refuses an active config that is not an inbox', async () => {

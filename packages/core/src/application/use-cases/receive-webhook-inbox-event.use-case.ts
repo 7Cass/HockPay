@@ -25,6 +25,13 @@ export interface IReceiveWebhookInboxEventOutput {
  */
 export const WEBHOOK_INBOX_TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
 
+/**
+ * How many invalid-signature deliveries an inbox keeps. The route is public,
+ * so anyone holding the config id can post to it; the newest ones stay for the
+ * screen to show, the rest are dropped on the next write.
+ */
+export const WEBHOOK_INBOX_MAX_INVALID_EVENTS_PER_CONFIG = 100;
+
 export class ReceiveWebhookInboxEventUseCase {
   constructor(
     private readonly webhookConfigRepository: IWebhookConfigRepository,
@@ -70,7 +77,8 @@ export class ReceiveWebhookInboxEventUseCase {
       configId: config.id,
       eventType,
       payload: input.payload,
-      requestHeaders: normalizedHeaders,
+      // An unsigned sender does not get to store whatever headers it likes.
+      requestHeaders: signatureValid ? normalizedHeaders : diagnosticHeaders(normalizedHeaders),
       requestId: normalizedHeaders['x-request-id'],
       deliveryId: normalizedHeaders['x-hockpay-webhook-id'],
       outboxEventId: typeof input.payload.id === 'string' ? input.payload.id : undefined,
@@ -79,6 +87,12 @@ export class ReceiveWebhookInboxEventUseCase {
     });
 
     await this.webhookInboxEventRepository.save(event);
+    if (!signatureValid) {
+      await this.webhookInboxEventRepository.deleteInvalidBeyond(
+        config.id,
+        WEBHOOK_INBOX_MAX_INVALID_EVENTS_PER_CONFIG,
+      );
+    }
 
     return { event: event.toObject() };
   }
@@ -99,5 +113,14 @@ function normalizeHeaders(
     Object.entries(headers)
       .map(([key, value]) => [key.toLowerCase(), Array.isArray(value) ? value.join(', ') : value])
       .filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
+}
+
+/** The headers that explain a delivery: the signing ones, its type and its trace id. */
+function diagnosticHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(
+      ([key]) => key.startsWith('x-hockpay-') || key === 'content-type' || key === 'x-request-id',
+    ),
   );
 }

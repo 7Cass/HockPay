@@ -14,4 +14,10 @@ export interface IWebhookInboxEventRepository {
   ): Promise<WebhookInboxEvent[]>;
 
   countByConfigId(configId: string): Promise<number>;
+
+  /**
+   * Deletes the config's invalid-signature events beyond the `keep` newest.
+   * Valid deliveries are never touched.
+   */
+  deleteInvalidBeyond(configId: string, keep: number): Promise<void>;
 }

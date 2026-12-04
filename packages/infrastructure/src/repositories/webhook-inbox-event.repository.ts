@@ -56,6 +56,22 @@ export class WebhookInboxEventRepository implements IWebhookInboxEventRepository
     });
   }
 
+  async deleteInvalidBeyond(configId: string, keep: number): Promise<void> {
+    const stale = await this.prisma.webhookInboxEvent.findMany({
+      where: { configId, signatureValid: false },
+      orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+      skip: keep,
+      select: { id: true },
+    });
+    if (stale.length === 0) {
+      return;
+    }
+
+    await this.prisma.webhookInboxEvent.deleteMany({
+      where: { id: { in: stale.map((event) => event.id) } },
+    });
+  }
+
   private toDomain(prismaEvent: PrismaWebhookInboxEvent): WebhookInboxEvent {
     const props: WebhookInboxEventProps = {
       id: prismaEvent.id,
