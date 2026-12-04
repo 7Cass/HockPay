@@ -18,6 +18,13 @@ export interface IReceiveWebhookInboxEventOutput {
   event: WebhookInboxEventObject;
 }
 
+/**
+ * How far the signed timestamp may drift from the receiver's clock, in
+ * seconds. The same five minutes an integrator is told to enforce: outside it,
+ * a correctly signed body is a replay and is shown as an invalid signature.
+ */
+export const WEBHOOK_INBOX_TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
+
 export class ReceiveWebhookInboxEventUseCase {
   constructor(
     private readonly webhookConfigRepository: IWebhookConfigRepository,
@@ -28,7 +35,9 @@ export class ReceiveWebhookInboxEventUseCase {
 
   async execute(input: IReceiveWebhookInboxEventInput): Promise<IReceiveWebhookInboxEventOutput> {
     const config = await this.webhookConfigRepository.findById(input.configId);
-    if (!config || !config.isActive) {
+    // Only a config created as an inbox points here. Any other active config
+    // of any store would otherwise accept events posted to this public route.
+    if (!config || !config.isActive || !isInboxConfig(config.id, config.url)) {
       throw new WebhookConfigNotFoundError(input.configId);
     }
 
@@ -36,10 +45,12 @@ export class ReceiveWebhookInboxEventUseCase {
     const signature = normalizedHeaders['x-hockpay-signature'];
     const timestamp = Number(normalizedHeaders['x-hockpay-timestamp']);
     const plainSecret = this.encryption.decrypt(config.secret);
+    const nowSeconds = Math.floor(Date.now() / 1000);
     const signatureValid =
       Boolean(signature) &&
       Number.isFinite(timestamp) &&
-      this.hmacSigner.sign(plainSecret, input.payload, timestamp) === signature;
+      Math.abs(nowSeconds - timestamp) <= WEBHOOK_INBOX_TIMESTAMP_TOLERANCE_SECONDS &&
+      this.hmacSigner.verify(plainSecret, input.payload, timestamp, signature);
 
     const eventType =
       typeof input.payload.type === 'string'
@@ -70,6 +81,14 @@ export class ReceiveWebhookInboxEventUseCase {
     await this.webhookInboxEventRepository.save(event);
 
     return { event: event.toObject() };
+  }
+}
+
+function isInboxConfig(configId: string, url: string): boolean {
+  try {
+    return new URL(url).pathname.endsWith(`/dev/webhook-inbox/${configId}`);
+  } catch {
+    return false;
   }
 }
 

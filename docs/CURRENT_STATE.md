@@ -229,4 +229,5 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - Trilha de operador cresce sem retencao.
 - Nao ha smoke dedicado da mesa nem do seletor de ambiente. As duas trilhas sao cobertas por unit test, pelo e2e da API e por teste de tela contra HTTP mockado -- nenhuma das duas foi exercitada ponta a ponta contra a API de verdade ainda.
 - **LIVE tambem e simulado.** A habilitacao decide quem pode operar em producao, nao de onde vem o dinheiro: nao ha adquirente, e nenhum centavo e real em nenhum dos dois ambientes. As telas de saldo e de chaves dizem isso.
+- A inbox de dev (`POST /api/v1/dev/webhook-inbox/:configId`) e publica. Ela so aceita config criado como inbox, compara a assinatura em tempo constante e marca como invalida entrega com timestamp a mais de 5 min do relogio; ainda grava a entrega invalida, de proposito, para a tela mostrar.
 - O ambiente e por sessao, e nao por aba: o cookie e do browser inteiro, entao trocar numa aba move todas. As abas ja renderizadas seguem mostrando o ambiente anterior ate recarregarem.

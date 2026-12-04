@@ -22,7 +22,15 @@ export class HmacSignerService implements IHmacSignerPort {
     timestamp: number,
     signature: string,
   ): boolean {
-    const expectedSignature = this.sign(secret, payload, timestamp);
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
+    const expected = Buffer.from(this.sign(secret, payload, timestamp));
+    const received = Buffer.from(signature);
+
+    // timingSafeEqual throws on buffers of different length. A signature of
+    // the wrong size is simply not the right one; the length is not secret.
+    if (received.length !== expected.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(received, expected);
   }
 }
