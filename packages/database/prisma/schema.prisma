@@ -256,6 +256,8 @@ model Transaction {
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
+  // Extrato, contagem e grafico filtram por conta e ordenam por data.
+  @@index([accountId, createdAt(sort: Desc)])
   @@map("transactions")
 }
 
