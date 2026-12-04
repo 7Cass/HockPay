@@ -198,14 +198,15 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 ## Isolamento TEST/LIVE
 
 - O ambiente da request vem de tres lugares, e nunca de um default: sessao JWT usa `Merchant.currentEnvironment` (copiado no token); API key usa o ambiente da key; rota de leitura de operador **exige** `environment` explicito na query, sem default. O `?? TEST` do guard cobre so token antigo, mintado antes do campo existir.
-- Entidades com coluna `environment` (`Payment`, `PaymentLink`, `CheckoutSession`, `Product`, `ApiKey`): list/get autenticados (incluindo timeline de payment) filtram pelo environment da request.
+- Entidades com coluna `environment` (`Payment`, `PaymentLink`, `CheckoutSession`, `Product`): list/get autenticados (incluindo timeline de payment) filtram pelo environment da request.
+- `ApiKey` tem coluna `environment`, mas a tela de chaves (`/api-keys`, JWT-only) lista e revoga as keys TEST e LIVE da loja juntas, com o ambiente explicito na criacao e em cada linha.
 - `Payment.externalId` e `Idempotency-Key` sao unicos por `storeId + environment`. Customer continua store-wide (sem coluna de environment).
 - `Account` e unica por `storeId + environment`: cada loja tem um ledger TEST e um LIVE, e nenhuma escrita de saldo resolve conta sem informar ambiente. A porta nao tem lookup so por loja.
 - Saldo, transacoes, metricas e saque do dashboard sao do ledger do ambiente da sessao. A visao geral (`/dashboard/overview`) filtra pagamentos e links pelo mesmo ambiente: conversao, status, atencao e recentes nao misturam TEST e LIVE. A taxa (`feeVolume`) sai da coluna `fee` do `PAYMENT_RECEIVED`; o ledger nao grava linha `FEE_CHARGED`. O seletor da topbar troca de ambiente re-emitindo o par de tokens; nenhuma tela filtra os dois ledgers no cliente.
 - Estorno e liquidacao seguem o ambiente do pagamento, nao o da request: dinheiro volta para o ledger de onde saiu.
 - `Transaction` nao tem coluna de ambiente; herda o da conta em que esta pendurada.
 - `Transaction.balanceAfter` ("Saldo apos" do extrato) e o saldo total da conta (`available + pending + blocked`) depois do lancamento, em todos os tipos. Liberar e reservar saque nao mexem nele; recebimento, estorno e saque enviado mexem. Linhas gravadas antes de 2026-12-04 em `PAYMENT_RELEASED` e `WITHDRAWAL_*` guardam o saldo disponivel, e nao foram reescritas.
-- Entidades sem coluna de environment (`Customer`, `WebhookConfig`, `Refund`, `BankAccount`) sao escopadas por store. `Receipt` herda `payment.environment` em list/get e no customer-history.
+- Entidades sem coluna de environment (`Customer`, `WebhookConfig`, `Refund`, `BankAccount`) sao escopadas por store. No webhook isso tem consequencia: o mesmo config recebe eventos TEST e LIVE, e uma API key TEST pode criar, trocar a URL, desativar, ler os logs e reenviar entregas dele (ver Gaps). `Receipt` herda `payment.environment` em list/get e no customer-history.
 - `Withdrawal` grava o environment da request na criacao para recusar acao TEST sobre reserva LIVE, e a reserva sai da conta desse ambiente. A listagem continua store-wide; o ledger e o resumo dela vem da conta do ambiente da request.
 - Simular ou cobrar em LIVE exige `store.liveStatus === APPROVED`; a recusa e `STORE_LIVE_NOT_ENABLED` (422). Vale para `/dev/simulate/:id/*`, pay/fail de Payment Link, `fulfill` de checkout e para a criacao de payment, Payment Link e checkout session.
 - **Excecao, e a unica:** os caminhos do proprio sistema -- `SettlementJob` e a fila/job de expiracao -- passam `systemInitiated: true` e nao consultam habilitacao. Bloquea-los prenderia dinheiro LIVE em `pending` para sempre quando a mesa suspende uma loja.
@@ -229,5 +230,6 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - Trilha de operador cresce sem retencao.
 - Nao ha smoke dedicado da mesa nem do seletor de ambiente. As duas trilhas sao cobertas por unit test, pelo e2e da API e por teste de tela contra HTTP mockado -- nenhuma das duas foi exercitada ponta a ponta contra a API de verdade ainda.
 - **LIVE tambem e simulado.** A habilitacao decide quem pode operar em producao, nao de onde vem o dinheiro: nao ha adquirente, e nenhum centavo e real em nenhum dos dois ambientes. As telas de saldo e de chaves dizem isso.
+- `WebhookConfig` e `WebhookLog` nao tem ambiente. Uma key TEST controla o destino dos eventos LIVE da loja e le os logs LIVE; separar por ambiente pede coluna nova e migration, e ainda nao foi feito.
 - A inbox de dev (`POST /api/v1/dev/webhook-inbox/:configId`) e publica. Ela so aceita config criado como inbox, compara a assinatura em tempo constante e marca como invalida entrega com timestamp a mais de 5 min do relogio; ainda grava a entrega invalida, de proposito, para a tela mostrar.
 - O ambiente e por sessao, e nao por aba: o cookie e do browser inteiro, entao trocar numa aba move todas. As abas ja renderizadas seguem mostrando o ambiente anterior ate recarregarem.
