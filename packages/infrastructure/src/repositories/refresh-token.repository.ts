@@ -1,5 +1,6 @@
 import { IRefreshTokenRepositoryPort, RefreshToken as DomainRefreshToken } from '@hockpay/core';
 import { Prisma, PrismaClient, RefreshToken as PrismaRefreshToken } from '@hockpay/database';
+import { hashRefreshToken } from './refresh-token-hash';
 
 type RefreshTokenRow = {
   id: string;
@@ -18,7 +19,7 @@ export class RefreshTokenRepository implements IRefreshTokenRepositoryPort {
     await this.prisma.refreshToken.create({
       data: {
         id: token.id,
-        token: token.token,
+        token: hashRefreshToken(token.token),
         merchantId: token.merchantId,
         expiresAt: token.expiresAt,
         revokedAt: token.revokedAt,
@@ -30,7 +31,7 @@ export class RefreshTokenRepository implements IRefreshTokenRepositoryPort {
 
   async findByToken(token: string): Promise<DomainRefreshToken | null> {
     const prismaToken = await this.prisma.refreshToken.findUnique({
-      where: { token },
+      where: { token: hashRefreshToken(token) },
     });
 
     if (!prismaToken) {
@@ -51,7 +52,7 @@ export class RefreshTokenRepository implements IRefreshTokenRepositoryPort {
         created_at AS "createdAt",
         updated_at AS "updatedAt"
       FROM refresh_tokens
-      WHERE token = ${token}
+      WHERE token = ${hashRefreshToken(token)}
       FOR UPDATE
     `;
 

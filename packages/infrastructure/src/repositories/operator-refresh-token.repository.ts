@@ -7,6 +7,7 @@ import {
   Prisma,
   PrismaClient,
 } from '@hockpay/database';
+import { hashRefreshToken } from './refresh-token-hash';
 
 type OperatorRefreshTokenRow = {
   id: string;
@@ -25,7 +26,7 @@ export class OperatorRefreshTokenRepository implements IOperatorRefreshTokenRepo
     await this.prisma.operatorRefreshToken.create({
       data: {
         id: token.id,
-        token: token.token,
+        token: hashRefreshToken(token.token),
         operatorId: token.operatorId,
         expiresAt: token.expiresAt,
         revokedAt: token.revokedAt,
@@ -36,7 +37,9 @@ export class OperatorRefreshTokenRepository implements IOperatorRefreshTokenRepo
   }
 
   async findByToken(token: string): Promise<DomainOperatorRefreshToken | null> {
-    const row = await this.prisma.operatorRefreshToken.findUnique({ where: { token } });
+    const row = await this.prisma.operatorRefreshToken.findUnique({
+      where: { token: hashRefreshToken(token) },
+    });
 
     return row ? this.toDomain(row) : null;
   }
@@ -60,7 +63,7 @@ export class OperatorRefreshTokenRepository implements IOperatorRefreshTokenRepo
         created_at AS "createdAt",
         updated_at AS "updatedAt"
       FROM operator_refresh_tokens
-      WHERE token = ${token}
+      WHERE token = ${hashRefreshToken(token)}
       FOR UPDATE
     `;
 

@@ -80,8 +80,10 @@ export class MerchantRepository implements IMerchantRepository {
   }
 
   async findByEmail(email: string): Promise<DomainMerchant | null> {
+    // O Email VO grava o endereco em minusculas e sem espacos; a busca precisa
+    // da mesma forma, senao 'Joao@Loja.com.br ' nunca encontra o cadastro.
     const prismaMerchant = await this.prisma.merchant.findUnique({
-      where: { email },
+      where: { email: email.trim().toLowerCase() },
     });
 
     if (!prismaMerchant) {
