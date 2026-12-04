@@ -32,6 +32,7 @@ import {
   matchesIdempotencyFingerprint,
 } from '../idempotency/idempotency-fingerprint';
 import {
+  assertValidIdempotencyKey,
   readIdempotencyKeyHeader,
   setIdempotencyRequestContext,
 } from '../idempotency/idempotency-request-context';
@@ -106,6 +107,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
       return next.handle();
     }
 
+    try {
+      assertValidIdempotencyKey(idempotencyKey);
+    } catch (error) {
+      return throwError(() => error);
+    }
+
     // 3. Get storeId from request (injected by CombinedAuthGuard)
     const authenticatedRequest = request as any;
     const storeId =
@@ -157,6 +164,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     setIdempotencyRequestContext(request, {
       key: idempotencyKey,
       ttlSeconds: options.ttlSeconds,
+      fingerprint,
     });
 
     // 5. Check Redis first
@@ -280,7 +288,17 @@ export class IdempotencyInterceptor implements NestInterceptor {
       responseStatus: record.responseStatus!,
     };
 
-    from(this.cacheService.set(cacheKey, cachedResponse)).subscribe();
+    // O Redis nao pode sobreviver ao registro: o TTL e o que resta ate o
+    // expiresAt do banco, nao o padrao do cache. Registro que ja venceu nao
+    // e recacheado.
+    const remainingTtlSeconds = Math.floor(
+      (record.expiresAt.getTime() - Date.now()) / 1000,
+    );
+    if (remainingTtlSeconds > 0) {
+      from(
+        this.cacheService.set(cacheKey, cachedResponse, remainingTtlSeconds),
+      ).subscribe({ error: () => undefined });
+    }
 
     // Return stored response
     this.logger.debug(

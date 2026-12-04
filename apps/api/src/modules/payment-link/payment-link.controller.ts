@@ -92,6 +92,7 @@ export class PaymentLinkController {
       method: req?.method ?? 'POST',
       path: req?.path ?? '/payment-links',
       body: dto,
+      fingerprint: getIdempotencyRequestContext(req)?.fingerprint,
       responseStatus: HttpStatus.CREATED,
       ttlSeconds: getIdempotencyRequestContext(req)?.ttlSeconds,
       operation: (repos) =>

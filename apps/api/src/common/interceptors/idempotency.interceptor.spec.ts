@@ -106,7 +106,10 @@ describe('IdempotencyInterceptor', () => {
     };
   }
 
-  function matchingDbRecord(body = { payment: { id: 'pay-db-1' } }) {
+  function matchingDbRecord(
+    body = { payment: { id: 'pay-db-1' } },
+    expiresAt = new Date(Date.now() + 3600_000),
+  ) {
     const fingerprint = createIdempotencyFingerprint({
       method: 'POST',
       path: '/api/v1/payments',
@@ -125,7 +128,7 @@ describe('IdempotencyInterceptor', () => {
       status: IdempotencyKeyStatus.COMPLETED,
       completedAt: new Date('2026-01-01T00:00:00.000Z'),
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      expiresAt: new Date('2026-01-02T00:00:00.000Z'),
+      expiresAt,
     });
   }
 
@@ -253,7 +256,52 @@ describe('IdempotencyInterceptor', () => {
     expect(getIdempotencyRequestContext(request)).toEqual({
       key: 'idem-array',
       ttlSeconds: 123,
+      fingerprint: createIdempotencyFingerprint({
+        method: 'POST',
+        path: '/api/v1/payments',
+        body: { amount: 1000 },
+      }),
     });
+  });
+
+  it('hands the raw-body fingerprint to the transactional service (C46)', async () => {
+    // O ValidationPipe roda depois e transforma o body (quantity '2' -> 2).
+    // O registro tem de nascer do mesmo hash que o interceptor compara.
+    const { interceptor } = makeInterceptor({ options: { required: true } });
+    const request = makeRequest({
+      path: '/api/v1/checkout-sessions',
+      body: { items: [{ productId: 'p1', quantity: '2' }] },
+    });
+
+    await lastValueFrom(
+      interceptor.intercept(makeExecutionContext(request), makeNext()),
+    );
+
+    expect(getIdempotencyRequestContext(request)?.fingerprint).toEqual(
+      createIdempotencyFingerprint({
+        method: 'POST',
+        path: '/api/v1/checkout-sessions',
+        body: { items: [{ productId: 'p1', quantity: '2' }] },
+      }),
+    );
+  });
+
+  it('rejects an Idempotency-Key longer than 255 characters (C51)', async () => {
+    const { interceptor, cacheService } = makeInterceptor({
+      options: { required: true },
+    });
+
+    await expect(
+      lastValueFrom(
+        interceptor.intercept(
+          makeExecutionContext(
+            makeRequest({ headers: { 'idempotency-key': 'k'.repeat(256) } }),
+          ),
+          makeNext(),
+        ),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(cacheService.get).not.toHaveBeenCalled();
   });
 
   it('replays a matching Redis response', async () => {
@@ -327,7 +375,24 @@ describe('IdempotencyInterceptor', () => {
         responseBody: { payment: { id: 'pay-db-1' } },
         responseStatus: 201,
       }),
+      expect.any(Number),
     );
+  });
+
+  it('backfills Redis only for what is left of the record TTL (C50)', async () => {
+    const dbRecord = matchingDbRecord(undefined, new Date(Date.now() + 60_000));
+    const { interceptor, cacheService } = makeInterceptor({
+      options: { required: true },
+      dbRecord,
+    });
+
+    await lastValueFrom(
+      interceptor.intercept(makeExecutionContext(makeRequest()), makeNext()),
+    );
+
+    const ttl = cacheService.set.mock.calls[0][2];
+    expect(ttl).toBeGreaterThan(50);
+    expect(ttl).toBeLessThanOrEqual(60);
   });
 
   it('rejects a conflicting PostgreSQL record fingerprint', async () => {

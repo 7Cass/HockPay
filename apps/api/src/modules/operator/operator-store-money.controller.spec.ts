@@ -19,6 +19,7 @@ describe('OperatorStoreMoneyController', () => {
       withdrawal?: any;
       refund?: any;
       idempotencyService?: any;
+      store?: unknown;
     } = {},
   ) {
     const operatorCreateWithdrawalUseCase = {
@@ -38,12 +39,22 @@ describe('OperatorStoreMoneyController', () => {
       ...overrides.idempotencyService,
     };
 
+    const storeRepository = {
+      findById: jest
+        .fn()
+        .mockResolvedValue(
+          'store' in overrides ? overrides.store : { id: 'store-1' },
+        ),
+    };
+
     return {
       controller: new OperatorStoreMoneyController(
         operatorCreateWithdrawalUseCase as unknown as OperatorCreateWithdrawalUseCase,
         operatorCreateRefundUseCase as unknown as OperatorCreateRefundUseCase,
         idempotencyService,
+        storeRepository,
       ),
+      storeRepository,
       operatorCreateWithdrawalUseCase,
       operatorCreateRefundUseCase,
       idempotencyService,
@@ -107,6 +118,41 @@ describe('OperatorStoreMoneyController', () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
+    expect(idempotencyService.execute).not.toHaveBeenCalled();
+  });
+
+  it.each(['createWithdrawal', 'createRefund'] as const)(
+    '%s answers 404 for an unknown store before reserving the key',
+    async (route) => {
+      const { controller, idempotencyService } = makeController({
+        store: null,
+      });
+
+      await expect(
+        controller[route](
+          'store-missing',
+          route === 'createWithdrawal' ? withdrawalDto : refundDto,
+          operator,
+          makeRequest({ 'idempotency-key': 'key-1' }),
+          makeResponse(),
+        ),
+      ).rejects.toMatchObject({ code: 'STORE_NOT_FOUND' });
+      expect(idempotencyService.execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses an Idempotency-Key longer than 255 characters', async () => {
+    const { controller, idempotencyService } = makeController();
+
+    await expect(
+      controller.createWithdrawal(
+        'store-1',
+        withdrawalDto,
+        operator,
+        makeRequest({ 'idempotency-key': 'k'.repeat(256) }),
+        makeResponse(),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(idempotencyService.execute).not.toHaveBeenCalled();
   });
 

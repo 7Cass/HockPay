@@ -78,6 +78,7 @@ export class CheckoutSessionController {
       method: req?.method ?? 'POST',
       path: req?.path ?? '/checkout-sessions',
       body: dto,
+      fingerprint: getIdempotencyRequestContext(req)?.fingerprint,
       responseStatus: HttpStatus.CREATED,
       ttlSeconds: getIdempotencyRequestContext(req)?.ttlSeconds,
       operation: (repos) =>

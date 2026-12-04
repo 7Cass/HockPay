@@ -67,6 +67,9 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     }
 
     const statusCode = getStatusCodeForError(mapped.code);
+    if (mapped.code === TRANSACTION_CONFLICT.code) {
+      response.setHeader('Retry-After', '1');
+    }
     response.status(statusCode).json({
       error: {
         code: mapped.code,
@@ -85,9 +88,23 @@ export class PrismaExceptionFilter implements ExceptionFilter {
   }
 }
 
+const TRANSACTION_CONFLICT = {
+  code: 'TRANSACTION_CONFLICT',
+  message:
+    'The request collided with a concurrent operation and was rolled back; retry it with the same Idempotency-Key',
+};
+
 export function mapPrismaError(
   exception: Prisma.PrismaClientKnownRequestError,
 ): { code: string; message: string } | null {
+  // P2028: a transacao do UnitOfWork estourou maxWait/timeout (ex.: esperando
+  // o FOR UPDATE da conta). P2034: conflito de escrita ou deadlock. Nos dois o
+  // rollback foi inteiro, inclusive a reserva da Idempotency-Key, entao
+  // repetir e seguro.
+  if (exception.code === 'P2028' || exception.code === 'P2034') {
+    return TRANSACTION_CONFLICT;
+  }
+
   if (exception.code !== 'P2002') {
     return null;
   }
@@ -115,6 +132,13 @@ export function mapPrismaError(
       code: 'PRODUCT_EXTERNAL_ID_ALREADY_EXISTS',
       message: 'Product with this externalId already exists',
     };
+  }
+
+  // Dois pagamentos simultaneos para o mesmo pagador novo: os dois leem
+  // "nao existe" e o segundo bate no unique (storeId, document). Repetir acha
+  // o cliente que o primeiro criou.
+  if (model === 'Customer' || target.includes('customers_store_id_document')) {
+    return TRANSACTION_CONFLICT;
   }
 
   if (

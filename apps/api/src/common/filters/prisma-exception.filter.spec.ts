@@ -47,11 +47,29 @@ describe('mapPrismaError', () => {
     );
   });
 
-  it('does not map unknown unique constraints', () => {
+  it('maps a concurrent Customer creation to a retryable TRANSACTION_CONFLICT', () => {
     expect(
       mapPrismaError({
         code: 'P2002',
         meta: { modelName: 'Customer', target: ['storeId', 'document'] },
+      } as Prisma.PrismaClientKnownRequestError),
+    ).toEqual(expect.objectContaining({ code: 'TRANSACTION_CONFLICT' }));
+  });
+
+  it.each(['P2028', 'P2034'])(
+    'maps %s (transaction timeout or write conflict) to TRANSACTION_CONFLICT',
+    (code) => {
+      expect(
+        mapPrismaError({ code } as Prisma.PrismaClientKnownRequestError),
+      ).toEqual(expect.objectContaining({ code: 'TRANSACTION_CONFLICT' }));
+    },
+  );
+
+  it('does not map unknown unique constraints', () => {
+    expect(
+      mapPrismaError({
+        code: 'P2002',
+        meta: { modelName: 'Merchant', target: ['email'] },
       } as Prisma.PrismaClientKnownRequestError),
     ).toBeNull();
   });

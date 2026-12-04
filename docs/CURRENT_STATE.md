@@ -198,6 +198,12 @@ Existem dois principais, e eles nao se cruzam:
 
 Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments`, `POST /withdrawals`, `POST /refunds`, `POST /payment-links`, `POST /checkout-sessions`. A reserva e unica por `key + storeId + environment` (JWT = ambiente da sessao; API key = environment da key). Replay so ocorre quando a mesma chave, store, ambiente e fingerprint HTTP batem.
 
+- O fingerprint e o hash do metodo, do path e do body **cru** (antes do `ValidationPipe`): o interceptor compara as retentativas com ele, e o registro no Postgres nasce do mesmo hash. Nas rotas de saque e estorno do operador, que nao passam pelo interceptor, o hash e o do DTO.
+- A chave tem no maximo 255 caracteres; acima disso a resposta e `400 IDEMPOTENCY_KEY_INVALID`.
+- O Redis e so atalho: o replay vindo do Postgres e recacheado pelo que resta ate o `expiresAt` do registro, nunca pelo TTL padrao.
+- Transacao que estoura o tempo do UnitOfWork (`P2028`), conflito de escrita ou deadlock (`P2034`) e a corrida de dois pagamentos criando o mesmo `Customer` respondem `409 TRANSACTION_CONFLICT` com `Retry-After`: o rollback levou a reserva da chave junto, entao repetir com a mesma chave e seguro.
+- Saque e estorno do operador conferem a loja antes de reservar a chave: id de loja inexistente e `404 STORE_NOT_FOUND`.
+
 ## Isolamento TEST/LIVE
 
 - O ambiente da request vem de tres lugares, e nunca de um default: sessao JWT usa `Merchant.currentEnvironment` (copiado no token); API key usa o ambiente da key; rota de leitura de operador **exige** `environment` explicito na query, sem default. O `?? TEST` do guard cobre so token antigo, mintado antes do campo existir.

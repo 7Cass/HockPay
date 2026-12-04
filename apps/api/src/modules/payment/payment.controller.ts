@@ -113,6 +113,7 @@ export class PaymentController {
         method: req?.method ?? 'POST',
         path: req?.path ?? '/payments',
         body: dto,
+        fingerprint: getIdempotencyRequestContext(req)?.fingerprint,
         responseStatus: HttpStatus.CREATED,
         ttlSeconds: this.getIdempotencyTtlSeconds(req),
         operation: async (repos) => {

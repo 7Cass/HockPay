@@ -69,6 +69,7 @@ export class RefundController {
         method: req.method,
         path: req.path,
         body: dto,
+        fingerprint: getIdempotencyRequestContext(req)?.fingerprint,
         responseStatus: HttpStatus.CREATED,
         ttlSeconds: this.getIdempotencyTtlSeconds(req),
         operation: async (repos) => {

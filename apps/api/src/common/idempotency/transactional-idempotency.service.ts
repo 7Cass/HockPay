@@ -9,6 +9,7 @@ import { IdempotencyCacheService } from '../../infra/services/idempotency-cache.
 import {
   createIdempotencyFingerprint,
   generateIdempotencyCacheKey,
+  IdempotencyFingerprint,
 } from './idempotency-fingerprint';
 
 export interface TransactionalIdempotencyInput<TResponse> {
@@ -18,6 +19,13 @@ export interface TransactionalIdempotencyInput<TResponse> {
   method: string;
   path: string;
   body: unknown;
+  /**
+   * Fingerprint ja calculado pelo IdempotencyInterceptor sobre o body cru
+   * (`getIdempotencyRequestContext(req)?.fingerprint`). Quando vem, vale
+   * sobre `body`: o interceptor compara as retentativas com o body cru, entao
+   * o registro precisa nascer do mesmo hash.
+   */
+  fingerprint?: IdempotencyFingerprint;
   responseStatus: number;
   ttlSeconds?: number;
   operation: (repos: ITransactedRepositories) => Promise<TResponse>;
@@ -39,11 +47,14 @@ export class TransactionalIdempotencyService {
   async execute<TResponse extends object>(
     input: TransactionalIdempotencyInput<TResponse>,
   ): Promise<TransactionalIdempotencyResult<TResponse>> {
-    const fingerprint = createIdempotencyFingerprint({
-      method: input.method,
-      path: input.path,
-      body: input.body,
-    });
+    const fingerprint =
+      input.fingerprint ??
+      createIdempotencyFingerprint({
+        method: input.method,
+        path: input.path,
+        body: input.body,
+      });
+    let cacheTtlSeconds = input.ttlSeconds;
 
     const result = await this.unitOfWork.execute(async (repos) => {
       const reservation = await repos.idempotencyKeyRepository.reserve({
@@ -76,6 +87,11 @@ export class TransactionalIdempotencyService {
       }
 
       if (reservation.status === IdempotencyReservationStatus.REPLAY) {
+        // O replay recacheia so pelo que resta do registro, nao pelo TTL
+        // pedido agora.
+        cacheTtlSeconds = Math.floor(
+          (reservation.key.expiresAt.getTime() - Date.now()) / 1000,
+        );
         return {
           body: reservation.key.responseBody as TResponse,
           status: reservation.key.responseStatus!,
@@ -98,11 +114,15 @@ export class TransactionalIdempotencyService {
       };
     });
 
+    if (cacheTtlSeconds !== undefined && cacheTtlSeconds <= 0) {
+      return result;
+    }
+
     await this.cacheCompletedResponse({
       idempotencyKey: input.idempotencyKey,
       storeId: input.storeId,
       environment: input.environment,
-      ttlSeconds: input.ttlSeconds,
+      ttlSeconds: cacheTtlSeconds,
       response: {
         requestMethod: fingerprint.requestMethod,
         requestPath: fingerprint.requestPath,
