@@ -1,3 +1,5 @@
+// Must stay the first import: see load-env.ts.
+import './load-env';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import helmet from 'helmet';

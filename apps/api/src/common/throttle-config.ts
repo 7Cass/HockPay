@@ -2,8 +2,9 @@
  * Limites de rate limit lidos do ambiente.
  *
  * Os decorators `@Throttle` sao avaliados no carregamento do modulo, antes de
- * qualquer injecao, entao a leitura e direta em `process.env` — que o
- * ConfigModule ja preenche a partir do `.env`. Os defaults sao os valores de
+ * qualquer injecao e antes de o ConfigModule rodar, entao a leitura e direta
+ * em `process.env` — que `load-env.ts`, primeiro import de `main.ts`, ja
+ * preencheu a partir do `.env`. Os defaults sao os valores de
  * producao; o smoke de volume sobe os tetos porque dispara centenas de
  * requisicoes do mesmo IP em segundos.
  */
