@@ -129,7 +129,7 @@ Este documento e a fonte canonica do runtime atual. Ele descreve o que pode ser 
 ### Withdrawals
 
 1. Merchant cadastra conta Pix em `POST /api/v1/bank-accounts`; a titularidade usa o documento do merchant.
-2. `POST /api/v1/withdrawals` exige conta verificada, saldo disponivel, sessao JWT do dashboard e `Idempotency-Key`. API keys nao criam saque. `/bank-accounts` inteiro (inclusive a listagem), `/dashboard/*` e `POST /refunds` tambem sao JWT-only: uma API key sozinha recebe `401` do guard global, e cookie de sessao junto com `Bearer hk_*` recebe `403`.
+2. `POST /api/v1/withdrawals` exige conta verificada, saldo disponivel, sessao JWT do dashboard e `Idempotency-Key`. API keys nao criam saque (`403`), nem estorno (`POST /refunds`, `403`). `/bank-accounts` inteiro (inclusive a listagem) e `/dashboard/*` tambem sao JWT-only: uma API key sozinha recebe `401` do guard global, e cookie de sessao junto com `Bearer hk_*` recebe `403`.
 3. Criacao reserva saldo `available -> blocked`, registra `WITHDRAWAL_RESERVED` e emite `withdrawal.created`.
 4. Worker processa `PENDING -> PROCESSING -> COMPLETED` por padrao, com retry tecnico.
 5. Sucesso deduz bloqueado, registra `WITHDRAWAL_SENT` e emite `withdrawal.completed`.
