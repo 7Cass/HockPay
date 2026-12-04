@@ -79,12 +79,6 @@ export interface IPaymentRepository {
   findByIdAndStoreIdForUpdate(id: string, storeId: string): Promise<Payment | null>;
 
   /**
-   * Find a payment by external ID and store ID.
-   * Returns null if not found.
-   */
-  findByExternalIdAndStoreId(externalId: string, storeId: string): Promise<Payment | null>;
-
-  /**
    * Find a payment by Pix transaction ID.
    * Returns null if not found.
    */

@@ -1,19 +1,6 @@
 import { IAccountRepository, Account as DomainAccount, Environment } from '@hockpay/core';
 import { PrismaClient, Account as PrismaAccount, Prisma } from '@hockpay/database';
-import { utcTimestamp } from '../sql/utc-timestamp';
 import { toDomainEnvironment } from './prisma-mapping';
-
-/** Linha de `SELECT a.*` em `accounts`: nomes de coluna do banco, nao do Prisma. */
-type RawAccountRow = {
-  id: string;
-  store_id: string;
-  environment: Prisma.AccountGetPayload<object>['environment'];
-  available: number | bigint;
-  pending: number | bigint;
-  blocked: number | bigint;
-  currency: string;
-  updated_at: Date;
-};
 
 type AccountRow = {
   id: string;
@@ -131,20 +118,6 @@ export class AccountRepository implements IAccountRepository {
     return row ? this.toDomain(row) : null;
   }
 
-  async findWithPendingBalance(cutoffDate: Date): Promise<DomainAccount[]> {
-    const prismaAccounts = await this.prisma.$queryRaw<RawAccountRow[]>`
-            SELECT DISTINCT a.*
-            FROM accounts a
-            JOIN stores s ON s.id = a.store_id
-            JOIN payments p ON p.store_id = s.id
-            WHERE s.is_active = true
-              AND p.status = 'CONFIRMED'
-              AND p.paid_at <= ${utcTimestamp(cutoffDate)}
-        `;
-
-    return prismaAccounts.map((account) => this.toDomainFromRaw(account));
-  }
-
   private toDomain(prismaAccount: PrismaAccount): DomainAccount {
     return DomainAccount.reconstitute({
       id: prismaAccount.id,
@@ -155,19 +128,6 @@ export class AccountRepository implements IAccountRepository {
       blocked: prismaAccount.blocked,
       currency: prismaAccount.currency,
       updatedAt: prismaAccount.updatedAt,
-    });
-  }
-
-  private toDomainFromRaw(raw: RawAccountRow): DomainAccount {
-    return DomainAccount.reconstitute({
-      id: raw.id,
-      storeId: raw.store_id,
-      environment: toDomainEnvironment(raw.environment),
-      available: Number(raw.available),
-      pending: Number(raw.pending),
-      blocked: Number(raw.blocked),
-      currency: raw.currency,
-      updatedAt: raw.updated_at,
     });
   }
 }

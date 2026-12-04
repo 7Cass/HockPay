@@ -44,12 +44,4 @@ export interface IAccountRepository {
     storeId: string,
     environment: Environment,
   ): Promise<Account | null>;
-
-  /**
-   * Find accounts that have pending balance ready for release.
-   * Used by the settlement job.
-   *
-   * @param cutoffDate - Payments confirmed before this date are ready for release
-   */
-  findWithPendingBalance(cutoffDate: Date): Promise<Account[]>;
 }

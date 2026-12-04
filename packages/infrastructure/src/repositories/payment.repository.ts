@@ -159,25 +159,6 @@ export class PaymentRepository implements IPaymentRepository {
     return row ? this.findByIdAndStoreId(row.id, storeId) : null;
   }
 
-  async findByExternalIdAndStoreId(
-    externalId: string,
-    storeId: string,
-  ): Promise<DomainPayment | null> {
-    const prismaPayment = await this.prisma.payment.findFirst({
-      where: {
-        externalId,
-        storeId,
-      },
-      include: this.includePixCharge(),
-    });
-
-    if (!prismaPayment) {
-      return null;
-    }
-
-    return this.toDomain(prismaPayment);
-  }
-
   async findByPixTxId(pixTxId: string): Promise<DomainPayment | null> {
     const prismaPayment = await this.prisma.payment.findFirst({
       where: {

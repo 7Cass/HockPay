@@ -325,10 +325,6 @@ class InMemoryAccountRepository {
   ): Promise<Account | null> {
     return this.findByStoreIdAndEnvironment(storeId, environment);
   }
-
-  async findWithPendingBalance(): Promise<Account[]> {
-    return [...this.items.values()].filter((account) => account.pending > 0);
-  }
 }
 
 class InMemoryApiKeyRepository {
@@ -456,10 +452,6 @@ class InMemoryPaymentRepository {
 
   async findByIdAndStoreIdForUpdate(id: string, storeId: string): Promise<Payment | null> {
     return this.findByIdAndStoreId(id, storeId);
-  }
-
-  async findByExternalIdAndStoreId(): Promise<Payment | null> {
-    return null;
   }
 
   async findByPixTxId(pixTxId: string): Promise<Payment | null> {
