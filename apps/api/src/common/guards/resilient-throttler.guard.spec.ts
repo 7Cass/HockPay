@@ -4,6 +4,10 @@ import { ResilientThrottlerGuard } from './resilient-throttler.guard';
 
 describe('ResilientThrottlerGuard', () => {
   const errorLog = jest.fn();
+  // handleRequest e protegido: a vista publica deixa o spyOn tipar o mock.
+  const throttlerPrototype = ThrottlerGuard.prototype as unknown as {
+    handleRequest(props: ThrottlerRequest): Promise<boolean>;
+  };
 
   function buildGuard(): ResilientThrottlerGuard {
     const guard = Object.create(
@@ -28,7 +32,7 @@ describe('ResilientThrottlerGuard', () => {
 
   it('lets the request through when the rate limit storage is unreachable', async () => {
     jest
-      .spyOn(ThrottlerGuard.prototype as never, 'handleRequest')
+      .spyOn(throttlerPrototype, 'handleRequest')
       .mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:6379'));
 
     await expect(handle(buildGuard())).resolves.toBe(true);
@@ -39,7 +43,7 @@ describe('ResilientThrottlerGuard', () => {
 
   it('still rejects a request that genuinely exceeded the limit', async () => {
     jest
-      .spyOn(ThrottlerGuard.prototype as never, 'handleRequest')
+      .spyOn(throttlerPrototype, 'handleRequest')
       .mockRejectedValue(new ThrottlerException());
 
     await expect(handle(buildGuard())).rejects.toBeInstanceOf(
@@ -49,7 +53,7 @@ describe('ResilientThrottlerGuard', () => {
 
   it('passes through the allowed decision untouched', async () => {
     jest
-      .spyOn(ThrottlerGuard.prototype as never, 'handleRequest')
+      .spyOn(throttlerPrototype, 'handleRequest')
       .mockResolvedValue(true as never);
 
     await expect(handle(buildGuard())).resolves.toBe(true);

@@ -165,10 +165,12 @@ describe('WithdrawalController', () => {
         endDate: '2026-01-31',
       },
       'store-1',
+      Environment.TEST,
     );
 
     expect(listWithdrawalsUseCase.execute).toHaveBeenCalledWith({
       storeId: 'store-1',
+      environment: Environment.TEST,
       page: 2,
       limit: 10,
       status: 'PENDING',
@@ -204,10 +206,15 @@ describe('WithdrawalController', () => {
       },
     });
 
-    const result = await controller.get('withdrawal-1', 'store-1');
+    const result = await controller.get(
+      'withdrawal-1',
+      'store-1',
+      Environment.TEST,
+    );
 
     expect(getWithdrawalUseCase.execute).toHaveBeenCalledWith({
       storeId: 'store-1',
+      environment: Environment.TEST,
       withdrawalId: 'withdrawal-1',
     });
     expect(result.withdrawal.id).toBe('withdrawal-1');

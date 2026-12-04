@@ -50,7 +50,7 @@ describe('getStatusCodeForError', () => {
     ['CUSTOMER_NOT_FOUND', 404],
     ['RECEIPT_NOT_FOUND', 404],
     ['NO_CURRENT_STORE', 403],
-  ] as const)('maps %s to %s', (code, status) => {
+  ] as Array<[string, number]>)('maps %s to %s', (code, status) => {
     expect(getStatusCodeForError(code)).toBe(status);
   });
 

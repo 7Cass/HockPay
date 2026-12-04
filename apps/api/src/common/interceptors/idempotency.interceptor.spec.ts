@@ -48,7 +48,9 @@ describe('IdempotencyInterceptor', () => {
     };
   }
 
-  function makeRequest(overrides: Partial<any> = {}) {
+  // `any`: o interceptor le o Request do express, e o teste so monta o
+  // pedaco que ele usa.
+  function makeRequest(overrides: Partial<any> = {}): any {
     return {
       method: 'POST',
       path: '/api/v1/payments',

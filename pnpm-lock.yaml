@@ -60,18 +60,6 @@ importers:
       '@nestjs/throttler':
         specifier: ^6.5.0
         version: 6.8.0(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)
-      '@types/cookie-parser':
-        specifier: ^1.4.10
-        version: 1.4.10(@types/express@5.0.6)
-      '@types/passport-jwt':
-        specifier: ^4.0.1
-        version: 4.0.2
-      '@types/passport-local':
-        specifier: ^1.0.38
-        version: 1.0.38
-      '@types/qrcode':
-        specifier: ^1.5.5
-        version: 1.5.6
       argon2:
         specifier: ^0.44.0
         version: 0.44.0
@@ -139,6 +127,9 @@ importers:
       '@nestjs/testing':
         specifier: ^11.0.1
         version: 11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(@nestjs/platform-express@11.2.12)
+      '@types/cookie-parser':
+        specifier: ^1.4.10
+        version: 1.4.10(@types/express@5.0.6)
       '@types/express':
         specifier: ^5.0.0
         version: 5.0.6
@@ -148,6 +139,15 @@ importers:
       '@types/node':
         specifier: ^22.10.7
         version: 22.20.7
+      '@types/passport-jwt':
+        specifier: ^4.0.1
+        version: 4.0.2
+      '@types/passport-local':
+        specifier: ^1.0.38
+        version: 1.0.38
+      '@types/qrcode':
+        specifier: ^1.5.5
+        version: 1.5.6
       '@types/supertest':
         specifier: ^6.0.2
         version: 6.0.3

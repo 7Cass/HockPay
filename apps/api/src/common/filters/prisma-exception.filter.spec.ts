@@ -9,7 +9,7 @@ describe('mapPrismaError', () => {
         modelName: 'Payment',
         target: ['storeId', 'environment', 'externalId'],
       },
-    } as Prisma.PrismaClientKnownRequestError);
+    } as unknown as Prisma.PrismaClientKnownRequestError);
 
     expect(mapped).toEqual(
       expect.objectContaining({
@@ -25,7 +25,7 @@ describe('mapPrismaError', () => {
         modelName: 'IdempotencyKey',
         target: ['key', 'storeId', 'environment'],
       },
-    } as Prisma.PrismaClientKnownRequestError);
+    } as unknown as Prisma.PrismaClientKnownRequestError);
 
     expect(mapped).toEqual({
       code: 'IDEMPOTENCY_KEY_CONFLICT',
@@ -40,7 +40,7 @@ describe('mapPrismaError', () => {
         modelName: 'Product',
         target: ['storeId', 'environment', 'externalId'],
       },
-    } as Prisma.PrismaClientKnownRequestError);
+    } as unknown as Prisma.PrismaClientKnownRequestError);
 
     expect(mapped).toEqual(
       expect.objectContaining({ code: 'PRODUCT_EXTERNAL_ID_ALREADY_EXISTS' }),
@@ -52,7 +52,7 @@ describe('mapPrismaError', () => {
       mapPrismaError({
         code: 'P2002',
         meta: { modelName: 'Customer', target: ['storeId', 'document'] },
-      } as Prisma.PrismaClientKnownRequestError),
+      } as unknown as Prisma.PrismaClientKnownRequestError),
     ).toEqual(expect.objectContaining({ code: 'TRANSACTION_CONFLICT' }));
   });
 
@@ -60,7 +60,9 @@ describe('mapPrismaError', () => {
     'maps %s (transaction timeout or write conflict) to TRANSACTION_CONFLICT',
     (code) => {
       expect(
-        mapPrismaError({ code } as Prisma.PrismaClientKnownRequestError),
+        mapPrismaError({
+          code,
+        } as unknown as Prisma.PrismaClientKnownRequestError),
       ).toEqual(expect.objectContaining({ code: 'TRANSACTION_CONFLICT' }));
     },
   );
@@ -70,7 +72,7 @@ describe('mapPrismaError', () => {
       mapPrismaError({
         code: 'P2002',
         meta: { modelName: 'Merchant', target: ['email'] },
-      } as Prisma.PrismaClientKnownRequestError),
+      } as unknown as Prisma.PrismaClientKnownRequestError),
     ).toBeNull();
   });
 });

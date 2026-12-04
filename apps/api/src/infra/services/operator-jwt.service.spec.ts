@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
-import { TOKEN_AUDIENCE } from '@hockpay/core';
+import { Environment, TOKEN_AUDIENCE } from '@hockpay/core';
 import { OperatorJwtService } from './operator-jwt.service';
 import { JwtService } from './jwt.service';
 
@@ -56,6 +56,7 @@ describe('OperatorJwtService', () => {
     const merchantToken = await merchantJwt.generateAccessToken(
       'merchant-1',
       'store-1',
+      Environment.TEST,
     );
 
     await expect(operatorJwt.verifyToken(merchantToken)).rejects.toBeInstanceOf(
