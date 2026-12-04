@@ -180,6 +180,7 @@ export * from './application/services/fee-policy.service';
 export * from './application/services/pix-merchant-city';
 export * from './application/services/line-item-resolver.service';
 export * from './application/services/payment-attempt-context.service';
+export * from './application/services/public-payment-view';
 export * from './application/services/webhook-payload-builder.service';
 export * from './application/services/webhook-url-policy.service';
 export * from './application/services/withdrawal-policy.service';

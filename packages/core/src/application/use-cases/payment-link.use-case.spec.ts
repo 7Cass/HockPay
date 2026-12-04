@@ -17,6 +17,7 @@ import { GetPaymentLinkUseCase } from './get-payment-link.use-case';
 import { ListPaymentLinksUseCase } from './list-payment-links.use-case';
 import { OpenPaymentLinkUseCase } from './open-payment-link.use-case';
 import { PayPaymentLinkUseCase } from './pay-payment-link.use-case';
+import { expectPublicPayment, makeFullPayment } from '../services/public-payment-view.test-support';
 
 describe('PaymentLink use cases', () => {
   it('creates an avulso payment link backed by an open Pix charge without creating a payment', async () => {
@@ -614,6 +615,27 @@ describe('PaymentLink use cases', () => {
 
     expect(result.lastPayment?.status).toBe(PaymentStatus.FAILED);
     expect(result.actions.canPay).toBe(true);
+  });
+
+  it('does not hand the previous payer to whoever opens a paid link', async () => {
+    // O token do link e feito para ser divulgado: o comprovante do link pago
+    // nao pode carregar CPF, nome e e-mail de quem pagou, nem a taxa e a
+    // referencia interna do lojista.
+    const paymentLinkRepository = {
+      findPublicByToken: vi.fn().mockResolvedValue({
+        ...makeOpenableLinkItem({ status: 'PAID' }),
+        lastPayment: makeFullPayment(),
+      }),
+      markOpened: vi.fn(),
+    };
+
+    const useCase = new OpenPaymentLinkUseCase(paymentLinkRepository as any);
+    const result = await useCase.execute({ publicToken: 'public-token' });
+
+    expect(result.lastPayment).toMatchObject({ id: 'payment-1', status: PaymentStatus.CONFIRMED });
+    expectPublicPayment(result.lastPayment);
+    expect(result.pixCharge).not.toHaveProperty('storeId');
+    expect(result.pixCharge.pixCopyPaste).toBe('pix-copy-paste');
   });
 
   it('keeps the first opening when the link is opened again', async () => {

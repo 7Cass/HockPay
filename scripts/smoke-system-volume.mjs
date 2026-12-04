@@ -1061,10 +1061,19 @@ async function createPaymentLinks(apiKey) {
           });
       assert(paid?.payment?.status === 'CONFIRMED', 'Payment link paid attempt did not return a confirmed payment.');
       assert(Array.isArray(paid.payment.items) && paid.payment.items.length === 0, 'Payment link payments should not include items.');
-      paymentLinkPayments.push({ ...paid.payment, source: 'payment_link', finalStatus: 'CONFIRMED' });
+      // A rota publica devolve a projecao publica (sem pagador, taxa nem
+      // liquido); o liquido vem da leitura autenticada do lojista.
+      if (usesPublicCheckout) {
+        assert(paid.payment.payerDocument === undefined, 'Public pay must not leak the payer document.');
+        assert(paid.payment.netAmount === undefined, 'Public pay must not leak the net amount.');
+      }
+      const paidPayment = usesPublicCheckout
+        ? (await requestJson(`/payments/${paid.payment.id}`, { headers: apiKeyHeaders(apiKey) })).payment
+        : paid.payment;
+      paymentLinkPayments.push({ ...paidPayment, source: 'payment_link', finalStatus: 'CONFIRMED' });
       expectWebhook('payment.created');
       expectWebhook('payment.confirmed');
-      expected.account.pending += paid.payment.netAmount;
+      expected.account.pending += paidPayment.netAmount;
       expected.transactions.PAYMENT_RECEIVED += 1;
       expected.receipts += 1;
       incrementCount(summary.paymentLinkPayments, 'CONFIRMED');

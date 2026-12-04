@@ -1,4 +1,5 @@
-import { PaymentObject } from '../../domain/entities/payment.entity';
+import { Payment, PaymentObject } from '../../domain/entities/payment.entity';
+import { PublicPayment, toPublicPayment } from '../services/public-payment-view';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 import { ICheckoutSessionRepository } from '../../domain/repositories/checkout-session.repository.interface';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
@@ -26,7 +27,7 @@ export interface ISimulateCheckoutInput {
  * Output DTO for SimulateCheckoutPaymentUseCase.
  */
 export interface ISimulateCheckoutOutput {
-  payment: PaymentObject;
+  payment: PublicPayment;
 }
 
 /**
@@ -72,13 +73,24 @@ export class SimulateCheckoutPaymentUseCase {
       throw new PaymentNotFoundError(input.paymentId);
     }
 
-    switch (input.action) {
+    // A rota e publica (quem tem o token do checkout chama): a resposta sai
+    // pela projecao publica, sem pagador, taxa nem metadata.
+    const result = await this.runAction(input.action, payment, input.requestId);
+    return { payment: toPublicPayment(result.payment) };
+  }
+
+  private runAction(
+    action: SimulateAction,
+    payment: Payment,
+    requestId: string | undefined,
+  ): Promise<{ payment: PaymentObject }> {
+    switch (action) {
       case 'confirm':
         return this.confirmPaymentUseCase.execute({
           storeId: payment.storeId,
           paymentId: payment.id,
           callerEnvironment: payment.environment,
-          requestId: input.requestId,
+          requestId,
         });
 
       case 'expire':
@@ -86,7 +98,7 @@ export class SimulateCheckoutPaymentUseCase {
           storeId: payment.storeId,
           paymentId: payment.id,
           callerEnvironment: payment.environment,
-          requestId: input.requestId,
+          requestId,
           strictPending: true,
         });
 
@@ -95,12 +107,12 @@ export class SimulateCheckoutPaymentUseCase {
           paymentId: payment.id,
           storeId: payment.storeId,
           callerEnvironment: payment.environment,
-          requestId: input.requestId,
+          requestId,
           reason: 'Simulated failure',
         });
 
       default:
-        throw new InvalidSimulationActionError(input.action);
+        throw new InvalidSimulationActionError(action);
     }
   }
 }

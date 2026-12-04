@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectPublicPayment } from '../services/public-payment-view.test-support';
 import { Account } from '../../domain/entities/account.entity';
 import { ApiKey } from '../../domain/entities/api-key.entity';
 import { CheckoutSession } from '../../domain/entities/checkout-session.entity';
@@ -182,6 +183,12 @@ describe('P0 checkout happy path', () => {
     const loadedFulfilledSession = await getSession.execute(session.checkoutToken);
 
     expect(loadedFulfilledSession.paymentId).toBe(fulfilled.paymentId);
+    // O GET da sessao e publico: o pagador que o fulfill gravou no pagamento
+    // nao volta em claro, nem a metadata do integrador.
+    expect(loadedFulfilledSession.payment?.id).toBe(fulfilled.paymentId);
+    expectPublicPayment(loadedFulfilledSession.payment);
+    expect(JSON.stringify(loadedFulfilledSession)).not.toContain('52998224725');
+    expect(JSON.stringify(loadedFulfilledSession)).not.toContain('cliente@example.com');
 
     const confirmed = await new ConfirmPaymentUseCase({
       execute: async (work) => work(makeRepos()),

@@ -3,7 +3,9 @@ import { SimulateCheckoutPaymentUseCase } from './simulate-checkout-payment.use-
 import { Payment } from '../../domain/entities/payment.entity';
 import { CheckoutSession } from '../../domain/entities/checkout-session.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
+import { expectPublicPayment, makeFullPayment } from '../services/public-payment-view.test-support';
 
 describe('SimulateCheckoutPaymentUseCase', () => {
   function makePayment(overrides: Partial<Parameters<typeof Payment.create>[0]> = {}) {
@@ -203,5 +205,24 @@ describe('SimulateCheckoutPaymentUseCase', () => {
       requestId: undefined,
       reason: 'Simulated failure',
     });
+  });
+
+  it('answers the public simulation with the public payment view', async () => {
+    // A rota e publica: quem tem o token do checkout nao le pagador, taxa
+    // nem a metadata do lojista na resposta.
+    const payment = makePayment();
+    const { useCase, failPaymentUseCase } = makeUseCase({ payment });
+    failPaymentUseCase.execute.mockResolvedValue({
+      payment: makeFullPayment({ id: payment.id, status: PaymentStatus.FAILED }),
+    });
+
+    const result = await useCase.execute({
+      paymentId: payment.id,
+      checkoutToken: 'checkout-token',
+      action: 'fail',
+    });
+
+    expect(result.payment).toMatchObject({ id: payment.id, status: PaymentStatus.FAILED });
+    expectPublicPayment(result.payment);
   });
 });

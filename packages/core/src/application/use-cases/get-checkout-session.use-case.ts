@@ -5,7 +5,7 @@ import {
 } from '../../domain/entities/checkout-session.entity';
 import { IStoreRepository } from '../../domain/repositories/store.repository.interface';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
-import { PaymentObject } from '../../domain/entities/payment.entity';
+import { PublicPayment, toPublicPayment } from '../services/public-payment-view';
 import { CheckoutSessionNotFoundError } from '../../domain/errors/checkout-session-not-found.error';
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { PublicLineItem, toPublicLineItem } from '../../domain/entities/line-item.entity';
@@ -33,7 +33,7 @@ export interface IGetCheckoutSessionOutput {
     name: string;
   };
   paymentId: string | null;
-  payment?: PaymentObject;
+  payment?: PublicPayment;
   successUrl: string | null;
   cancelUrl: string | null;
 }
@@ -63,11 +63,11 @@ export class GetCheckoutSessionUseCase {
       await this.sessionRepository.save(session);
     }
 
-    let paymentObj: PaymentObject | undefined;
+    let paymentObj: PublicPayment | undefined;
     if (session.paymentId) {
       const payment = await this.paymentRepository.findById(session.paymentId);
       if (payment) {
-        paymentObj = toPublicPaymentObject(payment.toObject());
+        paymentObj = toPublicPayment(payment.toObject());
       }
     }
 
@@ -90,16 +90,6 @@ export class GetCheckoutSessionUseCase {
       cancelUrl: session.cancelUrl,
     };
   }
-}
-
-function toPublicPaymentObject(payment: PaymentObject): PaymentObject {
-  return {
-    ...payment,
-    metadata: undefined,
-    items: (payment.items ?? []).map((item) => ({
-      ...toPublicLineItem(item),
-    })),
-  };
 }
 
 function buildCustomerInputState(

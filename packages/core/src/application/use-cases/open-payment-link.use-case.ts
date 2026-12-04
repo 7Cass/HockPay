@@ -1,6 +1,10 @@
 import { PaymentLinkStatus } from '../../domain/entities/payment-link.entity';
-import { PixChargeObject } from '../../domain/entities/pix-charge.entity';
-import { PaymentObject } from '../../domain/entities/payment.entity';
+import {
+  PublicPayment,
+  PublicPixCharge,
+  toPublicPayment,
+  toPublicPixCharge,
+} from '../services/public-payment-view';
 import { PublicLineItem, toPublicLineItem } from '../../domain/entities/line-item.entity';
 import { IPaymentLinkRepository } from '../../domain/repositories/payment-link.repository.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
@@ -21,8 +25,8 @@ export interface IOpenPaymentLinkOutput {
     expiresAt: Date | null;
     cancelledAt: Date | null;
   };
-  pixCharge: PixChargeObject;
-  lastPayment?: PaymentObject | null;
+  pixCharge: PublicPixCharge;
+  lastPayment?: PublicPayment | null;
   actions: {
     canPay: boolean;
     canFail: boolean;
@@ -66,8 +70,10 @@ export class OpenPaymentLinkUseCase {
         expiresAt: item.expiresAt,
         cancelledAt: item.cancelledAt,
       },
-      pixCharge: item.pixCharge,
-      lastPayment: item.lastPayment ?? null,
+      // Rota publica: o token do link e feito para ser divulgado, entao o
+      // comprovante sai pela projecao publica, sem dado do pagador anterior.
+      pixCharge: toPublicPixCharge(item.pixCharge),
+      lastPayment: item.lastPayment ? toPublicPayment(item.lastPayment) : null,
       actions: {
         canPay: this.canSimulate(item.environment, status),
         canFail: this.canSimulate(item.environment, status),

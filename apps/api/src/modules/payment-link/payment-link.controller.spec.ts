@@ -200,18 +200,119 @@ describe('PaymentLinkController', () => {
     });
   });
 
-  it('rejects authenticated payment link simulation in live environment', async () => {
-    await expect(
-      controller.payAuthenticated(
-        'link-1',
-        'store-1',
-        Environment.LIVE,
-        {},
-        {} as never,
-      ),
-    ).rejects.toMatchObject({ code: 'LIVE_ENVIRONMENT_NOT_ALLOWED' });
+  it('forwards a LIVE session to the pay use case, which owns the LIVE gate', async () => {
+    await controller.payAuthenticated(
+      'link-1',
+      'store-1',
+      Environment.LIVE,
+      { customer: { document: '52998224725' } },
+      { id: 'req-live' } as never,
+    );
 
-    expect(getUseCase.execute).not.toHaveBeenCalled();
-    expect(payUseCase.execute).not.toHaveBeenCalled();
+    expect(getUseCase.execute).toHaveBeenCalledWith({
+      storeId: 'store-1',
+      paymentLinkId: 'link-1',
+      environment: Environment.LIVE,
+    });
+    expect(payUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ environment: Environment.LIVE }),
+    );
+  });
+
+  it('forwards a LIVE session to the fail use case, which owns the LIVE gate', async () => {
+    await controller.failAuthenticated(
+      'link-1',
+      'store-1',
+      Environment.LIVE,
+      undefined,
+      { id: 'req-live' } as never,
+    );
+
+    expect(failUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ environment: Environment.LIVE }),
+    );
+  });
+
+  describe('public pay/fail', () => {
+    const fullPayment = {
+      id: 'payment-1',
+      storeId: 'store-1',
+      customerId: 'customer-1',
+      amount: 2500,
+      fee: 135,
+      netAmount: 2365,
+      currency: 'BRL',
+      description: 'Avulso',
+      payerName: 'Ana Souza',
+      payerDocument: '52998224725',
+      payerEmail: 'ana@example.com',
+      status: 'CONFIRMED',
+      environment: Environment.TEST,
+      paymentMethod: 'PIX',
+      paymentDetails: { acquirer: 'sim' },
+      acquirerId: 'acq-1',
+      totalRefunded: 0,
+      items: [],
+      failedReason: undefined,
+      metadata: { internalReference: 'pedido-42', paymentLinkId: 'link-1' },
+      paymentLinkId: 'link-1',
+      attemptNumber: 1,
+      expiresAt: new Date('2026-12-04T12:00:00Z'),
+      paidAt: new Date('2026-12-04T11:00:00Z'),
+      createdAt: new Date('2026-12-04T10:00:00Z'),
+      updatedAt: new Date('2026-12-04T11:00:00Z'),
+    };
+    const privateKeys = [
+      'payerName',
+      'payerDocument',
+      'payerEmail',
+      'customerId',
+      'storeId',
+      'fee',
+      'netAmount',
+      'metadata',
+      'paymentDetails',
+      'acquirerId',
+      'paymentLinkId',
+    ];
+
+    it('pays only TEST links and answers with the public payment view', async () => {
+      payUseCase.execute.mockResolvedValue({ payment: fullPayment });
+
+      const result = await controller.payPublic(
+        'public-token',
+        { customer: { document: '52998224725' } },
+        { id: 'req-public' } as never,
+      );
+
+      expect(payUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ environment: Environment.TEST }),
+      );
+      expect(result.payment).toMatchObject({
+        id: 'payment-1',
+        amount: 2500,
+        status: 'CONFIRMED',
+      });
+      for (const key of privateKeys) {
+        expect(result.payment).not.toHaveProperty(key);
+      }
+    });
+
+    it('fails only TEST links and answers with the public payment view', async () => {
+      failUseCase.execute.mockResolvedValue({
+        payment: { ...fullPayment, status: 'FAILED' },
+      });
+
+      const result = await controller.failPublic('public-token', {
+        id: 'req-public',
+      } as never);
+
+      expect(failUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ environment: Environment.TEST }),
+      );
+      for (const key of privateKeys) {
+        expect(result.payment).not.toHaveProperty(key);
+      }
+    });
   });
 });

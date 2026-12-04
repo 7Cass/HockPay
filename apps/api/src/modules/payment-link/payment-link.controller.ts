@@ -21,7 +21,7 @@ import {
   OpenPaymentLinkUseCase,
   PayPaymentLinkUseCase,
   FailPaymentLinkUseCase,
-  LiveEnvironmentNotAllowedError,
+  toPublicPayment,
 } from '@hockpay/core';
 import { Public } from '../auth/decorators/public.decorator';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
@@ -125,6 +125,10 @@ export class PaymentLinkController {
     });
   }
 
+  // As rotas publicas de pay/fail so simulam link TEST: quem chama e anonimo,
+  // entao o ambiente do chamador e fixo em TEST e um link LIVE e recusado com
+  // LIVE_ENVIRONMENT_NOT_ALLOWED. Simular link LIVE e so pela rota autenticada.
+  // A resposta sai pela projecao publica: sem pagador, taxa nem metadata.
   @Post('public/:token/pay')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
@@ -134,24 +138,26 @@ export class PaymentLinkController {
     body: { customer?: { document?: string; name?: string; email?: string } },
     @Req() req?: Request,
   ) {
-    return this.payUseCase.execute({
+    const result = await this.payUseCase.execute({
       publicToken: token,
       requestId: getRequestId(req),
-      environment: req?.environment ?? Environment.TEST,
+      environment: Environment.TEST,
       customer: body?.customer,
     });
+    return { payment: toPublicPayment(result.payment) };
   }
 
   @Post('public/:token/fail')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async failPublic(@Param('token') token: string, @Req() req?: Request) {
-    return this.failUseCase.execute({
+    const result = await this.failUseCase.execute({
       publicToken: token,
       requestId: getRequestId(req),
-      environment: req?.environment ?? Environment.TEST,
+      environment: Environment.TEST,
       reason: 'Payment link simulated failure',
     });
+    return { payment: toPublicPayment(result.payment) };
   }
 
   @Get(':id')
@@ -198,17 +204,19 @@ export class PaymentLinkController {
     body: { customer?: { document?: string; name?: string; email?: string } },
     @Req() req?: Request,
   ) {
-    this.validateTestEnvironment(environment);
     const { paymentLink } = await this.getUseCase.execute({
       storeId,
       paymentLinkId: id,
       environment,
     });
 
+    // O ambiente do chamador vai ao use case, que aplica o gate unico de
+    // simulacao: ambiente do link igual ao do chamador e, em LIVE, loja
+    // APPROVED.
     return this.payUseCase.execute({
       publicToken: paymentLink.publicToken,
       requestId: getRequestId(req),
-      environment: Environment.TEST,
+      environment,
       customer: body?.customer,
     });
   }
@@ -223,7 +231,6 @@ export class PaymentLinkController {
     @Body('reason') reason?: string,
     @Req() req?: Request,
   ) {
-    this.validateTestEnvironment(environment);
     const { paymentLink } = await this.getUseCase.execute({
       storeId,
       paymentLinkId: id,
@@ -233,14 +240,8 @@ export class PaymentLinkController {
     return this.failUseCase.execute({
       publicToken: paymentLink.publicToken,
       requestId: getRequestId(req),
-      environment: Environment.TEST,
+      environment,
       reason: reason ?? 'Payment link simulated failure',
     });
-  }
-
-  private validateTestEnvironment(environment: Environment): void {
-    if (environment === Environment.LIVE) {
-      throw new LiveEnvironmentNotAllowedError();
-    }
   }
 }
