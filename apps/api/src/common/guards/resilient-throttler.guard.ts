@@ -19,7 +19,9 @@ import {
  */
 @Injectable()
 export class ResilientThrottlerGuard extends ThrottlerGuard {
-  private readonly logger = new Logger(ResilientThrottlerGuard.name);
+  // A base (@nestjs/throttler >= 6.6) ja declara `protected logger`; sobrescrever
+  // com o mesmo nome e visibilidade mantem o log com o nome deste guard.
+  protected override logger = new Logger(ResilientThrottlerGuard.name);
 
   protected async handleRequest(
     requestProps: ThrottlerRequest,

@@ -44,6 +44,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # O checkout ficou meses em Next 14.2.0 com RCE critico publicado sem que
+      # nada avisasse. Este passo falha o build com aviso alto ou critico em
+      # dependencia de producao; o cron diario do workflow faz dele um alarme
+      # para aviso novo, mesmo sem PR aberto. Ferramenta de build/teste fica de
+      # fora (--prod): ela nao vai para o runtime.
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
       - name: Generate Prisma client
         run: pnpm db:generate
 

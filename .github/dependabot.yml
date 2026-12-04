@@ -1,0 +1,40 @@
+version: 2
+
+updates:
+  # Um PR semanal agrupado, em vez de um por pacote: num repo de um dono so,
+  # vinte PRs soltos viram ruido e ninguem le. PR de seguranca imediato e outra
+  # chave (Settings > Code security > Dependabot security updates); o gate de
+  # audit no CI cobre o intervalo ate la.
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /apps/*
+      - /packages/*
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*']
+      nestjs:
+        patterns: ['@nestjs/*', '@nest-lab/*']
+      next-react:
+        patterns:
+          ['next', 'react', 'react-dom', '@types/react', '@types/react-dom', 'eslint-config-next']
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+      dev-tooling:
+        dependency-type: development
+      production:
+        dependency-type: production
+    ignore:
+      # Majors pedem migracao (Nest 12, Angular 22, Prisma 7): entram por
+      # decisao, nao por PR automatico.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

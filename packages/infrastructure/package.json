@@ -21,7 +21,7 @@
     "@hockpay/core": "workspace:*",
     "@hockpay/database": "workspace:*",
     "bullmq": "^5.0.0",
-    "undici": "^7.22.0"
+    "undici": "^7.30.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
@@ -30,9 +30,9 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^16.0.0",
-    "prettier": "^3.4.2",
+    "prettier": "3.8.1",
     "tsup": "^8.3.5",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.20.0"
+    "typescript-eslint": "8.54.0"
   }
 }

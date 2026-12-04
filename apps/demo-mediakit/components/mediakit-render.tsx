@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  Instagram,
+  Camera,
   Music2,
-  Youtube,
+  Video,
   Users,
   BarChart3,
   DollarSign,
@@ -63,7 +63,7 @@ export function MediaKitRender({ data }: Props) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
           {ig.followers && (
             <div className="bg-pink-50 rounded-xl p-5 text-center min-w-0">
-              <Instagram className="w-8 h-8 text-pink-500 mx-auto mb-2" />
+              <Camera className="w-8 h-8 text-pink-500 mx-auto mb-2" />
               <p className="break-words text-2xl font-bold text-gray-900">
                 {ig.followers}
               </p>
@@ -91,7 +91,7 @@ export function MediaKitRender({ data }: Props) {
           )}
           {yt.followers && (
             <div className="bg-red-50 rounded-xl p-5 text-center min-w-0">
-              <Youtube className="w-8 h-8 text-red-600 mx-auto mb-2" />
+              <Video className="w-8 h-8 text-red-600 mx-auto mb-2" />
               <p className="break-words text-2xl font-bold text-gray-900">
                 {yt.followers}
               </p>
