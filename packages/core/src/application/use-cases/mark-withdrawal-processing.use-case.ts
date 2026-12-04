@@ -22,7 +22,9 @@ export class MarkWithdrawalProcessingUseCase {
 
   async execute(input: IMarkWithdrawalProcessingInput): Promise<IMarkWithdrawalProcessingOutput> {
     return this.unitOfWork.execute(async (repos) => {
-      const withdrawal = await repos.withdrawalRepository.findById(input.withdrawalId);
+      // Travado pelo mesmo motivo do registro de erro: sem lock, um saque que
+      // fechasse entre a leitura e o UPDATE voltaria a PROCESSING.
+      const withdrawal = await repos.withdrawalRepository.findByIdForUpdate(input.withdrawalId);
       if (!withdrawal) throw new WithdrawalNotFoundError(input.withdrawalId);
 
       const account = await repos.accountRepository.findById(withdrawal.accountId);

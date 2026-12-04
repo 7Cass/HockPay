@@ -21,7 +21,11 @@ export class RecordWithdrawalProcessingErrorUseCase {
     input: IRecordWithdrawalProcessingErrorInput,
   ): Promise<IRecordWithdrawalProcessingErrorOutput> {
     return this.unitOfWork.execute(async (repos) => {
-      const withdrawal = await repos.withdrawalRepository.findById(input.withdrawalId);
+      // Travado, como em complete/fail: uma leitura simples via PROCESSING
+      // enquanto o lojista concluia o saque, e o UPDATE incondicional depois
+      // gravava PENDING por cima do COMPLETED, reabrindo um saque ja liquidado.
+      // Com FOR UPDATE a leitura espera o commit do outro lado e ve o terminal.
+      const withdrawal = await repos.withdrawalRepository.findByIdForUpdate(input.withdrawalId);
       if (!withdrawal) throw new WithdrawalNotFoundError(input.withdrawalId);
 
       const account = await repos.accountRepository.findById(withdrawal.accountId);
