@@ -109,6 +109,9 @@ jobs:
       - name: Worker tests
         run: pnpm --filter @hockpay/worker test
 
+      - name: Checkout tests
+        run: pnpm --filter @hockpay/checkout test
+
   web-test:
     name: Web tests
     runs-on: ubuntu-latest

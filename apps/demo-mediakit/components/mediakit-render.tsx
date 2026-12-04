@@ -11,6 +11,11 @@ import {
   Tag,
 } from "lucide-react";
 
+interface SocialStats {
+  followers?: string;
+  engagement?: string;
+}
+
 interface Props {
   data: Record<string, unknown>;
 }
@@ -20,13 +25,13 @@ export function MediaKitRender({ data }: Props) {
   const bio = (data.bio as string) || "";
   const niche = (data.niche as string) || "";
   const location = (data.location as string) || "";
-  const socials = (data.socials as Record<string, any>) || {};
-  const audience = (data.audience as Record<string, any>) || {};
-  const rates = (data.rates as Record<string, any>) || {};
+  const socials = (data.socials as Record<string, SocialStats | undefined>) || {};
+  const audience = (data.audience as Record<string, string | undefined>) || {};
+  const rates = (data.rates as Record<string, string | undefined>) || {};
 
-  const ig = socials.instagram || {};
-  const tt = socials.tiktok || {};
-  const yt = socials.youtube || {};
+  const ig: SocialStats = socials.instagram || {};
+  const tt: SocialStats = socials.tiktok || {};
+  const yt: SocialStats = socials.youtube || {};
 
   return (
     <div className="max-w-3xl mx-auto overflow-hidden rounded-xl bg-white shadow-lg sm:rounded-2xl">

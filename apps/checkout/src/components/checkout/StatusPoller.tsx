@@ -20,12 +20,14 @@ export function StatusPoller({
 }: StatusPollerProps) {
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
-    // Stop polling if session is EXPIRED
-    // Or if payment is terminal
-    const paymentCompleted = session.status === 'COMPLETED' && session.payment && isTerminalStatus(session.payment.status);
-    const stopPolling = session.status === 'EXPIRED' || paymentCompleted;
+  // Para de consultar quando a sessao expira ou o pagamento chega a um estado
+  // terminal. Calculado fora do effect para que ele dependa so do booleano.
+  const paymentCompleted =
+    session.status === 'COMPLETED' &&
+    Boolean(session.payment && isTerminalStatus(session.payment.status));
+  const stopPolling = session.status === 'EXPIRED' || paymentCompleted;
 
+  useEffect(() => {
     if (stopPolling) {
       if (pollingRef.current) {
         clearInterval(pollingRef.current);
@@ -47,7 +49,7 @@ export function StatusPoller({
         clearInterval(pollingRef.current);
       }
     };
-  }, [token, session.status, session.payment?.status, intervalMs, onSessionChange]);
+  }, [token, stopPolling, intervalMs, onSessionChange]);
 
   return null;
 }

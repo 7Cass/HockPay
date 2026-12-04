@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MediaKitForm } from "@/components/mediakit-form";
+import { MediaKitForm, type MediaKitFormData } from "@/components/mediakit-form";
 import { Zap, Shield, Clock } from "lucide-react";
 import { studyCaseConfig } from "@/study-case.config";
 
@@ -9,7 +9,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (formData: any) => {
+  const handleSubmit = async (formData: MediaKitFormData) => {
     setIsLoading(true);
     setError(null);
 
@@ -61,8 +61,8 @@ export default function HomePage() {
 
       const { checkoutUrl } = await res.json();
       window.location.href = checkoutUrl;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
       setIsLoading(false);
     }
   };

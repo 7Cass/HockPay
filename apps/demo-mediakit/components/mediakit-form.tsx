@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { studyCaseConfig } from "@/study-case.config";
 
-interface MediaKitFormData {
+export interface MediaKitFormData {
   creatorName: string;
   bio: string;
   niche: string;

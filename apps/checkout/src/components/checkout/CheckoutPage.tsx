@@ -13,6 +13,7 @@ import { DevSimulateButton } from './DevSimulateButton';
 import { LineItemsSummary } from './LineItemsSummary';
 import { StatusPoller } from './StatusPoller';
 import { fulfillCheckoutSession } from '@/lib/api-client';
+import { getCheckoutRedirectUrl } from '@/lib/redirect';
 import type { CheckoutSession, PaymentStatus } from '@/types/checkout';
 
 interface CheckoutPageProps {
@@ -26,7 +27,6 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [isFulfilling, setIsFulfilling] = useState(false);
-  const [isRedirecting, setIsRedirecting] = useState(false);
   const [fulfillError, setFulfillError] = useState<string | null>(null);
 
   const payment = session.payment;
@@ -45,28 +45,20 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
     setSession(updated);
   }, []);
 
+  const redirectUrl = getCheckoutRedirectUrl(session);
+  const isRedirecting = redirectUrl !== undefined;
+
   useEffect(() => {
-    let redirectUrl: string | undefined;
-
-    if (payment) {
-      if (payment.status === 'CONFIRMED' || payment.status === 'RELEASED') {
-        redirectUrl = session.successUrl ?? undefined;
-      } else if (payment.status === 'EXPIRED' || payment.status === 'FAILED') {
-        redirectUrl = session.cancelUrl ?? undefined;
-      }
-    } else if (session.status === 'EXPIRED') {
-      redirectUrl = session.cancelUrl ?? undefined;
+    if (!redirectUrl) {
+      return;
     }
 
-    if (redirectUrl) {
-      setIsRedirecting(true);
-      const timer = setTimeout(() => {
-        window.location.assign(redirectUrl as string);
-      }, 3000);
+    const timer = setTimeout(() => {
+      window.location.assign(redirectUrl);
+    }, 3000);
 
-      return () => clearTimeout(timer);
-    }
-  }, [session.status, payment?.status, session.successUrl, session.cancelUrl]);
+    return () => clearTimeout(timer);
+  }, [redirectUrl]);
 
   const handleFulfill = async (e: React.FormEvent) => {
     e.preventDefault();

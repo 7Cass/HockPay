@@ -32,9 +32,13 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ checkoutUrl: result.checkoutUrl });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message || "Failed to create checkout session" },
+      {
+        error:
+          (error instanceof Error && error.message) ||
+          "Failed to create checkout session",
+      },
       { status: 500 },
     );
   }

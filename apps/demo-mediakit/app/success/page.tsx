@@ -40,9 +40,14 @@ function SuccessContent() {
   useEffect(() => {
     if (!sessionId) return;
 
-    pollMediaKit();
+    // A primeira consulta sai na proxima tarefa, nao dentro do effect: o
+    // setState de pollMediaKit nunca roda sincrono no corpo do effect.
+    const first = setTimeout(pollMediaKit, 0);
     const interval = setInterval(pollMediaKit, 2000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
   }, [sessionId, pollMediaKit]);
 
   if (!sessionId) {

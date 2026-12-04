@@ -4,8 +4,11 @@ Aplicação Next.js orientada ao comprador final. Ela cobre o checkout hospedado
 
 ## Estado Atual
 
-- Next.js 14
-- React 18
+- Next.js 16
+- React 19
+- Testes: `pnpm --filter @hockpay/checkout test` (vitest + Testing Library)
+- Lint: `pnpm --filter @hockpay/checkout lint:check` (`eslint-config-next`)
+- Otimizacao de imagem desligada (`images.unoptimized`): o unico `next/image` e o QR Code em data URI
 - Porta de desenvolvimento: `3333`
 - Base URL padrão da API no frontend: `http://localhost:3000/api/v1`
   - o contrato real exposto pela API principal usa `/api/v1`

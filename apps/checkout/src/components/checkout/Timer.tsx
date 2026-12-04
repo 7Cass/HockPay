@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Clock } from 'lucide-react';
 import { getRemainingSeconds, formatTimeRemaining } from '@/lib/formatters';
 
@@ -9,43 +9,53 @@ interface TimerProps {
   onExpire?: () => void;
 }
 
+const noopSubscribe = () => () => {};
+
+/**
+ * `true` so no cliente, depois da hidratacao. O servidor nao sabe a hora do
+ * comprador, entao o contador so aparece no cliente, sem mismatch de hidratacao.
+ */
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 export function Timer({ expiresAt, onExpire }: TimerProps) {
-  const [mounted, setMounted] = useState(false);
-  const [remaining, setRemaining] = useState(() => getRemainingSeconds(expiresAt));
+  const isClient = useIsClient();
+  // O tick so existe para re-renderizar a cada segundo; o tempo restante e
+  // calculado no render a partir do relogio, e nao guardado em estado.
+  const [, setTick] = useState(0);
+  const remaining = getRemainingSeconds(expiresAt);
+  const hasExpiration = remaining !== null;
+  const expired = remaining === 0;
+
+  // Quem chama passa `onExpire` inline, com identidade nova a cada render.
+  // Guardar a ultima versao num ref evita recriar o intervalo a cada render e
+  // garante que o callback dispare uma vez por expiracao, nao a cada segundo.
+  const onExpireRef = useRef(onExpire);
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  });
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    const updateRemaining = () => {
-      const seconds = getRemainingSeconds(expiresAt);
-      setRemaining(seconds);
-
-      if (seconds === 0 && onExpire) {
-        onExpire();
-      }
-    };
-
-    const initialRemaining = getRemainingSeconds(expiresAt);
-    setRemaining(initialRemaining);
-
-    if (initialRemaining === 0 && onExpire) {
-      onExpire();
-    }
-
-    if (initialRemaining === null) {
+    if (!hasExpiration || expired) {
       return;
     }
 
-    const interval = setInterval(() => {
-      updateRemaining();
-    }, 1000);
-
+    const interval = setInterval(() => setTick((tick) => tick + 1), 1000);
     return () => clearInterval(interval);
-  }, [expiresAt, onExpire]);
+  }, [expiresAt, hasExpiration, expired]);
 
-  if (!mounted) {
+  useEffect(() => {
+    if (expired) {
+      onExpireRef.current?.();
+    }
+  }, [expired]);
+
+  if (!isClient) {
     return (
       <div className="flex items-center gap-2 text-gray-700 h-[28px]">
         {/* Placeholder para evitar layout shift */}
