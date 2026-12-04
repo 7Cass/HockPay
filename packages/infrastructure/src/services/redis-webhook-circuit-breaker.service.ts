@@ -22,6 +22,7 @@ export interface RedisWebhookCircuitBreakerOptions {
   openMs?: number;
   keyPrefix?: string;
   now?: () => Date;
+  logger?: { warn(message: string): void };
 }
 
 interface StoredCircuit {
@@ -47,6 +48,7 @@ export class RedisWebhookCircuitBreakerService implements IWebhookCircuitBreaker
   private readonly openMs: number;
   private readonly keyPrefix: string;
   private readonly now: () => Date;
+  private readonly logger?: { warn(message: string): void };
 
   constructor(
     private readonly redis: WebhookCircuitRedisClient,
@@ -56,6 +58,7 @@ export class RedisWebhookCircuitBreakerService implements IWebhookCircuitBreaker
     this.openMs = options.openMs ?? DEFAULT_OPEN_MS;
     this.keyPrefix = options.keyPrefix ?? 'webhook:circuit:';
     this.now = options.now ?? (() => new Date());
+    this.logger = options.logger;
   }
 
   async shouldAttempt(configId: string): Promise<boolean> {
@@ -63,8 +66,17 @@ export class RedisWebhookCircuitBreakerService implements IWebhookCircuitBreaker
     return snapshot.state === 'closed';
   }
 
+  /**
+   * Gravar e best-effort, como ler (ver `read`): quem chama ja entregou ou ja
+   * falhou, e um Redis fora do ar nao pode transformar uma entrega 2xx em falha
+   * -- o retry reenviaria e o lojista receberia duplicata.
+   */
   async recordSuccess(configId: string): Promise<void> {
-    await this.redis.del(this.key(configId));
+    try {
+      await this.redis.del(this.key(configId));
+    } catch (error) {
+      this.warnWriteFailure('recordSuccess', configId, error);
+    }
   }
 
   async recordTransportFailure(configId: string): Promise<WebhookCircuitSnapshot> {
@@ -79,7 +91,11 @@ export class RedisWebhookCircuitBreakerService implements IWebhookCircuitBreaker
 
     // O TTL cobre a janela aberta inteira mais folga para a contagem sobreviver
     // entre tentativas espacadas pelo backoff do BullMQ.
-    await this.redis.set(this.key(configId), JSON.stringify(next), 'PX', this.openMs * 10);
+    try {
+      await this.redis.set(this.key(configId), JSON.stringify(next), 'PX', this.openMs * 10);
+    } catch (error) {
+      this.warnWriteFailure('recordTransportFailure', configId, error);
+    }
 
     return this.toSnapshot(next, nowMs);
   }
@@ -123,6 +139,13 @@ export class RedisWebhookCircuitBreakerService implements IWebhookCircuitBreaker
     } catch {
       return { failures: 0 };
     }
+  }
+
+  private warnWriteFailure(operation: string, configId: string, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.logger?.warn(
+      `Webhook circuit ${operation} not persisted webhookConfigId=${configId}: ${message}`,
+    );
   }
 
   private key(configId: string): string {

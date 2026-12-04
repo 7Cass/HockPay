@@ -2191,7 +2191,7 @@ async function seed(prisma, args, password) {
       },
     ) => {
       const id = randomUUID();
-      const timestamp = (deliveredAt ?? failedAt ?? createdAt).getTime();
+      const timestamp = Math.floor((deliveredAt ?? failedAt ?? createdAt).getTime() / 1000);
       const headers = {
         'Content-Type': 'application/json',
         'X-Hockpay-Signature': signer.sign(secret, envelope, timestamp),

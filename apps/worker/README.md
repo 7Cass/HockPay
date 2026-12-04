@@ -79,7 +79,7 @@ Cada job de DLQ contém:
 Headers relevantes atualmente enviados ao merchant:
 
 - `X-Hockpay-Signature`
-- `X-Hockpay-Timestamp`
+- `X-Hockpay-Timestamp` (segundos unix; e o mesmo valor que entra na assinatura)
 - `X-Hockpay-Webhook-Id`
 - `X-Request-ID`
 

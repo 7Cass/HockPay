@@ -106,4 +106,24 @@ describe('RedisWebhookCircuitBreakerService', () => {
     // entregar. Sem estado legivel, tenta.
     expect(await breaker.shouldAttempt('config-1')).toBe(true);
   });
+
+  it('does not throw when Redis rejects the writes', async () => {
+    const redis = makeRedis();
+    redis.set = vi.fn(async () => {
+      throw new Error('Connection is closed');
+    });
+    redis.del = vi.fn(async () => {
+      throw new Error('Connection is closed');
+    });
+    const logger = { warn: vi.fn() };
+    const breaker = new RedisWebhookCircuitBreakerService(redis, { failureThreshold: 5, logger });
+
+    // Um 2xx que o lojista ja recebeu nao pode virar falha por causa do breaker.
+    await expect(breaker.recordSuccess('config-1')).resolves.toBeUndefined();
+    await expect(breaker.recordTransportFailure('config-1')).resolves.toEqual({
+      state: 'closed',
+      consecutiveFailures: 1,
+    });
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+  });
 });

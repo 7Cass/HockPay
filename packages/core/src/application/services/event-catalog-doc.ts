@@ -112,7 +112,7 @@ export function renderEventCatalogMarkdown(): string {
     '| Cabecalho | Conteudo |',
     '| --- | --- |',
     '| `X-Hockpay-Signature` | HMAC do corpo com o secret do webhook. |',
-    '| `X-Hockpay-Timestamp` | Timestamp usado na assinatura. |',
+    '| `X-Hockpay-Timestamp` | Momento do envio em segundos unix (ex.: `1778846400`), o mesmo valor que entra na assinatura. Vale para entrega, reentrega manual e teste; rejeite valores longe do seu relogio (ex.: mais de 300 s) para barrar replay. |',
     '| `X-Hockpay-Webhook-Id` | Id da tentativa de entrega. |',
     '| `X-Request-ID` | Request que originou o evento, quando houver. |',
     '',

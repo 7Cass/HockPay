@@ -51,6 +51,7 @@ export const webhookCircuitBreakerProvider: Provider = {
         DEFAULT_FAILURE_THRESHOLD,
       ),
       openMs: positiveIntFromEnv(configService, 'WEBHOOK_CIRCUIT_OPEN_MS', DEFAULT_OPEN_MS),
+      logger: new Logger(WEBHOOK_CIRCUIT_BREAKER),
     });
   },
   inject: [ConfigService],

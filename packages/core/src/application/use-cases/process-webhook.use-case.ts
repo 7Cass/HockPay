@@ -8,7 +8,7 @@ import { WebhookLog } from '../../domain/entities/webhook-log.entity';
 import { IOutboxRepository } from '../../domain/repositories/outbox.repository.interface';
 import { IWebhookConfigRepository } from '../../domain/repositories/webhook-config.repository.interface';
 import { IWebhookLogRepository } from '../../domain/repositories/webhook-log.repository.interface';
-import { IWebhookSenderPort } from '../ports/webhook-sender.port';
+import { IWebhookSenderPort, WebhookResponse } from '../ports/webhook-sender.port';
 import { IHmacSignerPort } from '../ports/hmac-signer.port';
 import { IEncryptionPort } from '../ports/encryption.port';
 import { IWebhookCircuitBreakerPort } from '../ports/webhook-circuit-breaker.port';
@@ -207,7 +207,9 @@ export class ProcessWebhookUseCase {
     config: WebhookConfig,
     requestId?: string,
   ): Promise<{ success: boolean; error?: string }> {
-    const timestamp = Date.now();
+    // Segundos unix, como no retry manual e no teste de webhook: o lojista
+    // valida a janela de replay com uma unidade so.
+    const timestamp = Math.floor(Date.now() / 1000);
     const aggregatePayload = event.payload;
     const aggregateId =
       typeof aggregatePayload.id === 'string' ? aggregatePayload.id : event.aggregateId;
@@ -253,6 +255,7 @@ export class ProcessWebhookUseCase {
       `Sending webhook requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId}`,
     );
 
+    let response: WebhookResponse;
     try {
       const plainSecret = this.encryption.decrypt(config.secret);
       const signature = this.hmacSigner.sign(
@@ -270,44 +273,72 @@ export class ProcessWebhookUseCase {
       };
 
       deliveryLog.setRequestHeaders(headers);
-      const response = await this.webhookSender.send(
-        config.url,
-        deliveryPayload as unknown as Record<string, unknown>,
-        headers,
-      );
-
-      if (response.success) {
-        await this.circuitBreaker?.recordSuccess(config.id);
-        deliveryLog.recordSuccess(response.statusCode, response.body);
-        await this.webhookLogRepository.upsertDelivery(deliveryLog);
-        this.logger?.debug(
-          `Webhook delivered requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId}`,
+      try {
+        response = await this.webhookSender.send(
+          config.url,
+          deliveryPayload as unknown as Record<string, unknown>,
+          headers,
         );
-        return { success: true };
-      } else {
-        // So `transport` conta: um 4xx e a aplicacao do lojista respondendo, e
-        // um `blocked` nem chegou a abrir socket. Nenhum dos dois trava a fila.
-        if (response.failureKind === 'transport') {
-          await this.circuitBreaker?.recordTransportFailure(config.id);
-        }
-        deliveryLog.recordFailure(response.statusCode, response.body);
-        await this.webhookLogRepository.upsertDelivery(deliveryLog);
-        this.logger?.warn(
-          `Webhook delivery rejected requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId} statusCode=${response.statusCode}`,
-        );
-        return { success: false, error: `HTTP ${response.statusCode}` };
+      } catch (error) {
+        // Excecao do sender e o socket morrendo por baixo dele: conta como falha
+        // de transporte, que e exatamente o caso que o breaker existe para
+        // cortar. Erro nosso (decrypt, assinatura) nao diz nada do destino.
+        await this.recordBreaker(config.id, 'failure');
+        throw error;
       }
     } catch (error) {
-      // Excecao aqui e o socket morrendo por baixo do sender: conta como falha
-      // de transporte, que e exatamente o caso que o breaker existe para cortar.
       const errorMessage = error instanceof Error ? error.message : String(error);
-      await this.circuitBreaker?.recordTransportFailure(config.id);
       deliveryLog.recordFailure(0, errorMessage);
       await this.webhookLogRepository.upsertDelivery(deliveryLog);
       this.logger?.warn(
         `Webhook delivery failed requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId} error=${errorMessage}`,
       );
       return { success: false, error: errorMessage };
+    }
+
+    // O resultado e gravado antes de mexer no breaker: se o lojista ja recebeu,
+    // o `DELIVERED` precisa existir mesmo que o Redis do breaker esteja fora --
+    // senao o retry reenvia e o lojista recebe duplicata.
+    if (response.success) {
+      deliveryLog.recordSuccess(response.statusCode, response.body);
+      await this.webhookLogRepository.upsertDelivery(deliveryLog);
+      await this.recordBreaker(config.id, 'success');
+      this.logger?.debug(
+        `Webhook delivered requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId}`,
+      );
+      return { success: true };
+    }
+
+    deliveryLog.recordFailure(response.statusCode, response.body);
+    await this.webhookLogRepository.upsertDelivery(deliveryLog);
+    // So `transport` conta: um 4xx e a aplicacao do lojista respondendo, e
+    // um `blocked` nem chegou a abrir socket. Nenhum dos dois trava a fila.
+    if (response.failureKind === 'transport') {
+      await this.recordBreaker(config.id, 'failure');
+    }
+    this.logger?.warn(
+      `Webhook delivery rejected requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId} statusCode=${response.statusCode}`,
+    );
+    return { success: false, error: `HTTP ${response.statusCode}` };
+  }
+
+  /**
+   * O breaker e protecao, nao pre-requisito: falha ao gravar o estado dele so
+   * vira log, nunca muda o resultado de uma entrega.
+   */
+  private async recordBreaker(configId: string, outcome: 'success' | 'failure'): Promise<void> {
+    if (!this.circuitBreaker) return;
+    try {
+      if (outcome === 'success') {
+        await this.circuitBreaker.recordSuccess(configId);
+      } else {
+        await this.circuitBreaker.recordTransportFailure(configId);
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      this.logger?.warn(
+        `Webhook circuit breaker update failed webhookConfigId=${configId} outcome=${outcome} error=${errorMessage}`,
+      );
     }
   }
 }

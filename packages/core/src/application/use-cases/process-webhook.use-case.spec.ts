@@ -429,6 +429,29 @@ describe('ProcessWebhookUseCase', () => {
     });
   });
 
+  it('sends X-Hockpay-Timestamp in unix seconds, the same value it signs', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-04T12:00:00.750Z'));
+    try {
+      const event = makeEvent();
+      const send = vi.fn().mockResolvedValue({ success: true, statusCode: 200, body: 'ok' });
+      const { useCase } = makeUseCase({
+        event,
+        configs: [makeConfig('webhook-config-1', 'https://example.com/webhook')],
+        sender: { send },
+      });
+      const sign = (useCase as any).hmacSigner.sign as ReturnType<typeof vi.fn>;
+
+      await useCase.execute({ eventId: event.id });
+
+      const expectedSeconds = Math.floor(Date.parse('2026-12-04T12:00:00.750Z') / 1000);
+      expect(send.mock.calls[0][2]['X-Hockpay-Timestamp']).toBe(String(expectedSeconds));
+      expect(sign.mock.calls[0][2]).toBe(expectedSeconds);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('circuit breaker', () => {
     function makeBreaker(overrides: Partial<Record<string, any>> = {}) {
       return {
@@ -563,6 +586,93 @@ describe('ProcessWebhookUseCase', () => {
       await useCase.execute({ eventId: event.id });
 
       expect(circuitBreaker.recordSuccess).toHaveBeenCalledWith('webhook-config-1');
+    });
+
+    it('keeps a 2xx delivery delivered when the breaker cannot write to Redis', async () => {
+      const event = makeEvent();
+      const config = makeConfig('webhook-config-1', 'https://example.com/webhook');
+      const circuitBreaker = makeBreaker({
+        recordSuccess: vi.fn().mockRejectedValue(new Error('Connection is closed')),
+        recordTransportFailure: vi.fn().mockRejectedValue(new Error('Connection is closed')),
+      });
+      const { useCase, outboxRepository, webhookLogRepository } = makeUseCase({
+        event,
+        configs: [config],
+        sender: {
+          send: vi.fn().mockResolvedValue({ success: true, statusCode: 200, body: 'ok' }),
+        },
+        circuitBreaker,
+      });
+
+      const result = await useCase.execute({ eventId: event.id });
+
+      expect(result.delivered).toBe(true);
+      expect(outboxRepository.update).toHaveBeenCalledTimes(1);
+      expect(webhookLogRepository.upsertDelivery).toHaveBeenCalledTimes(1);
+      expect(webhookLogRepository.upsertDelivery.mock.calls[0][0].isDelivered()).toBe(true);
+      expect(circuitBreaker.recordTransportFailure).not.toHaveBeenCalled();
+    });
+
+    it('does not count our own failures after a 2xx against the destination', async () => {
+      const event = makeEvent();
+      const config = makeConfig('webhook-config-1', 'https://example.com/webhook');
+      const circuitBreaker = makeBreaker();
+      const { useCase, webhookLogRepository } = makeUseCase({
+        event,
+        configs: [config],
+        sender: {
+          send: vi.fn().mockResolvedValue({ success: true, statusCode: 200, body: 'ok' }),
+        },
+        circuitBreaker,
+      });
+      webhookLogRepository.upsertDelivery.mockRejectedValue(new Error('pool exhausted'));
+
+      const result = await useCase.execute({ eventId: event.id });
+
+      expect(result.delivered).toBe(false);
+      expect(circuitBreaker.recordTransportFailure).not.toHaveBeenCalled();
+    });
+
+    it('does not count a decrypt failure against the destination', async () => {
+      const event = makeEvent();
+      const config = makeConfig('webhook-config-1', 'https://example.com/webhook');
+      const circuitBreaker = makeBreaker();
+      const send = vi.fn();
+      const { useCase } = makeUseCase({
+        event,
+        configs: [config],
+        sender: { send },
+        encryption: {
+          decrypt: vi.fn(() => {
+            throw new Error('decrypt failed');
+          }),
+        },
+        circuitBreaker,
+      });
+
+      const result = await useCase.execute({ eventId: event.id });
+
+      expect(result.delivered).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+      expect(circuitBreaker.recordTransportFailure).not.toHaveBeenCalled();
+    });
+
+    it('counts an exception thrown by the sender as a transport failure', async () => {
+      const event = makeEvent();
+      const config = makeConfig('webhook-config-1', 'https://example.com/webhook');
+      const circuitBreaker = makeBreaker();
+      const { useCase } = makeUseCase({
+        event,
+        configs: [config],
+        sender: { send: vi.fn().mockRejectedValue(new Error('socket hang up')) },
+        circuitBreaker,
+      });
+
+      const result = await useCase.execute({ eventId: event.id });
+
+      expect(result.delivered).toBe(false);
+      expect(result.error).toBe('socket hang up');
+      expect(circuitBreaker.recordTransportFailure).toHaveBeenCalledWith('webhook-config-1');
     });
   });
 });
