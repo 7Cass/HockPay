@@ -371,7 +371,7 @@ O workflow `.github/workflows/ci.yml` roda:
 - API e2e: `pnpm --filter @hockpay/api test:e2e`.
 - smoke-minimal (`p0,payment-link`) apenas em cron/`workflow_dispatch`.
 
-Settlement do worker processa no maximo 100 payments confirmados por store por ciclo. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados.
+Settlement do worker libera, por store, os payments confirmados com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados.
 
 ## Troubleshooting
 
