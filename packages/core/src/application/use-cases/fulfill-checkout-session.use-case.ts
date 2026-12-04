@@ -54,9 +54,11 @@ export class FulfillCheckoutSessionUseCase {
           };
         }
 
+        // A expiracao precisa sobreviver a recusa: lancar daqui fazia o
+        // rollback desfazer o UPDATE. A recusa sobe depois do commit.
         if (currentSession.status === 'OPEN' && now > currentSession.expiresAt) {
           await repos.checkoutSessionRepository.expireOpenByToken(input.token, now);
-          throw new CheckoutSessionExpiredError(input.token);
+          return { expired: true as const };
         }
 
         throw new CheckoutSessionInvalidStatusError(currentSession.status);
@@ -106,6 +108,10 @@ export class FulfillCheckoutSessionUseCase {
         paymentResult,
       };
     });
+
+    if ('expired' in result) {
+      throw new CheckoutSessionExpiredError(input.token);
+    }
 
     if (!('replayed' in result) || !result.replayed) {
       await this.createPaymentUseCase.scheduleExpirationAfterCommit(

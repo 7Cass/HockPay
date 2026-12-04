@@ -68,16 +68,17 @@ Este documento e a fonte canonica do runtime atual. Ele descreve o que pode ser 
 
 ### Payment Link
 
-1. Merchant cria link autenticado em `POST /api/v1/payment-links`, com exatamente um de `amount` ou `items`.
+1. Merchant cria link autenticado em `POST /api/v1/payment-links`, com exatamente um de `amount` ou `items`. Valor que nao cobre a taxa da loja e recusado na criacao com `INVALID_PAYMENT_AMOUNT`, a mesma recusa do pagamento.
 2. Comprador abre `apps/checkout` em `/pay/:token`, que consulta `GET /api/v1/payment-links/public/:token`. A primeira leitura de um link ainda cobravel grava `openedAt` (so a primeira, por escrita condicional), move o link para `OPENED` e alimenta `conversion.linksOpened` da visao geral. Pagamento forcado pelo lojista (`POST /payment-links/:id/pay`) nao conta como abertura.
 3. Checkout publico `/pay/:token` coleta documento do pagador; `pay` associa um `Customer` a tentativa.
 4. Acoes publicas TEST de `pay` e `fail` criam tentativas `Payment` que herdam o snapshot de items do link, quando ele tem items.
 5. Falha nao encerra o link; pagamento confirmado marca a `PixCharge` como `PAID`.
-6. O ciclo do link emite `payment_link.created`, `.paid`, `.expired` e `.cancelled`, alem dos `payment.*` da tentativa.
+6. O ciclo do link emite `payment_link.created`, `.paid`, `.expired` e `.cancelled`, alem dos `payment.*` da tentativa. Cancelar link pago e recusado; cancelar link ja cancelado, ou com a cobranca ja expirada, e no-op: nao grava nada nem emite `.cancelled` de novo.
+7. A marca de tentativa de link na metadata (`origin: 'payment_link'` e `paymentLinkId`) so e posta por pay/fail do link. Em `POST /payments` e no `fulfill` de checkout session, essas duas chaves sao descartadas da metadata do integrador antes de gravar o pagamento; as outras chaves, e outros valores de `origin`, ficam.
 
 ### Checkout Session
 
-1. Integrador cria `checkout session`, com exatamente um de `amount` ou `items`.
+1. Integrador cria `checkout session`, com exatamente um de `amount` ou `items`. Valor que nao cobre a taxa da loja e recusado na criacao com `INVALID_PAYMENT_AMOUNT`.
 2. Comprador abre o checkout por token, informa dados minimos e chama `fulfill`.
 3. Se houver `items`, cada item referencia um produto existente da store/environment e o checkout publico mostra resumo sem metadata.
 4. A API cria/submete pagamento simulado e o checkout acompanha status.
@@ -198,6 +199,7 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - Saldo, transacoes, metricas e saque do dashboard sao do ledger do ambiente da sessao. A visao geral (`/dashboard/overview`) filtra pagamentos e links pelo mesmo ambiente: conversao, status, atencao e recentes nao misturam TEST e LIVE. A taxa (`feeVolume`) sai da coluna `fee` do `PAYMENT_RECEIVED`; o ledger nao grava linha `FEE_CHARGED`. O seletor da topbar troca de ambiente re-emitindo o par de tokens; nenhuma tela filtra os dois ledgers no cliente.
 - Estorno e liquidacao seguem o ambiente do pagamento, nao o da request: dinheiro volta para o ledger de onde saiu.
 - `Transaction` nao tem coluna de ambiente; herda o da conta em que esta pendurada.
+- `Transaction.balanceAfter` ("Saldo apos" do extrato) e o saldo total da conta (`available + pending + blocked`) depois do lancamento, em todos os tipos. Liberar e reservar saque nao mexem nele; recebimento, estorno e saque enviado mexem. Linhas gravadas antes de 2026-12-04 em `PAYMENT_RELEASED` e `WITHDRAWAL_*` guardam o saldo disponivel, e nao foram reescritas.
 - Entidades sem coluna de environment (`Customer`, `WebhookConfig`, `Refund`, `BankAccount`) sao escopadas por store. `Receipt` herda `payment.environment` em list/get e no customer-history.
 - `Withdrawal` grava o environment da request na criacao para recusar acao TEST sobre reserva LIVE, e a reserva sai da conta desse ambiente. A listagem continua store-wide; o ledger e o resumo dela vem da conta do ambiente da request.
 - Simular ou cobrar em LIVE exige `store.liveStatus === APPROVED`; a recusa e `STORE_LIVE_NOT_ENABLED` (422). Vale para `/dev/simulate/:id/*`, pay/fail de Payment Link, `fulfill` de checkout e para a criacao de payment, Payment Link e checkout session.

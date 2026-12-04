@@ -1,6 +1,9 @@
-import { PaymentObject } from '../../domain/entities/payment.entity';
+import { Payment, PaymentObject } from '../../domain/entities/payment.entity';
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
-import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
+import {
+  ITransactedRepositories,
+  IUnitOfWork,
+} from '../../domain/repositories/unit-of-work.interface';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
 import { IExpirationQueuePort } from '../ports/expiration-queue.port';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
@@ -10,6 +13,7 @@ import {
   emitPaymentLinkEvent,
   paymentLinkIdFromMetadata,
 } from '../services/payment-link-event.service';
+import { paymentEventPayload } from '../services/payment-attempt-context.service';
 
 /**
  * Input DTO for ExpirePaymentUseCase.
@@ -100,52 +104,7 @@ export class ExpirePaymentUseCase {
       }
 
       // Only expire if pending
-      let pixChargeObject = payment.pixCharge;
-      let expiredTheCharge = false;
-      payment.expire();
-      await repos.paymentRepository.update(payment);
-
-      if (payment.pixChargeId) {
-        const pixCharge = await repos.pixChargeRepository.findByIdAndStoreIdForUpdate(
-          payment.pixChargeId,
-          payment.storeId,
-        );
-        if (pixCharge?.isOpen()) {
-          pixCharge.expire();
-          await repos.pixChargeRepository.update(pixCharge);
-          expiredTheCharge = true;
-        }
-        pixChargeObject = pixCharge?.toObject() ?? payment.pixCharge;
-      }
-
-      const paymentPayload = {
-        ...payment.toObject(),
-        pixCharge: pixChargeObject,
-      };
-
-      // Create outbox event for webhook notification
-      const outboxEvent = OutboxEvent.create({
-        aggregateType: 'Payment',
-        aggregateId: payment.id,
-        eventType: 'payment.expired',
-        requestId: input.requestId,
-        storeId: payment.storeId,
-        payload: paymentPayload as unknown as Record<string, unknown>,
-      });
-      await repos.outboxWriter.save(outboxEvent);
-
-      // Varias tentativas dividem a mesma PixCharge, mas so uma consegue
-      // expira-la: emitir preso a essa transicao evita um payment_link.expired
-      // por tentativa morta do mesmo link.
-      const paymentLinkId = expiredTheCharge ? paymentLinkIdFromMetadata(payment.metadata) : null;
-      if (paymentLinkId) {
-        await emitPaymentLinkEvent(repos, {
-          eventType: 'payment_link.expired',
-          paymentLinkId,
-          storeId: payment.storeId,
-          requestId: input.requestId,
-        });
-      }
+      const paymentPayload = await expirePendingPayment(repos, payment, input.requestId);
 
       return {
         payment: paymentPayload,
@@ -166,4 +125,74 @@ export class ExpirePaymentUseCase {
       // Queue cleanup should not roll back an already committed expiration.
     }
   }
+}
+
+/**
+ * Expira um pagamento PENDING que o chamador ja travou, com tudo que a
+ * expiracao carrega: a cobranca aberta, `payment.expired` e, quando esta
+ * transicao e a que fecha a cobranca de um link, `payment_link.expired`.
+ *
+ * Fica fora do use case para a expiracao preguicosa (o confirm que encontra o
+ * pagamento vencido) gravar exatamente o que o job gravaria. Expirar sem o
+ * evento deixaria o job achar o pagamento ja terminal e nunca emiti-lo.
+ */
+export async function expirePendingPayment(
+  repos: Pick<
+    ITransactedRepositories,
+    'paymentRepository' | 'pixChargeRepository' | 'outboxWriter' | 'paymentLinkRepository'
+  >,
+  payment: Payment,
+  requestId?: string,
+): Promise<PaymentObject> {
+  let pixChargeObject = payment.pixCharge;
+  let expiredTheCharge = false;
+  payment.expire();
+  await repos.paymentRepository.update(payment);
+
+  if (payment.pixChargeId) {
+    const pixCharge = await repos.pixChargeRepository.findByIdAndStoreIdForUpdate(
+      payment.pixChargeId,
+      payment.storeId,
+    );
+    if (pixCharge?.isOpen()) {
+      pixCharge.expire();
+      await repos.pixChargeRepository.update(pixCharge);
+      expiredTheCharge = true;
+    }
+    pixChargeObject = pixCharge?.toObject() ?? payment.pixCharge;
+  }
+
+  const paymentPayload = {
+    ...payment.toObject(),
+    pixCharge: pixChargeObject,
+  };
+
+  // Create outbox event for webhook notification
+  const outboxEvent = OutboxEvent.create({
+    aggregateType: 'Payment',
+    aggregateId: payment.id,
+    eventType: 'payment.expired',
+    requestId,
+    storeId: payment.storeId,
+    payload: (await paymentEventPayload(
+      repos.paymentRepository,
+      paymentPayload,
+    )) as unknown as Record<string, unknown>,
+  });
+  await repos.outboxWriter.save(outboxEvent);
+
+  // Varias tentativas dividem a mesma PixCharge, mas so uma consegue
+  // expira-la: emitir preso a essa transicao evita um payment_link.expired
+  // por tentativa morta do mesmo link.
+  const paymentLinkId = expiredTheCharge ? paymentLinkIdFromMetadata(payment.metadata) : null;
+  if (paymentLinkId) {
+    await emitPaymentLinkEvent(repos, {
+      eventType: 'payment_link.expired',
+      paymentLinkId,
+      storeId: payment.storeId,
+      requestId,
+    });
+  }
+
+  return paymentPayload;
 }

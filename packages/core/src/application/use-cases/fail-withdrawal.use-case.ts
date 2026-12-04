@@ -76,7 +76,7 @@ export class FailWithdrawalUseCase {
           amount: withdrawal.amount,
           fee: 0,
           netAmount: withdrawal.amount,
-          balanceAfter: account.available,
+          balanceAfter: account.totalBalance,
           referenceType: 'WITHDRAWAL',
           referenceId: withdrawal.id,
           description: `Withdrawal reversed ${withdrawal.id}`,

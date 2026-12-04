@@ -115,7 +115,9 @@ export const EVENT_CATALOG = {
     version: 1,
     aggregateType: 'PaymentLink',
     summary: 'Um Payment Link foi cancelado pelo lojista antes de ser pago.',
-    emittedWhen: 'No cancelamento do link, que tambem cancela a cobranca aberta.',
+    emittedWhen:
+      'No cancelamento do link, que tambem cancela a cobranca aberta. Sai uma vez por link: ' +
+      'cancelar de novo, ou cancelar um link cuja cobranca ja expirou, e no-op e nao emite.',
     delivery: 'subscribable',
   },
 

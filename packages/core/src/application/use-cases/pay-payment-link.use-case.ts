@@ -14,11 +14,14 @@ import { enrichPaymentAttempt } from '../services/payment-attempt-context.servic
 import { settleConfirmedPayment } from './settle-confirmed-payment';
 import { PaymentLinkNotFoundError } from '../../domain/errors/payment-link-not-found.error';
 import { PaymentLinkUnavailableError } from '../../domain/errors/payment-link-unavailable.error';
+import { emitPaymentLinkEvent } from '../services/payment-link-event.service';
 import { CustomerDocumentRequiredError } from '../../domain/errors/customer-document-required.error';
 import { Customer } from '../../domain/entities/customer.entity';
 import { Document } from '../../domain/value-objects/document.vo';
 import { PaymentCustomerInput } from './create-payment.use-case';
 import { forkLineItemSnapshot } from '../../domain/entities/line-item.entity';
+
+const LINK_EXPIRED = Symbol('payment-link-expired');
 
 export interface IPayPaymentLinkInput {
   publicToken: string;
@@ -39,7 +42,9 @@ export class PayPaymentLinkUseCase {
   ) {}
 
   async execute(input: IPayPaymentLinkInput): Promise<IPayPaymentLinkOutput> {
-    return this.unitOfWork.execute(async (repos) => {
+    // A cobranca vencida e expirada aqui e a recusa so sobe depois do commit:
+    // lancar de dentro do UnitOfWork desfazia a expiracao junto com o resto.
+    const outcome = await this.unitOfWork.execute(async (repos) => {
       const item = await repos.paymentLinkRepository.findPublicByTokenForUpdate(input.publicToken);
       if (!item) throw new PaymentLinkNotFoundError(input.publicToken);
 
@@ -70,7 +75,13 @@ export class PayPaymentLinkUseCase {
       if (pixCharge.hasExpired()) {
         pixCharge.expire();
         await repos.pixChargeRepository.update(pixCharge);
-        throw new PaymentLinkUnavailableError('Payment link has expired');
+        await emitPaymentLinkEvent(repos, {
+          eventType: 'payment_link.expired',
+          paymentLinkId: item.id,
+          storeId: item.storeId,
+          requestId: input.requestId,
+        });
+        return LINK_EXPIRED;
       }
       if (!pixCharge.isOpen()) {
         throw new PaymentLinkUnavailableError('Payment link is not payable');
@@ -114,6 +125,12 @@ export class PayPaymentLinkUseCase {
         payment: confirmedPayload,
       };
     });
+
+    if (outcome === LINK_EXPIRED) {
+      throw new PaymentLinkUnavailableError('Payment link has expired');
+    }
+
+    return outcome;
   }
 
   private async resolveCustomer(

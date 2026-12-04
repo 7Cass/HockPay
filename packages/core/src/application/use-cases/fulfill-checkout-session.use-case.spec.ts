@@ -5,6 +5,7 @@ import {
   CustomerCollectionMode,
 } from '../../domain/entities/checkout-session.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { CheckoutSessionExpiredError } from '../../domain/errors/checkout-session-expired.error';
 
 describe('FulfillCheckoutSessionUseCase', () => {
   function makeUseCase(
@@ -220,5 +221,34 @@ describe('FulfillCheckoutSessionUseCase', () => {
     expect(first.paymentId).toBe('payment-1');
     expect(second.paymentId).toBe(first.paymentId);
     expect(createPaymentUseCase.executeInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('commits the expiration of an expired session before refusing it', async () => {
+    const session = CheckoutSession.create({
+      storeId: 'store-1',
+      amount: 7990,
+      checkoutToken: 'token',
+      customerCollectionMode: CustomerCollectionMode.GUEST,
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    const { useCase, sessionRepository, unitOfWork, createPaymentUseCase } = makeUseCase(session, {
+      claimOpenByToken: vi.fn().mockResolvedValue(null),
+    });
+    // Rollback em throw, como o $transaction do Prisma.
+    let committed = false;
+    unitOfWork.execute.mockImplementation(async (work: any) => {
+      const result = await work({ checkoutSessionRepository: sessionRepository });
+      committed = true;
+      return result;
+    });
+
+    await expect(
+      useCase.execute({ token: 'token', customer: {}, environment: Environment.TEST }),
+    ).rejects.toBeInstanceOf(CheckoutSessionExpiredError);
+
+    expect(sessionRepository.expireOpenByToken).toHaveBeenCalledWith('token', expect.any(Date));
+    expect(committed).toBe(true);
+    expect(createPaymentUseCase.executeInTransaction).not.toHaveBeenCalled();
+    expect(createPaymentUseCase.scheduleExpirationAfterCommit).not.toHaveBeenCalled();
   });
 });

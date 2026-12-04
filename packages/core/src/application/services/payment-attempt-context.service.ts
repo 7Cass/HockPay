@@ -1,4 +1,5 @@
 import { PaymentObject } from '../../domain/entities/payment.entity';
+import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 
 export interface PaymentAttemptContext {
   paymentLinkId?: string;
@@ -65,4 +66,26 @@ function compareAttemptsAscending(a: PaymentObject, b: PaymentObject): number {
 function getStringMetadata(payment: PaymentObject, key: string): string | undefined {
   const value = payment.metadata?.[key];
   return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+/**
+ * O payload de um evento `payment.*`: o pagamento com o contexto de tentativa
+ * (`attemptNumber`, `attemptCount`, `isLatestAttempt`) que o catalogo publica
+ * para todos eles. Antes so `payment.confirmed` e a falha de link levavam os
+ * campos; estorno, liberacao, expiracao e falha saiam sem.
+ *
+ * As tentativas sao as que dividem a mesma PixCharge, lidas na transacao do
+ * chamador; a versao em memoria do proprio pagamento vence a do banco.
+ */
+export async function paymentEventPayload(
+  paymentRepository: Pick<IPaymentRepository, 'findByPixChargeIdAndStoreId'>,
+  payment: PaymentObject,
+): Promise<PaymentWithAttemptContext> {
+  const relatedAttempts = payment.pixChargeId
+    ? await paymentRepository.findByPixChargeIdAndStoreId(payment.pixChargeId, payment.storeId)
+    : [];
+  return enrichPaymentAttempt(
+    payment,
+    relatedAttempts.map((attempt) => attempt.toObject()),
+  );
 }

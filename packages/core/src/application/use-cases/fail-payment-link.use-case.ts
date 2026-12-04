@@ -14,6 +14,9 @@ import { forkLineItemSnapshot } from '../../domain/entities/line-item.entity';
 import { enrichPaymentAttempt } from '../services/payment-attempt-context.service';
 import { PaymentLinkNotFoundError } from '../../domain/errors/payment-link-not-found.error';
 import { PaymentLinkUnavailableError } from '../../domain/errors/payment-link-unavailable.error';
+import { emitPaymentLinkEvent } from '../services/payment-link-event.service';
+
+const LINK_EXPIRED = Symbol('payment-link-expired');
 
 export interface IFailPaymentLinkInput {
   publicToken: string;
@@ -34,7 +37,9 @@ export class FailPaymentLinkUseCase {
   ) {}
 
   async execute(input: IFailPaymentLinkInput): Promise<IFailPaymentLinkOutput> {
-    return this.unitOfWork.execute(async (repos) => {
+    // A cobranca vencida e expirada aqui e a recusa so sobe depois do commit:
+    // lancar de dentro do UnitOfWork desfazia a expiracao junto com o resto.
+    const outcome = await this.unitOfWork.execute(async (repos) => {
       const item = await repos.paymentLinkRepository.findPublicByTokenForUpdate(input.publicToken);
       if (!item) throw new PaymentLinkNotFoundError(input.publicToken);
 
@@ -51,7 +56,13 @@ export class FailPaymentLinkUseCase {
       if (pixCharge.hasExpired()) {
         pixCharge.expire();
         await repos.pixChargeRepository.update(pixCharge);
-        throw new PaymentLinkUnavailableError('Payment link has expired');
+        await emitPaymentLinkEvent(repos, {
+          eventType: 'payment_link.expired',
+          paymentLinkId: item.id,
+          storeId: item.storeId,
+          requestId: input.requestId,
+        });
+        return LINK_EXPIRED;
       }
       if (!pixCharge.isOpen()) {
         throw new PaymentLinkUnavailableError('Payment link is not failable');
@@ -90,6 +101,12 @@ export class FailPaymentLinkUseCase {
         payment: paymentPayload,
       };
     });
+
+    if (outcome === LINK_EXPIRED) {
+      throw new PaymentLinkUnavailableError('Payment link has expired');
+    }
+
+    return outcome;
   }
 
   private createAttempt(

@@ -71,6 +71,14 @@ export class CancelPaymentLinkUseCase {
       throw new PaymentLinkCannotBeCancelledError();
     }
 
+    // Cancelar e no-op quando o link ja tem desfecho: ja cancelado (clique
+    // duplo, retry do front) ou com a cobranca ja encerrada (expirada). Sem
+    // isso cada chamada gravava um `payment_link.cancelled` novo, com outro id
+    // de evento, e um link expirado terminava com dois eventos finais.
+    if (link.isCancelled() || (charge && !charge.isOpen())) {
+      return;
+    }
+
     link.cancel();
     await paymentLinkRepository.update(link);
 

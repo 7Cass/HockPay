@@ -33,6 +33,20 @@ describe('mapPrismaError', () => {
     });
   });
 
+  it('maps Product externalId unique races to PRODUCT_EXTERNAL_ID_ALREADY_EXISTS', () => {
+    const mapped = mapPrismaError({
+      code: 'P2002',
+      meta: {
+        modelName: 'Product',
+        target: ['storeId', 'environment', 'externalId'],
+      },
+    } as Prisma.PrismaClientKnownRequestError);
+
+    expect(mapped).toEqual(
+      expect.objectContaining({ code: 'PRODUCT_EXTERNAL_ID_ALREADY_EXISTS' }),
+    );
+  });
+
   it('does not map unknown unique constraints', () => {
     expect(
       mapPrismaError({

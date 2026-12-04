@@ -129,6 +129,9 @@ describe('withdrawal use cases', () => {
       TransactionType.WITHDRAWAL_RESERVED,
       TransactionType.WITHDRAWAL_SENT,
     ]);
+    // "Saldo apos" e o total da conta em todo lancamento: reservar nao tira
+    // dinheiro da loja, enviar tira.
+    expect(fixture.transactions.map((tx) => tx.balanceAfter)).toEqual([20_000, 10_000]);
   });
 
   it('fails a withdrawal and returns blocked balance to available', async () => {

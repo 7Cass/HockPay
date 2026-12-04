@@ -6,6 +6,7 @@ import { IExpirationQueuePort } from '../ports/expiration-queue.port';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { paymentEventPayload } from '../services/payment-attempt-context.service';
 
 /**
  * Input DTO for FailPaymentUseCase.
@@ -107,7 +108,10 @@ export class FailPaymentUseCase {
         eventType: 'payment.failed',
         requestId: input.requestId,
         storeId: payment.storeId,
-        payload: paymentPayload as unknown as Record<string, unknown>,
+        payload: (await paymentEventPayload(
+          repos.paymentRepository,
+          paymentPayload,
+        )) as unknown as Record<string, unknown>,
       });
       await repos.outboxWriter.save(outboxEvent);
 

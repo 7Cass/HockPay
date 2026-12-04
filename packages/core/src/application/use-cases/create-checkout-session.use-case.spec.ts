@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CreateCheckoutSessionUseCase } from './create-checkout-session.use-case';
 import { CustomerCollectionMode } from '../../domain/entities/checkout-session.entity';
+import { InvalidPaymentAmountError } from '../../domain/errors/invalid-payment-amount.error';
 
-function makeUseCase(onSave: (session: unknown) => void) {
+function makeUseCase(
+  onSave: (session: unknown) => void,
+  fees: { feePercent?: number; feeFixed?: number } = {},
+) {
   return new CreateCheckoutSessionUseCase(
     {
       execute: async (work: any) =>
@@ -12,6 +16,7 @@ function makeUseCase(onSave: (session: unknown) => void) {
               id: 'store-1',
               isActive: true,
               isLiveEnabled: () => true,
+              ...fees,
             }),
           },
           productRepository: {},
@@ -30,6 +35,16 @@ function makeUseCase(onSave: (session: unknown) => void) {
 }
 
 describe('CreateCheckoutSessionUseCase', () => {
+  it('refuses a session whose amount does not cover the store fee', async () => {
+    const onSave = vi.fn();
+    const useCase = makeUseCase(onSave, { feePercent: 1.5, feeFixed: 15 });
+
+    await expect(useCase.execute({ storeId: 'store-1', amount: 10 })).rejects.toBeInstanceOf(
+      InvalidPaymentAmountError,
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('defaults the customer collection mode to IDENTIFIED', async () => {
     let savedSession: any;
     const useCase = makeUseCase((session) => {

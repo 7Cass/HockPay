@@ -19,6 +19,8 @@ import { ExternalIdAlreadyExistsError } from '../../domain/errors/external-id-al
 import { UnsupportedPaymentMethodError } from '../../domain/errors/unsupported-payment-method.error';
 import { Customer } from '../../domain/entities/customer.entity';
 import { CustomerIdentityConflictError } from '../../domain/errors/customer-identity-conflict.error';
+import { enrichPaymentAttempt } from '../services/payment-attempt-context.service';
+import { withoutPaymentLinkMarkers } from '../services/payment-link-event.service';
 
 /**
  * Customer data provided in the payment creation payload.
@@ -286,7 +288,7 @@ export class CreatePaymentUseCase {
       pixCharge: pixCharge.toObject(),
       items: input.items ?? [],
       expiresAt,
-      metadata: input.metadata,
+      metadata: withoutPaymentLinkMarkers(input.metadata),
     });
 
     // 8. Persist Payment
@@ -302,7 +304,8 @@ export class CreatePaymentUseCase {
       eventType: 'payment.created',
       requestId: input.requestId,
       storeId: payment.storeId,
-      payload: payment.toObject() as unknown as Record<string, unknown>,
+      // Cobranca nova: a tentativa e a unica dela, sem precisar ler o banco.
+      payload: enrichPaymentAttempt(payment.toObject(), []) as unknown as Record<string, unknown>,
     });
     await outboxWriter.save(outboxEvent);
 

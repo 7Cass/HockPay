@@ -564,7 +564,7 @@ _Quando:_ Quando a cobranca por tras do link expira, pelo job de expiracao ou po
 
 Um Payment Link foi cancelado pelo lojista antes de ser pago.
 
-_Quando:_ No cancelamento do link, que tambem cancela a cobranca aberta.
+_Quando:_ No cancelamento do link, que tambem cancela a cobranca aberta. Sai uma vez por link: cancelar de novo, ou cancelar um link cuja cobranca ja expirou, e no-op e nao emite.
 
 ```json
 {

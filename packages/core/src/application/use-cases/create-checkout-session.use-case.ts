@@ -14,6 +14,7 @@ import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { StoreInactiveError } from '../../domain/errors/store-inactive.error';
 import { assertLiveEnvironmentEnabled } from '../services/live-environment-guard';
 import { LineItemResolverService } from '../services/line-item-resolver.service';
+import { FeePolicy } from '../services/fee-policy.service';
 
 export interface ICreateCheckoutSessionInput {
   storeId: string;
@@ -66,6 +67,16 @@ export class CreateCheckoutSessionUseCase {
       environment,
       amount: input.amount,
       items: input.items,
+    });
+
+    // A taxa so e cobrada no pagamento, mas um valor que nao cobre a taxa da
+    // loja nunca vai poder ser pago. Recusar aqui, com o mesmo
+    // INVALID_PAYMENT_AMOUNT do pagamento, evita nascer um link/sessao ativo e
+    // impagavel. Se a mesa subir a taxa depois, o pagamento continua recusando.
+    new FeePolicy().calculate({
+      amountInCents: resolvedItems.amount,
+      feePercent: store.feePercent,
+      feeFixed: store.feeFixed,
     });
 
     const expirationSeconds = input.expiresInSeconds ?? 30 * 60;

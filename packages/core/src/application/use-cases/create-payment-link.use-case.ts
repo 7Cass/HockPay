@@ -16,6 +16,7 @@ export { PaymentLinkInvalidExpirationError } from '../../domain/errors/payment-l
 import { PaymentLinkInvalidExpirationError } from '../../domain/errors/payment-link-invalid-expiration.error';
 import { resolvePixMerchantCity } from '../services/pix-merchant-city';
 import { LineItemResolverService } from '../services/line-item-resolver.service';
+import { FeePolicy } from '../services/fee-policy.service';
 import { IOutboxWriter } from '../../domain/repositories/outbox-writer.repository.interface';
 import { buildPaymentLinkOutboxEvent } from '../services/payment-link-event.service';
 
@@ -92,6 +93,16 @@ export class CreatePaymentLinkUseCase {
       environment,
       amount: input.amount,
       items: input.items,
+    });
+
+    // A taxa so e cobrada no pagamento, mas um valor que nao cobre a taxa da
+    // loja nunca vai poder ser pago. Recusar aqui, com o mesmo
+    // INVALID_PAYMENT_AMOUNT do pagamento, evita nascer um link/sessao ativo e
+    // impagavel. Se a mesa subir a taxa depois, o pagamento continua recusando.
+    new FeePolicy().calculate({
+      amountInCents: amount,
+      feePercent: store.feePercent,
+      feeFixed: store.feeFixed,
     });
 
     const txId = this.generateTxId();

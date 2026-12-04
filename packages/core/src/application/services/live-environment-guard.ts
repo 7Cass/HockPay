@@ -64,17 +64,19 @@ export async function assertLiveSimulationAllowed(
 }
 
 /**
- * A TEST caller may not mutate a LIVE aggregate.
+ * The caller's environment must be the aggregate's, in both directions.
  *
- * Used by the paths that have no LIVE version of their own (refund, cancelling
- * a payment link): they are JWT-only, the dashboard session is TEST, and this
- * is what keeps a TEST session from reaching into LIVE.
+ * Used by refund and by cancelling a payment link. A TEST caller may not reach
+ * into LIVE, and since the dashboard session can be LIVE, a LIVE caller may not
+ * reach into TEST either: the refund would debit the TEST ledger while the
+ * Idempotency-Key was reserved in the LIVE scope. An aggregate without an
+ * environment is a TEST one, as is a caller that does not say.
  */
 export function assertCallerCanMutateEnvironment(
   aggregateEnvironment: Environment | undefined,
   callerEnvironment: Environment = Environment.TEST,
 ): void {
-  if (aggregateEnvironment === Environment.LIVE && callerEnvironment !== Environment.LIVE) {
+  if ((aggregateEnvironment ?? Environment.TEST) !== callerEnvironment) {
     throw new LiveEnvironmentNotAllowedError();
   }
 }

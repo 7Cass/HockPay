@@ -63,6 +63,7 @@ describe('ExpirePaymentUseCase', () => {
   function makeUseCase(payment: Payment | null, pixCharge: PixCharge | null = null) {
     const repos = {
       paymentRepository: {
+        findByPixChargeIdAndStoreId: vi.fn(async () => (payment ? [payment] : [])),
         findById: vi.fn().mockResolvedValue(payment),
         findByIdAndStoreId: vi.fn().mockResolvedValue(payment),
         findByIdForUpdate: vi.fn().mockResolvedValue(payment),
@@ -143,6 +144,10 @@ describe('ExpirePaymentUseCase', () => {
         id: pixCharge.id,
         status: PixChargeStatus.EXPIRED,
       },
+      // O catalogo publica o contexto de tentativa em todo payment.*.
+      attemptNumber: 1,
+      attemptCount: 1,
+      isLatestAttempt: true,
     });
     expect(expirationQueue.cancelExpiration).toHaveBeenCalledWith(payment.id);
   });

@@ -194,7 +194,7 @@ describe('a mesa estorna pela loja', () => {
         findByIdAndStoreIdForUpdate: vi.fn(async () => payment),
         update: vi.fn(),
       },
-      refundRepository: { save: vi.fn() },
+      refundRepository: { save: vi.fn(), findByPaymentId: vi.fn(async () => []) },
       accountRepository: {
         findByStoreIdAndEnvironmentForUpdate: vi.fn(async () => account),
         update: vi.fn(),

@@ -104,6 +104,19 @@ export function mapPrismaError(
     return { code: error.code, message: error.message };
   }
 
+  // Corrida de dois POST /products com o mesmo externalId: os dois passam pelo
+  // `externalIdExists` e o segundo bate no unique. A resposta e a mesma do caso
+  // sequencial, e nao um 500.
+  if (
+    model === 'Product' ||
+    target.includes('products_store_id_environment_external_id')
+  ) {
+    return {
+      code: 'PRODUCT_EXTERNAL_ID_ALREADY_EXISTS',
+      message: 'Product with this externalId already exists',
+    };
+  }
+
   if (
     model === 'IdempotencyKey' ||
     target.includes('idempotency_keys_key_store_id_environment')

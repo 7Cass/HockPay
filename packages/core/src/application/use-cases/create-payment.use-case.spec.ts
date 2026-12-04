@@ -108,6 +108,37 @@ describe('CreatePaymentUseCase', () => {
     expect(result.payment.payerEmail).toBe('guest@example.com');
   });
 
+  it('drops the payment link markers an integrator sends in metadata, keeping the rest', async () => {
+    const paymentRepository = {
+      externalIdExists: vi.fn().mockResolvedValue(false),
+      save: vi.fn(),
+    };
+    const outboxWriter = { save: vi.fn() };
+    const useCase = makeUseCase({
+      paymentRepository,
+      customerRepository: {},
+      outboxWriter,
+    });
+
+    // Sem isto, a cobranca comum emitia payment_link.paid/.expired para um
+    // link que continua ativo.
+    const result = await useCase.execute({
+      storeId: 'store-1',
+      amount: 7990,
+      environment: Environment.TEST,
+      customer: { name: 'Visitante' },
+      metadata: { origin: 'payment_link', paymentLinkId: 'link-1', orderId: 'pedido-1' },
+    });
+
+    expect(result.payment.metadata).toEqual({ orderId: 'pedido-1' });
+    expect(paymentRepository.save.mock.calls[0][0].metadata).toEqual({ orderId: 'pedido-1' });
+    expect(outboxWriter.save.mock.calls[0][0].payload).toMatchObject({
+      attemptNumber: 1,
+      attemptCount: 1,
+      isLatestAttempt: true,
+    });
+  });
+
   it('creates or associates a customer when document is provided', async () => {
     const existingCustomer = Customer.create({
       storeId: 'store-1',

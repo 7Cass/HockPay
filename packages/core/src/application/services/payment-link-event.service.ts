@@ -136,3 +136,23 @@ export function paymentLinkIdFromMetadata(
   const id = metadata.paymentLinkId;
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
+
+/**
+ * Tira da metadata do integrador as marcas que so um link pode por.
+ *
+ * `paymentLinkIdFromMetadata`, o status da tentativa e a origem na visao geral
+ * confiam em `origin: 'payment_link'` e `paymentLinkId`. Vindos de
+ * `POST /payments` ou de uma checkout session, eles faziam uma cobranca comum
+ * emitir `payment_link.paid`/`.expired` para um link ainda ativo. Quem cria a
+ * tentativa de link (pay/fail) monta a metadata sozinho e nao passa por aqui.
+ * Outros valores de `origin` continuam do integrador.
+ */
+export function withoutPaymentLinkMarkers(
+  metadata: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!metadata) return metadata;
+  const rest = { ...metadata };
+  delete rest.paymentLinkId;
+  if (rest.origin === 'payment_link') delete rest.origin;
+  return rest;
+}

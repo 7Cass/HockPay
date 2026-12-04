@@ -14,6 +14,7 @@ import {
   assertCallerCanMutateEnvironment,
   assertLiveEnvironmentEnabledById,
 } from '../services/live-environment-guard';
+import { paymentEventPayload } from '../services/payment-attempt-context.service';
 
 export interface ICreateRefundInput {
   storeId: string;
@@ -94,7 +95,20 @@ export class CreateRefundUseCase {
       throw new AccountNotFoundError(input.storeId);
     }
 
-    const feeRefunded = Math.round(payment.fee * (input.amount / payment.amount));
+    const processedRefunds = (await repos.refundRepository.findByPaymentId(payment.id)).filter(
+      (existing) => existing.isProcessed(),
+    );
+    const feeAlreadyRefunded = processedRefunds.reduce(
+      (total, existing) => total + existing.feeRefunded,
+      0,
+    );
+    const feeRefunded = refundFeeShare({
+      paymentAmount: payment.amount,
+      paymentFee: payment.fee,
+      alreadyRefunded: payment.totalRefunded,
+      feeAlreadyRefunded,
+      refundAmount: input.amount,
+    });
     const balanceDeduction = input.amount - feeRefunded;
 
     const refund = Refund.create({
@@ -136,7 +150,10 @@ export class CreateRefundUseCase {
       eventType: 'payment.refunded',
       requestId: input.requestId,
       storeId: payment.storeId,
-      payload: payment.toObject() as unknown as Record<string, unknown>,
+      payload: (await paymentEventPayload(
+        repos.paymentRepository,
+        payment.toObject(),
+      )) as unknown as Record<string, unknown>,
     });
     await repos.outboxWriter.save(outboxEvent);
 
@@ -145,4 +162,42 @@ export class CreateRefundUseCase {
       payment: payment.toObject(),
     };
   }
+}
+
+/**
+ * A parte da taxa que este estorno devolve.
+ *
+ * Arredondar cada estorno sozinho faz a soma escorregar: dois estornos de 50
+ * num pagamento de 100 com taxa 17 devolviam 9 + 9 = 18, mais que a taxa, e o
+ * centavo que sobrava ficava preso em `pending` ou saia do pagamento vizinho.
+ * A conta e feita sobre o acumulado: a taxa devolvida ate aqui depois deste
+ * estorno e a fracao da taxa proporcional ao valor estornado ate aqui, menos o
+ * que os estornos anteriores ja devolveram (somado das linhas, e nao
+ * recalculado, porque linha antiga seguiu a regra antiga).
+ *
+ * Dois limites seguram o invariante do ledger em qualquer arredondamento: a
+ * taxa que falta devolver fica entre zero e o valor que falta estornar. Por
+ * isso o estorno que zera o pagamento devolve exatamente o resto da taxa, e a
+ * liquidacao (`fee - taxa estornada`) nunca fica negativa.
+ */
+export function refundFeeShare(input: {
+  paymentAmount: number;
+  paymentFee: number;
+  alreadyRefunded: number;
+  feeAlreadyRefunded: number;
+  refundAmount: number;
+}): number {
+  const refundedAfter = input.alreadyRefunded + input.refundAmount;
+  const amountLeftAfter = input.paymentAmount - refundedAfter;
+  const feeLeft = Math.max(0, input.paymentFee - input.feeAlreadyRefunded);
+
+  const cumulativeTarget =
+    amountLeftAfter === 0
+      ? input.paymentFee
+      : Math.round((input.paymentFee * refundedAfter) / input.paymentAmount);
+
+  const lower = Math.max(0, feeLeft - amountLeftAfter);
+  const upper = Math.min(input.refundAmount, feeLeft);
+
+  return Math.min(upper, Math.max(lower, cumulativeTarget - input.feeAlreadyRefunded));
 }

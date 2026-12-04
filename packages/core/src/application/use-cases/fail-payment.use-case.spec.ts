@@ -36,6 +36,7 @@ describe('FailPaymentUseCase', () => {
   function makeUseCase(payment: Payment | null, pixCharge: PixCharge | null = null) {
     const repos = {
       paymentRepository: {
+        findByPixChargeIdAndStoreId: vi.fn(async () => [payment]),
         findByIdAndStoreId: vi.fn().mockResolvedValue(payment),
         findByIdAndStoreIdForUpdate: vi.fn().mockResolvedValue(payment),
         update: vi.fn(),

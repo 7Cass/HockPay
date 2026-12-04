@@ -80,7 +80,7 @@ export class CompleteWithdrawalUseCase {
           amount: withdrawal.amount,
           fee: withdrawal.fee,
           netAmount: withdrawal.netAmount,
-          balanceAfter: account.available,
+          balanceAfter: account.totalBalance,
           referenceType: 'WITHDRAWAL',
           referenceId: withdrawal.id,
           description: `Withdrawal sent ${withdrawal.id}`,

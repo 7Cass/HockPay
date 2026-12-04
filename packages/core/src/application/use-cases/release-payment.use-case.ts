@@ -8,6 +8,7 @@ import { PaymentNotConfirmedError } from '../../domain/errors/payment-not-confir
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { paymentEventPayload } from '../services/payment-attempt-context.service';
 
 /**
  * Input DTO for ReleasePaymentUseCase.
@@ -124,7 +125,7 @@ export class ReleasePaymentUseCase {
       await repos.accountRepository.update(account);
 
       // Create transaction record
-      const balanceAfter = account.available;
+      const balanceAfter = account.totalBalance;
       const transaction = Transaction.create({
         accountId: account.id,
         type: TransactionType.PAYMENT_RELEASED,
@@ -145,7 +146,10 @@ export class ReleasePaymentUseCase {
         eventType: 'payment.released',
         requestId: input.requestId,
         storeId: payment.storeId,
-        payload: payment.toObject() as unknown as Record<string, unknown>,
+        payload: (await paymentEventPayload(
+          repos.paymentRepository,
+          payment.toObject(),
+        )) as unknown as Record<string, unknown>,
       });
       await repos.outboxWriter.save(outboxEvent);
 

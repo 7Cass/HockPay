@@ -4,6 +4,7 @@ import { Payment, PaymentMethod } from '../../domain/entities/payment.entity';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { InvalidLineItemsError } from '../../domain/errors/invalid-line-items.error';
+import { InvalidPaymentAmountError } from '../../domain/errors/invalid-payment-amount.error';
 import { ProductUnavailableError } from '../../domain/errors/product-unavailable.error';
 import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environment-not-allowed.error';
 import { CancelPaymentLinkUseCase } from './cancel-payment-link.use-case';
@@ -295,6 +296,42 @@ describe('PaymentLink use cases', () => {
       useCase.execute({ storeId: 'store-1', items: [{ productId: 'prod-1' }] }),
     ).rejects.toBeInstanceOf(ProductUnavailableError);
     expect(pixQrCodeGenerator.generate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a payment link whose amount does not cover the store fee', async () => {
+    const paymentLinkRepository = { save: vi.fn() };
+    const pixChargeRepository = { save: vi.fn() };
+    const outboxWriter = { save: vi.fn() };
+    const useCase = new CreatePaymentLinkUseCase(
+      paymentLinkRepository as any,
+      pixChargeRepository as any,
+      {
+        findById: vi.fn().mockResolvedValue({
+          id: 'store-1',
+          name: 'Hockpay Store',
+          isActive: true,
+          isLiveEnabled: () => true,
+          feePercent: 1.5,
+          feeFixed: 15,
+        }),
+      } as any,
+      { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
+      { generate: vi.fn() } as any,
+      'http://localhost:3333',
+      'test@hockpay.com',
+      undefined,
+      undefined,
+      outboxWriter as any,
+    );
+
+    // R$0,10 com 1,5% + 15 centavos: o link nascia ACTIVE e todo pagamento
+    // morria em INVALID_PAYMENT_AMOUNT.
+    await expect(useCase.execute({ storeId: 'store-1', amount: 10 })).rejects.toBeInstanceOf(
+      InvalidPaymentAmountError,
+    );
+    expect(pixChargeRepository.save).not.toHaveBeenCalled();
+    expect(paymentLinkRepository.save).not.toHaveBeenCalled();
+    expect(outboxWriter.save).not.toHaveBeenCalled();
   });
 
   it('applies a future expiration to both the payment link and Pix charge', async () => {
@@ -724,6 +761,110 @@ describe('PaymentLink use cases', () => {
     expect(paymentLinkRepository.update).toHaveBeenCalledWith(link);
   });
 
+  it('refuses a LIVE caller cancelling a TEST payment link', async () => {
+    const { useCase, link, charge, outboxWriter } = makeCancelPaymentLinkSut({
+      linkEnvironment: Environment.TEST,
+    });
+
+    await expect(
+      useCase.execute({
+        storeId: 'store-1',
+        paymentLinkId: 'link-1',
+        environment: Environment.LIVE,
+      }),
+    ).rejects.toBeInstanceOf(LiveEnvironmentNotAllowedError);
+
+    expect(link.cancel).not.toHaveBeenCalled();
+    expect(charge.status).toBe(PixChargeStatus.OPEN);
+    expect(outboxWriter.save).not.toHaveBeenCalled();
+  });
+
+  it('does not emit payment_link.cancelled again for a link already cancelled', async () => {
+    const { useCase, link, paymentLinkRepository, outboxWriter } = makeCancelPaymentLinkSut({
+      linkEnvironment: Environment.TEST,
+      alreadyCancelled: true,
+    });
+
+    await useCase.execute({
+      storeId: 'store-1',
+      paymentLinkId: 'link-1',
+      environment: Environment.TEST,
+    });
+
+    expect(link.cancel).not.toHaveBeenCalled();
+    expect(paymentLinkRepository.update).not.toHaveBeenCalled();
+    expect(outboxWriter.save).not.toHaveBeenCalled();
+  });
+
+  it('treats cancelling a link whose charge already expired as a no-op without an event', async () => {
+    const { useCase, link, charge, pixChargeRepository, outboxWriter } = makeCancelPaymentLinkSut({
+      linkEnvironment: Environment.TEST,
+      chargeStatus: PixChargeStatus.EXPIRED,
+    });
+
+    await useCase.execute({
+      storeId: 'store-1',
+      paymentLinkId: 'link-1',
+      environment: Environment.TEST,
+    });
+
+    expect(link.cancel).not.toHaveBeenCalled();
+    expect(pixChargeRepository.update).not.toHaveBeenCalled();
+    expect(charge.status).toBe(PixChargeStatus.EXPIRED);
+    expect(outboxWriter.save).not.toHaveBeenCalled();
+  });
+
+  it.each(['pay', 'fail'] as const)(
+    'commits the expiration of a lapsed link charge before refusing to %s it',
+    async (action) => {
+      const item = makePaymentLinkListItem();
+      const pixCharge = makePixChargeFromItem({
+        ...item,
+        pixCharge: { ...item.pixCharge, expiresAt: new Date(Date.now() - 60_000) },
+      });
+      const repos = {
+        paymentLinkRepository: {
+          findPublicByTokenForUpdate: vi.fn().mockResolvedValue(item),
+          findListItemByIdAndStoreId: vi.fn().mockResolvedValue({ ...item, status: 'EXPIRED' }),
+        },
+        pixChargeRepository: {
+          findByIdAndStoreIdForUpdate: vi.fn().mockResolvedValue(pixCharge),
+          update: vi.fn(),
+        },
+        storeRepository: { findById: vi.fn().mockResolvedValue(makeStore()) },
+        paymentRepository: { save: vi.fn() },
+        outboxWriter: { save: vi.fn() },
+      };
+      // Rollback em throw, como o $transaction do Prisma.
+      let committed = false;
+      const unitOfWork = {
+        execute: async (work: any) => {
+          const result = await work(repos);
+          committed = true;
+          return result;
+        },
+      };
+      const UseCase = action === 'pay' ? PayPaymentLinkUseCase : FailPaymentLinkUseCase;
+      const useCase = new UseCase({} as any, unitOfWork as any, {} as any);
+
+      await expect(
+        useCase.execute({
+          publicToken: 'public-token',
+          environment: Environment.TEST,
+          customer: { document: '52998224725' },
+        } as any),
+      ).rejects.toThrow('Payment link has expired');
+
+      expect(committed).toBe(true);
+      expect(pixCharge.status).toBe(PixChargeStatus.EXPIRED);
+      expect(repos.pixChargeRepository.update).toHaveBeenCalledWith(pixCharge);
+      expect(repos.paymentRepository.save).not.toHaveBeenCalled();
+      expect(repos.outboxWriter.save.mock.calls.map(([event]) => event.eventType)).toEqual([
+        'payment_link.expired',
+      ]);
+    },
+  );
+
   it('creates a failed payment link attempt and keeps the PixCharge open', async () => {
     const item = makePaymentLinkListItem();
     let savedPayment: Payment | null = null;
@@ -1063,13 +1204,19 @@ describe('PaymentLink use cases', () => {
   });
 });
 
-function makeCancelPaymentLinkSut(options: { linkEnvironment: Environment }) {
+function makeCancelPaymentLinkSut(options: {
+  linkEnvironment: Environment;
+  alreadyCancelled?: boolean;
+  chargeStatus?: PixChargeStatus;
+}) {
   const link = {
     pixChargeId: 'charge-1',
     environment: options.linkEnvironment,
     cancel: vi.fn(),
+    isCancelled: vi.fn(() => options.alreadyCancelled ?? false),
   };
   const charge = makePixChargeFromItem(makePaymentLinkListItem());
+  if (options.chargeStatus === PixChargeStatus.EXPIRED) charge.expire();
   const cancelledListItem = {
     ...makePaymentLinkListItem(),
     status: 'CANCELLED' as const,
