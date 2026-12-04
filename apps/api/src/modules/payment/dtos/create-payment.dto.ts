@@ -8,19 +8,42 @@ import {
   IsObject,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
-import { PaymentMethod } from '@hockpay/core';
+import { Type } from 'class-transformer';
+import {
+  MAX_AMOUNT_CENTS,
+  MAX_AMOUNT_LABEL,
+  PaymentMethod,
+} from '@hockpay/core';
+
+const CUSTOMER_DOCUMENT_PATTERN =
+  /^(\d{11}|\d{14}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/;
 
 /**
  * DTO for customer data in payment creation.
  * Customer will be created on-the-fly if not exists.
  */
 export class PaymentCustomerDto {
+  /**
+   * Identificador do cliente no sistema do integrador. O use case acha o
+   * cliente por ele, pelo documento ou pelos dois.
+   */
+  @IsOptional()
   @IsString()
-  @Matches(/^\d{11}$|^\d{14}$/, {
+  @MaxLength(255)
+  externalId?: string;
+
+  /**
+   * CPF ou CNPJ, so digitos ou com a pontuacao usual (o Document do core
+   * normaliza). Opcional porque o cliente pode vir so por `externalId`.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(CUSTOMER_DOCUMENT_PATTERN, {
     message: 'document must be a valid CPF (11 digits) or CNPJ (14 digits)',
   })
-  document: string;
+  document?: string;
 
   @IsOptional()
   @IsString()
@@ -86,7 +109,9 @@ export class CreatePaymentDto {
 
   @IsInt()
   @Min(1, { message: 'amount must be at least 1 cent' })
-  @Max(9999999999, { message: 'amount cannot exceed 99,999,999.99 BRL' })
+  @Max(MAX_AMOUNT_CENTS, {
+    message: `amount cannot exceed ${MAX_AMOUNT_LABEL}`,
+  })
   amount: number;
 
   @IsOptional()
@@ -109,6 +134,8 @@ export class CreatePaymentDto {
   acquirerId?: string;
 
   @IsObject()
+  @ValidateNested()
+  @Type(() => PaymentCustomerDto)
   customer: PaymentCustomerDto;
 
   @IsOptional()

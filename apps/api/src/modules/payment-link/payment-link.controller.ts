@@ -38,6 +38,10 @@ import type { Response } from 'express';
 import { Res } from '@nestjs/common';
 import { CreatePaymentLinkDto } from './dtos/create-payment-link.dto';
 import { ListPaymentLinksDto } from './dtos/list-payment-links.dto';
+import {
+  FailPaymentLinkDto,
+  PayPaymentLinkDto,
+} from './dtos/simulate-payment-link.dto';
 
 @Controller('payment-links')
 @Public()
@@ -134,8 +138,7 @@ export class PaymentLinkController {
   @HttpCode(HttpStatus.OK)
   async payPublic(
     @Param('token') token: string,
-    @Body()
-    body: { customer?: { document?: string; name?: string; email?: string } },
+    @Body() body: PayPaymentLinkDto,
     @Req() req?: Request,
   ) {
     const result = await this.payUseCase.execute({
@@ -200,8 +203,7 @@ export class PaymentLinkController {
     @Param('id') id: string,
     @CurrentStore() storeId: string,
     @CurrentEnvironment() environment: Environment,
-    @Body()
-    body: { customer?: { document?: string; name?: string; email?: string } },
+    @Body() body: PayPaymentLinkDto,
     @Req() req?: Request,
   ) {
     const { paymentLink } = await this.getUseCase.execute({
@@ -228,7 +230,7 @@ export class PaymentLinkController {
     @Param('id') id: string,
     @CurrentStore() storeId: string,
     @CurrentEnvironment() environment: Environment,
-    @Body('reason') reason?: string,
+    @Body() body?: FailPaymentLinkDto,
     @Req() req?: Request,
   ) {
     const { paymentLink } = await this.getUseCase.execute({
@@ -241,7 +243,7 @@ export class PaymentLinkController {
       publicToken: paymentLink.publicToken,
       requestId: getRequestId(req),
       environment,
-      reason: reason ?? 'Payment link simulated failure',
+      reason: body?.reason ?? 'Payment link simulated failure',
     });
   }
 }

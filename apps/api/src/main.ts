@@ -10,6 +10,7 @@ import {
   HttpExceptionFilter,
   PrismaExceptionFilter,
   TimeoutInterceptor,
+  UnhandledExceptionFilter,
 } from './common';
 import cookieParser from 'cookie-parser';
 import {
@@ -55,7 +56,10 @@ async function bootstrap() {
   );
 
   // Exception filters
+  // O catch-all vai primeiro: o Nest consulta os filtros globais do ultimo
+  // para o primeiro, entao ele so responde o que nenhum especifico pegou.
   app.useGlobalFilters(
+    new UnhandledExceptionFilter(),
     new PrismaExceptionFilter(),
     new DomainExceptionFilter(),
     new HttpExceptionFilter(),

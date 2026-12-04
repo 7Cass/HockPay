@@ -10,13 +10,16 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_LABEL } from '@hockpay/core';
 import { CreateChargeLineItemDto } from '../../../common/dtos/line-item.dto';
 
 export class CreatePaymentLinkDto {
   @IsOptional()
   @IsInt()
   @Min(1, { message: 'amount must be at least 1 cent' })
-  @Max(9999999999, { message: 'amount cannot exceed 99,999,999.99 BRL' })
+  @Max(MAX_AMOUNT_CENTS, {
+    message: `amount cannot exceed ${MAX_AMOUNT_LABEL}`,
+  })
   amount?: number;
 
   /**

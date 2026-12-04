@@ -82,6 +82,7 @@ Este documento e a fonte canonica do runtime atual. Ele descreve o que pode ser 
 1. Integrador cria `checkout session`, com exatamente um de `amount` ou `items`. Valor que nao cobre a taxa da loja e recusado na criacao com `INVALID_PAYMENT_AMOUNT`.
 2. Comprador abre o checkout por token, informa dados minimos e chama `fulfill`.
 3. Se houver `items`, cada item referencia um produto existente da store/environment e o checkout publico mostra resumo sem metadata.
+   `successUrl` e `cancelUrl` precisam de esquema `http` ou `https` (`400` sem ele); o checkout tambem ignora URL de retorno fora disso.
    `GET /checkout-sessions/:token` e `POST /payments/:id/simulate/:action` (publicos, por token) devolvem o pagamento pela mesma projecao publica do Payment Link: sem pagador, taxa, liquido nem metadata. O prefill do pagador so aparece mascarado em `customerInputState`.
 4. A API cria/submete pagamento simulado e o checkout acompanha status.
 
@@ -203,6 +204,7 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - Entidades com coluna `environment` (`Payment`, `PaymentLink`, `CheckoutSession`, `Product`): list/get autenticados (incluindo timeline de payment) filtram pelo environment da request.
 - `ApiKey` tem coluna `environment`, mas a tela de chaves (`/api-keys`, JWT-only) lista e revoga as keys TEST e LIVE da loja juntas, com o ambiente explicito na criacao e em cada linha.
 - `Payment.externalId` e `Idempotency-Key` sao unicos por `storeId + environment`. Customer continua store-wide (sem coluna de environment).
+- Valor de cobranca (payment, Payment Link, checkout session), preco de produto e quantidade de item tem teto de `2147483647` centavos (R$ 21.474.836,47, `MAX_AMOUNT_CENTS` no core): e o limite do int4 das colunas de dinheiro. Acima disso o DTO responde `400` (e o core `422`), em vez de a gravacao estourar como `500`. A soma de saldo em `accounts` continua int4.
 - `Account` e unica por `storeId + environment`: cada loja tem um ledger TEST e um LIVE, e nenhuma escrita de saldo resolve conta sem informar ambiente. A porta nao tem lookup so por loja.
 - Saldo, transacoes, metricas e saque do dashboard sao do ledger do ambiente da sessao. A visao geral (`/dashboard/overview`) filtra pagamentos e links pelo mesmo ambiente: conversao, status, atencao e recentes nao misturam TEST e LIVE. A taxa (`feeVolume`) sai da coluna `fee` do `PAYMENT_RECEIVED`; o ledger nao grava linha `FEE_CHARGED`. O seletor da topbar troca de ambiente re-emitindo o par de tokens; nenhuma tela filtra os dois ledgers no cliente.
 - Estorno e liquidacao seguem o ambiente do pagamento, nao o da request: dinheiro volta para o ledger de onde saiu.
@@ -225,7 +227,7 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - Settings edita so perfil (`name`, `city`). Fee, fixo e prazo nao sao mutaveis pelo merchant -- e decisao, nao lacuna: quem muda condicao comercial e a mesa, com motivo e trilha.
 - Marketplace, split e multi-seller continuam fora do escopo atual.
 - Suspender uma loja nao revoga a sessao do lojista. `DecideLiveEnablementUseCase` nao mexe em token nem em `currentEnvironment`; quem rebaixa e o proximo login ou refresh. A janela e o TTL do access token -- mas desde `2026-09-09` ela nao custa mais dinheiro: a sessao sobrevive, e nao move nada, porque todo caminho que move dinheiro rele a loja.
-- As duas rotas de operador que fazem parse de paginacao a mao (fila e trilha) aceitam `?limit=abc`: `Number('abc')` e `NaN`, o `?? DEFAULT_LIMIT` nao pega `NaN` e o clamp o preserva. As rotas de leitura novas nao tem o problema, porque usam `class-validator`.
+- A trilha do operador (`GET /operator/audit-logs`) ainda faz parse de paginacao a mao e aceita `?limit=abc`: `Number('abc')` e `NaN`, o `?? DEFAULT_LIMIT` nao pega `NaN` e o clamp o preserva. A fila (`GET /operator/stores`) passou a validar `liveStatus`, `limit` (1 a 100) e `offset` por DTO e responde `400` para valor invalido.
 - A mesa nao tem papeis internos: todo operador pode tudo que a mesa pode. Sem impersonacao, sem MFA.
 - Antifraude nao existe, e por ordem: o PRD da superficie de operador poe o motor **depois** da fila de revisao, e ela nao existe.
 - Fila e trilha paginam por `offset`/`limit` e nao devolvem contagem, entao a mesa anda por "anterior/proxima" e nao por numero de pagina.

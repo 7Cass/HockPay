@@ -20,6 +20,7 @@ import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
 import { CurrentStore } from '../auth/decorators/current-store.decorator';
 import { CurrentEnvironment } from '../auth/decorators/current-environment.decorator';
 import { GetPaymentResponseDto } from './dtos/payment-response.dto';
+import { SimulateFailQueryDto } from './dtos/simulate-payment.dto';
 import { Environment } from '@hockpay/core';
 import { getRequestId } from '../../common/request-id';
 
@@ -112,9 +113,10 @@ export class DevController {
     @Param('id') id: string,
     @CurrentStore() storeId: string,
     @CurrentEnvironment() environment: Environment,
-    @Query('reason') reason?: string,
+    @Query() query: SimulateFailQueryDto,
     @Req() req?: Request,
   ): Promise<GetPaymentResponseDto> {
+    const reason = query?.reason;
     const result = await this.failPaymentUseCase.execute({
       storeId,
       paymentId: id,

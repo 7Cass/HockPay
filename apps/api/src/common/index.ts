@@ -6,6 +6,7 @@ export {
   DomainExceptionFilter,
   HttpExceptionFilter,
   PrismaExceptionFilter,
+  UnhandledExceptionFilter,
 } from './filters';
 
 // Interceptors

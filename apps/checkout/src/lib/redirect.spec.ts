@@ -79,4 +79,13 @@ describe('getCheckoutRedirectUrl', () => {
       ),
     ).toBeUndefined();
   });
+
+  it.each(['loja.example/obrigado', 'ftp://loja.example/obrigado', 'javascript:alert(1)'])(
+    'URL de retorno sem http(s) nao redireciona: %s',
+    (url) => {
+      expect(
+        getCheckoutRedirectUrl(session({ successUrl: url, payment: payment('CONFIRMED') })),
+      ).toBeUndefined();
+    },
+  );
 });

@@ -6,8 +6,10 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Max,
   Min,
 } from 'class-validator';
+import { MAX_AMOUNT_CENTS } from '@hockpay/core';
 
 export class CreateChargeLineItemDto {
   @IsString()
@@ -19,6 +21,7 @@ export class CreateChargeLineItemDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_AMOUNT_CENTS)
   quantity?: number;
 
   @IsOptional()

@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_LABEL } from '@hockpay/core';
 
 export class CreateProductDto {
   @IsOptional()
@@ -29,7 +30,7 @@ export class CreateProductDto {
   @Type(() => Number)
   @IsInt()
   @Min(1, { message: 'price must be at least 1 cent' })
-  @Max(9999999999, { message: 'price cannot exceed 99,999,999.99 BRL' })
+  @Max(MAX_AMOUNT_CENTS, { message: `price cannot exceed ${MAX_AMOUNT_LABEL}` })
   price: number;
 
   @IsOptional()
@@ -62,7 +63,7 @@ export class UpdateProductDto {
   @Type(() => Number)
   @IsInt()
   @Min(1, { message: 'price must be at least 1 cent' })
-  @Max(9999999999, { message: 'price cannot exceed 99,999,999.99 BRL' })
+  @Max(MAX_AMOUNT_CENTS, { message: `price cannot exceed ${MAX_AMOUNT_LABEL}` })
   price?: number;
 
   @IsOptional()

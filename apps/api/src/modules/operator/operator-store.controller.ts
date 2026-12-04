@@ -14,7 +14,6 @@ import {
   DecideLiveEnablementUseCase,
   IListStoresForOperatorOutput,
   ListStoresForOperatorUseCase,
-  StoreLiveStatus,
   UpdateCommercialTermsUseCase,
 } from '@hockpay/core';
 import { OperatorRoute } from './decorators/operator-route.decorator';
@@ -24,6 +23,7 @@ import {
 } from './decorators/current-operator.decorator';
 import {
   DecideLiveEnablementDto,
+  ListOperatorStoresQueryDto,
   UpdateCommercialTermsDto,
 } from './dtos/operator-store.dto';
 import { getRequestId } from '../../common/request-id';
@@ -49,14 +49,12 @@ export class OperatorStoreController {
    */
   @Get()
   async listStores(
-    @Query('liveStatus') liveStatus?: StoreLiveStatus,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
+    @Query() query: ListOperatorStoresQueryDto,
   ): Promise<IListStoresForOperatorOutput> {
     return this.listStoresForOperatorUseCase.execute({
-      liveStatus,
-      limit: limit ? Number(limit) : undefined,
-      offset: offset ? Number(offset) : undefined,
+      liveStatus: query.liveStatus,
+      limit: query.limit,
+      offset: query.offset,
     });
   }
 

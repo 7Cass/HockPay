@@ -1,4 +1,5 @@
 import { Environment } from '../value-objects/environment.vo';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_LABEL } from '../constants/money-limits';
 import { InvalidProductError } from '../errors/invalid-product.error';
 
 export interface ProductProps {
@@ -182,8 +183,8 @@ function validatePrice(value: number): number {
   if (!Number.isInteger(value) || value < 1) {
     throw new InvalidProductError('Product price must be at least 1 cent');
   }
-  if (value > 9999999999) {
-    throw new InvalidProductError('Product price cannot exceed 99,999,999.99 BRL');
+  if (value > MAX_AMOUNT_CENTS) {
+    throw new InvalidProductError(`Product price cannot exceed ${MAX_AMOUNT_LABEL}`);
   }
   return value;
 }

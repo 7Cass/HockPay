@@ -37,7 +37,7 @@ export class ListCustomerHistoryReceiptsUseCase {
     );
 
     const page = input.page ?? 1;
-    const limit = input.limit ?? 20;
+    const limit = Math.min(input.limit ?? 20, 100);
 
     const result = await this.receiptRepository.findByStoreId(input.storeId, page, limit, {
       receiptNumber: input.receiptNumber,

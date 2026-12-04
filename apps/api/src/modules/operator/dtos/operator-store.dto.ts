@@ -1,10 +1,14 @@
+import { Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 import { StoreLiveStatus } from '@hockpay/core';
 
@@ -60,4 +64,27 @@ export class UpdateCommercialTermsDto {
   @IsNotEmpty()
   @MaxLength(500)
   reason!: string;
+}
+
+/**
+ * Filtros da fila da mesa. Sem DTO, `liveStatus=xyz` e `limit=abc` (NaN)
+ * chegavam ao Prisma e voltavam como 500.
+ */
+export class ListOperatorStoresQueryDto {
+  @IsOptional()
+  @IsEnum(StoreLiveStatus)
+  liveStatus?: StoreLiveStatus;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }

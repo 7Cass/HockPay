@@ -5,6 +5,7 @@ import {
   LineItemObject,
 } from '../../domain/entities/line-item.entity';
 import { InvalidLineItemsError } from '../../domain/errors/invalid-line-items.error';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_LABEL } from '../../domain/constants/money-limits';
 import { ProductNotFoundError } from '../../domain/errors/product-not-found.error';
 import { ProductUnavailableError } from '../../domain/errors/product-unavailable.error';
 import { IProductRepository } from '../../domain/repositories/product.repository.interface';
@@ -85,8 +86,8 @@ function validateAmount(value: number | undefined): number {
   if (value === undefined || !Number.isInteger(value) || value < 1) {
     throw new InvalidLineItemsError('Amount must be at least 1 cent');
   }
-  if (value > 9999999999) {
-    throw new InvalidLineItemsError('Amount cannot exceed 99,999,999.99 BRL');
+  if (value > MAX_AMOUNT_CENTS) {
+    throw new InvalidLineItemsError(`Amount cannot exceed ${MAX_AMOUNT_LABEL}`);
   }
   return value;
 }

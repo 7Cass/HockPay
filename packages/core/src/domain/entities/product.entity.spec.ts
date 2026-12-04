@@ -32,6 +32,16 @@ describe('Product', () => {
     ).toThrow(InvalidProductError);
   });
 
+  it('rejects a price that does not fit the int4 money column', () => {
+    expect(() =>
+      Product.create({
+        storeId: 'store-1',
+        name: 'Caro demais',
+        price: 3_000_000_000,
+      }),
+    ).toThrow(InvalidProductError);
+  });
+
   it('archives products through isActive=false', () => {
     const product = Product.create({
       storeId: 'store-1',

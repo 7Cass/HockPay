@@ -45,7 +45,7 @@ export class ListTransactionsUseCase {
 
   async execute(input: IListTransactionsInput): Promise<IListTransactionsOutput> {
     const page = input.page && input.page > 0 ? input.page : 1;
-    const limit = input.limit && input.limit > 0 ? input.limit : 20;
+    const limit = Math.min(input.limit && input.limit > 0 ? input.limit : 20, 100);
 
     const account = await this.accountRepository.findByStoreIdAndEnvironment(
       input.storeId,

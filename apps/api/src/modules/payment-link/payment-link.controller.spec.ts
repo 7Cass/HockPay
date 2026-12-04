@@ -154,7 +154,7 @@ describe('PaymentLinkController', () => {
       'link-1',
       'store-1',
       Environment.TEST,
-      'manual fail',
+      { reason: 'manual fail' },
       { id: 'req-1' } as any,
     );
 

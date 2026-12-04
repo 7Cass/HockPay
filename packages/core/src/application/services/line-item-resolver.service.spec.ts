@@ -5,6 +5,7 @@ import { ProductUnavailableError } from '../../domain/errors/product-unavailable
 import { IProductRepository } from '../../domain/repositories/product.repository.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { LineItemResolverService } from './line-item-resolver.service';
+import { MAX_AMOUNT_CENTS } from '../../domain/constants/money-limits';
 
 describe('LineItemResolverService', () => {
   it('derives amount and snapshots active product items', async () => {
@@ -68,6 +69,25 @@ describe('LineItemResolverService', () => {
         storeId: 'store-1',
         environment: Environment.TEST,
         items: [{ name: 'Manual', unitPrice: 1000 } as any],
+      }),
+    ).rejects.toBeInstanceOf(InvalidLineItemsError);
+  });
+
+  it('refuses an amount that does not fit the int4 money columns', async () => {
+    const resolver = new LineItemResolverService(new InMemoryProductRepository([]));
+
+    await expect(
+      resolver.resolve({
+        storeId: 'store-1',
+        environment: Environment.TEST,
+        amount: MAX_AMOUNT_CENTS,
+      }),
+    ).resolves.toMatchObject({ amount: MAX_AMOUNT_CENTS });
+    await expect(
+      resolver.resolve({
+        storeId: 'store-1',
+        environment: Environment.TEST,
+        amount: 3_000_000_000,
       }),
     ).rejects.toBeInstanceOf(InvalidLineItemsError);
   });

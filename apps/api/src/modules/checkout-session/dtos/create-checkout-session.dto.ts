@@ -14,8 +14,18 @@ import {
   IsEmail,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CustomerCollectionMode } from '@hockpay/core';
+import {
+  CustomerCollectionMode,
+  MAX_AMOUNT_CENTS,
+  MAX_AMOUNT_LABEL,
+} from '@hockpay/core';
 import { CreateChargeLineItemDto } from '../../../common/dtos/line-item.dto';
+
+const RETURN_URL_OPTIONS = {
+  require_tld: false,
+  require_protocol: true,
+  protocols: ['http', 'https'],
+};
 
 export class CheckoutSessionPrefillCustomerDto {
   @IsOptional()
@@ -45,6 +55,9 @@ export class CreateCheckoutSessionDto {
   @IsOptional()
   @IsInt()
   @Min(1, { message: 'amount must be at least 1 cent' })
+  @Max(MAX_AMOUNT_CENTS, {
+    message: `amount cannot exceed ${MAX_AMOUNT_LABEL}`,
+  })
   amount?: number;
 
   @IsOptional()
@@ -68,13 +81,15 @@ export class CreateCheckoutSessionDto {
   @Type(() => CheckoutSessionPrefillCustomerDto)
   prefillCustomer?: CheckoutSessionPrefillCustomerDto;
 
+  // Sem esquema o navegador trata a URL como caminho relativo do checkout e
+  // o comprador cai num 404; so http(s) serve de retorno para a loja.
   @IsOptional()
-  @IsUrl({ require_tld: false })
+  @IsUrl(RETURN_URL_OPTIONS)
   @MaxLength(2000)
   successUrl?: string;
 
   @IsOptional()
-  @IsUrl({ require_tld: false })
+  @IsUrl(RETURN_URL_OPTIONS)
   @MaxLength(2000)
   cancelUrl?: string;
 

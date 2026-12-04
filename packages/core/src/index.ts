@@ -43,6 +43,7 @@ export * from './application/services/event-catalog-doc';
 export * from './domain/constants/webhook-events';
 export * from './domain/constants/alert-events';
 export * from './domain/constants/receipt-events';
+export * from './domain/constants/money-limits';
 
 // Domain - Errors
 export * from './domain/errors/domain-error';

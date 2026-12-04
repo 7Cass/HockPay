@@ -94,4 +94,20 @@ describe('ListReceiptsUseCase', () => {
     expect(paymentRepository.findByIdAndStoreId).not.toHaveBeenCalled();
     expect(result.receipts.map((receipt) => receipt.items?.length ?? 0)).toEqual([1, 0, 1]);
   });
+
+  it('caps the page size at 100 whatever the caller asks', async () => {
+    const repository = {
+      findByStoreId: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    };
+    const useCase = new ListReceiptsUseCase(repository as unknown as IReceiptRepository);
+
+    const result = await useCase.execute({
+      storeId: 'store-1',
+      environment: Environment.TEST,
+      limit: 100_000_000,
+    });
+
+    expect(repository.findByStoreId).toHaveBeenCalledWith('store-1', 1, 100, expect.anything());
+    expect(result.limit).toBe(100);
+  });
 });

@@ -52,6 +52,7 @@ import {
   DomainExceptionFilter,
   HttpExceptionFilter,
   TimeoutInterceptor,
+  UnhandledExceptionFilter,
 } from '../src/common';
 import { IdempotencyInterceptor } from '../src/common/interceptors/idempotency.interceptor';
 import { TransactionalIdempotencyService } from '../src/common/idempotency/transactional-idempotency.service';
@@ -453,7 +454,11 @@ export async function createApiE2eTestApp(): Promise<{
       transform: true,
     }),
   );
-  app.useGlobalFilters(new DomainExceptionFilter(), new HttpExceptionFilter());
+  app.useGlobalFilters(
+    new UnhandledExceptionFilter(),
+    new DomainExceptionFilter(),
+    new HttpExceptionFilter(),
+  );
   app.useGlobalInterceptors(new TimeoutInterceptor(30000));
 
   await app.init();
