@@ -1,5 +1,27 @@
+import { createServer, Server, ServerResponse } from 'node:http';
+import { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebhookHttpClientService } from './webhook-http-client.service';
+import {
+  MAX_WEBHOOK_RESPONSE_BODY_BYTES,
+  WebhookHttpClientService,
+} from './webhook-http-client.service';
+
+async function startServer(
+  handler: (res: ServerResponse) => void,
+): Promise<{ server: Server; url: string }> {
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => handler(res));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${port}/webhook` };
+}
+
+function stopServer(server: Server): Promise<void> {
+  server.closeAllConnections();
+  return new Promise((resolve) => server.close(() => resolve()));
+}
 
 describe('WebhookHttpClientService', () => {
   afterEach(() => {
@@ -169,5 +191,56 @@ describe('WebhookHttpClientService', () => {
         }),
       }),
     );
+  });
+
+  describe('against a real local server', () => {
+    const servers: Server[] = [];
+    const timers: ReturnType<typeof setInterval>[] = [];
+
+    afterEach(async () => {
+      timers.splice(0).forEach((timer) => clearInterval(timer));
+      await Promise.all(servers.splice(0).map(stopServer));
+    });
+
+    it('caps the response body it reads instead of buffering megabytes', async () => {
+      const { server, url } = await startServer((res) => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('x'.repeat(1024 * 1024));
+      });
+      servers.push(server);
+      const client = new WebhookHttpClientService({
+        timeoutMs: 5_000,
+        webhookUrlPolicyOptions: { allowLocalHttp: true },
+      });
+
+      const response = await client.send(url, { test: true }, {});
+
+      expect(response.success).toBe(true);
+      expect(response.statusCode).toBe(200);
+      expect(response.body?.startsWith('x'.repeat(1000))).toBe(true);
+      expect(response.body?.length).toBeLessThanOrEqual(MAX_WEBHOOK_RESPONSE_BODY_BYTES + 32);
+      expect(response.body).toContain('[truncated]');
+    });
+
+    it('times out a destination that sends headers and then drips the body', async () => {
+      const { server, url } = await startServer((res) => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.write('a');
+        timers.push(setInterval(() => res.write('a'), 50));
+      });
+      servers.push(server);
+      const client = new WebhookHttpClientService({
+        timeoutMs: 300,
+        webhookUrlPolicyOptions: { allowLocalHttp: true },
+      });
+
+      const startedAt = Date.now();
+      const response = await client.send(url, { test: true }, {});
+
+      expect(Date.now() - startedAt).toBeLessThan(3_000);
+      expect(response.success).toBe(false);
+      expect(response.failureKind).toBe('transport');
+      expect(response.body).toContain('timed out');
+    }, 10_000);
   });
 });
