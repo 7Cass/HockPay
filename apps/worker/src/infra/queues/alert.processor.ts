@@ -4,6 +4,7 @@ import { Job, Queue } from 'bullmq';
 import { AlertJobData, ProcessAlertDeliveryUseCase } from '@hockpay/core';
 import {
   buildDeadLetterJobData,
+  buildDeadLetterJobId,
   isFinalBullMqFailure,
   WorkerDeadLetterJobData,
 } from '../../common/dead-letter-job';
@@ -53,10 +54,17 @@ export class AlertProcessor extends WorkerHost {
 
     const deadLetterJob = buildDeadLetterJobData(ALERT_DELIVERY_QUEUE, job, error);
 
-    await this.deadLetterQueue.add('dead-letter', deadLetterJob, {
-      // Mesmo motivo do webhook.processor: `:` e proibido em jobId.
-      jobId: `${ALERT_DELIVERY_QUEUE}-dlq-${job.id}`,
-    });
+    // Listener de evento: uma rejeicao aqui derrubaria o processo inteiro.
+    try {
+      await this.deadLetterQueue.add('dead-letter', deadLetterJob, {
+        jobId: buildDeadLetterJobId(ALERT_DELIVERY_QUEUE, job),
+      });
+    } catch (dlqError) {
+      this.logger.error(
+        `Failed to move alert job to DLQ jobId=${job.id} outboxEventId=${deadLetterJob.outboxEventId ?? 'unknown'}: ${dlqError instanceof Error ? dlqError.message : String(dlqError)}`,
+      );
+      return;
+    }
 
     this.logger.error(
       `Alert job moved to DLQ requestId=${job.data.requestId ?? 'unknown'} jobId=${job.id} outboxEventId=${deadLetterJob.outboxEventId ?? 'unknown'} attemptsMade=${job.attemptsMade}: ${deadLetterJob.failedReason}`,

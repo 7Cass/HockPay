@@ -50,7 +50,7 @@ WORKER_CRON_WITHDRAWAL_PROCESSING=*/15 * * * * *
 1. A API cria um `Payment`.
 2. Na mesma operação, grava um `OutboxEvent`.
 3. `OutboxDispatcherJob` busca eventos pendentes do outbox.
-4. O job envia o evento para BullMQ e só então marca o outbox como `DISPATCHED`.
+4. O job envia o evento para BullMQ (`alert-delivery` e depois `webhook-delivery`) e só então marca o outbox como `DISPATCHED`. Se qualquer um dos dois `add` falhar, o evento volta como `FAILED` com nova tentativa em 1 min; os jobIds deterministicos evitam duplicar o que ja entrou.
 5. `WebhookProcessor` consome a fila.
 6. `ProcessWebhookUseCase`:
    - resolve configs ativas
@@ -133,5 +133,16 @@ pnpm dlq show webhook <dlqJobId>
 pnpm dlq requeue webhook <dlqJobId> --remove
 pnpm dlq list alert
 ```
+
+O script le o Redis com as mesmas regras do worker (`REDIS_URL`, ou `REDIS_HOST`/`REDIS_PORT`) e carrega `.env` e `apps/worker/.env` quando existem; variavel do shell tem precedencia.
+
+O job original (`webhook-<eventId>`, `alert-<eventId>`) fica retido em `failed` por 7 dias com o mesmo id, e o BullMQ descarta em silencio um `add` com id repetido. Por isso o `requeue`:
+
+- reativa o job retido em `failed` (tentativas zeradas), sem precisar de `--force`;
+- recusa job alvo ainda pendente (`waiting`, `delayed`, `active`): ele vai rodar sozinho, e o reset do banco nao acontece;
+- exige `--force` para substituir um job alvo `completed`;
+- so reseta `webhook_logs`/`outbox_events` depois de garantir que vai haver job para rodar, e falha se o job nao ficar executavel.
+
+O mesmo vale para o watchdog do dispatcher: ao reclamar um evento cujo job esta em `failed`, ele reativa o job em vez de enfileirar um duplicado. Cada falha final gera uma entrada nova na DLQ (`<fila>-dlq-<jobId>-<instante da falha>`), entao uma segunda falha depois de um requeue nao se perde.
 
 [Voltar ao README raiz](../../README.md)

@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
+import { Inject, Injectable, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +18,7 @@ export interface AcquiredRedisLock {
 }
 
 @Injectable()
-export class RedisDistributedLockService implements OnModuleDestroy {
+export class RedisDistributedLockService implements OnApplicationShutdown {
   private static readonly RELEASE_SCRIPT = `
 if redis.call("get", KEYS[1]) == ARGV[1] then
   return redis.call("del", KEYS[1])
@@ -66,7 +66,13 @@ return 0
     return Number(result) === 1;
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /**
+   * Fecha so no shutdown, depois de todos os onModuleDestroy: o
+   * WorkerCronScheduler (mesmo modulo, hooks em paralelo) espera os ticks em
+   * voo no onModuleDestroy dele, e esses ticks ainda precisam do cliente para
+   * soltar o lock. Fechar antes deixava o lock preso ate o TTL.
+   */
+  async onApplicationShutdown(): Promise<void> {
     if (this.ownsClient) {
       await this.redis.quit();
     }

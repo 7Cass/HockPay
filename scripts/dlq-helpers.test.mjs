@@ -92,10 +92,10 @@ describe('buildRequeueOptions', () => {
 });
 
 describe('guardExistingTargetJob', () => {
-  it('blocks an existing target job without force', async () => {
+  it('blocks a completed target job without force', async () => {
     const target = {
       getJob: async () => ({
-        getState: async () => 'waiting',
+        getState: async () => 'completed',
       }),
     };
 
@@ -105,57 +105,91 @@ describe('guardExistingTargetJob', () => {
         originalQueue: 'webhook-delivery',
         jobId: 'webhook-outbox-1',
       }),
-      /Use --force to bypass this guard/,
+      /Use --force to replace it/,
     );
   });
 
-  it('bypasses the existing target job guard with force', async () => {
-    let getJobCalls = 0;
-    const target = {
-      getJob: async () => {
-        getJobCalls++;
-        return {
-          getState: async () => 'waiting',
-        };
-      },
-    };
+  it('returns a completed target job to replace when forced', async () => {
+    const existing = { getState: async () => 'completed' };
+    const target = { getJob: async () => existing };
 
-    await guardExistingTargetJob({
-      target,
-      originalQueue: 'webhook-delivery',
-      jobId: 'webhook-outbox-1',
-      force: true,
-    });
+    assert.deepEqual(
+      await guardExistingTargetJob({
+        target,
+        originalQueue: 'webhook-delivery',
+        jobId: 'webhook-outbox-1',
+        force: true,
+      }),
+      { job: existing, state: 'completed' },
+    );
+  });
 
-    assert.equal(getJobCalls, 0);
+  it('returns the retained failed job without needing force', async () => {
+    const existing = { getState: async () => 'failed' };
+    const target = { getJob: async () => existing };
+
+    assert.deepEqual(
+      await guardExistingTargetJob({
+        target,
+        originalQueue: 'webhook-delivery',
+        jobId: 'webhook-outbox-1',
+      }),
+      { job: existing, state: 'failed' },
+    );
+  });
+
+  it('refuses a pending target job even with force, since the add would be dropped', async () => {
+    for (const state of ['waiting', 'delayed', 'active']) {
+      const target = {
+        getJob: async () => ({ getState: async () => state }),
+      };
+
+      await assert.rejects(
+        guardExistingTargetJob({
+          target,
+          originalQueue: 'webhook-delivery',
+          jobId: 'webhook-outbox-1',
+          force: true,
+        }),
+        new RegExp(`is still ${state}`),
+      );
+    }
   });
 });
+
+function makeDlq(data = {}) {
+  return {
+    name: 'webhook-dead-letter',
+    getJob: async () => ({
+      data: {
+        originalQueue: 'webhook-delivery',
+        originalJobName: 'deliver',
+        originalJobId: 'webhook-outbox-1',
+        payload: { eventId: 'outbox-1' },
+        ...data,
+      },
+      remove: async () => undefined,
+    }),
+  };
+}
 
 describe('requeueDlqJob', () => {
   it('runs reset before enqueue', async () => {
     const calls = [];
-    const dlq = {
-      name: 'webhook-dead-letter',
-      getJob: async () => ({
-        data: {
-          originalQueue: 'webhook-delivery',
-          originalJobName: 'deliver',
-          originalJobId: 'job-1',
-          payload: { eventId: 'outbox-1' },
-        },
-      }),
-    };
+    let added;
     const target = {
-      getJob: async () => undefined,
+      getJob: async () =>
+        added ? { getState: async () => 'waiting' } : undefined,
       add: async () => {
         calls.push('enqueue');
-        return { id: 'webhook-outbox-1' };
+        added = { id: 'webhook-outbox-1' };
+        return added;
       },
       close: async () => undefined,
     };
 
     await requeueDlqJob({
-      dlq,
+      dlq: makeDlq(),
       id: 'dlq-1',
       createQueue: () => target,
       beforeEnqueue: async () => {
@@ -165,6 +199,89 @@ describe('requeueDlqJob', () => {
     });
 
     assert.deepEqual(calls, ['reset', 'enqueue']);
+  });
+
+  it('revives the retained failed job instead of an add BullMQ would drop', async () => {
+    // Cenario real: o job `webhook-<eventId>` que foi para a DLQ continua em
+    // `failed` por 7 dias, e `add` com o mesmo id e no-op no BullMQ.
+    const calls = [];
+    let state = 'failed';
+    const existing = {
+      id: 'webhook-outbox-1',
+      getState: async () => state,
+      retry: async (fromState, opts) => {
+        calls.push(['retry', fromState, opts]);
+        state = 'waiting';
+      },
+    };
+    const target = {
+      getJob: async () => existing,
+      add: async () => {
+        calls.push(['add']);
+        return { id: 'webhook-outbox-1' };
+      },
+      close: async () => undefined,
+    };
+
+    const requeued = await requeueDlqJob({
+      dlq: makeDlq(),
+      id: 'dlq-1',
+      createQueue: () => target,
+      beforeEnqueue: async () => {
+        calls.push(['reset']);
+      },
+      logger: () => undefined,
+    });
+
+    assert.equal(requeued, existing);
+    assert.deepEqual(calls, [
+      ['reset'],
+      ['retry', 'failed', { resetAttemptsMade: true, resetAttemptsStarted: true }],
+    ]);
+  });
+
+  it('does not reset the database when the target job is still pending', async () => {
+    let resetCalled = false;
+    const target = {
+      getJob: async () => ({ getState: async () => 'delayed' }),
+      add: async () => ({ id: 'webhook-outbox-1' }),
+      close: async () => undefined,
+    };
+
+    await assert.rejects(
+      requeueDlqJob({
+        dlq: makeDlq(),
+        id: 'dlq-1',
+        createQueue: () => target,
+        force: true,
+        beforeEnqueue: async () => {
+          resetCalled = true;
+        },
+        logger: () => undefined,
+      }),
+      /is still delayed/,
+    );
+    assert.equal(resetCalled, false);
+  });
+
+  it('fails loudly when the add did not leave a runnable job', async () => {
+    const logs = [];
+    const target = {
+      getJob: async () => undefined,
+      add: async () => ({ id: 'webhook-outbox-1' }),
+      close: async () => undefined,
+    };
+
+    await assert.rejects(
+      requeueDlqJob({
+        dlq: makeDlq(),
+        id: 'dlq-1',
+        createQueue: () => target,
+        logger: (line) => logs.push(line),
+      }),
+      /did not produce a runnable job/,
+    );
+    assert.deepEqual(logs, []);
   });
 });
 

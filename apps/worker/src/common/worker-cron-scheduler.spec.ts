@@ -98,7 +98,7 @@ describe('WorkerCronScheduler', () => {
     expect(registry.addCronJob).not.toHaveBeenCalled();
   });
 
-  it('deletes registered cron jobs on module destroy', () => {
+  it('deletes registered cron jobs on module destroy', async () => {
     const { scheduler, registry } = makeScheduler();
 
     scheduler.registerCronJob({
@@ -109,7 +109,7 @@ describe('WorkerCronScheduler', () => {
     });
 
     const job = registry.addCronJob.mock.calls[0][1];
-    scheduler.onModuleDestroy();
+    await scheduler.onModuleDestroy();
 
     expect(registry.deleteCronJob).toHaveBeenCalledWith('test-job');
     job.stop();
@@ -164,5 +164,48 @@ describe('WorkerCronScheduler', () => {
 
     expect(onTick).not.toHaveBeenCalled();
     expect(distributedLock.release).not.toHaveBeenCalled();
+  });
+
+  it('waits for a tick in flight so it can still release its lock on shutdown', async () => {
+    const calls: string[] = [];
+    const distributedLock = {
+      tryAcquire: jest.fn().mockResolvedValue({ key: 'k', token: 't' }),
+      release: jest.fn(async () => {
+        calls.push('release');
+        return true;
+      }),
+    };
+    const { scheduler } = makeSchedulerWithLock({}, distributedLock);
+    jest.spyOn((scheduler as any).logger, 'log').mockImplementation(() => undefined);
+    let finishTick!: () => void;
+    const onTick = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishTick = () => {
+            calls.push('tick-done');
+            resolve();
+          };
+        }),
+    );
+
+    void (scheduler as any).trackTick(
+      (scheduler as any).runTick({
+        name: 'test-job',
+        envName: 'WORKER_CRON_TEST',
+        defaultExpression: '*/10 * * * * *',
+        onTick,
+      }),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(onTick).toHaveBeenCalledTimes(1);
+
+    const destroyed = scheduler.onModuleDestroy().then(() => calls.push('destroyed'));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(calls).toEqual([]);
+
+    finishTick();
+    await destroyed;
+
+    expect(calls).toEqual(['tick-done', 'release', 'destroyed']);
   });
 });

@@ -14,8 +14,12 @@ interface RegisterWorkerCronJobInput {
 
 @Injectable()
 export class WorkerCronScheduler implements OnModuleDestroy {
+  /** Cabe dentro dos 10 s que o Docker da entre SIGTERM e SIGKILL. */
+  private static readonly SHUTDOWN_GRACE_MS = 8_000;
+
   private readonly logger = new Logger(WorkerCronScheduler.name);
   private readonly registeredJobNames = new Set<string>();
+  private readonly inFlightTicks = new Set<Promise<void>>();
 
   constructor(
     private readonly schedulerRegistry: SchedulerRegistry,
@@ -30,7 +34,7 @@ export class WorkerCronScheduler implements OnModuleDestroy {
     let job: CronJob;
     try {
       job = new CronJob(expression, () => {
-        void this.runTick(input);
+        void this.trackTick(this.runTick(input));
       });
     } catch (error) {
       throw new Error(
@@ -46,7 +50,14 @@ export class WorkerCronScheduler implements OnModuleDestroy {
     this.logger.log(`Registered cron job ${input.name} with ${input.envName}="${expression}"`);
   }
 
-  onModuleDestroy(): void {
+  /**
+   * Para o agendamento e espera os ticks em voo (com teto). Sem esperar, o
+   * tick seguia depois do shutdown com o cliente do lock ja fechado: o release
+   * falhava e o lock ficava no Redis ate o TTL, travando o job no processo
+   * novo. CronModule e destruido antes de QueueModule e CoreModule, entao fila e
+   * banco ainda estao abertos aqui.
+   */
+  async onModuleDestroy(): Promise<void> {
     for (const name of this.registeredJobNames) {
       try {
         this.schedulerRegistry.deleteCronJob(name);
@@ -55,6 +66,34 @@ export class WorkerCronScheduler implements OnModuleDestroy {
       }
     }
     this.registeredJobNames.clear();
+
+    if (this.inFlightTicks.size === 0) return;
+
+    const graceMs = WorkerCronScheduler.SHUTDOWN_GRACE_MS;
+    this.logger.log(
+      `Waiting up to ${graceMs} ms for ${this.inFlightTicks.size} cron tick(s) in flight`,
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const drained = await Promise.race([
+      Promise.allSettled([...this.inFlightTicks]).then(() => true),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), graceMs);
+      }),
+    ]);
+    clearTimeout(timer);
+
+    if (!drained) {
+      this.logger.warn(
+        `Shutting down with ${this.inFlightTicks.size} cron tick(s) still running; their locks expire by TTL`,
+      );
+    }
+  }
+
+  private trackTick(tick: Promise<void>): Promise<void> {
+    this.inFlightTicks.add(tick);
+    return tick.finally(() => {
+      this.inFlightTicks.delete(tick);
+    });
   }
 
   private resolveExpression(envName: string, defaultExpression: string): string {

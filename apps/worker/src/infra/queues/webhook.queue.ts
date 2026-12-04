@@ -28,12 +28,24 @@ export class WebhookQueue implements IWebhookQueuePort, OnModuleDestroy {
       throw new Error('Queue not initialized');
     }
 
+    const jobId = `webhook-${eventId}`;
+
+    // O job falho fica retido por 7 dias com o mesmo id deterministico, e o
+    // BullMQ descarta em silencio um `add` com id existente. Se o dispatcher
+    // reclamou o evento (o outbox diz que ainda falta entregar) e o job esta em
+    // `failed`, ele e reativado do zero em vez de virar um add que nao roda.
+    const existing = await this.queue.getJob(jobId);
+    if (existing && (await existing.isFailed())) {
+      await existing.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true });
+      return;
+    }
+
     await this.queue.add(
       'deliver',
       { eventId, attempt: 1, requestId },
       {
         delay: delay ?? 0,
-        jobId: `webhook-${eventId}`,
+        jobId,
         attempts: 5,
         backoff: {
           type: 'exponential',

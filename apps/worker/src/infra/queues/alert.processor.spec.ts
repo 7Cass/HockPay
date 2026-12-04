@@ -37,7 +37,26 @@ describe('AlertProcessor', () => {
         outboxEventId: 'outbox-1',
         timestamp: '2026-05-16T12:00:00.000Z',
       },
-      { jobId: 'alert-delivery-dlq-job-1' },
+      { jobId: `alert-delivery-dlq-job-1-${Date.parse('2026-05-16T12:00:00.000Z')}` },
     );
+  });
+
+  it('does not reject when the DLQ add fails', async () => {
+    const deadLetterQueue = { add: jest.fn().mockRejectedValue(new Error('redis down')) };
+    const processor = new AlertProcessor({ execute: jest.fn() } as any, deadLetterQueue as any);
+    jest.spyOn((processor as any).logger, 'error').mockImplementation(() => undefined);
+
+    await expect(
+      processor.onFailed(
+        {
+          id: 'alert-outbox-1',
+          name: 'deliver',
+          data: { eventId: 'outbox-1' },
+          attemptsMade: 5,
+          opts: { attempts: 5 },
+        } as any,
+        new Error('alert failed'),
+      ),
+    ).resolves.toBeUndefined();
   });
 });

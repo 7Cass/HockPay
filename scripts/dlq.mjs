@@ -4,6 +4,7 @@ import {
   PrismaClient,
   WebhookDeliveryStatus,
 } from '@hockpay/database';
+import { parseRedisEnv } from '@hockpay/infrastructure';
 import {
   buildWebhookResetForRequeue,
   formatConfigIds,
@@ -21,10 +22,11 @@ const command = process.argv[2];
 const queueArg = process.argv[3];
 const jobId = process.argv[4];
 
-const connection = {
-  host: process.env.REDIS_HOST ?? 'localhost',
-  port: Number(process.env.REDIS_PORT ?? 6379),
-};
+// Mesma leitura do worker: REDIS_URL (com senha, db e TLS) ou
+// REDIS_HOST/REDIS_PORT. Ler so HOST/PORT fazia o script falar com outro Redis
+// e responder "is empty" para uma DLQ cheia.
+const redis = parseRedisEnv(process.env);
+const connection = redis.connection;
 const REQUEUE_WATCHDOG_MS = 45 * 60 * 1000;
 
 main().catch((error) => {
@@ -85,7 +87,7 @@ async function listJobs(dlq) {
   );
 
   if (jobs.length === 0) {
-    console.log(`[dlq] ${dlq.name} is empty`);
+    console.log(`[dlq] ${dlq.name} is empty on ${redis.displayName}`);
     return;
   }
 
@@ -196,6 +198,8 @@ function printUsage() {
   node scripts/dlq.mjs show <webhook|alert> <dlqJobId>
   node scripts/dlq.mjs requeue <webhook|alert> <dlqJobId> [--remove] [--force]
 
-Environment:
-  REDIS_HOST=localhost REDIS_PORT=6379`);
+Environment (same rules as the worker; the pnpm script loads .env and
+apps/worker/.env when they exist, and the shell environment wins):
+  REDIS_URL=redis://localhost:6379  or  REDIS_HOST=localhost REDIS_PORT=6379
+  DATABASE_URL (used to reset webhook_logs/outbox_events on requeue)`);
 }

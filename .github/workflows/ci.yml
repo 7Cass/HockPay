@@ -94,6 +94,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Os helpers do `pnpm dlq` decidem o que o requeue reescreve no banco e
+      # na fila; nao dependem de build nem do client Prisma.
+      - name: Script tests
+        run: pnpm run test:scripts
+
       - name: Generate Prisma client
         run: pnpm db:generate
 

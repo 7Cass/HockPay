@@ -27,20 +27,39 @@ export async function requeueDlqJob({
   const target = createQueue(data.originalQueue);
   try {
     const options = buildRequeueOptions(data);
-    await guardExistingTargetJob({
+    const existing = await guardExistingTargetJob({
       target,
       originalQueue: data.originalQueue,
       jobId: options.jobId,
       force,
     });
 
+    // O reset do banco so roda depois de garantido que vai existir um job para
+    // rodar: resetar e depois cair num add deduplicado deixava o evento
+    // "pendente" no dashboard sem nada na fila.
     await beforeEnqueue?.({ data, dlqName: dlq.name, target, options });
 
-    const requeued = await target.add(
-      data.originalJobName ?? 'deliver',
-      data.payload,
-      options,
-    );
+    let requeued;
+    if (existing?.state === 'failed') {
+      // O job alvo retido e o proprio que falhou: reativa do zero. Sem zerar
+      // as tentativas, a primeira falha seguinte ja seria final.
+      await existing.job.retry('failed', {
+        resetAttemptsMade: true,
+        resetAttemptsStarted: true,
+      });
+      requeued = existing.job;
+    } else {
+      if (existing) {
+        await existing.job.remove();
+      }
+      requeued = await target.add(
+        data.originalJobName ?? 'deliver',
+        data.payload,
+        options,
+      );
+    }
+
+    await assertRunnable(target, data.originalQueue, requeued.id);
     logger(
       `[dlq] requeued ${dlq.name}/${id} to ${data.originalQueue}/${requeued.id}`,
     );
@@ -56,24 +75,65 @@ export async function requeueDlqJob({
   }
 }
 
+const RUNNABLE_STATES = new Set([
+  'waiting',
+  'waiting-children',
+  'prioritized',
+  'delayed',
+  'active',
+  'completed',
+]);
+
+async function assertRunnable(target, originalQueue, jobId) {
+  const requeued = jobId ? await target.getJob(jobId) : undefined;
+  const state = requeued ? await requeued.getState() : 'missing';
+  if (!RUNNABLE_STATES.has(state)) {
+    throw new Error(
+      `Requeue of ${originalQueue}/${jobId ?? 'unknown'} did not produce a runnable job (state ${state}).`,
+    );
+  }
+}
+
+/**
+ * O BullMQ descarta em silencio um `add` com jobId que ja existe, e o job
+ * falho fica retido por dias com o mesmo id deterministico. Entao:
+ * - `failed`: e o job que a DLQ recebeu; volta a rodar via retry.
+ * - `completed`: ja entregou uma vez; so com --force, removendo antes do add.
+ * - qualquer outro estado: ainda vai rodar; um requeue seria no-op.
+ *
+ * Devolve `{ job, state }` quando ha job alvo a reaproveitar ou substituir.
+ */
 export async function guardExistingTargetJob({
   target,
   originalQueue,
   jobId,
   force = false,
 }) {
-  if (!jobId || force) {
-    return;
+  if (!jobId) {
+    return undefined;
   }
 
   const existing = await target.getJob(jobId);
   if (!existing) {
-    return;
+    return undefined;
   }
 
   const state = await existing.getState();
+  if (state === 'failed') {
+    return { job: existing, state };
+  }
+
+  if (state === 'completed') {
+    if (!force) {
+      throw new Error(
+        `Target job ${originalQueue}/${jobId} already exists with state completed. Use --force to replace it.`,
+      );
+    }
+    return { job: existing, state };
+  }
+
   throw new Error(
-    `Target job ${originalQueue}/${jobId} already exists with state ${state}. Use --force to bypass this guard.`,
+    `Target job ${originalQueue}/${jobId} is still ${state}; it will run on its own and a requeue would be dropped.`,
   );
 }
 

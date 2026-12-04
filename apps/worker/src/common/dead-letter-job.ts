@@ -29,6 +29,21 @@ export function isFinalBullMqFailure(job: Pick<Job, 'attemptsMade' | 'opts'>): b
   return job.attemptsMade >= maxAttempts;
 }
 
+/**
+ * Id da entrada na DLQ, unico por falha final.
+ *
+ * O job original mantem o id deterministico (`webhook-<eventId>`) e pode ser
+ * reentregue e falhar de novo; um id so com `job.id` faria o `add` da segunda
+ * falha ser descartado em silencio pela deduplicacao do BullMQ se a primeira
+ * entrada ainda estiver na DLQ. `:` e proibido em jobId customizado.
+ */
+export function buildDeadLetterJobId(
+  originalQueue: string,
+  job: Pick<Job, 'id' | 'finishedOn'>,
+): string {
+  return `${originalQueue}-dlq-${job.id}-${job.finishedOn ?? Date.now()}`;
+}
+
 export function buildDeadLetterJobData(
   originalQueue: string,
   job: Pick<Job, 'id' | 'name' | 'data' | 'attemptsMade' | 'failedReason' | 'opts'>,

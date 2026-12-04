@@ -65,22 +65,21 @@ export class OutboxDispatcherJob implements OnModuleInit {
         const paymentId =
           typeof event.payload.id === 'string' ? event.payload.id : event.aggregateId;
         try {
+          // Alerta primeiro, e falha dele conta como falha de dispatch: o
+          // alerta nao tem estado proprio no outbox, entao so volta a ser
+          // enfileirado se o evento voltar a ser reclamado. Com o webhook ja
+          // na fila, o evento viraria PROCESSED e o alerta se perderia; e
+          // marcar falha depois de enfileirar o webhook disputaria com o
+          // processor que grava PROCESSED. Os jobIds deterministicos
+          // (`alert-<id>`, `webhook-<id>`) evitam duplicata na nova tentativa.
+          await this.alertQueue.enqueue(event.id, undefined, requestId);
           await this.webhookQueue.enqueue(event.id, undefined, requestId);
-
-          try {
-            await this.alertQueue.enqueue(event.id, undefined, requestId);
-          } catch (error) {
-            this.logger.warn(
-              `Failed to enqueue alert delivery requestId=${requestId} outboxEventId=${event.id} paymentId=${paymentId}`,
-              error,
-            );
-          }
 
           this.logger.debug(
             `Dispatched webhook event requestId=${requestId} outboxEventId=${event.id} paymentId=${paymentId} eventType=${event.eventType}`,
           );
         } catch (error) {
-          event.markAsFailed('Failed to insert webhook job into BullMQ', this.nextEnqueueRetry());
+          event.markAsFailed('Failed to insert delivery jobs into BullMQ', this.nextEnqueueRetry());
           await this.outboxRepository.update(event);
           this.logger.error(
             `Failed to dispatch webhook event requestId=${requestId} outboxEventId=${event.id} paymentId=${paymentId}`,

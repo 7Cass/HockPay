@@ -53,7 +53,7 @@ describe('OutboxDispatcherJob', () => {
       limit: 50,
       watchdogUntil: new Date('2026-01-01T00:45:00.000Z'),
     });
-    expect(calls).toEqual(['outbox.claim', 'webhook.enqueue', 'alert.enqueue']);
+    expect(calls).toEqual(['outbox.claim', 'alert.enqueue', 'webhook.enqueue']);
     expect(outboxRepository.update).not.toHaveBeenCalled();
     expect(event.status).toBe(OutboxEventStatus.DISPATCHED);
     expect(event.nextRetryAt).toEqual(new Date('2026-01-01T00:45:00.000Z'));
@@ -82,14 +82,14 @@ describe('OutboxDispatcherJob', () => {
 
     await job.handleDispatch();
 
-    expect(alertQueue.enqueue).not.toHaveBeenCalled();
     expect(outboxRepository.update).toHaveBeenCalledTimes(1);
     expect(event.status).toBe(OutboxEventStatus.FAILED);
     expect(event.retryCount).toBe(1);
     expect(event.nextRetryAt).toEqual(new Date('2026-01-01T00:01:00.000Z'));
   });
 
-  it('keeps webhook dispatch successful when alert enqueue fails', async () => {
+  it('keeps the event reclaimable when alert enqueue fails, before enqueueing the webhook', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const event = createEvent();
     event.markAsDispatched(new Date('2026-01-01T00:45:00.000Z'));
     const outboxRepository = {
@@ -107,13 +107,17 @@ describe('OutboxDispatcherJob', () => {
       webhookQueue as any,
       alertQueue as any,
     );
+    jest.spyOn((job as any).logger, 'error').mockImplementation(() => undefined);
 
     await job.handleDispatch();
 
-    expect(webhookQueue.enqueue).toHaveBeenCalledWith(event.id, undefined, expect.any(String));
+    // Sem estado proprio, o alerta so volta se o evento for reclamado; com o
+    // webhook ja na fila o evento viraria PROCESSED e o alerta sumiria.
     expect(alertQueue.enqueue).toHaveBeenCalledWith(event.id, undefined, expect.any(String));
-    expect(outboxRepository.update).not.toHaveBeenCalled();
-    expect(event.status).toBe(OutboxEventStatus.DISPATCHED);
+    expect(webhookQueue.enqueue).not.toHaveBeenCalled();
+    expect(outboxRepository.update).toHaveBeenCalledTimes(1);
+    expect(event.status).toBe(OutboxEventStatus.FAILED);
+    expect(event.nextRetryAt).toEqual(new Date('2026-01-01T00:01:00.000Z'));
   });
 
   it('logs dispatched outbox and payment identifiers', async () => {
