@@ -29,4 +29,14 @@ describe('FeePolicy', () => {
       }),
     ).toThrow(InvalidPaymentAmountError);
   });
+
+  it.each([
+    [5_000, 1.13, 57],
+    [5_500, 0.7, 39],
+    [5_000, 0.57, 29],
+  ])('rounds the half cent up for %i cents at %d%%', (amountInCents, feePercent, expected) => {
+    // Em ponto flutuante 5000 * 1.13 / 100 e 56.4999..., e o half-up virava 56.
+    const result = policy.calculate({ amountInCents, feePercent, feeFixed: 0 });
+    expect(result.percentFeeInCents).toBe(expected);
+  });
 });

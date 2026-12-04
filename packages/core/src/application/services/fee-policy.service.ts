@@ -24,7 +24,12 @@ export class FeePolicy {
       );
     }
 
-    const percentFeeInCents = Math.round((amountInCents * feePercent) / 100);
+    // `feePercent` tem duas casas (Decimal(5,2)): em pontos-base ele e inteiro,
+    // e a divisao de inteiros representa o meio-centavo exato. Multiplicar o
+    // decimal direto erra o half-up: 5000 * 1.13 / 100 da 56.4999..., e a taxa
+    // saia 56 em vez de 57.
+    const feeBasisPoints = Math.round(feePercent * 100);
+    const percentFeeInCents = Math.round((amountInCents * feeBasisPoints) / 10_000);
     const fixedFeeInCents = feeFixed;
     const feeInCents = percentFeeInCents + fixedFeeInCents;
 
