@@ -7,6 +7,7 @@ import {
   PaymentStatus,
   Environment,
   LineItemObject,
+  SettlementCursor,
 } from '@hockpay/core';
 import { PrismaClient, Prisma } from '@hockpay/database';
 import {
@@ -327,16 +328,29 @@ export class PaymentRepository implements IPaymentRepository {
     storeId: string,
     paidAtOnOrBefore: Date,
     take: number,
-  ): Promise<Array<{ id: string }>> {
-    return this.prisma.payment.findMany({
+    after?: SettlementCursor,
+  ): Promise<SettlementCursor[]> {
+    const rows = await this.prisma.payment.findMany({
       where: {
         storeId,
         status: PaymentStatus.CONFIRMED,
         paidAt: { lte: paidAtOnOrBefore },
+        ...(after
+          ? {
+              OR: [
+                { paidAt: { gt: after.paidAt } },
+                { paidAt: after.paidAt, id: { gt: after.id } },
+              ],
+            }
+          : {}),
       },
-      select: { id: true },
+      select: { id: true, paidAt: true },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
       take,
     });
+
+    // O filtro `lte` ja exclui paidAt nulo; o laco so estreita o tipo.
+    return rows.flatMap((row) => (row.paidAt ? [{ id: row.id, paidAt: row.paidAt }] : []));
   }
 
   async findPendingExpired(

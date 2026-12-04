@@ -35,6 +35,11 @@ export interface ListPaymentsResult {
  * This interface is defined in the domain layer and represents the contract
  * that any infrastructure implementation must follow.
  */
+export interface SettlementCursor {
+  id: string;
+  paidAt: Date;
+}
+
 export interface IPaymentRepository {
   /**
    * Save a new payment to the repository.
@@ -115,11 +120,18 @@ export interface IPaymentRepository {
    */
   externalIdExists(externalId: string, storeId: string, environment: Environment): Promise<boolean>;
 
+  /**
+   * One page of confirmed payments eligible for settlement, oldest first
+   * (`paidAt`, then `id`). Pass the last item of the previous page as `after`
+   * to read the next one: the cursor moves past payments whose release failed,
+   * so they never take the place of the ones behind them.
+   */
   findConfirmedForSettlement(
     storeId: string,
     paidAtOnOrBefore: Date,
     take: number,
-  ): Promise<Array<{ id: string }>>;
+    after?: SettlementCursor,
+  ): Promise<SettlementCursor[]>;
 
   findPendingExpired(now: Date, take: number): Promise<Array<{ id: string; storeId: string }>>;
 }

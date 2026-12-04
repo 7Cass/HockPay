@@ -142,6 +142,7 @@ Este documento e a fonte canonica do runtime atual. Ele descreve o que pode ser 
 - PostgreSQL e Redis sao obrigatorios para o fluxo local completo.
 - BullMQ/Redis e o baseline atual de filas.
 - API sem worker cria dados e outbox, mas nao entrega webhooks nem processa jobs assincronos.
+- `SettlementJob` (cron diario por padrao) libera, por loja, os pagamentos `CONFIRMED` com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. O cursor passa pelos pagamentos cuja liberacao falhou, entao eles nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por loja por execucao, com aviso no log quando atingido.
 - O checkout local assume `NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1`.
 - Webhooks HTTP locais sao permitidos apenas para `localhost`/`127.0.0.1`; destinos remotos precisam ser HTTPS publico e passam pela politica de bloqueio de redes internas.
 - `smoke:docker` sobe apenas Postgres/Redis em Docker; API, worker e checkout rodam como processos Node no host.

@@ -1,10 +1,21 @@
 import { Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
-import { IPaymentRepository, IStoreRepository, ReleasePaymentUseCase } from '@hockpay/core';
+import {
+  IPaymentRepository,
+  IStoreRepository,
+  ReleasePaymentUseCase,
+  SettlementCursor,
+} from '@hockpay/core';
 import { createWorkerRequestId } from '../common/request-id';
 import { runExclusiveCronJob } from '../common/cron-guard';
 import { WorkerCronScheduler } from '../common/worker-cron-scheduler';
 
 export const SETTLEMENT_BATCH_SIZE = 100;
+/**
+ * Teto de lotes por loja numa execucao. O laco esvazia o backlog elegivel, mas
+ * uma loja com volume fora da curva nao pode segurar o job das outras: o que
+ * passar do teto fica para a execucao seguinte, com aviso no log.
+ */
+export const SETTLEMENT_MAX_BATCHES_PER_STORE = 50;
 
 @Injectable()
 export class SettlementJob implements OnModuleInit {
@@ -58,18 +69,39 @@ export class SettlementJob implements OnModuleInit {
     const releaseDate = new Date();
     releaseDate.setDate(releaseDate.getDate() - settlementDays);
 
-    const payments = await this.paymentRepository.findConfirmedForSettlement(
-      storeId,
-      releaseDate,
-      SETTLEMENT_BATCH_SIZE,
-    );
+    // Le em ordem (paidAt, id) e anda com o cursor ate o lote vir incompleto.
+    // O cursor passa tambem pelos pagamentos cuja liberacao falhou, entao eles
+    // nao voltam no lote seguinte nem bloqueiam os que estao atras deles.
+    let released = 0;
+    let cursor: SettlementCursor | undefined;
+    for (let batch = 0; batch < SETTLEMENT_MAX_BATCHES_PER_STORE; batch++) {
+      const payments = await this.paymentRepository.findConfirmedForSettlement(
+        storeId,
+        releaseDate,
+        SETTLEMENT_BATCH_SIZE,
+        cursor,
+      );
 
-    if (payments.length === 0) {
-      return 0;
+      if (payments.length === 0) {
+        return released;
+      }
+
+      this.logger.log(`Processing ${payments.length} payments for store ${storeId}`);
+      released += await this.releaseBatch(storeId, payments);
+
+      if (payments.length < SETTLEMENT_BATCH_SIZE) {
+        return released;
+      }
+      cursor = payments[payments.length - 1];
     }
 
-    this.logger.log(`Processing ${payments.length} payments for store ${storeId}`);
+    this.logger.warn(
+      `Store ${storeId} reached ${SETTLEMENT_MAX_BATCHES_PER_STORE} settlement batches; the rest waits for the next run`,
+    );
+    return released;
+  }
 
+  private async releaseBatch(storeId: string, payments: SettlementCursor[]): Promise<number> {
     let released = 0;
     for (const payment of payments) {
       const requestId = createWorkerRequestId('settlement', payment.id);

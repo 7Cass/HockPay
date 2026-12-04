@@ -45,6 +45,43 @@ describe('PaymentRepository', () => {
     });
   });
 
+  it('pages settlement candidates oldest first and resumes after the cursor', async () => {
+    const paidAt = new Date('2026-11-01T10:00:00Z');
+    const cutoff = new Date('2026-12-01T00:00:00Z');
+    const prisma = {
+      payment: {
+        findMany: vi.fn().mockResolvedValue([{ id: 'payment-2', paidAt }]),
+      },
+    };
+    const repository = new PaymentRepository(prisma as never);
+
+    await expect(repository.findConfirmedForSettlement('store-1', cutoff, 100)).resolves.toEqual([
+      { id: 'payment-2', paidAt },
+    ]);
+    expect(prisma.payment.findMany).toHaveBeenLastCalledWith({
+      where: { storeId: 'store-1', status: PaymentStatus.CONFIRMED, paidAt: { lte: cutoff } },
+      select: { id: true, paidAt: true },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      take: 100,
+    });
+
+    await repository.findConfirmedForSettlement('store-1', cutoff, 100, {
+      id: 'payment-1',
+      paidAt,
+    });
+    expect(prisma.payment.findMany).toHaveBeenLastCalledWith({
+      where: {
+        storeId: 'store-1',
+        status: PaymentStatus.CONFIRMED,
+        paidAt: { lte: cutoff },
+        OR: [{ paidAt: { gt: paidAt } }, { paidAt, id: { gt: 'payment-1' } }],
+      },
+      select: { id: true, paidAt: true },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      take: 100,
+    });
+  });
+
   it('locks and rehydrates a store-scoped payment by id', async () => {
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'payment-1' }]),
