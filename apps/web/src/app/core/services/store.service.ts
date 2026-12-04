@@ -26,9 +26,8 @@ export interface ListStoresResponse {
 }
 
 export interface SwitchStoreResponse {
-  accessToken: string;
-  refreshToken: string;
   expiresIn: number;
+  store: Pick<Store, 'id' | 'name' | 'slug'>;
 }
 
 export interface CreateStoreDto {
@@ -38,8 +37,6 @@ export interface CreateStoreDto {
 
 export interface CreateStoreResponse {
   store: Store;
-  accessToken: string;
-  refreshToken: string;
   expiresIn: number;
 }
 

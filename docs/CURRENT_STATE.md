@@ -179,7 +179,10 @@ Existem dois principais, e eles nao se cruzam:
 | Merchant  | cookie `hockpay_at` (dashboard) ou API key `hk_*` | JWT audiencia `merchant`, assinado com `JWT_SECRET`                   |
 | Operador  | cookie `hockpay_op_at`, so em `/api/v1/operator`  | JWT audiencia `operator`, assinado com `OPERATOR_JWT_SECRET`          |
 
-- Segredos diferentes: um token de merchant nao verifica numa rota de operador nem se a checagem de audiencia falhar, e vice-versa. Token sem audiencia nao vale para nenhum dos dois.
+- Segredos diferentes: um token de merchant nao verifica numa rota de operador nem se a checagem de audiencia falhar, e vice-versa. Token sem audiencia nao vale para nenhum dos dois. A API nao sobe com `OPERATOR_JWT_SECRET` igual a `JWT_SECRET`.
+- Tokens so andam em cookie `httpOnly`, nos dois principais: login, refresh, troca de store, troca de ambiente e criacao de store devolvem no corpo so `expiresIn` e o contexto (merchant, store ou environment), nunca `accessToken` ou `refreshToken`.
+- Refresh com token que nao existe mais (rotacionado por outra aba do mesmo browser) responde `401` **sem** expirar os cookies, porque o browser pode ja guardar o par novo. So token expirado, revogado ou de principal bloqueado limpa os cookies. Vale para merchant e operador.
+- Login com e-mail desconhecido gasta a mesma verificacao argon2 de um e-mail existente, para o tempo de resposta nao dizer quem tem conta. No merchant isso fecha so o lado do login: o cadastro publico continua respondendo `409` para e-mail ja usado. Corpo de login malformado e `400`, nao `500`; a politica de tamanho de senha fica no cadastro.
 - API key nunca autentica operador, em TEST ou em LIVE. Nao existe API key de operador.
 - `@OperatorRoute()` tira a rota do guard global de merchant e instala o `OperatorAuthGuard` na mesma marca; um teste de varredura falha se um controller do modulo sair dessa forma.
 - Nao existe elevacao de merchant para operador nem impersonacao. Operador se cria por `pnpm operator:create` (senha por prompt/stdin), nunca por cadastro publico ou seed automatico.

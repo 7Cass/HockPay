@@ -1,4 +1,5 @@
 import { InvalidRefreshTokenError } from '../../domain/errors/invalid-refresh-token.error';
+import { RefreshTokenNotFoundError } from '../../domain/errors/refresh-token-not-found.error';
 import { RefreshTokenRevokedError } from '../../domain/errors/refresh-token-revoked.error';
 import { TokenExpiredError } from '../../domain/errors/token-expired.error';
 import { IJwtServicePort } from '../ports/jwt-service.port';
@@ -45,7 +46,7 @@ export class RefreshTokenUseCase {
       );
 
       if (!existingToken) {
-        throw new InvalidRefreshTokenError();
+        throw new RefreshTokenNotFoundError();
       }
 
       // 2. Check if token is expired

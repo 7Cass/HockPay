@@ -1,8 +1,17 @@
+import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+
 /**
  * Request body for operator login.
+ *
+ * Validated like any other body, so a malformed one is a 400 and never
+ * reaches the repository as `undefined`.
  */
 export class OperatorLoginRequestDto {
+  @IsEmail({}, { message: 'Invalid email format' })
   email!: string;
+
+  @IsString()
+  @IsNotEmpty()
   password!: string;
 }
 

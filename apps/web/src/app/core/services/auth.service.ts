@@ -17,9 +17,8 @@ export interface LoginDto {
   password?: string;
 }
 
+/** Os tokens vão só nos cookies httpOnly; o corpo nunca os traz. */
 export interface LoginResponse {
-  accessToken: string;
-  refreshToken: string;
   expiresIn: number;
   merchant: {
     id: string;

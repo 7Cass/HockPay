@@ -1,4 +1,5 @@
 import { InvalidRefreshTokenError } from '../../domain/errors/invalid-refresh-token.error';
+import { RefreshTokenNotFoundError } from '../../domain/errors/refresh-token-not-found.error';
 import { RefreshTokenRevokedError } from '../../domain/errors/refresh-token-revoked.error';
 import { TokenExpiredError } from '../../domain/errors/token-expired.error';
 import { IOperatorJwtServicePort } from '../ports/operator-jwt-service.port';
@@ -37,7 +38,7 @@ export class OperatorRefreshTokenUseCase {
       );
 
       if (!existingToken) {
-        throw new InvalidRefreshTokenError();
+        throw new RefreshTokenNotFoundError();
       }
 
       if (existingToken.isExpired()) {

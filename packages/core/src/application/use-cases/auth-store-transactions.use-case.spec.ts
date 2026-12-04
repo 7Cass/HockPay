@@ -3,7 +3,9 @@ import { Merchant } from '../../domain/entities/merchant.entity';
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
 import { Store } from '../../domain/entities/store.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
+import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { InvalidRefreshTokenError } from '../../domain/errors/invalid-refresh-token.error';
+import { RefreshTokenNotFoundError } from '../../domain/errors/refresh-token-not-found.error';
 import { Document } from '../../domain/value-objects/document.vo';
 import { Email } from '../../domain/value-objects/email.vo';
 import { ITransactedRepositories } from '../../domain/repositories/unit-of-work.interface';
@@ -37,6 +39,29 @@ describe('auth/store transactional use cases', () => {
     ).rejects.toThrow('refresh create failed');
 
     expect(state.refreshTokens.get('old-token')?.merchantId).toBe(merchant.id);
+  });
+
+  it('spends a password verification on an unknown e-mail too', async () => {
+    const state = makeState();
+    const unitOfWork = new SnapshotUnitOfWork(state);
+    const hasher = {
+      hash: vi.fn().mockResolvedValue('decoy-hash'),
+      verify: vi.fn().mockResolvedValue(true),
+    };
+
+    const useCase = new LoginUseCase(
+      unitOfWork as any,
+      hasher as any,
+      makeJwtService() as any,
+      makeTokenGenerator('new-token') as any,
+    );
+
+    await expect(
+      useCase.execute({ email: 'nobody@hockpay.local', password: 'guess' }),
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
+
+    expect(hasher.verify).toHaveBeenCalledWith('guess', 'decoy-hash');
+    expect(state.refreshTokens.size).toBe(0);
   });
 
   it('rolls back store creation, merchant update, and token rotation together', async () => {
@@ -112,10 +137,12 @@ describe('auth/store transactional use cases', () => {
       makeTokenGenerator('new-token') as any,
     );
 
-    await expect(useCase.execute({ refreshToken: 'already-rotated' })).rejects.toBeInstanceOf(
-      InvalidRefreshTokenError,
-    );
+    const error = await useCase.execute({ refreshToken: 'already-rotated' }).catch((e) => e);
 
+    expect(error).toBeInstanceOf(InvalidRefreshTokenError);
+    // Distinguishable from an expired or revoked token: the HTTP layer keeps
+    // the cookies, which another tab may have just replaced with the new pair.
+    expect(error).toBeInstanceOf(RefreshTokenNotFoundError);
     expect(state.refreshTokens.size).toBe(0);
   });
 });

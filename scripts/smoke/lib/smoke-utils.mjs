@@ -62,9 +62,8 @@ export function createCookieJar() {
   const cookies = new Map();
 
   return {
-    setFromAuthBody(body) {
-      if (body?.accessToken) cookies.set('hockpay_at', body.accessToken);
-      if (body?.refreshToken) cookies.set('hockpay_rt', body.refreshToken);
+    has(name) {
+      return cookies.has(name);
     },
     header() {
       const cookie = [...cookies.entries()]

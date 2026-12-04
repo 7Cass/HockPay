@@ -37,8 +37,6 @@ describe('AuthService', () => {
 
   it('hydrates the full merchant profile after login', async () => {
     const loginResponse: LoginResponse = {
-      accessToken: 'access-token',
-      refreshToken: 'refresh-token',
       expiresIn: 900,
       merchant: {
         id: 'merchant-1',

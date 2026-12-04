@@ -31,6 +31,18 @@ describe('OperatorJwtService', () => {
     ).toThrow('OPERATOR_JWT_SECRET environment variable is required');
   });
 
+  it('fails at boot when its secret is a copy of the merchant one', () => {
+    expect(
+      () =>
+        new OperatorJwtService(
+          makeConfig({
+            JWT_SECRET: MERCHANT_SECRET,
+            OPERATOR_JWT_SECRET: MERCHANT_SECRET,
+          }),
+        ),
+    ).toThrow('OPERATOR_JWT_SECRET must differ from JWT_SECRET');
+  });
+
   it('signs and verifies its own token', async () => {
     const token = await operatorJwt.generateAccessToken('operator-1');
 

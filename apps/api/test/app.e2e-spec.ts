@@ -1,6 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { InvalidSlugFormatError, SlugAlreadyExistsError } from '@hockpay/core';
+import {
+  InvalidSlugFormatError,
+  RefreshTokenNotFoundError,
+  SlugAlreadyExistsError,
+  TokenExpiredError,
+} from '@hockpay/core';
 import { createApiE2eTestApp, ApiE2eMocks } from './test-app';
 
 const merchant = {
@@ -82,12 +87,9 @@ describe('API HTTP boundary (e2e)', () => {
       email: merchant.email,
       password: '12345678',
     });
-    expect(login.body).toMatchObject({
-      accessToken: 'access-token-1',
-      refreshToken: 'refresh-token-1',
-      expiresIn: 900,
-      merchant,
-    });
+    // The tokens live only in the httpOnly cookies: a body is readable by any
+    // script on the page, which is what httpOnly exists to prevent.
+    expect(login.body).toEqual({ expiresIn: 900, merchant });
     expect(setCookies(login)).toEqual(
       expect.arrayContaining([
         expect.stringContaining('hockpay_at=access-token-1'),
@@ -103,11 +105,7 @@ describe('API HTTP boundary (e2e)', () => {
     expect(mocks.refreshTokenUseCase.execute).toHaveBeenCalledWith({
       refreshToken: 'refresh-token-1',
     });
-    expect(refresh.body).toMatchObject({
-      accessToken: 'access-token-2',
-      refreshToken: 'refresh-token-2',
-      expiresIn: 900,
-    });
+    expect(refresh.body).toEqual({ expiresIn: 900 });
     expect(setCookies(refresh)).toEqual(
       expect.arrayContaining([
         expect.stringContaining('hockpay_at=access-token-2'),
@@ -131,6 +129,75 @@ describe('API HTTP boundary (e2e)', () => {
       expect.arrayContaining([
         expect.stringContaining('hockpay_at='),
         expect.stringContaining('hockpay_rt='),
+      ]),
+    );
+  });
+
+  it.each([
+    {},
+    { email: 123, password: '12345678' },
+    { email: { x: 1 }, password: 'a' },
+    { email: merchant.email },
+  ])('POST /api/v1/auth/login answers 400, not 500, to %j', async (body) => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send(body)
+      .expect(400);
+
+    expect(response.body.error.statusCode).toBe(400);
+    expect(mocks.loginUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/v1/auth/login leaves the password policy to registration', async () => {
+    mocks.loginUseCase.execute.mockResolvedValue({
+      accessToken: 'access-token-1',
+      refreshToken: 'refresh-token-1',
+      expiresIn: 900,
+      merchant,
+    });
+
+    // A short password is a wrong password (401 from the use case), not a 400
+    // that discloses the length rule.
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: merchant.email, password: 'short' })
+      .expect(200);
+
+    expect(mocks.loginUseCase.execute).toHaveBeenCalledWith({
+      email: merchant.email,
+      password: 'short',
+    });
+  });
+
+  it('POST /api/v1/auth/refresh keeps the cookies when another tab already rotated the token', async () => {
+    mocks.refreshTokenUseCase.execute.mockRejectedValue(
+      new RefreshTokenNotFoundError(),
+    );
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', 'hockpay_rt=rotated-a-moment-ago')
+      .expect(401);
+
+    // The browser may already hold the pair the other tab received; expiring
+    // the cookies here would delete it and log every tab out.
+    expect(setCookies(response)).toEqual([]);
+  });
+
+  it('POST /api/v1/auth/refresh clears the cookies of an expired session', async () => {
+    mocks.refreshTokenUseCase.execute.mockRejectedValue(
+      new TokenExpiredError(),
+    );
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', 'hockpay_rt=expired')
+      .expect(401);
+
+    expect(setCookies(response)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('hockpay_at=;'),
+        expect.stringContaining('hockpay_rt=;'),
       ]),
     );
   });
@@ -187,14 +254,14 @@ describe('API HTTP boundary (e2e)', () => {
       slug: 'main-store',
     });
     expect(response.body).toMatchObject({
-      accessToken: 'store-access-token',
-      refreshToken: 'store-refresh-token',
       expiresIn: 900,
       store: {
         id: 'store-1',
         slug: 'main-store',
       },
     });
+    expect(response.body).not.toHaveProperty('accessToken');
+    expect(response.body).not.toHaveProperty('refreshToken');
     expect(setCookies(response)).toEqual(
       expect.arrayContaining([
         expect.stringContaining('hockpay_at=store-access-token'),
@@ -311,7 +378,7 @@ describe('API HTTP boundary (e2e)', () => {
       merchantId: 'merchant-1',
       environment: 'LIVE',
     });
-    expect(response.body).toMatchObject({ environment: 'LIVE' });
+    expect(response.body).toEqual({ expiresIn: 900, environment: 'LIVE' });
 
     // The response is what tells the screen which environment it is actually
     // in, so a silent fallback in the guard cannot masquerade as a switch.

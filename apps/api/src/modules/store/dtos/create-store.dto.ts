@@ -49,7 +49,5 @@ export class CreateStoreResponseDto {
     updatedAt: Date;
   };
 
-  accessToken!: string;
-  refreshToken!: string;
   expiresIn!: number;
 }

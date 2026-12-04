@@ -14,8 +14,9 @@ import {
  * does not verify here even if some guard forgets to check the audience --
  * and an operator token does not verify on the merchant side either.
  *
- * Like JWT_SECRET, a missing secret fails at boot. There is no fallback to the
- * merchant secret: a silent fallback would erase the whole point.
+ * Like JWT_SECRET, a missing secret fails at boot, and so does one equal to
+ * JWT_SECRET. There is no fallback to the merchant secret: a silent fallback
+ * -- or a copied value -- would erase the whole point.
  */
 @Injectable()
 export class OperatorJwtService implements IOperatorJwtServicePort {
@@ -25,6 +26,11 @@ export class OperatorJwtService implements IOperatorJwtServicePort {
     const secret = this.config.get<string>('OPERATOR_JWT_SECRET');
     if (!secret) {
       throw new Error('OPERATOR_JWT_SECRET environment variable is required');
+    }
+    // Two secrets are a second barrier only if they differ; a copy of
+    // JWT_SECRET would leave the audience check as the only one.
+    if (secret === this.config.get<string>('JWT_SECRET')) {
+      throw new Error('OPERATOR_JWT_SECRET must differ from JWT_SECRET');
     }
     this.nestJwtService = new NestJwtService({
       secret,

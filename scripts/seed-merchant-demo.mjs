@@ -753,8 +753,6 @@ function createApi() {
       }
 
       const data = text ? JSON.parse(text) : undefined;
-      if (data?.accessToken) jar.set('hockpay_at', data.accessToken);
-      if (data?.refreshToken) jar.set('hockpay_rt', data.refreshToken);
       return data;
     }
   }

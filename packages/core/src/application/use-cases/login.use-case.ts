@@ -1,6 +1,7 @@
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { MerchantInactiveError } from '../../domain/errors/merchant-inactive.error';
 import { IPasswordHasherPort } from '../ports/password-hasher.port';
+import { verifyAgainstDecoyHash } from '../services/unknown-account-password-check';
 import { IJwtServicePort } from '../ports/jwt-service.port';
 import { ITokenGeneratorPort } from '../ports/token-generator.port';
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
@@ -53,6 +54,10 @@ export class LoginUseCase {
     );
 
     if (!merchant) {
+      // Same argon2 cost as a known e-mail, so response time does not tell
+      // which addresses have an account. Public sign-up still answers 409 for
+      // a taken e-mail; this closes only the login side of that question.
+      await verifyAgainstDecoyHash(this.passwordHasher, input.password);
       throw new InvalidCredentialsError();
     }
 

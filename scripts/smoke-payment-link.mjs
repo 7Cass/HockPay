@@ -152,11 +152,6 @@ function splitSetCookieHeader(header) {
   return cookies.filter(Boolean);
 }
 
-function setAuthCookiesFromBody(body) {
-  if (body?.accessToken) cookieJar.set('hockpay_at', body.accessToken);
-  if (body?.refreshToken) cookieJar.set('hockpay_rt', body.refreshToken);
-}
-
 function parseJson(text, context) {
   try {
     return JSON.parse(text);
@@ -461,8 +456,7 @@ async function run() {
       password: merchantPassword,
     }),
   });
-  assert(login?.accessToken, 'Login did not return an access token.');
-  setAuthCookiesFromBody(login);
+  assert(cookieJar.has('hockpay_at'), 'Login did not set the hockpay_at cookie.');
 
   const storeResult = await requestJson('/stores', {
     method: 'POST',
@@ -473,7 +467,6 @@ async function run() {
     }),
   });
   assert(storeResult?.store?.id, 'Store creation did not return a store id.');
-  setAuthCookiesFromBody(storeResult);
 
   step('Creating a payment link without expiration');
   const created = await requestJson('/payment-links', {

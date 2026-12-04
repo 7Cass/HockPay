@@ -168,15 +168,6 @@ function splitSetCookieHeader(header) {
   return cookies.filter(Boolean);
 }
 
-function setAuthCookiesFromBody(body) {
-  if (body?.accessToken) {
-    cookieJar.set('hockpay_at', body.accessToken);
-  }
-  if (body?.refreshToken) {
-    cookieJar.set('hockpay_rt', body.refreshToken);
-  }
-}
-
 function parseJson(text, context) {
   try {
     return JSON.parse(text);
@@ -297,8 +288,7 @@ async function createMerchantAndStore() {
       password: PASSWORD,
     }),
   });
-  assert(login?.accessToken, 'Login did not return an access token.');
-  setAuthCookiesFromBody(login);
+  assert(cookieJar.has('hockpay_at'), 'Login did not set the hockpay_at cookie.');
 
   const storeResult = await requestJson('/stores', {
     method: 'POST',
@@ -310,7 +300,6 @@ async function createMerchantAndStore() {
   });
   state.storeId = storeResult?.store?.id;
   assert(state.storeId, 'Store creation did not return a store id.');
-  setAuthCookiesFromBody(storeResult);
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
   assert(account?.account?.storeId === state.storeId, 'Account lookup did not match the created store.');

@@ -93,8 +93,6 @@ describe('EnvironmentService', () => {
   it('reloads the dashboard after switching, instead of filtering in place', async () => {
     api.post.mockReturnValueOnce(
       of({
-        accessToken: 'a',
-        refreshToken: 'r',
         expiresIn: 900,
         environment: 'LIVE',
       }),

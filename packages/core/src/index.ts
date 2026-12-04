@@ -54,6 +54,7 @@ export * from './domain/errors/merchant-not-found.error';
 export * from './domain/errors/invalid-credentials.error';
 export * from './domain/errors/token-expired.error';
 export * from './domain/errors/invalid-refresh-token.error';
+export * from './domain/errors/refresh-token-not-found.error';
 export * from './domain/errors/refresh-token-revoked.error';
 export * from './domain/errors/merchant-inactive.error';
 export * from './domain/errors/operator-inactive.error';

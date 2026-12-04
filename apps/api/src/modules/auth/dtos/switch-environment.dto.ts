@@ -12,3 +12,13 @@ export class SwitchEnvironmentRequestDto {
   @IsEnum(Environment, { message: 'environment must be TEST or LIVE' })
   environment: Environment;
 }
+
+/**
+ * Response of `POST /auth/switch-environment`. The reissued pair goes only in
+ * the httpOnly cookies.
+ */
+export class SwitchEnvironmentResponseDto {
+  expiresIn: number;
+
+  environment: Environment;
+}

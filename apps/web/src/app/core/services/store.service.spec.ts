@@ -78,8 +78,6 @@ describe('StoreService', () => {
   it('hydrates auth and redirects after creating a store', async () => {
     const response: CreateStoreResponse = {
       store: storeB,
-      accessToken: 'access-token',
-      refreshToken: 'refresh-token',
       expiresIn: 900,
     };
     api.post.mockReturnValueOnce(of(response));

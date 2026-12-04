@@ -8,8 +8,6 @@ import { StoreLiveStatus, StoreService } from './store.service';
 export type ApiEnvironment = 'TEST' | 'LIVE';
 
 export interface SwitchEnvironmentResponse {
-  accessToken: string;
-  refreshToken: string;
   expiresIn: number;
   environment: ApiEnvironment;
 }

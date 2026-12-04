@@ -7,6 +7,7 @@ import {
 } from '../../domain/entities/operator-audit-log.entity';
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { InvalidRefreshTokenError } from '../../domain/errors/invalid-refresh-token.error';
+import { RefreshTokenNotFoundError } from '../../domain/errors/refresh-token-not-found.error';
 import { OperatorInactiveError } from '../../domain/errors/operator-inactive.error';
 import { Email } from '../../domain/value-objects/email.vo';
 import { ITransactedRepositories } from '../../domain/repositories/unit-of-work.interface';
@@ -150,6 +151,29 @@ describe('operator authentication', () => {
     expect(unitOfWork.trail).toHaveLength(0);
   });
 
+  it('spends a password verification on an unknown e-mail too', async () => {
+    // Without it the unknown e-mail answers in microseconds and the known one
+    // after argon2, and the response time tells who is an operator.
+    const unitOfWork = new FakeUnitOfWork();
+    const hasher = {
+      hash: vi.fn().mockResolvedValue('decoy-hash'),
+      verify: vi.fn().mockResolvedValue(true),
+    };
+    const useCase = new OperatorLoginUseCase(
+      unitOfWork as never,
+      hasher as never,
+      { generateAccessToken: vi.fn() } as never,
+      { generateBase64: vi.fn() } as never,
+    );
+
+    await expect(
+      useCase.execute({ email: 'nobody@hockpay.local', password: 'guess' }),
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
+
+    expect(hasher.verify).toHaveBeenCalledWith('guess', 'decoy-hash');
+    expect(unitOfWork.tokens.size).toBe(0);
+  });
+
   it('refuses a deactivated operator', async () => {
     const unitOfWork = new FakeUnitOfWork();
     unitOfWork.operators.set('operator-1', makeOperator({ isActive: false }));
@@ -204,10 +228,28 @@ describe('operator authentication', () => {
       { generateBase64: vi.fn().mockReturnValue('new-refresh') } as never,
     );
 
-    await expect(useCase.execute({ refreshToken: 'operator-refresh' })).rejects.toBeInstanceOf(
-      InvalidRefreshTokenError,
+    const error = await useCase.execute({ refreshToken: 'operator-refresh' }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(InvalidRefreshTokenError);
+    // A dead session, not a rotated one: the HTTP layer must clear its cookies.
+    expect(error).not.toBeInstanceOf(RefreshTokenNotFoundError);
+    expect(unitOfWork.tokens.get('operator-refresh')?.isRevoked()).toBe(true);
+  });
+
+  it('tells a token that is no longer on file apart from a dead one', async () => {
+    const unitOfWork = new FakeUnitOfWork();
+    unitOfWork.operators.set('operator-1', makeOperator());
+
+    const useCase = new OperatorRefreshTokenUseCase(
+      unitOfWork as never,
+      { generateAccessToken: vi.fn() } as never,
+      { generateBase64: vi.fn().mockReturnValue('new-refresh') } as never,
     );
 
-    expect(unitOfWork.tokens.get('operator-refresh')?.isRevoked()).toBe(true);
+    // Rotated by another tab a moment ago: still a 401, but the browser may
+    // already hold the new pair, so it must stay distinguishable.
+    await expect(useCase.execute({ refreshToken: 'already-rotated' })).rejects.toBeInstanceOf(
+      RefreshTokenNotFoundError,
+    );
   });
 });

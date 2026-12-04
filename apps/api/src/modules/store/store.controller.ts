@@ -93,7 +93,8 @@ export class StoreController {
    * POST /stores
    *
    * Creates a new store for the authenticated merchant.
-   * Returns the created store and new tokens (with store context).
+   * Returns the created store; the new tokens (with store context) go only in
+   * the httpOnly cookies.
    */
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -124,8 +125,6 @@ export class StoreController {
 
     return {
       store: result.store,
-      accessToken: result.accessToken,
-      refreshToken: result.refreshToken,
       expiresIn: result.expiresIn,
     };
   }

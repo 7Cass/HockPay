@@ -206,8 +206,7 @@ async function createContext() {
       password,
     }),
   });
-  assert(login?.accessToken, "Login did not return access token.");
-  cookieJar.setFromAuthBody(login);
+  assert(cookieJar.has("hockpay_at"), "Login did not set the hockpay_at cookie.");
 
   const storeResult = await requestJson("/stores", {
     method: "POST",
@@ -220,7 +219,6 @@ async function createContext() {
   });
   const storeId = storeResult?.store?.id;
   assert(storeId, "Store creation did not return id.");
-  cookieJar.setFromAuthBody(storeResult);
 
   const apiKey = await requestJson("/api-keys", {
     method: "POST",

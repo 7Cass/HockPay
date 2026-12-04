@@ -1,6 +1,7 @@
 import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { OperatorInactiveError } from '../../domain/errors/operator-inactive.error';
 import { IPasswordHasherPort } from '../ports/password-hasher.port';
+import { verifyAgainstDecoyHash } from '../services/unknown-account-password-check';
 import { IOperatorJwtServicePort } from '../ports/operator-jwt-service.port';
 import { ITokenGeneratorPort } from '../ports/token-generator.port';
 import { OperatorRefreshToken } from '../../domain/entities/operator-refresh-token.entity';
@@ -48,6 +49,10 @@ export class OperatorLoginUseCase {
     );
 
     if (!operator) {
+      // Same argon2 cost as a known e-mail, so response time does not tell
+      // which addresses are operators. There is no public sign-up for them,
+      // so this is the only place the question could be answered.
+      await verifyAgainstDecoyHash(this.passwordHasher, input.password);
       throw new InvalidCredentialsError();
     }
 

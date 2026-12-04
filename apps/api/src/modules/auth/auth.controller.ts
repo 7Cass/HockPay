@@ -16,10 +16,9 @@ import {
   RefreshTokenUseCase,
   LogoutUseCase,
   SwitchStoreUseCase,
-  ISwitchStoreOutput,
   SwitchEnvironmentUseCase,
-  ISwitchEnvironmentOutput,
   InvalidRefreshTokenError,
+  RefreshTokenNotFoundError,
   RefreshTokenRevokedError,
   TokenExpiredError,
 } from '@hockpay/core';
@@ -27,8 +26,12 @@ import {
   LoginRequestDto,
   LoginResponseDto,
   RefreshTokenResponseDto,
+  SwitchStoreResponseDto,
 } from './dtos/login.dto';
-import { SwitchEnvironmentRequestDto } from './dtos/switch-environment.dto';
+import {
+  SwitchEnvironmentRequestDto,
+  SwitchEnvironmentResponseDto,
+} from './dtos/switch-environment.dto';
 import {
   THROTTLE_LOGIN_LIMIT,
   THROTTLE_TTL_MS,
@@ -89,6 +92,11 @@ const clearAuthCookies = (response: Response) => {
  *
  * This controller handles login, logout, and token refresh operations.
  * Business logic is delegated to the use cases from the core layer.
+ *
+ * Tokens travel only in the httpOnly cookies, never in a response body: a
+ * body is readable by any script on the page, and the restricted path of
+ * `hockpay_rt` would protect nothing if the refresh response handed the same
+ * token to JavaScript. The operator side already worked this way.
  */
 @Controller('auth')
 export class AuthController {
@@ -113,31 +121,17 @@ export class AuthController {
   })
   @HttpCode(HttpStatus.OK)
   async login(
-    @Req() request: Request,
+    @Body() dto: LoginRequestDto,
     @Res({ passthrough: true }) response: Response,
   ): Promise<LoginResponseDto> {
-    const dto = request.body as LoginRequestDto;
-    const result = await this.loginUseCase.execute(dto);
-    const cookieOptions = getCookieOptions();
-
-    // Access token - available on all routes (15 min)
-    response.cookie('hockpay_at', result.accessToken, {
-      ...cookieOptions,
-      maxAge: 15 * 60 * 1000, // 15 minutes
-      path: '/',
+    const result = await this.loginUseCase.execute({
+      email: dto.email,
+      password: dto.password,
     });
 
-    // Refresh token - restricted to refresh route only (7 days)
-    // This increases security: the refresh token is only sent to /api/v1/auth/refresh
-    response.cookie('hockpay_rt', result.refreshToken, {
-      ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/api/v1/auth/refresh',
-    });
+    setAuthCookies(response, result);
 
     return {
-      accessToken: result.accessToken,
-      refreshToken: result.refreshToken,
       expiresIn: result.expiresIn,
       merchant: result.merchant,
     };
@@ -165,26 +159,20 @@ export class AuthController {
       }
 
       const result = await this.refreshTokenUseCase.execute({ refreshToken });
-      const cookieOptions = getCookieOptions();
 
-      response.cookie('hockpay_at', result.accessToken, {
-        ...cookieOptions,
-        maxAge: 15 * 60 * 1000,
-        path: '/',
-      });
+      setAuthCookies(response, result);
 
-      response.cookie('hockpay_rt', result.refreshToken, {
-        ...cookieOptions,
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        path: '/api/v1/auth/refresh',
-      });
-
-      return {
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-        expiresIn: result.expiresIn,
-      };
+      return { expiresIn: result.expiresIn };
     } catch (error) {
+      // A token that no longer exists was most likely rotated a moment ago by
+      // another tab of the same browser. Its response may already have stored
+      // the new pair, and expiring the cookies here would delete them and log
+      // every tab out. Only a token that is still on file and dead (expired,
+      // revoked, merchant blocked) earns the cleanup.
+      if (error instanceof RefreshTokenNotFoundError) {
+        throw new UnauthorizedException(error.message);
+      }
+
       if (
         error instanceof InvalidRefreshTokenError ||
         error instanceof RefreshTokenRevokedError ||
@@ -238,7 +226,7 @@ export class AuthController {
     @Param('storeId') storeId: string,
     @CurrentUser() user: CurrentUserData,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<ISwitchStoreOutput> {
+  ): Promise<SwitchStoreResponseDto> {
     const result = await this.switchStoreUseCase.execute({
       merchantId: user.merchantId,
       storeId,
@@ -246,7 +234,7 @@ export class AuthController {
 
     setAuthCookies(response, result);
 
-    return result;
+    return { expiresIn: result.expiresIn, store: result.store };
   }
 
   /**
@@ -266,7 +254,7 @@ export class AuthController {
     @Body() dto: SwitchEnvironmentRequestDto,
     @CurrentUser() user: CurrentUserData,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<ISwitchEnvironmentOutput> {
+  ): Promise<SwitchEnvironmentResponseDto> {
     const result = await this.switchEnvironmentUseCase.execute({
       merchantId: user.merchantId,
       environment: dto.environment,
@@ -274,6 +262,9 @@ export class AuthController {
 
     setAuthCookies(response, result);
 
-    return result;
+    return {
+      expiresIn: result.expiresIn,
+      environment: result.environment,
+    };
   }
 }

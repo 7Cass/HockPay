@@ -186,15 +186,6 @@ function splitSetCookieHeader(header) {
   return cookies.filter(Boolean);
 }
 
-function setAuthCookiesFromBody(body) {
-  if (body?.accessToken) {
-    cookieJar.set('hockpay_at', body.accessToken);
-  }
-  if (body?.refreshToken) {
-    cookieJar.set('hockpay_rt', body.refreshToken);
-  }
-}
-
 function parseJson(text, context) {
   try {
     return JSON.parse(text);
@@ -338,8 +329,7 @@ async function createMerchant() {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
-  assert(login?.accessToken, 'Login did not return an access token.');
-  setAuthCookiesFromBody(login);
+  assert(cookieJar.has('hockpay_at'), 'Login did not set the hockpay_at cookie.');
 }
 
 /**
@@ -358,8 +348,7 @@ async function createStoreWithWebhook(label, webhookUrl) {
   });
   const storeId = storeResult?.store?.id;
   assert(storeId, `Store creation for ${label} did not return an id.`);
-  // Criar loja devolve um token novo, ja escopado nela.
-  setAuthCookiesFromBody(storeResult);
+  // Criar loja grava um hockpay_at novo, ja escopado nela; o jar captura do Set-Cookie.
 
   const apiKey = await requestJson('/api-keys', {
     method: 'POST',

@@ -1,25 +1,27 @@
-import { IsEmail, IsString, MinLength, IsOptional } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, IsOptional } from 'class-validator';
 
 /**
  * Login Request DTO
+ *
+ * The password is only required to be a non-empty string: the length policy
+ * belongs to registration, and repeating it here would turn a wrong password
+ * into a 400 that discloses the policy instead of the usual 401.
  */
 export class LoginRequestDto {
   @IsEmail({}, { message: 'Invalid email format' })
   email: string;
 
   @IsString()
-  @MinLength(8, { message: 'Password must be at least 8 characters' })
+  @IsNotEmpty()
   password: string;
 }
 
 /**
  * Login Response DTO
+ *
+ * The tokens go only in the httpOnly cookies, never in the body.
  */
 export class LoginResponseDto {
-  accessToken: string;
-
-  refreshToken: string;
-
   expiresIn: number;
 
   merchant: {
@@ -43,13 +45,26 @@ export class RefreshTokenRequestDto {
 
 /**
  * Refresh Token Response DTO
+ *
+ * The rotated pair goes only in the httpOnly cookies.
  */
 export class RefreshTokenResponseDto {
-  accessToken: string;
-
-  refreshToken: string;
-
   expiresIn: number;
+}
+
+/**
+ * Switch Store Response DTO
+ *
+ * The reissued pair goes only in the httpOnly cookies.
+ */
+export class SwitchStoreResponseDto {
+  expiresIn: number;
+
+  store: {
+    id: string;
+    name: string;
+    slug: string;
+  };
 }
 
 /**

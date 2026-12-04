@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   HttpCode,
   HttpStatus,
@@ -13,6 +14,7 @@ import {
   OperatorLoginUseCase,
   OperatorLogoutUseCase,
   OperatorRefreshTokenUseCase,
+  RefreshTokenNotFoundError,
 } from '@hockpay/core';
 import {
   OperatorLoginRequestDto,
@@ -102,13 +104,13 @@ export class OperatorAuthController {
   })
   @HttpCode(HttpStatus.OK)
   async login(
+    @Body() dto: OperatorLoginRequestDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<OperatorLoginResponseDto> {
-    const dto = request.body as OperatorLoginRequestDto;
     const result = await this.operatorLoginUseCase.execute({
-      email: dto?.email,
-      password: dto?.password,
+      email: dto.email,
+      password: dto.password,
       requestId: getOrCreateRequestId(request),
     });
 
@@ -146,7 +148,13 @@ export class OperatorAuthController {
 
       return { expiresIn: result.expiresIn };
     } catch (error) {
-      clearOperatorCookies(response);
+      // A token no longer on file was most likely rotated a moment ago by
+      // another tab, whose response may already have stored the new pair.
+      // Expiring the cookies here would delete that pair and end the session
+      // in every tab; only a token that is still on file and dead is cleared.
+      if (!(error instanceof RefreshTokenNotFoundError)) {
+        clearOperatorCookies(response);
+      }
       throw error;
     }
   }

@@ -171,8 +171,7 @@ async function createMerchantStoreAndWebhook() {
       password: PASSWORD,
     }),
   });
-  assert(login?.accessToken, 'Login did not return an access token.');
-  api.cookieJar.setFromAuthBody(login);
+  assert(api.cookieJar.has('hockpay_at'), 'Login did not set the hockpay_at cookie.');
 
   const storeResult = await api.requestJson('/stores', {
     method: 'POST',
@@ -184,7 +183,6 @@ async function createMerchantStoreAndWebhook() {
   });
   const storeId = storeResult?.store?.id;
   assert(storeId, 'Store creation did not return a store id.');
-  api.cookieJar.setFromAuthBody(storeResult);
 
   step('Creating TEST API key and demo webhook config');
   const apiKey = await api.requestJson('/api-keys', {

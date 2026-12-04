@@ -1,5 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import {
+  RefreshTokenNotFoundError,
+  RefreshTokenRevokedError,
+} from '@hockpay/core';
 import { createApiE2eTestApp, ApiE2eMocks } from './test-app';
 
 const OPERATOR_COOKIE = 'hockpay_op_at=valid-operator-token';
@@ -461,6 +465,60 @@ describe('Operator surface boundary (e2e)', () => {
         password: 'secret',
         requestId: 'req-operator-1',
       });
+    });
+
+    it.each([
+      {},
+      { email: 123, password: 'secret' },
+      { email: 'desk@x.local' },
+    ])('answers 400, not 500, to a malformed body %j', async (body) => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/auth/login')
+        .send(body)
+        .expect(400);
+
+      expect(response.body.error.statusCode).toBe(400);
+      expect(mocks.operatorLoginUseCase.execute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refresh', () => {
+    const setCookieHeader = (response: request.Response): string[] => {
+      const header = response.headers['set-cookie'] as unknown;
+      if (!header) return [];
+      return Array.isArray(header) ? header : [header as string];
+    };
+
+    it('keeps the cookies when the token was already rotated by another tab', async () => {
+      mocks.operatorRefreshTokenUseCase.execute.mockRejectedValue(
+        new RefreshTokenNotFoundError(),
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/auth/refresh')
+        .set('Cookie', 'hockpay_op_rt=rotated-a-moment-ago')
+        .expect(401);
+
+      // Expiring them would delete the pair the other tab just stored.
+      expect(setCookieHeader(response)).toEqual([]);
+    });
+
+    it('clears the cookies of a session that is really dead', async () => {
+      mocks.operatorRefreshTokenUseCase.execute.mockRejectedValue(
+        new RefreshTokenRevokedError(),
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/auth/refresh')
+        .set('Cookie', 'hockpay_op_rt=revoked')
+        .expect(401);
+
+      expect(setCookieHeader(response)).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('hockpay_op_at=;'),
+          expect.stringContaining('hockpay_op_rt=;'),
+        ]),
+      );
     });
   });
 });
