@@ -588,6 +588,21 @@ async function run() {
     concurrentPayment.status === 'CONFIRMED',
     'Concurrent public pay success should return CONFIRMED payment.',
   );
+  // A rota publica devolve a projecao publica do pagamento (sem documento do
+  // pagador nem liquido); o liquido vem da leitura autenticada do lojista.
+  assert(
+    concurrentPayment.payerDocument === undefined,
+    'Public pay must not leak the payer document.',
+  );
+  assert(concurrentPayment.netAmount === undefined, 'Public pay must not leak the net amount.');
+  const concurrentPaymentDetail = await requestJson(`/payments/${concurrentPayment.id}`, {
+    jwtCookie: true,
+  });
+  const concurrentNetAmount = concurrentPaymentDetail?.payment?.netAmount;
+  assert(
+    Number.isInteger(concurrentNetAmount),
+    'Authenticated payment detail did not return a net amount.',
+  );
 
   const concurrentDetail = await requestJson(`/payment-links/${concurrentLinkId}`, {
     jwtCookie: true,
@@ -612,7 +627,7 @@ async function run() {
     jwtCookie: true,
   });
   assert(
-    accountAfterConcurrentPay.account.pending === pendingBefore + concurrentPayment.netAmount,
+    accountAfterConcurrentPay.account.pending === pendingBefore + concurrentNetAmount,
     'Concurrent public pay should increment pending balance exactly once.',
   );
 
@@ -669,13 +684,23 @@ async function run() {
 
   if (cancelRacePay.ok) {
     const racePayment = cancelRacePay.body?.payment;
+    assert(racePayment?.id, 'Pay winner did not return a payment id.');
+    assert(racePayment.netAmount === undefined, 'Public pay must not leak the net amount.');
+    const racePaymentDetail = await requestJson(`/payments/${racePayment.id}`, {
+      jwtCookie: true,
+    });
+    const raceNetAmount = racePaymentDetail?.payment?.netAmount;
+    assert(
+      Number.isInteger(raceNetAmount),
+      'Authenticated payment detail did not return a net amount.',
+    );
     const confirmedRaceAttempts = cancelRaceDetail.paymentLink.attempts.filter((attempt) =>
       ['CONFIRMED', 'RELEASED'].includes(attempt.status),
     );
     assert(cancelRaceDetail.paymentLink.status === 'PAID', 'Pay winner should leave link PAID.');
     assert(confirmedRaceAttempts.length === 1, 'Pay winner should create one confirmed attempt.');
     assert(
-      cancelRaceAccountAfter.account.pending === cancelRacePendingBefore + racePayment.netAmount,
+      cancelRaceAccountAfter.account.pending === cancelRacePendingBefore + raceNetAmount,
       'Pay winner should increment pending balance exactly once.',
     );
   } else {
