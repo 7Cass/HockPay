@@ -26,7 +26,17 @@ export class UpdateStoreProfileUseCase {
       name: input.name,
       city: input.city,
     });
-    await this.storeRepository.update(store);
+    // So nome e cidade vao para o banco: a leitura acima nao trava a linha, e
+    // regravar a loja inteira desfaria uma suspensao ou uma mudanca de taxa
+    // que a mesa tenha gravado nesse intervalo.
+    const updated = await this.storeRepository.updateProfile(store.id, input.merchantId, {
+      name: store.name,
+      city: store.city,
+      updatedAt: store.updatedAt,
+    });
+    if (!updated) {
+      throw new StoreNotFoundError(input.storeId);
+    }
 
     return { store: store.toObject() };
   }

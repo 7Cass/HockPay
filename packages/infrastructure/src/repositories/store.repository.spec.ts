@@ -63,4 +63,41 @@ describe('StoreRepository', () => {
       ],
     });
   });
+
+  it('updates the profile without touching live status or commercial terms', async () => {
+    const prisma = {
+      store: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const updatedAt = new Date('2026-12-04T12:00:00Z');
+    const repository = new StoreRepository(prisma as any);
+
+    const updated = await repository.updateProfile('store-1', 'merchant-1', {
+      name: 'Nova Loja',
+      updatedAt,
+    });
+
+    expect(updated).toBe(true);
+    expect(prisma.store.updateMany).toHaveBeenCalledWith({
+      where: { id: 'store-1', merchantId: 'merchant-1' },
+      data: { name: 'Nova Loja', city: null, updatedAt },
+    });
+  });
+
+  it('reports false when the store does not belong to the merchant', async () => {
+    const prisma = {
+      store: {
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+    const repository = new StoreRepository(prisma as any);
+
+    await expect(
+      repository.updateProfile('store-1', 'other-merchant', {
+        name: 'Nova Loja',
+        updatedAt: new Date(),
+      }),
+    ).resolves.toBe(false);
+  });
 });

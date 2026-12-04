@@ -48,8 +48,23 @@ export interface IStoreRepository {
 
   /**
    * Update a store.
+   *
+   * Writes every column, including live status and commercial terms, from the
+   * entity. Only flows that read the row with `findByIdForUpdate` may use it;
+   * otherwise a stale read can undo a decision the desk just committed.
    */
   update(store: Store): Promise<void>;
+
+  /**
+   * Update only the merchant-editable profile (name and city) of a store that
+   * belongs to the merchant. Never touches live status or commercial terms.
+   * Returns false when no store matched.
+   */
+  updateProfile(
+    id: string,
+    merchantId: string,
+    profile: { name: string; city?: string; updatedAt: Date },
+  ): Promise<boolean>;
 
   /**
    * Delete a store by ID.

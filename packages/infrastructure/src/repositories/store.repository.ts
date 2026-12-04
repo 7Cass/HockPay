@@ -157,6 +157,22 @@ export class StoreRepository implements IStoreRepository {
     });
   }
 
+  async updateProfile(
+    id: string,
+    merchantId: string,
+    profile: { name: string; city?: string; updatedAt: Date },
+  ): Promise<boolean> {
+    const result = await this.prisma.store.updateMany({
+      where: { id, merchantId },
+      data: {
+        name: profile.name,
+        city: profile.city ?? null,
+        updatedAt: profile.updatedAt,
+      },
+    });
+    return result.count > 0;
+  }
+
   async delete(id: string): Promise<void> {
     await this.prisma.store.delete({
       where: { id },
