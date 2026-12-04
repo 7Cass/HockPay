@@ -163,6 +163,38 @@ describe('WebhookLogRepository', () => {
     });
   });
 
+  it('clears the previous failure when a retry is delivered', async () => {
+    const log = WebhookLog.create({
+      configId: 'config-1',
+      outboxEventId: 'outbox-1',
+      eventType: 'payment.confirmed',
+      payload: { id: 'payment-1' },
+    });
+    log.beginAttempt('req-1');
+    log.recordFailure(500, 'HTTP 500');
+    log.beginAttempt('req-2');
+    log.recordSuccess(200);
+    const prisma = {
+      webhookLog: {
+        upsert: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+    const repository = new WebhookLogRepository(prisma as any);
+
+    await repository.upsertDelivery(log);
+
+    // undefined no Prisma e "nao alterar": a linha ficaria DELIVERED com o
+    // lastError e o nextRetryAt da tentativa que falhou.
+    expect(prisma.webhookLog.upsert.mock.calls[0][0].update).toMatchObject({
+      status: WebhookDeliveryStatus.DELIVERED,
+      lastError: null,
+      nextRetryAt: null,
+      failedAt: null,
+      responseStatus: 200,
+      responseBody: null,
+    });
+  });
+
   it('finds a delivery by config and outbox event', async () => {
     const row = {
       id: 'log-1',

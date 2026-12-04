@@ -8,7 +8,7 @@ import {
   WithdrawalStatus,
 } from '@hockpay/core';
 import { Prisma, PrismaClient, Withdrawal as PrismaWithdrawal } from '@hockpay/database';
-import { toDomainEnvironment, toDomainWithdrawalStatus } from './prisma-mapping';
+import { toDomainEnvironment, toDomainWithdrawalStatus, toNullable } from './prisma-mapping';
 import { utcTimestamp } from '../sql/utc-timestamp';
 
 export class WithdrawalRepository implements IWithdrawalRepository {
@@ -27,12 +27,12 @@ export class WithdrawalRepository implements IWithdrawalRepository {
       where: { id: withdrawal.id },
       data: {
         status: withdrawal.status,
-        pixE2eId: withdrawal.pixE2eId,
-        paidAt: withdrawal.paidAt,
-        failedReason: withdrawal.failedReason,
+        pixE2eId: toNullable(withdrawal.pixE2eId),
+        paidAt: toNullable(withdrawal.paidAt),
+        failedReason: toNullable(withdrawal.failedReason),
         processingAttempts: withdrawal.processingAttempts,
-        nextProcessAt: withdrawal.nextProcessAt,
-        lastProcessingError: withdrawal.lastProcessingError,
+        nextProcessAt: toNullable(withdrawal.nextProcessAt),
+        lastProcessingError: toNullable(withdrawal.lastProcessingError),
         updatedAt: withdrawal.updatedAt,
       },
     });

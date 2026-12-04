@@ -114,3 +114,12 @@ export function fromPrismaJsonObject<T extends object = Record<string, unknown>>
 export function fromPrismaJson<T>(value: Prisma.JsonValue): T {
   return value as T;
 }
+
+/**
+ * Campo anulavel do dominio -> coluna do Prisma num update. No Prisma,
+ * `undefined` quer dizer "nao alterar", entao um campo que o dominio limpou
+ * (`= undefined`) ficaria com o valor antigo no banco. `null` grava a limpeza.
+ */
+export function toNullable<T>(value: T | undefined): T | null {
+  return value === undefined ? null : value;
+}

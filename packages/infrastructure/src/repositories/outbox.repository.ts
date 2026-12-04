@@ -12,7 +12,7 @@ import {
   OutboxEvent as PrismaOutboxEvent,
 } from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
-import { fromPrismaJson, toDomainOutboxStatus, toPrismaJson } from './prisma-mapping';
+import { fromPrismaJson, toDomainOutboxStatus, toNullable, toPrismaJson } from './prisma-mapping';
 
 type OutboxEventRow = {
   id: string;
@@ -68,10 +68,10 @@ export class OutboxRepository implements IOutboxRepository {
       where: { id: event.id },
       data: {
         status: event.status,
-        processedAt: event.processedAt,
+        processedAt: toNullable(event.processedAt),
         retryCount: event.retryCount,
-        nextRetryAt: event.nextRetryAt,
-        errorMessage: event.errorMessage,
+        nextRetryAt: toNullable(event.nextRetryAt),
+        errorMessage: toNullable(event.errorMessage),
       },
     });
   }

@@ -173,6 +173,31 @@ describe('OutboxRepository', () => {
     });
   });
 
+  it('clears retry scheduling and error when an event is processed', async () => {
+    const event = OutboxEvent.create({
+      aggregateType: 'Payment',
+      aggregateId: 'payment-1',
+      eventType: 'payment.created',
+      payload: { id: 'payment-1' },
+    });
+    event.markAsFailed('boom', new Date('2026-12-04T12:00:00Z'));
+    event.markAsProcessed();
+    const prisma = {
+      outboxEvent: {
+        update: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+    const repository = new OutboxRepository(prisma as any);
+
+    await repository.update(event);
+
+    expect(prisma.outboxEvent.update.mock.calls[0][0].data).toMatchObject({
+      status: OutboxEventStatus.PROCESSED,
+      nextRetryAt: null,
+      errorMessage: null,
+    });
+  });
+
   it('resets an outbox event before DLQ requeue', async () => {
     const prisma = {
       outboxEvent: {

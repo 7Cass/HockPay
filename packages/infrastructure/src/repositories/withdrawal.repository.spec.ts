@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Withdrawal, WithdrawalStatus } from '@hockpay/core';
 import { WithdrawalRepository } from './withdrawal.repository';
 
 describe('WithdrawalRepository', () => {
@@ -33,6 +34,40 @@ describe('WithdrawalRepository', () => {
     expect(withdrawal?.processingAttempts).toBe(1);
     const query = normalizeQuery(prisma.$queryRaw.mock.calls[0][0]);
     expect(query).toContain('FOR UPDATE');
+  });
+
+  it('clears the retry schedule and last error when a withdrawal completes', async () => {
+    const withdrawal = Withdrawal.reconstitute({
+      id: 'withdrawal-1',
+      accountId: 'account-1',
+      bankAccountId: 'bank-1',
+      amount: 10_000,
+      fee: 199,
+      netAmount: 9_801,
+      status: WithdrawalStatus.PROCESSING,
+      processingAttempts: 2,
+      nextProcessAt: new Date('2026-05-18T12:05:00.000Z'),
+      lastProcessingError: 'timeout',
+      createdAt: new Date('2026-05-18T11:00:00.000Z'),
+      updatedAt: new Date('2026-05-18T12:00:00.000Z'),
+    });
+    withdrawal.complete({ pixE2eId: 'E2E-1' });
+    const prisma = {
+      withdrawal: {
+        update: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+    const repository = new WithdrawalRepository(prisma as any);
+
+    await repository.update(withdrawal);
+
+    expect(prisma.withdrawal.update.mock.calls[0][0].data).toMatchObject({
+      status: WithdrawalStatus.COMPLETED,
+      pixE2eId: 'E2E-1',
+      nextProcessAt: null,
+      lastProcessingError: null,
+      failedReason: null,
+    });
   });
 
   it('claims processable withdrawals atomically', async () => {

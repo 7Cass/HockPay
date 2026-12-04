@@ -11,6 +11,7 @@ import {
   fromPrismaJson,
   fromPrismaJsonObject,
   toDomainWebhookDeliveryStatus,
+  toNullable,
   toOptionalPrismaJson,
   toPrismaJson,
 } from './prisma-mapping';
@@ -250,15 +251,15 @@ export class WebhookLogRepository implements IWebhookLogRepository {
       aggregateType: log.aggregateType,
       aggregateId: log.aggregateId,
       requestHeaders: toOptionalPrismaJson(log.requestHeaders),
-      responseStatus: log.responseStatus,
-      responseBody: log.responseBody,
+      responseStatus: toNullable(log.responseStatus),
+      responseBody: toNullable(log.responseBody),
       status: log.status,
       attempt: log.attempt,
       maxAttempts: log.maxAttempts,
-      nextRetryAt: log.nextRetryAt,
-      deliveredAt: log.deliveredAt,
-      failedAt: log.failedAt,
-      lastError: log.lastError,
+      nextRetryAt: toNullable(log.nextRetryAt),
+      deliveredAt: toNullable(log.deliveredAt),
+      failedAt: toNullable(log.failedAt),
+      lastError: toNullable(log.lastError),
     };
   }
 
