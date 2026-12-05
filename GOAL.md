@@ -68,8 +68,6 @@ dinheiro pela loja.
 
 ## Candidatas que ficaram para depois
 
-- **Smoke do seletor de ambiente.** O da mesa entrou em `2026-12-05` (`smoke:operator`,
-  134 assercoes, no gate de PR); o seletor segue sem nenhum.
 - **Fatia 6 -- antifraude e a fila de revisao.** O ultimo passo do PRD pai, e a unica
   fatia que ainda precisa de PRD do zero.
 - **Retencao da trilha.** O resto do acabamento da mesa (total na fila e na trilha,
