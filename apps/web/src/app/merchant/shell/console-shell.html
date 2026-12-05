@@ -18,6 +18,9 @@
 
 <!-- A gaveta do celular: o mesmo trilho, por cima do conteúdo. -->
 @if (drawerOpen()) {
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus --
+       O fundo é só alvo de ponteiro e não entra no Tab; no teclado a gaveta
+       fecha no Escape, que o host escuta no documento. -->
   <div class="drawer-scrim" (click)="closeDrawer()"></div>
   <div class="drawer">
     <app-console-rail variant="drawer" (navigated)="closeDrawer()" />

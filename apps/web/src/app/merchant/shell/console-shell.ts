@@ -28,6 +28,8 @@ import { ConsoleTopbar } from './topbar';
   host: {
     class: 'mer-root',
     '[attr.data-mer-theme]': 'theme.resolved()',
+    // O fundo escuro fecha a gaveta no clique; o Escape é o mesmo gesto no teclado.
+    '(document:keydown.escape)': 'closeDrawer()',
   },
 })
 export class ConsoleShell {
