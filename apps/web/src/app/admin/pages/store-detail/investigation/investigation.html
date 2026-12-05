@@ -264,6 +264,9 @@
             <div class="hook">
               <div class="hook-head">
                 <span class="hook-url adm-mono">{{ config.url }}</span>
+                <adm-chip tone="info">
+                  {{ config.environment }}
+                </adm-chip>
                 <adm-chip [tone]="config.isActive ? 'ok' : 'neutral'">
                   {{ config.isActive ? 'Ativo' : 'Inativo' }}
                 </adm-chip>
@@ -299,6 +302,7 @@
                 <thead>
                   <tr>
                     <th>Quando</th>
+                    <th>Ambiente</th>
                     <th>Evento</th>
                     <th class="adm-col-num">HTTP</th>
                     <th class="adm-col-num">Tentativa</th>
@@ -308,6 +312,7 @@
                   @for (log of result.logs; track log.id) {
                     <tr>
                       <td class="adm-num">{{ log.createdAt | date: 'dd/MM/yy HH:mm:ss' }}</td>
+                      <td>{{ log.environment ?? '—' }}</td>
                       <td class="adm-mono">{{ log.eventType }}</td>
                       <td class="adm-col-num">{{ log.responseStatus ?? '—' }}</td>
                       <td class="adm-col-num">{{ log.attempt }} / {{ log.maxAttempts }}</td>

@@ -57,6 +57,10 @@ const OUTCOMES = [
  *   se parece com "o HockPay parou de emitir eventos".
  * - **o desfecho quando a API não manda `status`** — reconstruído em
  *   `domain/delivery`, em vez de virar um traço na coluna.
+ *
+ * O ambiente também aparece em cada destino. A API só lista os destinos do
+ * ambiente da sessão, e cada um só recebe eventos dele: sem o selo, quem troca
+ * para LIVE e não vê o destino que cadastrou em TEST acha que ele sumiu.
  */
 @Component({
   selector: 'app-console-webhooks',
@@ -125,6 +129,11 @@ export class ConsoleWebhooks {
   });
 
   protected readonly isEmpty = computed(() => !this.hooks.isLoading() && this.list().length === 0);
+
+  /** O mesmo tom do seletor de ambiente da sessão, para o selo ler igual nos dois lugares. */
+  protected environmentTone(environment: string): 'ok' | 'warn' {
+    return environment === 'LIVE' ? 'ok' : 'warn';
+  }
 
   /* ── Novo destino ───────────────────────────────────────────────────── */
   protected readonly sheetOpen = signal(false);

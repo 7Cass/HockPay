@@ -1,6 +1,12 @@
 <mer-page-header
   heading="Webhooks"
-  description="Para onde o HockPay avisa, assinado, que algo aconteceu na sua loja."
+  [description]="
+    'Para onde o HockPay avisa, assinado, que algo aconteceu na sua loja. Aqui estão os destinos de ' +
+    session.environment() +
+    ': eles só recebem eventos ' +
+    session.environment() +
+    '.'
+  "
 >
   <ng-container pageActions>
     <button
@@ -69,7 +75,11 @@
 } @else {
   <div class="hook-split">
     <!-- ─── Os destinos ──────────────────────────────────────────────── -->
-    <mer-panel heading="Destinos" [note]="list().length + ' cadastrado(s)'" flush>
+    <mer-panel
+      heading="Destinos"
+      [note]="list().length + ' cadastrado(s) em ' + session.environment()"
+      flush
+    >
       <ul class="hook-list">
         @for (hook of list(); track hook.id) {
           <li>
@@ -85,6 +95,11 @@
               </span>
 
               <span class="hook-meta">
+                <mer-chip
+                  [status]="hook.environment"
+                  [label]="hook.environment"
+                  [tone]="environmentTone(hook.environment)"
+                />
                 <mer-chip
                   [status]="hook.isActive ? 'ACTIVE' : 'INACTIVE'"
                   [label]="hook.isActive ? 'ativo' : 'pausado'"
@@ -136,6 +151,17 @@
           </ng-container>
 
           <dl class="hook-facts">
+            <div>
+              <dt>Ambiente</dt>
+              <dd>
+                <mer-chip
+                  [status]="hook.environment"
+                  [label]="hook.environment"
+                  [tone]="environmentTone(hook.environment)"
+                />
+                <span class="mer-cell-quiet">só recebe eventos {{ hook.environment }}</span>
+              </dd>
+            </div>
             <div>
               <dt>URL</dt>
               <dd><mer-copy [value]="hook.url" [truncate]="0" /></dd>
@@ -323,7 +349,13 @@
   [open]="sheetOpen()"
   eyebrow="Novo destino"
   heading="Cadastrar webhook"
-  description="A entrega vai assinada. Guarde o segredo que aparece depois de criar."
+  [description]="
+    'O destino nasce em ' +
+    session.environment() +
+    ' e só recebe eventos ' +
+    session.environment() +
+    '. A entrega vai assinada: guarde o segredo que aparece depois de criar.'
+  "
   (closed)="closeSheet()"
 >
   <mer-field label="URL" note="https, e acessível pela internet">

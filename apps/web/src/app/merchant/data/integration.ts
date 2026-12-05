@@ -37,6 +37,8 @@ export interface WebhookCircuit {
 
 export interface Webhook {
   readonly id: string;
+  /** O ambiente do destino: só recebe eventos dele, e só aparece nele. */
+  readonly environment: 'TEST' | 'LIVE';
   readonly url: string;
   readonly prefix: string;
   readonly events: readonly string[];

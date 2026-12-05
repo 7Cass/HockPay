@@ -13,6 +13,8 @@ export interface WebhookCircuit {
 
 export interface WebhookConfig {
   id: string;
+  /** O destino só recebe eventos deste ambiente. */
+  environment: 'TEST' | 'LIVE';
   url: string;
   prefix: string;
   events: string[];
@@ -27,6 +29,8 @@ export type WebhookDeliveryStatus = 'PENDING' | 'DELIVERED' | 'FAILED_RETRYABLE'
 export interface WebhookLog {
   id: string;
   configId: string;
+  /** Herdado do config. Só a leitura da mesa de operação manda. */
+  environment?: 'TEST' | 'LIVE';
   paymentId?: string;
   outboxEventId?: string;
   requestId?: string;
