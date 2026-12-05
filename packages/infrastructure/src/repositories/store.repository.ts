@@ -195,7 +195,10 @@ export class StoreRepository implements IStoreRepository {
   }): Promise<DomainStore[]> {
     const rows = await this.prisma.store.findMany({
       where: this.liveStatusWhere(params.liveStatus),
-      orderBy: { createdAt: 'desc' },
+      // O id desempata: com dois registros no mesmo milissegundo, so
+      // createdAt deixa o banco escolher a ordem a cada query, e a paginacao
+      // por offset repete ou pula um item entre paginas.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: params.limit,
       skip: params.offset,
     });

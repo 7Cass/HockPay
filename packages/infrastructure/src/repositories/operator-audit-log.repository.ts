@@ -41,7 +41,10 @@ export class OperatorAuditLogRepository implements IOperatorAuditLogRepository {
   async list(query: ListOperatorAuditLogsQuery): Promise<DomainOperatorAuditLog[]> {
     const rows = await this.prisma.operatorAuditLog.findMany({
       where: this.where(query),
-      orderBy: { createdAt: 'desc' },
+      // O id desempata: com dois registros no mesmo milissegundo, so
+      // createdAt deixa o banco escolher a ordem a cada query, e a paginacao
+      // por offset repete ou pula um item entre paginas.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: query.limit,
       skip: query.offset,
     });
