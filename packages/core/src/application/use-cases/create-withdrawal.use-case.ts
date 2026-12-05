@@ -134,6 +134,7 @@ export class CreateWithdrawalUseCase {
       eventType: 'withdrawal.created',
       requestId: input.requestId,
       storeId: input.storeId,
+      environment: withdrawal.environment,
       payload: sanitizeWithdrawal(input.storeId, withdrawal.toObject()),
     });
     await repos.outboxWriter.save(outboxEvent);

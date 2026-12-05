@@ -1,13 +1,14 @@
 import {
+  Environment,
   IWebhookConfigRepository,
   WebhookConfig,
-  WebhookConfigNotFoundError,
   InvalidWebhookEventsError,
   WebhookUrlPolicyOptions,
   assertWebhookUrlAllowed,
   getInvalidEvents,
   UpdateWebhookConfigProps,
 } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 /**
  * Input for updating a webhook config.
@@ -15,6 +16,7 @@ import {
 export interface IUpdateWebhookConfigInput {
   configId: string;
   storeId: string;
+  environment: Environment;
   url?: string;
   events?: string[];
   isActive?: boolean;
@@ -37,16 +39,7 @@ export class UpdateWebhookConfigUseCase {
   ) {}
 
   async execute(input: IUpdateWebhookConfigInput): Promise<IUpdateWebhookConfigOutput> {
-    const webhookConfig = await this.webhookConfigRepository.findById(input.configId);
-
-    if (!webhookConfig) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
-
-    // Validate ownership
-    if (webhookConfig.storeId !== input.storeId) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
+    const webhookConfig = await findScopedWebhookConfig(this.webhookConfigRepository, input);
 
     // Validate events if provided
     if (input.events !== undefined) {

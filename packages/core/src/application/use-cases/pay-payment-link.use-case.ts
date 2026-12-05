@@ -108,6 +108,7 @@ export class PayPaymentLinkUseCase {
         eventType: 'payment.created',
         requestId: input.requestId,
         storeId: payment.storeId,
+        environment: payment.environment,
         payload: createdPayload as unknown as Record<string, unknown>,
       });
       await repos.outboxWriter.save(createdOutboxEvent);

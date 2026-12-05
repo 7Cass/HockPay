@@ -65,6 +65,7 @@ export class GetPaymentUseCase {
           eventType: 'payment.expired',
           requestId: input.requestId,
           storeId: payment.storeId,
+          environment: payment.environment,
           payload: payment.toObject() as unknown as Record<string, unknown>,
         });
         await repos.outboxWriter.save(outboxEvent);

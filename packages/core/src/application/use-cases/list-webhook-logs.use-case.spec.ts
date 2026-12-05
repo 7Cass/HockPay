@@ -1,3 +1,4 @@
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { describe, expect, it, vi } from 'vitest';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { WebhookLog } from '../../domain/entities/webhook-log.entity';
@@ -9,6 +10,7 @@ describe('ListWebhookLogsUseCase', () => {
     return WebhookConfig.reconstitute({
       id: 'config-1',
       storeId,
+      environment: Environment.TEST,
       url: 'https://example.com/webhook',
       secret: 'secret',
       prefix: 'whsec_test',
@@ -55,10 +57,18 @@ describe('ListWebhookLogsUseCase', () => {
     const foreign = makeUseCase(makeConfig('store-2'));
 
     await expect(
-      missing.useCase.execute({ storeId: 'store-1', configId: 'config-1' }),
+      missing.useCase.execute({
+        storeId: 'store-1',
+        environment: Environment.TEST,
+        configId: 'config-1',
+      }),
     ).rejects.toBeInstanceOf(WebhookConfigNotFoundError);
     await expect(
-      foreign.useCase.execute({ storeId: 'store-1', configId: 'config-1' }),
+      foreign.useCase.execute({
+        storeId: 'store-1',
+        environment: Environment.TEST,
+        configId: 'config-1',
+      }),
     ).rejects.toBeInstanceOf(WebhookConfigNotFoundError);
   });
 
@@ -68,6 +78,7 @@ describe('ListWebhookLogsUseCase', () => {
 
     const result = await useCase.execute({
       storeId: 'store-1',
+      environment: Environment.TEST,
       configId: 'config-1',
       page: 3,
       limit: 2,
@@ -95,6 +106,7 @@ describe('ListWebhookLogsUseCase', () => {
 
       await useCase.execute({
         storeId: 'store-1',
+        environment: Environment.TEST,
         configId: 'config-1',
         status,
       });

@@ -1,3 +1,4 @@
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { describe, expect, it, vi } from 'vitest';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { WebhookLog } from '../../domain/entities/webhook-log.entity';
@@ -10,6 +11,7 @@ describe('RetryWebhookLogUseCase', () => {
     return WebhookConfig.reconstitute({
       id: 'config-route',
       storeId: 'store-1',
+      environment: Environment.TEST,
       url: 'https://receiver.example/webhook',
       secret: 'encrypted-route-secret',
       prefix: 'whsec_route',
@@ -94,6 +96,7 @@ describe('RetryWebhookLogUseCase', () => {
       configId: 'config-route',
       logId: 'log-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       requestId: 'req-1',
     });
 
@@ -127,6 +130,7 @@ describe('RetryWebhookLogUseCase', () => {
         configId: 'missing-config',
         logId: 'log-1',
         storeId: 'store-1',
+        environment: Environment.TEST,
       }),
     ).rejects.toMatchObject({
       code: 'WEBHOOK_CONFIG_NOT_FOUND',
@@ -136,6 +140,7 @@ describe('RetryWebhookLogUseCase', () => {
         configId: 'missing-config',
         logId: 'log-1',
         storeId: 'store-1',
+        environment: Environment.TEST,
       }),
     ).rejects.toBeInstanceOf(WebhookConfigNotFoundError);
     expect(webhookLogRepository.findById).not.toHaveBeenCalled();
@@ -152,6 +157,7 @@ describe('RetryWebhookLogUseCase', () => {
         configId: 'config-route',
         logId: 'log-1',
         storeId: 'store-1',
+        environment: Environment.TEST,
       }),
     ).rejects.toBeInstanceOf(WebhookConfigNotFoundError);
     expect(webhookLogRepository.findById).not.toHaveBeenCalled();
@@ -165,6 +171,7 @@ describe('RetryWebhookLogUseCase', () => {
         configId: 'config-route',
         logId: 'missing-log',
         storeId: 'store-1',
+        environment: Environment.TEST,
       }),
     ).rejects.toMatchObject({
       code: 'WEBHOOK_LOG_NOT_FOUND',
@@ -182,6 +189,7 @@ describe('RetryWebhookLogUseCase', () => {
         configId: 'config-route',
         logId: 'log-1',
         storeId: 'store-1',
+        environment: Environment.TEST,
       }),
     ).rejects.toBeInstanceOf(WebhookLogNotFoundError);
     expect(webhookSender.send).not.toHaveBeenCalled();

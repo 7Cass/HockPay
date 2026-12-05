@@ -270,6 +270,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         this.prisma.webhookConfig.count({
           where: {
             storeId: input.storeId,
+            environment: input.environment,
             isActive: true,
           },
         }),
@@ -369,6 +370,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       where: {
         config: {
           storeId: input.storeId,
+          environment: input.environment,
         },
         status: { in: ['FAILED_RETRYABLE', 'FAILED_FINAL'] },
         createdAt: dateRange(input),
@@ -381,6 +383,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       where: {
         config: {
           storeId: input.storeId,
+          environment: input.environment,
         },
         status: 'PENDING',
         createdAt: dateRange(input),

@@ -1,4 +1,5 @@
-import { IWebhookConfigRepository, WebhookConfigNotFoundError } from '../..';
+import { Environment, IWebhookConfigRepository } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 /**
  * Input for deleting a webhook config.
@@ -6,6 +7,7 @@ import { IWebhookConfigRepository, WebhookConfigNotFoundError } from '../..';
 export interface IDeleteWebhookConfigInput {
   configId: string;
   storeId: string;
+  environment: Environment;
 }
 
 /**
@@ -15,17 +17,8 @@ export class DeleteWebhookConfigUseCase {
   constructor(private readonly webhookConfigRepository: IWebhookConfigRepository) {}
 
   async execute(input: IDeleteWebhookConfigInput): Promise<void> {
-    const webhookConfig = await this.webhookConfigRepository.findById(input.configId);
+    const webhookConfig = await findScopedWebhookConfig(this.webhookConfigRepository, input);
 
-    if (!webhookConfig) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
-
-    // Validate ownership
-    if (webhookConfig.storeId !== input.storeId) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
-
-    await this.webhookConfigRepository.delete(input.configId);
+    await this.webhookConfigRepository.delete(webhookConfig.id);
   }
 }

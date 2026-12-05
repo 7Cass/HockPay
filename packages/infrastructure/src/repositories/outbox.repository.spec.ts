@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { OutboxEvent, OutboxEventStatus } from '@hockpay/core';
+import { Environment, OutboxEvent, OutboxEventStatus } from '@hockpay/core';
 import { OutboxRepository } from './outbox.repository';
 
 function renderSql(query: unknown): string {
@@ -150,6 +150,7 @@ describe('OutboxRepository', () => {
 
   it('persists request ids with outbox events', async () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -175,6 +176,7 @@ describe('OutboxRepository', () => {
 
   it('clears retry scheduling and error when an event is processed', async () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',

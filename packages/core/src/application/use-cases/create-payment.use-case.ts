@@ -304,6 +304,7 @@ export class CreatePaymentUseCase {
       eventType: 'payment.created',
       requestId: input.requestId,
       storeId: payment.storeId,
+      environment: payment.environment,
       // Cobranca nova: a tentativa e a unica dela, sem precisar ler o banco.
       payload: enrichPaymentAttempt(payment.toObject(), []) as unknown as Record<string, unknown>,
     });

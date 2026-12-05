@@ -174,6 +174,7 @@ export async function expirePendingPayment(
     eventType: 'payment.expired',
     requestId,
     storeId: payment.storeId,
+    environment: payment.environment,
     payload: (await paymentEventPayload(
       repos.paymentRepository,
       paymentPayload,

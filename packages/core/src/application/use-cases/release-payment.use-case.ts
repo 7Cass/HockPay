@@ -146,6 +146,7 @@ export class ReleasePaymentUseCase {
         eventType: 'payment.released',
         requestId: input.requestId,
         storeId: payment.storeId,
+        environment: payment.environment,
         payload: (await paymentEventPayload(
           repos.paymentRepository,
           payment.toObject(),

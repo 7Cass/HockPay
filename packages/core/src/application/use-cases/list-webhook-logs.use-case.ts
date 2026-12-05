@@ -4,13 +4,20 @@ import {
   WebhookLog,
   WebhookDeliveryStatus,
   WebhookConfigNotFoundError,
+  WebhookConfigEnvironmentScope,
 } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 /**
  * Input for listing webhook logs.
  */
 export interface IListWebhookLogsInput {
   storeId: string;
+  /**
+   * O ambiente de quem chama: o log herda o ambiente do config. `'ALL'` so
+   * para a mesa de operacao.
+   */
+  environment: WebhookConfigEnvironmentScope;
   configId?: string;
   page?: number;
   limit?: number;
@@ -40,11 +47,19 @@ export class ListWebhookLogsUseCase {
     const page = input.page ?? 1;
     const limit = Math.min(input.limit ?? 50, 100);
 
-    // If configId is provided, validate ownership
+    // If configId is provided, validate ownership (store and environment)
     if (input.configId) {
-      const config = await this.webhookConfigRepository.findById(input.configId);
-      if (!config || config.storeId !== input.storeId) {
-        throw new WebhookConfigNotFoundError(input.configId);
+      if (input.environment === 'ALL') {
+        const config = await this.webhookConfigRepository.findById(input.configId);
+        if (!config || config.storeId !== input.storeId) {
+          throw new WebhookConfigNotFoundError(input.configId);
+        }
+      } else {
+        await findScopedWebhookConfig(this.webhookConfigRepository, {
+          configId: input.configId,
+          storeId: input.storeId,
+          environment: input.environment,
+        });
       }
 
       const [logs, total] = await Promise.all([
@@ -64,8 +79,11 @@ export class ListWebhookLogsUseCase {
       };
     }
 
-    // If no configId, get all configs for the store and their logs
-    const configs = await this.webhookConfigRepository.findByStoreId(input.storeId);
+    // If no configId, get all configs of the store in scope and their logs
+    const configs = await this.webhookConfigRepository.findByStoreId(
+      input.storeId,
+      input.environment,
+    );
     const allLogs: WebhookLog[] = [];
 
     for (const config of configs) {

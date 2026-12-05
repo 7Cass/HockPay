@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { OutboxEvent, OutboxEventStatus } from '../../domain/entities/outbox-event.entity';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { WebhookLog } from '../../domain/entities/webhook-log.entity';
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { ProcessWebhookUseCase } from './process-webhook.use-case';
 
 describe('ProcessWebhookUseCase', () => {
   function makeEvent() {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -25,6 +27,7 @@ describe('ProcessWebhookUseCase', () => {
     return WebhookConfig.reconstitute({
       id,
       storeId: 'store-1',
+      environment: Environment.TEST,
       url,
       secret,
       prefix: 'whsec_test',
@@ -171,6 +174,7 @@ describe('ProcessWebhookUseCase', () => {
 
   it('logs non-payment aggregates without forcing paymentId', async () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Withdrawal',
       aggregateId: 'withdrawal-1',
       eventType: 'withdrawal.completed',
@@ -296,6 +300,7 @@ describe('ProcessWebhookUseCase', () => {
 
   it('isolates unexpected config delivery errors from other webhook configs', async () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -342,6 +347,7 @@ describe('ProcessWebhookUseCase', () => {
 
   it('does not infer storeId from nested payload data', async () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -377,6 +383,7 @@ describe('ProcessWebhookUseCase', () => {
     // eventos novos e coberta aqui: agregado PaymentLink, sem paymentId, e o
     // envelope carregando a versao congelada na producao.
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'PaymentLink',
       aggregateId: 'link-1',
       eventType: 'payment_link.paid',
@@ -393,6 +400,7 @@ describe('ProcessWebhookUseCase', () => {
     const config = WebhookConfig.reconstitute({
       id: 'webhook-config-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       url: 'https://example.com/webhook',
       secret: 'encrypted-1',
       prefix: 'whsec_test',
@@ -425,6 +433,7 @@ describe('ProcessWebhookUseCase', () => {
         storeId: 'store-1',
         status: 'PAID',
         checkout_url: 'https://checkout.example.com/pay/token',
+        environment: 'TEST',
       },
     });
   });
@@ -674,5 +683,118 @@ describe('ProcessWebhookUseCase', () => {
       expect(result.error).toBe('socket hang up');
       expect(circuitBreaker.recordTransportFailure).toHaveBeenCalledWith('webhook-config-1');
     });
+  });
+
+  describe('ambiente do evento', () => {
+    function makeEnvConfig(id: string, environment: Environment) {
+      return WebhookConfig.reconstitute({
+        id,
+        storeId: 'store-1',
+        environment,
+        url: `https://${id}.example/webhook`,
+        secret: `encrypted-${id}`,
+        prefix: 'whsec_test',
+        events: ['payment.created'],
+        isActive: true,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      });
+    }
+
+    function makePaymentEvent(environment: Environment) {
+      const event = OutboxEvent.create({
+        aggregateType: 'Payment',
+        aggregateId: 'payment-1',
+        eventType: 'payment.created',
+        storeId: 'store-1',
+        environment,
+        payload: { id: 'payment-1', amount: 1000, environment },
+      });
+      event.markAsDispatched(new Date('2026-01-01T00:45:00.000Z'));
+      return event;
+    }
+
+    /** Um destino de cada ambiente na mesma loja; o repositorio filtra como o banco. */
+    function makeDispatcher(event: OutboxEvent) {
+      const configs = [
+        makeEnvConfig('config-test', Environment.TEST),
+        makeEnvConfig('config-live', Environment.LIVE),
+      ];
+      const sent: string[] = [];
+      const outboxRepository = { findById: vi.fn().mockResolvedValue(event), update: vi.fn() };
+      const webhookConfigRepository = {
+        findActiveForEvent: async (storeId: string, environment: Environment, eventType: string) =>
+          configs.filter(
+            (config) =>
+              config.storeId === storeId &&
+              config.environment === environment &&
+              config.shouldReceiveEvent(eventType),
+          ),
+      };
+      const webhookLogRepository = {
+        upsertDelivery: vi.fn(),
+        findByConfigAndOutboxEvent: vi.fn().mockResolvedValue(null),
+      };
+      const sender = {
+        send: async (url: string) => {
+          sent.push(url);
+          return { success: true, statusCode: 200, body: 'ok' };
+        },
+      };
+      const useCase = new ProcessWebhookUseCase(
+        outboxRepository as any,
+        webhookConfigRepository as any,
+        webhookLogRepository as any,
+        sender as any,
+        { sign: () => 'signature' } as any,
+        { decrypt: () => 'plain-secret' } as any,
+      );
+      return { useCase, sent, outboxRepository };
+    }
+
+    it.each([
+      [Environment.LIVE, 'https://config-live.example/webhook'],
+      [Environment.TEST, 'https://config-test.example/webhook'],
+    ])('evento %s so vai para o config do mesmo ambiente', async (environment, expectedUrl) => {
+      const event = makePaymentEvent(environment);
+      const { useCase, sent } = makeDispatcher(event);
+
+      const result = await useCase.execute({ eventId: event.id });
+
+      expect(sent).toEqual([expectedUrl]);
+      expect(result.delivered).toBe(true);
+    });
+
+    it.each([
+      ['sem ambiente', {}],
+      ['com ambiente desconhecido', { environment: 'SANDBOX' }],
+    ])(
+      'evento %s nao vai para nenhum destino e nao e dado como processado',
+      async (_label, extra) => {
+        // Linha gravada antes de o ambiente ser obrigatorio, ou um produtor
+        // com bug: nenhum dos dois pode virar entrega para um palpite.
+        const event = OutboxEvent.reconstitute({
+          id: 'outbox-sem-ambiente',
+          aggregateType: 'Payment',
+          aggregateId: 'payment-1',
+          eventType: 'payment.created',
+          version: 1,
+          payload: { id: 'payment-1', storeId: 'store-1', ...extra },
+          status: OutboxEventStatus.DISPATCHED,
+          retryCount: 0,
+          maxRetries: 5,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+        const { useCase, sent, outboxRepository } = makeDispatcher(event);
+
+        const result = await useCase.execute({ eventId: event.id });
+
+        expect(sent).toEqual([]);
+        expect(result.delivered).toBe(false);
+        expect(result.error).toMatch(/environment/i);
+        expect(result.event.status).toBe(OutboxEventStatus.DISPATCHED);
+        expect(outboxRepository.update).not.toHaveBeenCalled();
+      },
+    );
   });
 });

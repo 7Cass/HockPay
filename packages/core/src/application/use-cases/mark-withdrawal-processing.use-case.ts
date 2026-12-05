@@ -55,6 +55,7 @@ export class MarkWithdrawalProcessingUseCase {
           eventType: 'withdrawal.processing',
           requestId: input.requestId,
           storeId: account.storeId,
+          environment: withdrawal.environment,
           payload: sanitizeWithdrawal(account.storeId, withdrawal.toObject()),
         }),
       );

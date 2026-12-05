@@ -5,6 +5,7 @@ import {
 } from '../../domain/entities/outbox-event.entity';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { WebhookLog } from '../../domain/entities/webhook-log.entity';
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { IOutboxRepository } from '../../domain/repositories/outbox.repository.interface';
 import { IWebhookConfigRepository } from '../../domain/repositories/webhook-config.repository.interface';
 import { IWebhookLogRepository } from '../../domain/repositories/webhook-log.repository.interface';
@@ -21,6 +22,12 @@ type OperationalLogger = {
   debug(message: string): void;
   warn(message: string): void;
 };
+
+/** O ambiente que o produtor gravou no payload, ou nada se nao for um valido. */
+function eventEnvironment(payload: Record<string, unknown>): Environment | undefined {
+  const value = payload.environment;
+  return value === Environment.TEST || value === Environment.LIVE ? value : undefined;
+}
 
 /**
  * Input DTO for ProcessWebhookUseCase.
@@ -110,8 +117,27 @@ export class ProcessWebhookUseCase {
       };
     }
 
-    // Find active webhook configs
-    const configs = await this.webhookConfigRepository.findActiveForEvent(storeId, event.eventType);
+    // Sem ambiente nao ha destino certo: TEST por default mandaria evento LIVE
+    // para a URL de teste (ou o contrario), e marcar processado sumiria com
+    // ele em silencio. O evento fica sem entrega e volta com erro: o BullMQ
+    // tenta de novo, esgota, e ele aparece na DLQ para alguem olhar.
+    const environment = eventEnvironment(payload);
+    if (!environment) {
+      const error = `Outbox event ${event.id} has no valid environment in its payload; refusing to deliver`;
+      this.logger?.warn(error);
+      return {
+        event: event.toObject(),
+        delivered: false,
+        error,
+      };
+    }
+
+    // Find active webhook configs of the event's own environment
+    const configs = await this.webhookConfigRepository.findActiveForEvent(
+      storeId,
+      environment,
+      event.eventType,
+    );
 
     if (configs.length === 0) {
       event.markAsProcessed();

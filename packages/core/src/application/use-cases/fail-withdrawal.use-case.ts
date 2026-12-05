@@ -89,6 +89,7 @@ export class FailWithdrawalUseCase {
           eventType: 'withdrawal.failed',
           requestId: input.requestId,
           storeId: account.storeId,
+          environment: withdrawal.environment,
           payload: sanitizeWithdrawal(account.storeId, withdrawal.toObject()),
         }),
       );

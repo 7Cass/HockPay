@@ -1,5 +1,12 @@
-import { PrismaClient } from '@hockpay/database';
-import { IWebhookConfigRepository, WebhookConfig, WebhookConfigProps } from '@hockpay/core';
+import { PrismaClient, type $Enums } from '@hockpay/database';
+import {
+  Environment,
+  IWebhookConfigRepository,
+  WebhookConfig,
+  WebhookConfigEnvironmentScope,
+  WebhookConfigProps,
+} from '@hockpay/core';
+import { toDomainEnvironment } from './prisma-mapping';
 
 /**
  * Infrastructure implementation of IWebhookConfigRepository.
@@ -13,6 +20,7 @@ export class WebhookConfigRepository implements IWebhookConfigRepository {
       data: {
         id: config.id,
         storeId: config.storeId,
+        environment: config.environment,
         url: config.url,
         secret: config.secret,
         prefix: config.prefix,
@@ -48,19 +56,27 @@ export class WebhookConfigRepository implements IWebhookConfigRepository {
     return this.toDomain(prismaConfig);
   }
 
-  async findByStoreId(storeId: string): Promise<WebhookConfig[]> {
+  async findByStoreId(
+    storeId: string,
+    environment: WebhookConfigEnvironmentScope,
+  ): Promise<WebhookConfig[]> {
     const configs = await this.prisma.webhookConfig.findMany({
-      where: { storeId },
+      where: environment === 'ALL' ? { storeId } : { storeId, environment },
       orderBy: { createdAt: 'desc' },
     });
 
     return configs.map((c) => this.toDomain(c));
   }
 
-  async findActiveForEvent(storeId: string, eventType: string): Promise<WebhookConfig[]> {
+  async findActiveForEvent(
+    storeId: string,
+    environment: Environment,
+    eventType: string,
+  ): Promise<WebhookConfig[]> {
     const configs = await this.prisma.webhookConfig.findMany({
       where: {
         storeId,
+        environment,
         isActive: true,
         events: { has: eventType },
       },
@@ -78,6 +94,7 @@ export class WebhookConfigRepository implements IWebhookConfigRepository {
   private toDomain(prismaConfig: {
     id: string;
     storeId: string;
+    environment: $Enums.Environment;
     url: string;
     secret: string;
     prefix: string;
@@ -89,6 +106,7 @@ export class WebhookConfigRepository implements IWebhookConfigRepository {
     const props: WebhookConfigProps = {
       id: prismaConfig.id,
       storeId: prismaConfig.storeId,
+      environment: toDomainEnvironment(prismaConfig.environment),
       url: prismaConfig.url,
       secret: prismaConfig.secret,
       prefix: prismaConfig.prefix,

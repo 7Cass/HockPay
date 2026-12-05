@@ -1,5 +1,6 @@
 import {
   CLOSED_WEBHOOK_CIRCUIT,
+  Environment,
   WebhookCircuitSnapshot,
   WebhookConfigObject,
   WebhookConfigPublicObject,
@@ -13,6 +14,7 @@ import {
  */
 export class WebhookConfigCreatedDto {
   id: string;
+  environment: Environment;
   url: string;
   secret: string; // Only shown on creation!
   prefix: string;
@@ -37,6 +39,8 @@ export class WebhookCircuitDto {
  */
 export class WebhookConfigDto {
   id: string;
+  /** O ambiente do destino: so recebe eventos dele e so e visto por ele. */
+  environment: Environment;
   url: string;
   prefix: string;
   events: string[];
@@ -148,6 +152,7 @@ export function mapWebhookConfigToDto(
 ): WebhookConfigDto {
   return {
     id: config.id,
+    environment: config.environment,
     url: config.url,
     prefix: config.prefix,
     events: config.events,

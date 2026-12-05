@@ -93,6 +93,7 @@ export class CompleteWithdrawalUseCase {
           eventType: 'withdrawal.completed',
           requestId: input.requestId,
           storeId: account.storeId,
+          environment: withdrawal.environment,
           payload: sanitizeWithdrawal(account.storeId, withdrawal.toObject()),
         }),
       );

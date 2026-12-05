@@ -150,6 +150,7 @@ export class CreateRefundUseCase {
       eventType: 'payment.refunded',
       requestId: input.requestId,
       storeId: payment.storeId,
+      environment: payment.environment,
       payload: (await paymentEventPayload(
         repos.paymentRepository,
         payment.toObject(),

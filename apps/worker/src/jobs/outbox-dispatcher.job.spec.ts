@@ -1,4 +1,4 @@
-import { OutboxEvent, OutboxEventStatus } from '@hockpay/core';
+import { Environment, OutboxEvent, OutboxEventStatus } from '@hockpay/core';
 import { OutboxDispatcherJob } from './outbox-dispatcher.job';
 
 describe('OutboxDispatcherJob', () => {
@@ -9,6 +9,7 @@ describe('OutboxDispatcherJob', () => {
 
   function createEvent(): OutboxEvent {
     return OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',

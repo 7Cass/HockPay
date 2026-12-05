@@ -114,6 +114,7 @@ export async function settleConfirmedPayment(
     eventType: 'payment.confirmed',
     requestId: input.requestId,
     storeId: input.payment.storeId,
+    environment: input.payment.environment,
     payload: paymentPayload as unknown as Record<string, unknown>,
   });
   await repos.outboxWriter.save(outboxEvent);

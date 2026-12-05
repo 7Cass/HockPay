@@ -581,20 +581,24 @@ model Refund {
 // ============================================================================
 
 model WebhookConfig {
-  id        String   @id @default(uuid())
-  storeId   String   @map("store_id")
-  url       String
-  secret    String // Encrypted with AES-256-GCM
-  prefix    String // First 12 chars of secret for identification (whsec_xxx...)
-  events    String[]
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id          String      @id @default(uuid())
+  storeId     String      @map("store_id")
+  // Fixo desde a criacao: so recebe eventos deste ambiente e so e visto por
+  // chave/sessao deste ambiente. Logs e eventos de inbox herdam pelo config.
+  environment Environment @default(TEST)
+  url         String
+  secret      String // Encrypted with AES-256-GCM
+  prefix      String // First 12 chars of secret for identification (whsec_xxx...)
+  events      String[]
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
 
   store       Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
   webhookLogs WebhookLog[]
   inboxEvents WebhookInboxEvent[]
 
+  @@index([storeId, environment, isActive])
   @@map("webhook_configs")
 }
 

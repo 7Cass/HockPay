@@ -25,10 +25,12 @@ import {
   ListWebhookLogsUseCase,
   ListWebhookInboxEventsUseCase,
   RetryWebhookLogUseCase,
+  Environment,
 } from '@hockpay/core';
 import { Public } from '../auth/decorators/public.decorator';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
 import { CurrentStore } from '../auth/decorators/current-store.decorator';
+import { CurrentEnvironment } from '../auth/decorators/current-environment.decorator';
 import { CreateWebhookDto } from './dtos/create-webhook.dto';
 import { UpdateWebhookDto } from './dtos/update-webhook.dto';
 import {
@@ -56,6 +58,10 @@ import { getRequestId } from '../../common/request-id';
  *
  * Authentication:
  * - All routes use CombinedAuthGuard (API Key OR JWT Cookie)
+ *
+ * Ambiente: toda rota fala no ambiente de quem chama (chave TEST/LIVE ou o
+ * ambiente atual da sessao). Config de outro ambiente responde o mesmo 404 de
+ * config inexistente; logs e eventos de inbox herdam o ambiente do config.
  */
 @Controller('webhooks')
 @Public()
@@ -85,15 +91,18 @@ export class WebhookController {
   async create(
     @Body() dto: CreateWebhookDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<WebhookConfigCreatedDto> {
     const result = await this.createWebhookConfigUseCase.execute({
       storeId,
+      environment,
       url: this.validateWebhookTargetUrl(dto.url),
       events: dto.events,
     });
 
     return {
       id: result.webhookConfig.id,
+      environment: result.webhookConfig.environment,
       url: result.webhookConfig.url,
       secret: result.plainSecret, // Only shown once!
       prefix: result.webhookConfig.prefix,
@@ -114,16 +123,19 @@ export class WebhookController {
   async createInbox(
     @Body() dto: CreateWebhookInboxDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
     @Req() req: Request,
   ): Promise<WebhookConfigCreatedDto> {
     const result = await this.createWebhookInboxUseCase.execute({
       storeId,
+      environment,
       events: dto.events,
       baseUrl: this.resolvePublicApiBaseUrl(req),
     });
 
     return {
       id: result.webhookConfig.id,
+      environment: result.webhookConfig.environment,
       url: result.webhookConfig.url,
       secret: result.plainSecret,
       prefix: result.webhookConfig.prefix,
@@ -143,8 +155,12 @@ export class WebhookController {
   @HttpCode(HttpStatus.OK)
   async list(
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<ListWebhooksResponseDto> {
-    const result = await this.listWebhookConfigsUseCase.execute({ storeId });
+    const result = await this.listWebhookConfigsUseCase.execute({
+      storeId,
+      environment,
+    });
 
     return {
       webhooks: result.webhookConfigs.map((config) =>
@@ -166,9 +182,11 @@ export class WebhookController {
   async get(
     @Param('id') id: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<GetWebhookResponseDto> {
     const result = await this.getWebhookConfigUseCase.execute({
       configId: id,
+      environment,
       storeId,
     });
 
@@ -188,9 +206,11 @@ export class WebhookController {
     @Param('id') id: string,
     @Body() dto: UpdateWebhookDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<GetWebhookResponseDto> {
     const result = await this.updateWebhookConfigUseCase.execute({
       configId: id,
+      environment,
       storeId,
       url: dto.url ? this.validateWebhookTargetUrl(dto.url) : undefined,
       events: dto.events,
@@ -212,9 +232,11 @@ export class WebhookController {
   async delete(
     @Param('id') id: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<void> {
     await this.deleteWebhookConfigUseCase.execute({
       configId: id,
+      environment,
       storeId,
     });
   }
@@ -229,10 +251,12 @@ export class WebhookController {
   async test(
     @Param('id') id: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
     @Req() req: Request,
   ): Promise<TestWebhookResponseDto> {
     const result = await this.testWebhookConfigUseCase.execute({
       configId: id,
+      environment,
       storeId,
       requestId: getRequestId(req),
     });
@@ -257,9 +281,11 @@ export class WebhookController {
     @Param('id') id: string,
     @Query() query: ListWebhookLogsQueryDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<ListWebhookLogsResponseDto> {
     const result = await this.listWebhookLogsUseCase.execute({
       storeId,
+      environment,
       configId: id,
       page: query.page,
       limit: query.limit,
@@ -285,9 +311,11 @@ export class WebhookController {
     @Param('id') id: string,
     @Query() query: ListWebhookInboxEventsQueryDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<ListWebhookInboxEventsResponseDto> {
     const result = await this.listWebhookInboxEventsUseCase.execute({
       storeId,
+      environment,
       configId: id,
       page: query.page,
       limit: query.limit,
@@ -314,10 +342,12 @@ export class WebhookController {
     @Param('id') id: string,
     @Param('logId') logId: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
     @Req() req: Request,
   ): Promise<RetryWebhookResponseDto> {
     const result = await this.retryWebhookLogUseCase.execute({
       configId: id,
+      environment,
       logId,
       storeId,
       requestId: getRequestId(req),

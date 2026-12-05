@@ -1,4 +1,5 @@
 import {
+  Environment,
   IWebhookConfigRepository,
   IWebhookLogRepository,
   IWebhookSenderPort,
@@ -6,9 +7,9 @@ import {
   IEncryptionPort,
   WebhookConfig,
   WebhookLog,
-  WebhookConfigNotFoundError,
   WebhookResponse,
 } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 /**
  * Input for testing a webhook config.
@@ -16,6 +17,7 @@ import {
 export interface ITestWebhookConfigInput {
   configId: string;
   storeId: string;
+  environment: Environment;
   requestId?: string;
 }
 
@@ -45,16 +47,7 @@ export class TestWebhookConfigUseCase {
   ) {}
 
   async execute(input: ITestWebhookConfigInput): Promise<ITestWebhookConfigOutput> {
-    const webhookConfig = await this.webhookConfigRepository.findById(input.configId);
-
-    if (!webhookConfig) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
-
-    // Validate ownership
-    if (webhookConfig.storeId !== input.storeId) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
+    const webhookConfig = await findScopedWebhookConfig(this.webhookConfigRepository, input);
 
     // Decrypt the secret
     const plainSecret = this.encryption.decrypt(webhookConfig.secret);

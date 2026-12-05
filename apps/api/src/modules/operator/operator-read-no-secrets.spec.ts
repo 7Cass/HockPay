@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { RequestMethod } from '@nestjs/common';
-import { WebhookConfig, WebhookLog } from '@hockpay/core';
+import { Environment, WebhookConfig, WebhookLog } from '@hockpay/core';
 import { OperatorModule } from './operator.module';
 
 type ControllerClass = new (...args: never[]) => Record<string, unknown>;
@@ -71,6 +71,7 @@ function webhookConfigWithSecret(): WebhookConfig {
   return WebhookConfig.reconstitute({
     id: 'webhook-1',
     storeId: 'store-1',
+    environment: Environment.LIVE,
     url: 'https://example.test/hook',
     secret: PLANTED_WEBHOOK_SECRET,
     prefix: 'whsec_PLANT',

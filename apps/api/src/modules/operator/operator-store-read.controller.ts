@@ -146,8 +146,7 @@ export class OperatorStoreReadController {
    * withdrawing for a store would mean pasting a destination id found somewhere
    * else -- which is `curl` with a button.
    *
-   * No `environment`, for the reason the webhook routes below give: a
-   * destination belongs to the store, not to a ledger. Each item is the
+   * No `environment`: a destination belongs to the store, not to a ledger. Each item is the
    * merchant's own response shape, so the desk sees what the merchant sees.
    * The Pix key and the holder document are where money goes, not a credential,
    * and choosing a destination without them would be choosing blind.
@@ -164,13 +163,16 @@ export class OperatorStoreReadController {
   /**
    * GET /operator/stores/:id/webhooks
    *
-   * No `environment`: webhook configs are store-scoped, and asking for a
-   * parameter the route then ignores would be its own small lie.
+   * Both environments, on purpose: a support case starts with "my webhook
+   * stopped", and the desk has to see the TEST and the LIVE destination side by
+   * side to notice the merchant pointed the wrong one. Each config carries its
+   * own `environment`, so nobody reads a TEST URL as the LIVE one.
    */
   @Get(':id/webhooks')
   async listWebhookConfigs(@Param('id') id: string) {
     const result = await this.listWebhookConfigsUseCase.execute({
       storeId: id,
+      environment: 'ALL',
     });
 
     return {
@@ -186,22 +188,38 @@ export class OperatorStoreReadController {
    *
    * The delivery attempts themselves. The HMAC signature travels here as a
    * request header, which is not the secret and does not let anyone derive it.
+   *
+   * Both environments, like the configs. A log has no environment of its own:
+   * it inherits its config's, and that is what each item carries.
    */
   @Get(':id/webhooks/logs')
   async listWebhookLogs(
     @Param('id') id: string,
     @Query() query: OperatorListWebhookLogsQueryDto,
   ) {
-    const result = await this.listWebhookLogsUseCase.execute({
-      storeId: id,
-      configId: query.configId,
-      page: query.page,
-      limit: query.limit,
-      status: query.status,
-    });
+    const [result, configs] = await Promise.all([
+      this.listWebhookLogsUseCase.execute({
+        storeId: id,
+        environment: 'ALL',
+        configId: query.configId,
+        page: query.page,
+        limit: query.limit,
+        status: query.status,
+      }),
+      this.listWebhookConfigsUseCase.execute({
+        storeId: id,
+        environment: 'ALL',
+      }),
+    ]);
+    const environmentOf = new Map(
+      configs.webhookConfigs.map((config) => [config.id, config.environment]),
+    );
 
     return {
-      logs: result.logs.map((log) => log.toObject()),
+      logs: result.logs.map((log) => ({
+        ...log.toObject(),
+        environment: environmentOf.get(log.configId),
+      })),
       total: result.total,
       page: result.page,
       limit: result.limit,

@@ -1,14 +1,15 @@
 import {
+  Environment,
   IWebhookLogRepository,
   IWebhookConfigRepository,
   IWebhookSenderPort,
   IHmacSignerPort,
   IEncryptionPort,
   WebhookLog,
-  WebhookConfigNotFoundError,
   WebhookLogNotFoundError,
   WebhookResponse,
 } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 type OperationalLogger = {
   debug(message: string): void;
@@ -22,6 +23,7 @@ export interface IRetryWebhookLogInput {
   configId: string;
   logId: string;
   storeId: string;
+  environment: Environment;
   requestId?: string;
 }
 
@@ -50,11 +52,7 @@ export class RetryWebhookLogUseCase {
   ) {}
 
   async execute(input: IRetryWebhookLogInput): Promise<IRetryWebhookLogOutput> {
-    const config = await this.webhookConfigRepository.findById(input.configId);
-
-    if (!config || config.storeId !== input.storeId) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
+    const config = await findScopedWebhookConfig(this.webhookConfigRepository, input);
 
     const log = await this.webhookLogRepository.findById(input.logId);
 

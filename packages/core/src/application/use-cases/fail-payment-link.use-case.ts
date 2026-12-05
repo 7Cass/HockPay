@@ -93,6 +93,7 @@ export class FailPaymentLinkUseCase {
         eventType: 'payment.failed',
         requestId: input.requestId,
         storeId: payment.storeId,
+        environment: payment.environment,
         payload: paymentPayload as unknown as Record<string, unknown>,
       });
       await repos.outboxWriter.save(outboxEvent);

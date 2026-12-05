@@ -1,4 +1,4 @@
-import { IWebhookConfigRepository, WebhookConfig } from '../..';
+import { IWebhookConfigRepository, WebhookConfig, WebhookConfigEnvironmentScope } from '../..';
 import {
   CLOSED_WEBHOOK_CIRCUIT,
   IWebhookCircuitBreakerPort,
@@ -10,6 +10,8 @@ import {
  */
 export interface IListWebhookConfigsInput {
   storeId: string;
+  /** O ambiente de quem chama; `'ALL'` so para a mesa de operacao. */
+  environment: WebhookConfigEnvironmentScope;
 }
 
 export interface WebhookConfigWithCircuit {
@@ -43,7 +45,10 @@ export class ListWebhookConfigsUseCase {
   ) {}
 
   async execute(input: IListWebhookConfigsInput): Promise<IListWebhookConfigsOutput> {
-    const webhookConfigs = await this.webhookConfigRepository.findByStoreId(input.storeId);
+    const webhookConfigs = await this.webhookConfigRepository.findByStoreId(
+      input.storeId,
+      input.environment,
+    );
     const circuits: Record<string, WebhookCircuitSnapshot> = {};
 
     for (const config of webhookConfigs) {

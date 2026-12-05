@@ -1,9 +1,11 @@
+import { Environment } from '../value-objects/environment.vo';
 import { describe, expect, it } from 'vitest';
 import { OutboxEvent, OutboxEventStatus } from './outbox-event.entity';
 
 describe('OutboxEvent', () => {
   it('marks a dispatched event with a retry watchdog and clears previous errors', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -21,6 +23,7 @@ describe('OutboxEvent', () => {
 
   it('marks a failed event with retry metadata', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -38,6 +41,7 @@ describe('OutboxEvent', () => {
 
   it('marks a terminally failed event as non-retryable', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -55,6 +59,7 @@ describe('OutboxEvent', () => {
 
   it('clears retry metadata when processed', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -71,6 +76,7 @@ describe('OutboxEvent', () => {
 
   it('resets to a requeueable state', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -90,6 +96,7 @@ describe('OutboxEvent', () => {
 
   it('adds an explicit top-level storeId to the payload when provided', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',
@@ -108,6 +115,7 @@ describe('OutboxEvent', () => {
 
   it('preserves the request id for async traceability', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'payment-1',
       eventType: 'payment.created',

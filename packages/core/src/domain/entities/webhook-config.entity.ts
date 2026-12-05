@@ -1,12 +1,18 @@
+import { Environment } from '../value-objects/environment.vo';
+
 /**
  * Domain Entity: WebhookConfig
  *
  * Represents webhook configuration for a store.
  * Defines which events to send and where to send them.
+ *
+ * O ambiente e fixo desde a criacao: um destino TEST so recebe evento TEST e
+ * so e visto por quem fala em TEST; o mesmo vale para LIVE.
  */
 export class WebhookConfig {
   private readonly _id: string;
   private readonly _storeId: string;
+  private readonly _environment: Environment;
   private _url: string;
   private readonly _secret: string; // Encrypted secret
   private readonly _prefix: string; // First 12 chars of plain secret for identification
@@ -18,6 +24,7 @@ export class WebhookConfig {
   private constructor(props: WebhookConfigProps) {
     this._id = props.id;
     this._storeId = props.storeId;
+    this._environment = props.environment;
     this._url = props.url;
     this._secret = props.secret;
     this._prefix = props.prefix;
@@ -34,6 +41,7 @@ export class WebhookConfig {
     return new WebhookConfig({
       id: crypto.randomUUID(),
       storeId: props.storeId,
+      environment: props.environment,
       url: props.url,
       secret: props.secret,
       prefix: props.prefix,
@@ -59,6 +67,10 @@ export class WebhookConfig {
 
   get storeId(): string {
     return this._storeId;
+  }
+
+  get environment(): Environment {
+    return this._environment;
   }
 
   get url(): string {
@@ -145,6 +157,7 @@ export class WebhookConfig {
     return {
       id: this._id,
       storeId: this._storeId,
+      environment: this._environment,
       url: this._url,
       secret: this._secret,
       prefix: this._prefix,
@@ -162,6 +175,7 @@ export class WebhookConfig {
     return {
       id: this._id,
       storeId: this._storeId,
+      environment: this._environment,
       url: this._url,
       prefix: this._prefix,
       events: this._events,
@@ -177,6 +191,7 @@ export class WebhookConfig {
  */
 export interface CreateWebhookConfigProps {
   storeId: string;
+  environment: Environment;
   url: string;
   secret: string; // Encrypted secret
   prefix: string; // First 12 chars of plain secret
@@ -198,6 +213,7 @@ export interface UpdateWebhookConfigProps {
 export interface WebhookConfigProps {
   id: string;
   storeId: string;
+  environment: Environment;
   url: string;
   secret: string;
   prefix: string;
@@ -213,6 +229,7 @@ export interface WebhookConfigProps {
 export interface WebhookConfigObject {
   id: string;
   storeId: string;
+  environment: Environment;
   url: string;
   secret: string;
   prefix: string;
@@ -228,6 +245,7 @@ export interface WebhookConfigObject {
 export interface WebhookConfigPublicObject {
   id: string;
   storeId: string;
+  environment: Environment;
   url: string;
   prefix: string;
   events: string[];

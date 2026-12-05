@@ -1,5 +1,6 @@
 import {
   ALLOWED_WEBHOOK_EVENTS,
+  Environment,
   getInvalidEvents,
   IEncryptionPort,
   ITokenGeneratorPort,
@@ -11,6 +12,7 @@ import {
 
 export interface ICreateWebhookInboxInput {
   storeId: string;
+  environment: Environment;
   baseUrl: string;
   events?: string[];
 }
@@ -40,6 +42,7 @@ export class CreateWebhookInboxUseCase {
     const webhookConfig = WebhookConfig.reconstitute({
       id,
       storeId: input.storeId,
+      environment: input.environment,
       url: `${normalizeBaseUrl(input.baseUrl)}/api/v1/dev/webhook-inbox/${id}`,
       secret: this.encryption.encrypt(plainSecret),
       prefix,

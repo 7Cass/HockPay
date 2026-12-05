@@ -1,3 +1,4 @@
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +52,7 @@ describe('event catalog', () => {
 describe('event versioning', () => {
   it('stamps the catalogued version when an event is produced', () => {
     const event = OutboxEvent.create({
+      environment: Environment.TEST,
       aggregateType: 'Payment',
       aggregateId: 'pay_1',
       eventType: 'payment.confirmed',
@@ -64,6 +66,7 @@ describe('event versioning', () => {
   it('refuses to produce an event that is not in the catalog', () => {
     expect(() =>
       OutboxEvent.create({
+        environment: Environment.TEST,
         aggregateType: 'Payment',
         aggregateId: 'pay_1',
         eventType: 'payment.vanished',

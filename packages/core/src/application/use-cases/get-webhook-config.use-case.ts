@@ -1,4 +1,5 @@
-import { IWebhookConfigRepository, WebhookConfig, WebhookConfigNotFoundError } from '../..';
+import { Environment, IWebhookConfigRepository, WebhookConfig } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 /**
  * Input for getting a webhook config.
@@ -6,6 +7,7 @@ import { IWebhookConfigRepository, WebhookConfig, WebhookConfigNotFoundError } f
 export interface IGetWebhookConfigInput {
   configId: string;
   storeId: string;
+  environment: Environment;
 }
 
 /**
@@ -17,22 +19,13 @@ export interface IGetWebhookConfigOutput {
 
 /**
  * Use case for getting a single webhook configuration.
- * Validates that the config belongs to the store.
+ * Validates that the config belongs to the store and to the caller's environment.
  */
 export class GetWebhookConfigUseCase {
   constructor(private readonly webhookConfigRepository: IWebhookConfigRepository) {}
 
   async execute(input: IGetWebhookConfigInput): Promise<IGetWebhookConfigOutput> {
-    const webhookConfig = await this.webhookConfigRepository.findById(input.configId);
-
-    if (!webhookConfig) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
-
-    // Validate ownership
-    if (webhookConfig.storeId !== input.storeId) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
+    const webhookConfig = await findScopedWebhookConfig(this.webhookConfigRepository, input);
 
     return { webhookConfig };
   }

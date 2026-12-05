@@ -1,3 +1,4 @@
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebhookConfigNotFoundError } from '../../domain/errors/webhook-config-not-found.error';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
@@ -28,6 +29,7 @@ describe('Webhook inbox use cases', () => {
 
     const result = await useCase.execute({
       storeId: 'store-1',
+      environment: Environment.TEST,
       baseUrl: 'http://localhost:3000/',
     });
 
@@ -43,6 +45,7 @@ describe('Webhook inbox use cases', () => {
     const config = WebhookConfig.reconstitute({
       id: 'config-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       url: 'http://localhost:3000/api/v1/dev/webhook-inbox/config-1',
       secret: 'encrypted-secret',
       prefix: 'whsec_test',
@@ -105,6 +108,7 @@ describe('Webhook inbox use cases', () => {
       WebhookConfig.reconstitute({
         id: 'config-1',
         storeId: 'store-1',
+        environment: Environment.TEST,
         url,
         secret: 'encrypted-secret',
         prefix: 'whsec_test',

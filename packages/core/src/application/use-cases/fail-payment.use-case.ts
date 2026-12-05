@@ -108,6 +108,7 @@ export class FailPaymentUseCase {
         eventType: 'payment.failed',
         requestId: input.requestId,
         storeId: payment.storeId,
+        environment: payment.environment,
         payload: (await paymentEventPayload(
           repos.paymentRepository,
           paymentPayload,

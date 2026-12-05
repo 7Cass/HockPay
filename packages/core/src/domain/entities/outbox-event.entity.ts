@@ -1,4 +1,5 @@
 import { assertKnownEventType, eventContractVersion } from '../constants/event-catalog';
+import { Environment } from '../value-objects/environment.vo';
 
 /**
  * OutboxEvent Status Enum
@@ -56,7 +57,11 @@ export class OutboxEvent {
     // Um tipo fora do catalogo e bug de programacao: falha aqui, na producao
     // do evento, e nao la na frente com um webhook sem versao e sem doc.
     assertKnownEventType(props.eventType);
-    const payload = props.storeId ? { ...props.payload, storeId: props.storeId } : props.payload;
+    const payload = {
+      ...props.payload,
+      ...(props.storeId ? { storeId: props.storeId } : {}),
+      environment: props.environment,
+    };
 
     return new OutboxEvent({
       id: crypto.randomUUID(),
@@ -253,6 +258,12 @@ export interface CreateOutboxEventProps {
   eventType: string;
   requestId?: string;
   storeId?: string;
+  /**
+   * O ambiente do fato. Vai para `payload.environment` e e por ele que a
+   * entrega escolhe os destinos: obrigatorio para que nenhum produtor novo
+   * esqueca, porque evento sem ambiente nao e entregue a ninguem.
+   */
+  environment: Environment;
   payload: Record<string, unknown>;
   maxRetries?: number;
 }

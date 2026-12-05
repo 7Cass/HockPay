@@ -1,3 +1,4 @@
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { describe, expect, it, vi } from 'vitest';
 import { InvalidWebhookUrlError } from '../../domain/errors/invalid-webhook-url.error';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
@@ -18,6 +19,7 @@ describe('webhook config URL policy', () => {
     await expect(
       useCase.execute({
         storeId: 'store-1',
+        environment: Environment.TEST,
         url: 'https://10.0.0.1/webhook',
         events: ['payment.confirmed'],
       }),
@@ -39,6 +41,7 @@ describe('webhook config URL policy', () => {
     await expect(
       useCase.execute({
         storeId: 'store-1',
+        environment: Environment.TEST,
         url: 'http://localhost:3999/webhook',
         events: ['payment.confirmed'],
       }),
@@ -53,6 +56,7 @@ describe('webhook config URL policy', () => {
     const webhookConfig = WebhookConfig.reconstitute({
       id: 'webhook-config-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       url: 'https://hooks.example.com/webhook',
       secret: 'encrypted-secret',
       prefix: 'whsec_test',
@@ -71,6 +75,7 @@ describe('webhook config URL policy', () => {
       useCase.execute({
         configId: 'webhook-config-1',
         storeId: 'store-1',
+        environment: Environment.TEST,
         url: 'https://192.168.1.10/webhook',
       }),
     ).rejects.toBeInstanceOf(InvalidWebhookUrlError);

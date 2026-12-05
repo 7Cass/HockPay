@@ -9,6 +9,7 @@ import {
   RetryWebhookLogUseCase,
   TestWebhookConfigUseCase,
   UpdateWebhookConfigUseCase,
+  Environment,
 } from '@hockpay/core';
 import { WebhookController } from './webhook.controller';
 
@@ -52,14 +53,21 @@ describe('WebhookController', () => {
   });
 
   it('forwards the route webhook config id when retrying a log', async () => {
-    await controller.retryLog('config-route', 'log-1', 'store-1', {
-      id: 'req-1',
-    } as any);
+    await controller.retryLog(
+      'config-route',
+      'log-1',
+      'store-1',
+      Environment.LIVE,
+      {
+        id: 'req-1',
+      } as any,
+    );
 
     expect(retryWebhookLogUseCase.execute).toHaveBeenCalledWith({
       configId: 'config-route',
       logId: 'log-1',
       storeId: 'store-1',
+      environment: Environment.LIVE,
       requestId: 'req-1',
     });
   });

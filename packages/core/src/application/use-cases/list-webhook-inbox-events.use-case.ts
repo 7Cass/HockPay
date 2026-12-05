@@ -1,12 +1,14 @@
 import {
+  Environment,
   IWebhookConfigRepository,
   IWebhookInboxEventRepository,
-  WebhookConfigNotFoundError,
   WebhookInboxEvent,
 } from '../..';
+import { findScopedWebhookConfig } from '../services/webhook-config-scope';
 
 export interface IListWebhookInboxEventsInput {
   storeId: string;
+  environment: Environment;
   configId: string;
   page?: number;
   limit?: number;
@@ -26,10 +28,8 @@ export class ListWebhookInboxEventsUseCase {
   ) {}
 
   async execute(input: IListWebhookInboxEventsInput): Promise<IListWebhookInboxEventsOutput> {
-    const config = await this.webhookConfigRepository.findById(input.configId);
-    if (!config || config.storeId !== input.storeId) {
-      throw new WebhookConfigNotFoundError(input.configId);
-    }
+    // O evento recebido herda o ambiente da inbox que o recebeu.
+    await findScopedWebhookConfig(this.webhookConfigRepository, input);
 
     const page = input.page ?? 1;
     const limit = Math.min(input.limit ?? 50, 100);

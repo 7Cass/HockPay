@@ -1,4 +1,5 @@
 import {
+  Environment,
   IWebhookConfigRepository,
   ITokenGeneratorPort,
   IEncryptionPort,
@@ -15,6 +16,8 @@ import {
  */
 export interface ICreateWebhookConfigInput {
   storeId: string;
+  /** O ambiente da chave que cria: o destino so recebe eventos dele. */
+  environment: Environment;
   url: string;
   events: string[];
 }
@@ -63,6 +66,7 @@ export class CreateWebhookConfigUseCase {
     // Create entity
     const webhookConfig = WebhookConfig.create({
       storeId: input.storeId,
+      environment: input.environment,
       url: input.url,
       secret: encryptedSecret,
       prefix,

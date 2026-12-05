@@ -80,6 +80,7 @@ export function buildPaymentLinkOutboxEvent(input: {
     eventType: input.eventType,
     requestId: input.requestId,
     storeId: input.link.storeId,
+    environment: input.link.environment,
     payload: toPaymentLinkEventData(input.link) as unknown as Record<string, unknown>,
   });
 }
