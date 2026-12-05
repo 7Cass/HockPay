@@ -1,7 +1,7 @@
 # Hockpay - Goal
 
 Source repo: `/Users/jpcass/Documents/2026/hockpay`
-Last reviewed: `2026-09-16`
+Last reviewed: `2026-12-05`
 Ordering: fronteira antes de codigo; dado antes de pele; lista antes de detalhe; limpeza no fim
 Scope: **o console do lojista** -- `app/merchant/`, com arquitetura, desenho e as tres capacidades que o redesign destrava
 Status: `concluido`. PRD em `docs/PRD_MERCHANT_CONSOLE.md`; as sete fatias entregues
@@ -73,37 +73,27 @@ dinheiro pela loja.
   com 21 assercoes. Nao existe smoke nenhum da mesa, e ela escreve no ledger.
 - **Fatia 6 -- antifraude e a fila de revisao.** O ultimo passo do PRD pai, e a unica
   fatia que ainda precisa de PRD do zero.
-- **Acabamento da mesa.** Total nas paginacoes da fila e da trilha, validacao de
-  `limit`/`offset`, retencao da trilha e a mensagem vazia do `@IsEnum`.
+- **Retencao da trilha.** O resto do acabamento da mesa (total na fila e na trilha,
+  validacao de `limit`/`offset`, mensagem do `@IsEnum`) entrou em `2026-12-05`.
 
 ## Achados abertos, sem dono
 
-- **`/dashboard/payments/:id` corta conteudo em 1440px.** A area de conteudo tem
-  1.168px e um painel da coluna direita termina em 1.499px; a casca esconde o estouro
-  com `overflow: hidden`, entao o texto some em silencio em vez de rolar. **Fecha na
-  fatia 4.**
-- **O lojista nao forca o desfecho de uma cobranca pela tela.**
-  `POST /payments/:id/simulate/:action` existe na API e nao tem uma ocorrencia no
-  front. Num simulador, e a promessa da landing faltando dentro do produto. **Fecha
-  na fatia 4.**
-- **`GET /dashboard/metrics` e orfao** -- o servico tem o metodo, ninguem chama.
+- **`GET /dashboard/metrics` e orfao** -- a rota existe na API e nenhuma tela chama.
 - **Cliente e so leitura no dashboard**: `PATCH /customers/:externalId` existe na API
-  e nao esta na tela.
-- **Os fronts nao tem linter no gate.** `apps/api`, `apps/worker` e os tres
-  pacotes tem `eslint.config.mjs` e `lint:check`, e a CI os roda. `apps/web` nao
-  tem eslint nenhum (so `format:check`, desde a fatia 7); checkout e demo tem
-  `next lint`, mas sem `lint:check`, entao ficam fora do gate.
+  e nao esta na tela. Desde a fatia 7 e decisao de produto, nao acabamento.
+- **`apps/web` nao tem eslint.** Checkout, demo, backends e pacotes estao no
+  `lint:check` da CI; o web so tem `format:check`.
+- **A API nao tem `trust proxy`.** Sem balanceador na frente, `req.ip` basta; atras
+  de um, todos os limites por IP (inclusive o de login) viram um balde so. Ligar
+  restrito ao balanceador quando o deploy existir.
 - **Nada revoga um access token em voo.** Consequencia de D1/D2 do PRD do seletor.
   Desde `2026-09-09` a janela nao custa dinheiro, porque todo caminho que move
   dinheiro rele a loja.
-- **`@IsEnum` recebendo array em vez de enum** em `operator-store.dto.ts`
-  (`decision`): valida certo, mas a mensagem de erro lista os valores aceitos vazia.
 - **Deletar store com saque falha mesmo com tudo em CASCADE** --
   `withdrawals.bank_account_id` e `RESTRICT`. So aparece em delete de store, que a
   aplicacao nao faz.
 - **A decisao da mesa nao revoga a sessao do lojista.** Quem rebaixa e o proximo
   login ou refresh.
-- **`?limit=abc` vira `NaN`** na fila e na trilha.
 - **Ambiente e por sessao, e nao por aba.**
 - **Nenhum teste cobre texto de tela.**
 - **Trilha de operador cresce sem retencao.** Decisao registrada, nao esquecida.
