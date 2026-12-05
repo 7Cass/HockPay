@@ -8,16 +8,18 @@ import {
   accountResource,
   destinationsResource,
   moneyCommands,
+  withdrawalPolicyResource,
   withdrawalsResource,
 } from '../../data/money';
 import { MerchantSession } from '../../data/session';
 import { parseReaisToCents } from '../../domain/api-contracts';
 import { toApiFailure } from '../../domain/api-error';
 import {
-  WITHDRAWAL_FEE,
   withdrawalBlocker,
   withdrawalCeiling,
   withdrawalNet,
+  withdrawalTerms,
+  withdrawalTodayLeft,
 } from '../../domain/withdrawal-policy';
 import {
   MerButton,
@@ -49,9 +51,9 @@ const STATUS = [
  * saldo, com que taxa e quanto chega. Saque é a única ação desta tela que move
  * dinheiro, e a confirmação existe para que ninguém a execute de passagem.
  *
- * A validação vem de `domain/withdrawal-policy`, e é cópia consciente da regra
- * da API: a tela avisa antes; quem decide é o backend, e quando os dois
- * divergirem quem aparece na tela é a mensagem dele.
+ * A regra vem da API (`GET /withdrawals/policy`) e as frases de
+ * `domain/withdrawal-policy`: a tela avisa antes; quem decide é o backend, e
+ * quando os dois divergirem quem aparece na tela é a mensagem dele.
  */
 @Component({
   selector: 'app-console-withdrawals',
@@ -80,11 +82,11 @@ export class ConsoleWithdrawals {
   protected readonly query = listQuery(WITHDRAWAL_QUERY);
   protected readonly params = this.query.params;
   protected readonly statuses = STATUS;
-  protected readonly fee = WITHDRAWAL_FEE;
 
   protected readonly account = accountResource();
   protected readonly destinations = destinationsResource();
   protected readonly withdrawals = withdrawalsResource(this.params);
+  protected readonly policy = withdrawalPolicyResource();
 
   protected readonly balance = computed(() => this.account.value().account);
   protected readonly page = computed(() => this.withdrawals.value());
@@ -113,15 +115,59 @@ export class ConsoleWithdrawals {
 
   /** Centavos lidos pelo parser estrito: `10.50` é recusado, não vira milhar. */
   protected readonly amount = computed(() => parseReaisToCents(this.amountText()) ?? 0);
-  protected readonly net = computed(() => withdrawalNet(this.amount()));
+  /**
+   * A regra, ou `null` enquanto ela não chegou ou se a leitura falhou. Sem
+   * ela o formulário não segue: avisar com números inventados seria pior que
+   * não avisar.
+   */
+  protected readonly rules = computed(() => this.policy.value() ?? null);
 
-  protected readonly blocker = computed(() =>
-    withdrawalBlocker({
-      amount: this.amount(),
-      available: this.balance().available,
-      hasVerifiedAccount: !!this.verified().find((d) => d.id === this.destinationId()),
-    }),
-  );
+  protected readonly fee = computed(() => this.rules()?.policy.feeInCents ?? 0);
+  protected readonly net = computed(() => {
+    const rules = this.rules();
+    return rules ? withdrawalNet(this.amount(), rules) : 0;
+  });
+  protected readonly terms = computed(() => {
+    const rules = this.rules();
+    return rules ? withdrawalTerms(rules) : 'Lendo os limites de saque…';
+  });
+  protected readonly todayLeft = computed(() => {
+    const rules = this.rules();
+    return rules ? withdrawalTodayLeft(rules) : '—';
+  });
+
+  protected readonly blocker = computed(() => {
+    const rules = this.rules();
+    if (!rules) {
+      return this.policy.error()
+        ? 'Não foi possível ler os limites de saque. Feche e abra o formulário para tentar de novo.'
+        : 'Lendo os limites de saque…';
+    }
+
+    return withdrawalBlocker(
+      {
+        amount: this.amount(),
+        available: this.balance().available,
+        hasVerifiedAccount: !!this.verified().find((d) => d.id === this.destinationId()),
+      },
+      rules,
+    );
+  });
+
+  /**
+   * O bloqueio que a tela mostra sem esperar clique — o botão desligado não
+   * diz por quê. Aparece depois que há valor digitado, ou antes disso quando
+   * o motivo não depende do valor: a regra que não chegou, o dia que acabou.
+   * O erro de envio (`formError`) tem a vez sobre ele.
+   */
+  protected readonly visibleBlocker = computed(() => {
+    const blocker = this.blocker();
+    if (!blocker || this.formError()) return null;
+
+    const rules = this.rules();
+    const independentOfAmount = !rules || rules.today.remainingCount === 0;
+    return this.amountText().trim() || independentOfAmount ? blocker : null;
+  });
 
   /* ── A folha dos destinos ───────────────────────────────────────────── */
   protected readonly destinationsOpen = signal(false);
@@ -134,6 +180,9 @@ export class ConsoleWithdrawals {
     this.confirming.set(false);
     this.amountText.set('');
     this.destinationId.set(this.verified()[0]?.id ?? '');
+    // O dia da conta muda com saque feito em outra aba ou pela mesa: abrir o
+    // formulário relê a regra, e quem tentar de novo depois de um erro também.
+    this.policy.reload();
     this.sheetOpen.set(true);
   }
 
@@ -154,9 +203,10 @@ export class ConsoleWithdrawals {
     this.formError.set('');
   }
 
-  /** O maior saque possível agora: saldo, limitado pelo teto da política. */
+  /** O maior saque possível agora: saldo, limitado pelo teto e pelo dia. */
   protected useMax(): void {
-    const ceiling = withdrawalCeiling(this.balance().available);
+    const rules = this.rules();
+    const ceiling = rules ? withdrawalCeiling(this.balance().available, rules) : 0;
     if (!ceiling) return;
     this.amountText.set((ceiling / 100).toFixed(2).replace('.', ','));
     this.formError.set('');
@@ -309,6 +359,7 @@ export class ConsoleWithdrawals {
     this.account.reload();
     this.withdrawals.reload();
     this.destinations.reload();
+    this.policy.reload();
   }
 
   protected open(id: string): void {

@@ -38,4 +38,4 @@ export { PaymentStatus } from '../../core/models/payment';
 export type { WebhookConfig, WebhookLog } from '../../core/models/webhook';
 export type { TransactionObject } from '../../core/models/transaction';
 export type { BankAccount } from '../../core/models/bank-account';
-export type { Withdrawal } from '../../core/models/withdrawal';
+export type { Withdrawal, WithdrawalPolicy } from '../../core/models/withdrawal';

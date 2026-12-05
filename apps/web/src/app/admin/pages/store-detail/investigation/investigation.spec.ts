@@ -13,6 +13,23 @@ import { OperatorInvestigation } from './investigation';
 const API = 'http://localhost:3000/api/v1';
 const STORE = `${API}/operator/stores/store-1`;
 
+/** A regra de saque como a API devolve, com o dia da conta ainda vazio. */
+const POLICY = {
+  policy: {
+    feeInCents: 199,
+    minAmountInCents: 1000,
+    maxAmountInCents: 500000,
+    dailyAmountLimitInCents: 1000000,
+    dailyCountLimit: 10,
+  },
+  today: {
+    requestedAmountInCents: 0,
+    requestedCount: 0,
+    remainingAmountInCents: 1000000,
+    remainingCount: 10,
+  },
+};
+
 @Component({
   standalone: true,
   imports: [OperatorInvestigation],
@@ -105,7 +122,7 @@ describe('OperatorInvestigation', () => {
     expect(el.querySelector('[data-testid="env-note"]')?.textContent).toContain('LIVE');
   });
 
-  it('reads the ledger and the statement together on the ledger tab', async () => {
+  it('reads the ledger, the withdrawal policy and the statement together on the ledger tab', async () => {
     await open();
     await flushPayments();
 
@@ -113,9 +130,12 @@ describe('OperatorInvestigation', () => {
     await settle();
 
     const account = expectRead('/account');
+    const policy = expectRead('/withdrawal-policy');
     const transactions = expectRead('/transactions');
     expect(account.request.params.get('environment')).toBe('TEST');
+    expect(policy.request.params.get('environment')).toBe('TEST');
     expect(transactions.request.params.get('environment')).toBe('TEST');
+    policy.flush(POLICY);
 
     account.flush({
       account: {
@@ -227,7 +247,12 @@ describe('OperatorInvestigation', () => {
     );
   });
 
-  async function openLedger(url: string, available: number, environment = 'TEST') {
+  async function openLedger(
+    url: string,
+    available: number,
+    environment = 'TEST',
+    policy: unknown = POLICY,
+  ) {
     await open(url);
     await flushPayments();
 
@@ -246,6 +271,15 @@ describe('OperatorInvestigation', () => {
         updatedAt: '2026-09-07T10:00:00.000Z',
       },
     });
+    const policyRead = expectRead('/withdrawal-policy');
+    if (policy) {
+      policyRead.flush(policy);
+    } else {
+      policyRead.flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'boom' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    }
     expectRead('/transactions').flush({
       data: [],
       meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
@@ -273,6 +307,26 @@ describe('OperatorInvestigation', () => {
     const button = el.querySelector<HTMLButtonElement>('[data-testid="open-withdraw"]')!;
     expect(button.disabled).toBe(true);
     expect(el.querySelector('.ledger-actions')?.textContent).toContain('abaixo do mínimo');
+  });
+
+  it('does not offer a withdrawal when the store already spent the day', async () => {
+    // O dia é da conta: o lojista pode ter gastado os saques antes do chamado.
+    await openLedger('/operator/stores/store-1', 25000, 'TEST', {
+      ...POLICY,
+      today: { ...POLICY.today, requestedCount: 10, remainingCount: 0 },
+    });
+
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="open-withdraw"]')!;
+    expect(button.disabled).toBe(true);
+    expect(el.querySelector('.ledger-actions')?.textContent).toContain('10 saques do dia');
+  });
+
+  it('does not withdraw without the policy, instead of warning with numbers it does not have', async () => {
+    await openLedger('/operator/stores/store-1', 25000, 'TEST', null);
+
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="open-withdraw"]')!;
+    expect(button.disabled).toBe(true);
+    expect(el.querySelector('.ledger-actions')?.textContent).toContain('regra de saque');
   });
 
   async function openTimelineOf(payment: Record<string, unknown>, refunds: unknown[] = []) {

@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
+import type { WithdrawalPolicy } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { endOfDayIso, startOfDayIso } from '../domain/period';
 import { MerchantApi, type Result } from './api';
@@ -276,6 +277,19 @@ export function withdrawalResource(id: Signal<string>) {
     httpResource<WithdrawalDetail | undefined>(() =>
       id() ? api.request(`/withdrawals/${id()}`) : undefined,
     ),
+  );
+}
+
+/**
+ * A regra de saque e o dia da conta da sessão: o que o formulário usa para
+ * avisar antes. Sem `defaultValue` de propósito — uma regra inventada enquanto
+ * a de verdade não chega seria exatamente a cópia que este recurso aposentou.
+ */
+export function withdrawalPolicyResource() {
+  const api = inject(MerchantApi);
+
+  return readable(
+    httpResource<WithdrawalPolicy | undefined>(() => api.request('/withdrawals/policy')),
   );
 }
 

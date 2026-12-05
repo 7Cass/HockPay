@@ -9,6 +9,7 @@ import type {
   TransactionObject,
   WebhookConfig,
   WebhookLog,
+  WithdrawalPolicy,
 } from '../domain/api-contracts';
 
 /** O ambiente que a mesa está investigando. Obrigatório, e sem default. */
@@ -106,6 +107,7 @@ export class OperatorInvestigationService {
 
   readonly payments = new Section<{ payments: PaymentObject[] } & PageMeta>();
   readonly account = new Section<{ account: Account }>();
+  readonly withdrawalPolicy = new Section<WithdrawalPolicy>();
   readonly transactions = new Section<{ data: TransactionObject[]; meta: PageMeta }>();
   readonly webhooks = new Section<{ webhooks: WebhookConfig[] }>();
   readonly webhookLogs = new Section<{ logs: WebhookLog[]; total: number; page: number }>();
@@ -135,6 +137,19 @@ export class OperatorInvestigationService {
   loadAccount(storeId: string, environment: OperatorEnvironment): void {
     this.account.load(
       this.api.get<{ account: Account }>(`/operator/stores/${storeId}/account`, {
+        params: toHttpParams({ environment }),
+      }),
+      `${storeId}:${environment}`,
+    );
+  }
+
+  /**
+   * A regra de saque e o dia da conta do ambiente. Anda junto com o saldo: é
+   * com os dois que a mesa decide se dá para sacar, e quanto.
+   */
+  loadWithdrawalPolicy(storeId: string, environment: OperatorEnvironment): void {
+    this.withdrawalPolicy.load(
+      this.api.get<WithdrawalPolicy>(`/operator/stores/${storeId}/withdrawal-policy`, {
         params: toHttpParams({ environment }),
       }),
       `${storeId}:${environment}`,
@@ -188,6 +203,7 @@ export class OperatorInvestigationService {
   resetAll(): void {
     this.payments.reset();
     this.account.reset();
+    this.withdrawalPolicy.reset();
     this.transactions.reset();
     this.webhooks.reset();
     this.webhookLogs.reset();

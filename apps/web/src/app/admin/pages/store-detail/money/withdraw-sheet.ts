@@ -2,8 +2,12 @@ import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 
-import { apiErrorMessage, type BankAccount } from '../../../domain/api-contracts';
-import { WITHDRAWAL_POLICY, formatCents, parseReaisToCents } from '../../../domain/money';
+import {
+  apiErrorMessage,
+  type BankAccount,
+  type WithdrawalPolicy,
+} from '../../../domain/api-contracts';
+import { parseReaisToCents, withdrawalAmountProblem } from '../../../domain/money';
 import {
   OperatorMoneyService,
   type OperatorWithdrawalResult,
@@ -63,12 +67,17 @@ export class OperatorWithdrawSheet implements OnInit {
   /** O disponível do ledger do ambiente, em centavos, como a investigação leu. */
   readonly available = input.required<number>();
 
+  /**
+   * A regra e o dia da conta, como a investigação leu junto com o saldo. Vem
+   * de fora pelo mesmo motivo do disponível: o painel decide com os números
+   * que a tela mostrou.
+   */
+  readonly policy = input.required<WithdrawalPolicy>();
+
   readonly done = output<OperatorWithdrawalResult>();
   readonly closed = output<void>();
 
   private readonly money = inject(OperatorMoneyService);
-
-  protected readonly policy = WITHDRAWAL_POLICY;
 
   protected readonly step = signal<Step>('fill');
   protected readonly destinations = signal<BankAccount[] | null>(null);
@@ -113,17 +122,11 @@ export class OperatorWithdrawSheet implements OnInit {
 
     const amount = this.amount();
     if (amount === null) return 'em reais, como 1.234,56';
-    if (amount < this.policy.minAmountInCents) {
-      return `mínimo de ${formatCents(this.policy.minAmountInCents)}`;
-    }
-    if (amount > this.policy.maxAmountInCents) {
-      return `máximo de ${formatCents(this.policy.maxAmountInCents)} por saque`;
-    }
-    if (amount > this.available()) return `maior que o disponível em ${this.environment()}`;
-    return '';
+    return withdrawalAmountProblem(amount, this.available(), this.environment(), this.policy());
   });
 
-  protected readonly net = computed(() => (this.amount() ?? 0) - this.policy.feeInCents);
+  protected readonly fee = computed(() => this.policy().policy.feeInCents);
+  protected readonly net = computed(() => (this.amount() ?? 0) - this.fee());
 
   protected readonly canReview = computed(
     () =>

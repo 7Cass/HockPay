@@ -60,9 +60,12 @@
             [attr.aria-invalid]="!!amountError()"
           />
           <span fieldHint>
-            de {{ policy.minAmountInCents / 100 | currency: 'BRL' }} a
-            {{ policy.maxAmountInCents / 100 | currency: 'BRL' }} · taxa de
-            {{ policy.feeInCents / 100 | currency: 'BRL' }} por saque
+            de {{ policy().policy.minAmountInCents / 100 | currency: 'BRL' }} a
+            {{ policy().policy.maxAmountInCents / 100 | currency: 'BRL' }} · taxa de
+            {{ fee() / 100 | currency: 'BRL' }} por saque · hoje ainda cabem
+            {{ policy().today.remainingAmountInCents / 100 | currency: 'BRL' }} em
+            {{ policy().today.remainingCount }}
+            {{ policy().today.remainingCount === 1 ? 'saque' : 'saques' }}
           </span>
         </adm-field>
 
@@ -93,7 +96,7 @@
 
       <adm-facts>
         <adm-fact label="Sai do disponível">{{ amount()! / 100 | currency: 'BRL' }}</adm-fact>
-        <adm-fact label="Taxa de saque">{{ policy.feeInCents / 100 | currency: 'BRL' }}</adm-fact>
+        <adm-fact label="Taxa de saque">{{ fee() / 100 | currency: 'BRL' }}</adm-fact>
         <adm-fact label="Chega na chave">{{ net() / 100 | currency: 'BRL' }}</adm-fact>
         <adm-fact [label]="'Disponível ' + environment() + ' depois'">
           {{ (available() - amount()!) / 100 | currency: 'BRL' }}

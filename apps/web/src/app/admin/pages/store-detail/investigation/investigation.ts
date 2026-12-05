@@ -18,7 +18,7 @@ import {
   type GetPaymentTimelineResponseDto,
   type PaymentObject,
 } from '../../../domain/api-contracts';
-import { WITHDRAWAL_POLICY, formatCents } from '../../../domain/money';
+import { formatCents, withdrawalUnavailable } from '../../../domain/money';
 import {
   AdmButton,
   AdmChip,
@@ -115,7 +115,6 @@ export class OperatorInvestigation {
 
   protected readonly tabs = TABS;
   protected readonly environmentOptions = ENVIRONMENTS;
-  protected readonly withdrawalPolicy = WITHDRAWAL_POLICY;
 
   protected readonly tab = signal<Tab>('payments');
   protected readonly environment = signal<OperatorEnvironment>('TEST');
@@ -153,6 +152,22 @@ export class OperatorInvestigation {
       this.loadTab(storeId, tab, environment);
     });
   }
+
+  /**
+   * Por que o botão de sacar está desligado, ou `null` se ele pode abrir. Sem
+   * a regra lida, a mesa não saca: o painel avisaria com números que não
+   * tem.
+   */
+  protected readonly withdrawBlocker = computed(() => {
+    const account = this.reads.account.data()?.account;
+    const policy = this.reads.withdrawalPolicy.data();
+    if (!account) return null;
+    if (this.reads.withdrawalPolicy.error()) {
+      return 'Não foi possível ler a regra de saque da loja.';
+    }
+    if (!policy) return 'Lendo a regra de saque…';
+    return withdrawalUnavailable(account.available, this.environment(), policy);
+  });
 
   protected readonly ledgerTotal = computed(() => {
     const account = this.reads.account.data()?.account;
@@ -240,6 +255,7 @@ export class OperatorInvestigation {
         `A trilha registrou o saldo antes e depois. Saque ${result.withdrawal.id}.`,
     );
     this.reads.loadAccount(this.storeId(), this.environment());
+    this.reads.loadWithdrawalPolicy(this.storeId(), this.environment());
     this.reads.loadTransactions(this.storeId(), this.environment());
   }
 
@@ -276,6 +292,7 @@ export class OperatorInvestigation {
         break;
       case 'ledger':
         this.reads.loadAccount(storeId, environment);
+        this.reads.loadWithdrawalPolicy(storeId, environment);
         this.reads.loadTransactions(storeId, environment);
         break;
       case 'webhooks':

@@ -202,9 +202,7 @@
   eyebrow="Novo saque"
   [heading]="confirming() ? 'Confirmar solicitação' : 'Solicitar saque Pix'"
   [description]="
-    confirming()
-      ? 'Confira os valores. Ao confirmar, o saldo é reservado na hora.'
-      : 'Mínimo de R$ 10,00, máximo de R$ 5.000,00, sempre dentro do saldo disponível.'
+    confirming() ? 'Confira os valores. Ao confirmar, o saldo é reservado na hora.' : terms()
   "
   (closed)="closeSheet()"
 >
@@ -250,12 +248,16 @@
         <dd class="mer-num">{{ money(balance().available) }}</dd>
       </div>
       <div>
+        <dt>Ainda cabe hoje</dt>
+        <dd class="mer-num">{{ todayLeft() }}</dd>
+      </div>
+      <div>
         <dt>Valor bruto</dt>
         <dd class="mer-num">{{ money(amount()) }}</dd>
       </div>
       <div>
         <dt>Taxa fixa</dt>
-        <dd class="mer-num">−{{ money(fee) }}</dd>
+        <dd class="mer-num">−{{ money(fee()) }}</dd>
       </div>
       <div class="total">
         <dt>Líquido a receber</dt>
@@ -272,12 +274,14 @@
       </mer-notice>
     } @else if (formError()) {
       <mer-notice tone="bad">{{ formError() }}</mer-notice>
+    } @else if (visibleBlocker(); as reason) {
+      <mer-notice tone="warn">{{ reason }}</mer-notice>
     }
   } @else {
     <!-- O segundo passo repete em prosa o que vai acontecer. -->
     <p class="confirm">
       Vão sair <strong>{{ money(amount()) }}</strong> do saldo disponível desta loja, com taxa fixa
-      de {{ money(fee) }}. Chegam <strong>{{ money(net()) }}</strong> em
+      de {{ money(fee()) }}. Chegam <strong>{{ money(net()) }}</strong> em
       <strong>{{ destinationLabel(destinationId()) }}</strong>.
     </p>
 

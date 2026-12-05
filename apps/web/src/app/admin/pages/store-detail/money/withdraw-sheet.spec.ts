@@ -3,11 +3,29 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OperatorWithdrawSheet } from './withdraw-sheet';
+import type { WithdrawalPolicy } from '../../../domain/api-contracts';
 import type { OperatorWithdrawalResult } from '../../../services/operator-money.service';
 
 const API = 'http://localhost:3000/api/v1';
 const STORE = `${API}/operator/stores/store-1`;
 const REASON = 'Chamado 4821: loja suspensa pede o saldo';
+
+/** A regra como a API devolve, com o dia da conta ainda vazio. */
+const POLICY: WithdrawalPolicy = {
+  policy: {
+    feeInCents: 199,
+    minAmountInCents: 1000,
+    maxAmountInCents: 500000,
+    dailyAmountLimitInCents: 1000000,
+    dailyCountLimit: 10,
+  },
+  today: {
+    requestedAmountInCents: 0,
+    requestedCount: 0,
+    remainingAmountInCents: 1000000,
+    remainingCount: 10,
+  },
+};
 
 function destination(overrides: Record<string, unknown> = {}) {
   return {
@@ -38,6 +56,7 @@ function destination(overrides: Record<string, unknown> = {}) {
       storeName="Ateliê Corvo"
       [environment]="environment()"
       [available]="available()"
+      [policy]="policy()"
       (done)="done.set($event)"
       (closed)="closed.set(true)"
     />
@@ -46,6 +65,7 @@ function destination(overrides: Record<string, unknown> = {}) {
 class Host {
   readonly environment = signal<'TEST' | 'LIVE'>('LIVE');
   readonly available = signal(25000);
+  readonly policy = signal<WithdrawalPolicy>(POLICY);
   readonly done = signal<OperatorWithdrawalResult | null>(null);
   readonly closed = signal(false);
 }
@@ -143,6 +163,21 @@ describe('OperatorWithdrawSheet', () => {
     await type('#wd-amount', '300,00');
 
     expect(el.textContent).toContain('maior que o disponível em LIVE');
+  });
+
+  it('refuses more than what is left of the day, with the policy the API sent', async () => {
+    // O dia é da conta: um saque do lojista hoje gasta o mesmo limite.
+    await open();
+    fixture.componentInstance.policy.set({
+      ...POLICY,
+      today: { ...POLICY.today, remainingAmountInCents: 4000, remainingCount: 1 },
+    });
+    await type('#wd-amount', '50,00');
+    await type('#wd-reason', REASON);
+
+    expect(el.textContent).toContain('hoje ainda cabem');
+    expect(el.textContent).toContain('em 1 saque');
+    expect(button('withdraw-review').disabled).toBe(true);
   });
 
   it('asks for a reason before it lets the desk review', async () => {

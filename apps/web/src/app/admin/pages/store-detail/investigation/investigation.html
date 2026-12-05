@@ -142,9 +142,8 @@
 
         <div class="ledger-actions">
           <p class="ledger-actions-note">
-            @if (result.account.available < withdrawalPolicy.minAmountInCents) {
-              O disponível {{ environment() }} está abaixo do mínimo de saque, de
-              {{ withdrawalPolicy.minAmountInCents / 100 | currency: 'BRL' }}.
+            @if (withdrawBlocker(); as reason) {
+              {{ reason }}
             } @else {
               Saque pela loja, por chamado: sai do disponível {{ environment() }}, com motivo na
               trilha.
@@ -156,19 +155,20 @@
             variant="primary"
             size="sm"
             data-testid="open-withdraw"
-            [disabled]="result.account.available < withdrawalPolicy.minAmountInCents"
+            [disabled]="!!withdrawBlocker()"
             (click)="isWithdrawOpen.set(true)"
           >
             Sacar pela loja
           </button>
         </div>
 
-        @if (isWithdrawOpen()) {
+        @if (isWithdrawOpen() && reads.withdrawalPolicy.data(); as policy) {
           <app-operator-withdraw-sheet
             [storeId]="storeId()"
             [storeName]="storeName()"
             [environment]="environment()"
             [available]="result.account.available"
+            [policy]="policy"
             (done)="onWithdrawn($event)"
             (closed)="isWithdrawOpen.set(false)"
           />

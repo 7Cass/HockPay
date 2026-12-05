@@ -57,3 +57,4 @@ export type {
 // Valor, e não só tipo: é um enum, e comparar status pede os membros.
 export { PaymentStatus } from '../../core/models/payment';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
+export type { WithdrawalPolicy } from '../../core/models/withdrawal';

@@ -5,6 +5,8 @@
  * do mesmo, e chega aqui pela costura. É estrito de propósito: `10.50` é
  * recusado em vez de lido como R$ 1.050,00.
  */
+import type { WithdrawalPolicy } from './api-contracts';
+
 export { centsToReaisText, parseReaisToCents } from './api-contracts';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -18,19 +20,58 @@ export function formatCents(cents: number): string {
 }
 
 /**
- * A política de saque do core (`WithdrawalPolicyService`), como a tela a
- * conhece: a mesma que o painel do lojista mostra.
+ * A regra de saque, como a mesa avisa com ela.
  *
- * É cópia, e cópia diverge. A tela usa estes números para avisar antes e para
- * mostrar taxa e líquido na confirmação; quem decide é a API. Se um dia os dois
- * se separarem, o pior caso é a API recusar com a própria mensagem, e a tela a
- * mostra.
+ * Os números vêm da API (`GET /operator/stores/:id/withdrawal-policy`), a
+ * mesma instância que recusa o saque, com o dia da conta do ambiente na tela.
+ * O que mora aqui são as frases e a ordem em que a mesa reclama. Quem decide
+ * continua sendo a API, e quando os dois divergirem a tela mostra a mensagem
+ * dela.
+ *
+ * O limite do dia é da conta, não de quem saca: saque do lojista e da mesa
+ * gastam o mesmo dia.
  */
-export const WITHDRAWAL_POLICY = {
-  feeInCents: 199,
-  minAmountInCents: 1000,
-  maxAmountInCents: 500000,
-} as const;
+
+/**
+ * Por que a mesa não pode sacar nada agora, ou `null` se pode — o que desliga
+ * o botão antes de abrir o painel.
+ */
+export function withdrawalUnavailable(
+  available: number,
+  environment: string,
+  { policy, today }: WithdrawalPolicy,
+): string | null {
+  if (today.remainingCount === 0) {
+    return `A loja já fez os ${policy.dailyCountLimit} saques do dia em ${environment}.`;
+  }
+  if (today.remainingAmountInCents < policy.minAmountInCents) {
+    return `O que ainda cabe hoje em ${environment}, ${formatCents(today.remainingAmountInCents)}, está abaixo do mínimo de saque.`;
+  }
+  if (available < policy.minAmountInCents) {
+    return `O disponível ${environment} está abaixo do mínimo de saque, de ${formatCents(policy.minAmountInCents)}.`;
+  }
+  return null;
+}
+
+/**
+ * O que está errado com este valor, em fragmento para a dica do campo, ou `''`.
+ */
+export function withdrawalAmountProblem(
+  amount: number,
+  available: number,
+  environment: string,
+  { policy, today }: WithdrawalPolicy,
+): string {
+  if (amount < policy.minAmountInCents) return `mínimo de ${formatCents(policy.minAmountInCents)}`;
+  if (amount > policy.maxAmountInCents) {
+    return `máximo de ${formatCents(policy.maxAmountInCents)} por saque`;
+  }
+  if (amount > today.remainingAmountInCents) {
+    return `hoje ainda cabem ${formatCents(today.remainingAmountInCents)} em ${environment}`;
+  }
+  if (amount > available) return `maior que o disponível em ${environment}`;
+  return '';
+}
 
 /**
  * A parte da taxa que um estorno devolve, como o core a calcula
