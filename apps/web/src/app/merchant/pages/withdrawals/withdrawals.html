@@ -354,7 +354,7 @@
         size="sm"
         variant="danger"
         [disabled]="destination.hasWithdrawals"
-        [title]="destination.hasWithdrawals ? 'Tem saques vinculados' : 'Remover'"
+        [title]="destination.hasWithdrawals ? 'Usada em saques (TEST ou LIVE)' : 'Remover'"
         [loading]="busyDestination() === destination.id"
         (click)="remove(destination)"
       >

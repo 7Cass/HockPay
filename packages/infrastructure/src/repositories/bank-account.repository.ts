@@ -4,7 +4,7 @@ import {
   BankAccount as DomainBankAccount,
 } from '@hockpay/core';
 import { PrismaClient, Prisma, BankAccount as PrismaBankAccount } from '@hockpay/database';
-import { toDomainPixKeyType } from './prisma-mapping';
+import { toDomainEnvironment, toDomainPixKeyType } from './prisma-mapping';
 
 export class BankAccountRepository implements IBankAccountRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -61,37 +61,29 @@ export class BankAccountRepository implements IBankAccountRepository {
   async findUsageByStoreId(storeId: string): Promise<Record<string, BankAccountUsage>> {
     const [all, active] = await Promise.all([
       this.prisma.withdrawal.groupBy({
-        by: ['bankAccountId'],
-        where: {
-          bankAccount: { storeId },
-        },
+        by: ['bankAccountId', 'environment'],
+        where: { bankAccount: { storeId } },
         _count: { _all: true },
       }),
       this.prisma.withdrawal.groupBy({
-        by: ['bankAccountId'],
-        where: {
-          bankAccount: { storeId },
-          status: { in: ['PENDING', 'PROCESSING'] },
-        },
+        by: ['bankAccountId', 'environment'],
+        where: { bankAccount: { storeId }, status: { in: ['PENDING', 'PROCESSING'] } },
         _count: { _all: true },
       }),
     ]);
 
+    const activeByKey = new Map(
+      active.map((group) => [`${group.bankAccountId}:${group.environment}`, group._count._all]),
+    );
     const usage: Record<string, BankAccountUsage> = {};
     for (const group of all) {
+      const environment = toDomainEnvironment(group.environment);
       usage[group.bankAccountId] = {
-        hasWithdrawals: group._count._all > 0,
-        hasActiveWithdrawals: false,
-        withdrawalCount: group._count._all,
-        activeWithdrawalCount: 0,
-      };
-    }
-    for (const group of active) {
-      usage[group.bankAccountId] = {
-        hasWithdrawals: true,
-        hasActiveWithdrawals: group._count._all > 0,
-        withdrawalCount: usage[group.bankAccountId]?.withdrawalCount ?? group._count._all,
-        activeWithdrawalCount: group._count._all,
+        ...usage[group.bankAccountId],
+        [environment]: {
+          total: group._count._all,
+          active: activeByKey.get(`${group.bankAccountId}:${group.environment}`) ?? 0,
+        },
       };
     }
 

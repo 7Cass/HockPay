@@ -15,10 +15,12 @@ import {
   ListBankAccountsUseCase,
   DeleteBankAccountUseCase,
   SetDefaultBankAccountUseCase,
+  Environment,
 } from '@hockpay/core';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
 import { JwtOnlyGuard } from '../auth/guards/jwt-only.guard';
 import { CurrentStore } from '../auth/decorators/current-store.decorator';
+import { CurrentEnvironment } from '../auth/decorators/current-environment.decorator';
 import { CreateBankAccountDto } from './dtos/create-bank-account.dto';
 import { BankAccountResponseDto } from './dtos/bank-account-response.dto';
 
@@ -63,8 +65,13 @@ export class BankAccountController {
   @HttpCode(HttpStatus.OK)
   async list(
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<BankAccountResponseDto[]> {
-    const bankAccounts = await this.listBankAccountsUseCase.execute(storeId);
+    // As contagens seguem a sessao; `hasWithdrawals`, que trava a exclusao, e da loja.
+    const bankAccounts = await this.listBankAccountsUseCase.execute(
+      storeId,
+      environment,
+    );
     return BankAccountResponseDto.fromUsageList(bankAccounts);
   }
 

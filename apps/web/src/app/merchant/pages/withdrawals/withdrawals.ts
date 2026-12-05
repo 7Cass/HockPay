@@ -259,7 +259,9 @@ export class ConsoleWithdrawals {
     if (this.busyDestination()) return;
 
     if (destination.hasWithdrawals) {
-      this.destinationError.set('Esta conta tem saques vinculados e não pode ser removida.');
+      this.destinationError.set(
+        'Esta conta foi usada em saques, em TEST ou em LIVE, e não pode ser removida.',
+      );
       return;
     }
 

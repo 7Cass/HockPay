@@ -2,6 +2,7 @@ import { IBankAccountRepository } from '../../domain/repositories/bank-account.r
 import { BankAccountInUseError } from '../../domain/errors/bank-account-in-use.error';
 import { BankAccountNotFoundError } from '../../domain/errors/bank-account-not-found.error';
 import { UnauthorizedBankAccountAccessError } from '../../domain/errors/unauthorized-bank-account-access.error';
+import { storeWideTally } from './list-bank-accounts.use-case';
 
 export class DeleteBankAccountUseCase {
   constructor(private readonly bankAccountRepo: IBankAccountRepository) {}
@@ -18,7 +19,8 @@ export class DeleteBankAccountUseCase {
     }
 
     const usageByAccountId = await this.bankAccountRepo.findUsageByStoreId(storeId);
-    if (usageByAccountId[id]?.hasWithdrawals) {
+    // Saque de qualquer ambiente prende o destino, que e da loja.
+    if (storeWideTally(usageByAccountId[id]).total > 0) {
       throw new BankAccountInUseError(id);
     }
 

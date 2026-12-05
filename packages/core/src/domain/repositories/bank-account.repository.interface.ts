@@ -1,11 +1,17 @@
 import { BankAccount } from '../entities/bank-account.entity';
+import { Environment } from '../value-objects/environment.vo';
 
-export interface BankAccountUsage {
-  hasWithdrawals: boolean;
-  hasActiveWithdrawals: boolean;
-  withdrawalCount: number;
-  activeWithdrawalCount: number;
+/** Saques de um destino num ambiente: todos, e os ainda em andamento. */
+export interface WithdrawalTally {
+  total: number;
+  active: number;
 }
+
+/**
+ * Saques de um destino, por ambiente. O destino Pix e da loja, os saques nao:
+ * cada um pertence a TEST ou a LIVE. Ambiente sem saque pode faltar.
+ */
+export type BankAccountUsage = Partial<Record<Environment, WithdrawalTally>>;
 
 export interface IBankAccountRepository {
   /**
@@ -24,7 +30,8 @@ export interface IBankAccountRepository {
   findByStoreId(storeId: string): Promise<BankAccount[]>;
 
   /**
-   * Returns withdrawal usage flags for all BankAccounts belonging to a store.
+   * Returns the withdrawals of every BankAccount of a store, by environment.
+   * Accounts without any withdrawal are absent.
    */
   findUsageByStoreId(storeId: string): Promise<Record<string, BankAccountUsage>>;
 

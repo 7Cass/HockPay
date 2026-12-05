@@ -690,6 +690,21 @@ async function checkDeskBalance(ctx, environment, expected, context) {
   );
 }
 
+function checkDestinationUsage(destinations, id, expected, context) {
+  const destination = Array.isArray(destinations)
+    ? destinations.find((item) => item.id === id)
+    : undefined;
+  const actual = destination && {
+    hasWithdrawals: destination.hasWithdrawals,
+    withdrawalCount: destination.withdrawalCount,
+    activeWithdrawalCount: destination.activeWithdrawalCount,
+  };
+  check(
+    JSON.stringify(actual) === JSON.stringify(expected),
+    `${context}: the Pix destination reads ${JSON.stringify(actual)}; expected ${JSON.stringify(expected)}.`,
+  );
+}
+
 async function checkSessionBalance(session, environment, expected, context) {
   const { account } = await session.ok('/accounts/me');
   check(
@@ -783,6 +798,22 @@ async function scenarioWrites(ctx) {
     Array.isArray(destinations) && destinations.some((item) => item.id === bankAccount.id),
     `The TEST session does not list the Pix destination registered in LIVE: ${JSON.stringify(destinations)}.`,
   );
+
+  step('3. Writes: the destination counts the session withdrawals, but a LIVE one still pins it');
+  // O destino tem so o saque LIVE em andamento. A sessao TEST conta zero, como
+  // a lista de saques dela; o bloqueio de exclusao continua valendo, porque o
+  // destino e da loja.
+  checkDestinationUsage(
+    destinations,
+    bankAccount.id,
+    { hasWithdrawals: true, withdrawalCount: 0, activeWithdrawalCount: 0 },
+    'TEST session before any TEST withdrawal',
+  );
+  const pinned = await session.request(`/bank-accounts/${bankAccount.id}`, { method: 'DELETE' });
+  check(
+    pinned.status === 409 && errorCode(pinned) === 'BANK_ACCOUNT_IN_USE',
+    `TEST session deleting the destination used by a LIVE withdrawal answered ${describe(pinned)}; expected 409 BANK_ACCOUNT_IN_USE.`,
+  );
   const testWithdrawal = await withdraw(session, bankAccount.id, 5000, sharedKey);
   check(
     testWithdrawal.status === 201 &&
@@ -792,6 +823,21 @@ async function scenarioWrites(ctx) {
     `TEST withdrawal with the Idempotency-Key already used in LIVE answered ${describe(testWithdrawal)} (replayed ${testWithdrawal.headers.get('x-idempotency-replayed')}); expected a new TEST withdrawal.`,
   );
   ctx.testWithdrawalId = testWithdrawal.body.withdrawal.id;
+  checkDestinationUsage(
+    await session.ok('/bank-accounts'),
+    bankAccount.id,
+    { hasWithdrawals: true, withdrawalCount: 1, activeWithdrawalCount: 1 },
+    'TEST session after the TEST withdrawal',
+  );
+  const { bankAccounts: deskDestinations } = await ctx.desk.ok(
+    `/operator/stores/${ctx.storeId}/bank-accounts`,
+  );
+  checkDestinationUsage(
+    deskDestinations,
+    bankAccount.id,
+    { hasWithdrawals: true, withdrawalCount: 2, activeWithdrawalCount: 2 },
+    'The desk, which counts the whole store',
+  );
   // TEST: 19.685 - 5.000 = 14.685 disponiveis.
   await checkSessionBalance(
     session,
