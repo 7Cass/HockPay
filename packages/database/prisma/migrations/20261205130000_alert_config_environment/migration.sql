@@ -13,8 +13,8 @@
 
 ALTER TABLE "alert_configs" ADD COLUMN "environment" "Environment" NOT NULL DEFAULT 'TEST';
 
--- Toda leitura agora filtra por loja e ambiente; o indice antigo (loja, ativo)
--- e prefixo do novo e so custaria escrita.
+-- Toda leitura agora filtra por loja e ambiente, e nenhuma por loja e ativo
+-- sem ambiente: o indice antigo (loja, ativo) so custaria escrita.
 DROP INDEX "alert_configs_store_id_is_active_idx";
 
 CREATE INDEX "alert_configs_store_id_environment_is_active_idx" ON "alert_configs"("store_id", "environment", "is_active");
