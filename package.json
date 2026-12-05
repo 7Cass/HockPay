@@ -21,6 +21,7 @@
     "smoke:db-concurrency": "node --env-file-if-exists=.env scripts/smoke-db-concurrency.mjs",
     "smoke:payment-link": "node scripts/smoke-payment-link.mjs",
     "smoke:webhook-isolation": "node scripts/smoke-webhook-isolation.mjs",
+    "smoke:operator": "node scripts/smoke-operator.mjs",
     "docs:events": "pnpm --filter @hockpay/core build && node scripts/generate-events-doc.mjs",
     "smoke:p3:visual": "node scripts/smoke-p3-visual.mjs",
     "smoke:studycase:mediakit": "node scripts/smoke-studycase-mediakit.mjs",

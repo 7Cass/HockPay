@@ -1,0 +1,1128 @@
+import { spawn } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * A mesa do operador, ponta a ponta, contra a API e o banco de verdade.
+ *
+ * A mesa escreve no ledger e decide quem opera em LIVE; os specs dela usam
+ * repositorio em memoria ou Prisma isolado. Este smoke e o unico lugar que
+ * exercita a rota, o guard, o use case, a query do Prisma e a trilha juntos.
+ *
+ * Nada aqui escreve direto no banco. O unico atalho e `operator-create.mjs`,
+ * porque a mesa nao tem cadastro publico -- o operador nasce por script, como
+ * nasce em qualquer ambiente.
+ *
+ * Os valores esperados sao literais tirados dos dados que o proprio smoke cria
+ * (taxa de 2,5% + 50 centavos sobre 10.000 sao 300, nao "o que a FeePolicy
+ * disser"). O operador A nasce aqui, entao a trilha dele e exatamente a lista
+ * de acoes deste script, na ordem.
+ */
+
+const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const runId = `${Date.now()}-${randomInt(1000, 9999)}`;
+let assertions = 0;
+
+class SmokeError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'SmokeError';
+  }
+}
+
+function step(message) {
+  console.log(`[smoke:operator] ${message}`);
+}
+
+function check(condition, message) {
+  assertions += 1;
+  if (!condition) {
+    throw new SmokeError(message);
+  }
+}
+
+function formatError(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function errorCode(response) {
+  return response.body?.error?.code;
+}
+
+function describe(response) {
+  return `${response.status} ${JSON.stringify(response.body)}`;
+}
+
+function buildCpf(seed) {
+  const base = String(seed).replace(/\D/g, '').padStart(9, '0').slice(-9);
+  const digits = base.split('').map(Number);
+  const digit1 = calculateCpfDigit(digits, 10);
+  const digit2 = calculateCpfDigit([...digits, digit1], 11);
+  return `${base}${digit1}${digit2}`;
+}
+
+function calculateCpfDigit(digits, startWeight) {
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
+  const remainder = sum % 11;
+  return remainder < 2 ? 0 : 11 - remainder;
+}
+
+function randomPassword() {
+  return randomBytes(18).toString('base64url');
+}
+
+/**
+ * Um cliente HTTP com o proprio pote de cookies. Lojista e operador sao
+ * principais diferentes, e mistura-los num pote so esconderia exatamente o
+ * que a fronteira de autenticacao precisa provar.
+ */
+class Client {
+  constructor(label) {
+    this.label = label;
+    this.cookies = new Map();
+  }
+
+  cookieHeader() {
+    return [...this.cookies.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
+  }
+
+  async request(path, { method = 'GET', body, headers = {}, cookies = true } = {}) {
+    const cookie = cookies ? this.cookieHeader() : '';
+    let response;
+    try {
+      response = await fetch(`${API_URL.replace(/\/$/, '')}${path}`, {
+        method,
+        headers: {
+          Accept: 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(cookie ? { Cookie: cookie } : {}),
+          ...headers,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (error) {
+      throw new SmokeError(
+        `Could not reach ${API_URL}${path}. Is the API up? ${formatError(error)}`,
+      );
+    }
+
+    for (const setCookie of response.headers.getSetCookie()) {
+      const [pair] = setCookie.split(';');
+      const separator = pair.indexOf('=');
+      if (separator <= 0) continue;
+      const name = pair.slice(0, separator).trim();
+      const value = pair.slice(separator + 1).trim();
+      if (value) this.cookies.set(name, value);
+      else this.cookies.delete(name);
+    }
+
+    const text = await response.text();
+    let parsed;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = { nonJson: text.slice(0, 200) };
+    }
+    return { status: response.status, body: parsed, headers: response.headers };
+  }
+
+  /** Como `request`, mas so aceita 2xx: e o caminho feliz do setup. */
+  async ok(path, options) {
+    const response = await this.request(path, options);
+    if (response.status < 200 || response.status >= 300) {
+      throw new SmokeError(
+        `[${this.label}] ${options?.method ?? 'GET'} ${path} failed with ${describe(response)}`,
+      );
+    }
+    return response.body;
+  }
+}
+
+async function createMerchant(label) {
+  const client = new Client(`merchant ${label}`);
+  const email = `operator-smoke-${label}-${runId}@hockpay.local`;
+  const password = randomPassword();
+  const document = buildCpf(`${Date.now()}${randomInt(1000, 9999)}`);
+
+  await client.ok('/merchants', {
+    method: 'POST',
+    body: { name: `Operator Smoke ${label} ${runId}`, email, password, document },
+  });
+  await client.ok('/auth/login', { method: 'POST', body: { email, password } });
+  if (!client.cookies.has('hockpay_at')) {
+    throw new SmokeError('Merchant login did not set the hockpay_at cookie.');
+  }
+
+  return { client, document };
+}
+
+/** Cria uma loja do lojista; o hockpay_at novo ja vem escopado nela. */
+async function createStore(merchant, label) {
+  const slug = `op-${label}-${runId}`.replace(/[^a-z0-9-]/g, '-').slice(0, 50);
+  const result = await merchant.client.ok('/stores', {
+    method: 'POST',
+    body: { name: `Operator ${label} ${runId}`, slug },
+  });
+  const storeId = result?.store?.id;
+  if (!storeId) throw new SmokeError(`Store creation for ${label} did not return an id.`);
+  return storeId;
+}
+
+async function createApiKey(merchant, environment) {
+  const apiKey = await merchant.client.ok('/api-keys', {
+    method: 'POST',
+    body: { name: `Operator smoke ${environment} ${runId}`, environment },
+  });
+  if (!apiKey?.plainKey) throw new SmokeError(`API key (${environment}) did not return plainKey.`);
+  return apiKey.plainKey;
+}
+
+/**
+ * Provisiona um operador pelo script do repo, que grava no `DATABASE_URL` --
+ * o mesmo banco da stack do smoke.
+ */
+async function createOperator(label) {
+  const email = `desk-${label}-${runId}@hockpay.local`;
+  const password = randomPassword();
+
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn(
+      process.execPath,
+      [
+        '--env-file-if-exists=.env',
+        'scripts/operator-create.mjs',
+        '--email',
+        email,
+        '--name',
+        `Smoke Desk ${label} ${runId}`,
+      ],
+      { cwd: REPO_ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] },
+    );
+    let output = '';
+    child.stdout.on('data', (chunk) => (output += chunk));
+    child.stderr.on('data', (chunk) => (output += chunk));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolvePromise();
+      else
+        reject(
+          new SmokeError(
+            `operator-create exited with ${code}: ${output.trim()}. It writes to DATABASE_URL; run this smoke with the stack's database env.`,
+          ),
+        );
+    });
+    child.stdin.end(`${password}\n`);
+  });
+
+  return { email, password, client: new Client(`operator ${label}`) };
+}
+
+// ---------------------------------------------------------------------------
+// 1. Fronteira de autenticacao
+// ---------------------------------------------------------------------------
+
+async function scenarioAuthBoundary(ctx) {
+  step('1. Auth boundary: operator login sets its own cookies');
+  const { operatorA, merchant, storeId, testKey } = ctx;
+
+  const login = await operatorA.client.request('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operatorA.email, password: operatorA.password },
+  });
+  check(login.status === 200, `Operator login answered ${describe(login)}`);
+  check(
+    operatorA.client.cookies.has('hockpay_op_at') && operatorA.client.cookies.has('hockpay_op_rt'),
+    `Operator login set ${[...operatorA.client.cookies.keys()].join(', ')}; expected hockpay_op_at and hockpay_op_rt.`,
+  );
+  check(
+    !operatorA.client.cookies.has('hockpay_at'),
+    'Operator login set the merchant cookie hockpay_at.',
+  );
+  check(
+    login.body?.operator?.email === operatorA.email,
+    `Operator login returned ${JSON.stringify(login.body?.operator)}.`,
+  );
+  operatorA.id = login.body.operator.id;
+
+  const me = await operatorA.client.request('/operator/me');
+  check(
+    me.status === 200 && me.body?.id === operatorA.id,
+    `GET /operator/me with the operator session answered ${describe(me)}`,
+  );
+
+  step('1. Auth boundary: merchant session, merchant token and API key are refused');
+  const merchantToken = merchant.client.cookies.get('hockpay_at');
+  const operatorRoutes = [
+    ['GET', '/operator/me'],
+    ['GET', '/operator/stores'],
+    ['GET', '/operator/audit-logs'],
+    ['GET', `/operator/stores/${storeId}`],
+    ['GET', `/operator/stores/${storeId}/payments?environment=TEST`],
+    ['POST', `/operator/stores/${storeId}/live-status`, { decision: 'approve', reason: 'x' }],
+  ];
+  const outsiders = [
+    ['merchant session cookie', { Cookie: `hockpay_at=${merchantToken}` }],
+    ['merchant token as Bearer', { Authorization: `Bearer ${merchantToken}` }],
+    // O token do lojista no cookie do operador: o nome certo nao basta, o
+    // segredo e outro.
+    ['merchant token in the operator cookie', { Cookie: `hockpay_op_at=${merchantToken}` }],
+    ['TEST API key', { Authorization: `Bearer ${testKey}` }],
+    ['no session at all', {}],
+  ];
+  for (const [label, headers] of outsiders) {
+    for (const [method, path, body] of operatorRoutes) {
+      const response = await new Client(label).request(path, { method, headers, body });
+      check(
+        response.status === 401,
+        `${label} on ${method} ${path} answered ${describe(response)}; expected 401.`,
+      );
+    }
+  }
+}
+
+/** Cobranca pela API key; devolve a resposta crua para o chamador decidir. */
+async function charge(apiKey, label, amount) {
+  return new Client(`charge ${label}`).request('/payments', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Idempotency-Key': `op-${label}-${runId}` },
+    body: {
+      amount,
+      description: `Operator smoke ${label}`,
+      customer: {
+        name: `Operator Payer ${label}`,
+        email: `op-payer-${label}-${runId}@hockpay.local`,
+        document: buildCpf(`${randomInt(100000, 999999)}${randomInt(100, 999)}`),
+      },
+    },
+  });
+}
+
+/**
+ * Percorre todas as paginas de uma listagem `{ data, total, limit, offset }`
+ * da mesa, com o filtro dado. Devolve os itens na ordem e o `total` de cada
+ * pagina, para o chamador comparar com a contagem feita na mao.
+ */
+async function collectPages(client, path, params, limit) {
+  const items = [];
+  const totals = [];
+  let pages = 0;
+  for (let offset = 0; ; offset += limit) {
+    const query = new URLSearchParams({ ...params, limit: String(limit), offset: String(offset) });
+    const page = await client.ok(`${path}?${query}`);
+    pages += 1;
+    totals.push(page.total);
+    items.push(...page.data);
+    if (page.data.length < limit) break;
+    if (pages > 1000) throw new SmokeError(`${path} did not end after 1000 pages.`);
+  }
+  return { items, totals, pages };
+}
+
+// ---------------------------------------------------------------------------
+// 2. Habilitacao LIVE
+// ---------------------------------------------------------------------------
+
+async function scenarioLiveEnablement(ctx) {
+  const { operatorA, merchant, storeId } = ctx;
+  const desk = operatorA.client;
+
+  step('2. LIVE: a LIVE charge is refused before the desk opens LIVE');
+  ctx.liveKey = await createApiKey(merchant, 'LIVE');
+  const beforeRequest = await charge(ctx.liveKey, 'live-before', 10000);
+  check(
+    beforeRequest.status === 422 && errorCode(beforeRequest) === 'STORE_LIVE_NOT_ENABLED',
+    `LIVE charge before any decision answered ${describe(beforeRequest)}; expected 422 STORE_LIVE_NOT_ENABLED.`,
+  );
+
+  step('2. LIVE: merchant asks, the store shows up in the PENDING queue');
+  const requested = await merchant.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
+  check(
+    requested?.store?.liveStatus === 'PENDING',
+    `live-request returned ${JSON.stringify(requested?.store)}.`,
+  );
+  const pending = await collectPages(desk, '/operator/stores', { liveStatus: 'PENDING' }, 100);
+  check(
+    pending.items.some((store) => store.id === storeId),
+    `Store ${storeId} is not in the PENDING queue.`,
+  );
+
+  step('2. LIVE: an invalid decision is a 400 that lists the accepted values');
+  const invalid = await desk.request(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'maybe', reason: 'smoke' },
+  });
+  const invalidMessage = invalid.body?.error?.message ?? '';
+  check(
+    invalid.status === 400 &&
+      ['approve', 'reject', 'suspend'].every((value) => invalidMessage.includes(value)),
+    `Invalid decision answered ${describe(invalid)}; expected 400 naming approve, reject, suspend.`,
+  );
+  const noReason = await desk.request(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'approve', reason: '' },
+  });
+  check(noReason.status === 400, `Decision without reason answered ${describe(noReason)}.`);
+
+  step('2. LIVE: approve opens LIVE on the next charge');
+  const approved = await desk.ok(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'approve', reason: `smoke approve ${runId}` },
+  });
+  check(
+    approved?.store?.liveStatus === 'APPROVED',
+    `Approve returned ${JSON.stringify(approved?.store)}.`,
+  );
+  const liveCharge = await charge(ctx.liveKey, 'live-approved', 10000);
+  // Condicao default da loja: 1,5% + 15 centavos. 10.000 -> 150 + 15 = 165.
+  check(
+    liveCharge.status === 201 &&
+      liveCharge.body?.payment?.environment === 'LIVE' &&
+      liveCharge.body?.payment?.fee === 165 &&
+      liveCharge.body?.payment?.netAmount === 9835,
+    `LIVE charge after approval answered ${describe(liveCharge)}; expected 201 LIVE fee 165 net 9835.`,
+  );
+  ctx.livePaymentId = liveCharge.body.payment.id;
+
+  step('2. LIVE: suspend closes LIVE on the very next charge, TEST keeps working');
+  const suspended = await desk.ok(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'suspend', reason: `smoke suspend ${runId}` },
+  });
+  check(
+    suspended?.store?.liveStatus === 'SUSPENDED',
+    `Suspend returned ${JSON.stringify(suspended?.store)}.`,
+  );
+  const afterSuspend = await charge(ctx.liveKey, 'live-suspended', 10000);
+  check(
+    afterSuspend.status === 422 && errorCode(afterSuspend) === 'STORE_LIVE_NOT_ENABLED',
+    `LIVE charge on a suspended store answered ${describe(afterSuspend)}; expected 422 STORE_LIVE_NOT_ENABLED.`,
+  );
+  const testCharge = await charge(ctx.testKey, 'test-while-suspended', 10000);
+  check(
+    testCharge.status === 201 && testCharge.body?.payment?.environment === 'TEST',
+    `TEST charge on a suspended store answered ${describe(testCharge)}; TEST must not depend on LIVE.`,
+  );
+  ctx.oldTermsPaymentId = testCharge.body.payment.id;
+
+  step('2. LIVE: a decision the state does not allow is refused and changes nothing');
+  const rejectSuspended = await desk.request(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'reject', reason: 'smoke reject from suspended' },
+  });
+  check(
+    rejectSuspended.status === 422 &&
+      errorCode(rejectSuspended) === 'INVALID_STORE_LIVE_STATUS_TRANSITION',
+    `Reject on a SUSPENDED store answered ${describe(rejectSuspended)}.`,
+  );
+  const suspendedQueue = await collectPages(
+    desk,
+    '/operator/stores',
+    { liveStatus: 'SUSPENDED' },
+    100,
+  );
+  check(
+    suspendedQueue.items.some((store) => store.id === storeId),
+    `Store ${storeId} left SUSPENDED after a refused reject.`,
+  );
+
+  step('2. LIVE: reject takes a second store out of the PENDING queue');
+  // Outro lojista: criar loja reescopa o hockpay_at, e o lojista principal
+  // precisa continuar olhando para a loja principal.
+  ctx.rejectedStoreId = await createStore(ctx.otherMerchant, 'rejected');
+  await ctx.otherMerchant.client.ok(`/stores/${ctx.rejectedStoreId}/live-request`, {
+    method: 'POST',
+  });
+  const rejected = await desk.ok(`/operator/stores/${ctx.rejectedStoreId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'reject', reason: `smoke reject ${runId}` },
+  });
+  check(
+    rejected?.store?.liveStatus === 'REJECTED',
+    `Reject returned ${JSON.stringify(rejected?.store)}.`,
+  );
+  const pendingAfter = await collectPages(desk, '/operator/stores', { liveStatus: 'PENDING' }, 100);
+  const rejectedQueue = await collectPages(
+    desk,
+    '/operator/stores',
+    { liveStatus: 'REJECTED' },
+    100,
+  );
+  check(
+    !pendingAfter.items.some((store) => store.id === ctx.rejectedStoreId) &&
+      rejectedQueue.items.some((store) => store.id === ctx.rejectedStoreId),
+    `Rejected store ${ctx.rejectedStoreId} should be in the REJECTED queue and out of PENDING.`,
+  );
+  check(
+    rejectedQueue.items.every((store) => store.liveStatus === 'REJECTED'),
+    'The REJECTED queue returned a store in another state.',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Condicao comercial
+// ---------------------------------------------------------------------------
+
+async function scenarioCommercialTerms(ctx) {
+  const { operatorA, storeId, testKey } = ctx;
+  const desk = operatorA.client;
+  const path = `/operator/stores/${storeId}/commercial-terms`;
+
+  step('3. Terms: fee, fixed fee and settlement days change together');
+  const updated = await desk.ok(path, {
+    method: 'POST',
+    body: { feePercent: 2.5, feeFixed: 50, settlementDays: 7, reason: `smoke terms ${runId}` },
+  });
+  check(
+    updated?.store?.feePercent === 2.5 &&
+      updated?.store?.feeFixed === 50 &&
+      updated?.store?.settlementDays === 7,
+    `Commercial terms update returned ${JSON.stringify(updated?.store)}.`,
+  );
+
+  step('3. Terms: out of range is INVALID_COMMERCIAL_TERMS, partial is a 400');
+  for (const [label, body] of [
+    ['feePercent 10.5', { feePercent: 10.5, feeFixed: 50, settlementDays: 7 }],
+    ['feeFixed 1001', { feePercent: 2.5, feeFixed: 1001, settlementDays: 7 }],
+    ['settlementDays 91', { feePercent: 2.5, feeFixed: 50, settlementDays: 91 }],
+    ['feePercent -1', { feePercent: -1, feeFixed: 50, settlementDays: 7 }],
+  ]) {
+    const refused = await desk.request(path, {
+      method: 'POST',
+      body: { ...body, reason: `smoke out of range ${label}` },
+    });
+    check(
+      refused.status === 422 && errorCode(refused) === 'INVALID_COMMERCIAL_TERMS',
+      `Terms with ${label} answered ${describe(refused)}; expected 422 INVALID_COMMERCIAL_TERMS.`,
+    );
+  }
+  const partial = await desk.request(path, {
+    method: 'POST',
+    body: { feePercent: 3, reason: 'smoke partial' },
+  });
+  check(partial.status === 400, `Partial terms answered ${describe(partial)}; expected 400.`);
+
+  step('3. Terms: the next charge pays the new condition, the old one keeps its snapshot');
+  const next = await charge(testKey, 'test-new-terms', 10000);
+  // 2,5% de 10.000 = 250, + 50 fixos = 300. Os recusados acima nao valeram.
+  check(
+    next.status === 201 &&
+      next.body?.payment?.fee === 300 &&
+      next.body?.payment?.netAmount === 9700,
+    `Charge after the new terms answered ${describe(next)}; expected fee 300 net 9700.`,
+  );
+  ctx.newTermsPayment = next.body.payment;
+  const old = await new Client('old payment').ok(`/payments/${ctx.oldTermsPaymentId}`, {
+    headers: { Authorization: `Bearer ${testKey}` },
+  });
+  check(
+    old?.payment?.fee === 165,
+    `The payment charged before the change now has fee ${old?.payment?.fee}; expected the 165 snapshot.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Leitura para investigar
+// ---------------------------------------------------------------------------
+
+/** Total da trilha de um operador, pela propria rota da trilha. */
+async function trailTotal(desk, operatorId) {
+  const page = await desk.ok(`/operator/audit-logs?operatorId=${operatorId}&limit=1`);
+  return page.total;
+}
+
+async function createWebhookWithTestLog(apiKey, environment) {
+  const hooks = new Client(`webhook ${environment}`);
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  // Porta sem ninguem ouvindo: a entrega de teste falha, e a falha tambem e
+  // um log. O que interessa aqui e o log existir, nao ele dar 200.
+  const created = await hooks.ok('/webhooks', {
+    method: 'POST',
+    headers,
+    body: { url: `http://127.0.0.1:9/${environment.toLowerCase()}`, events: ['payment.created'] },
+  });
+  if (!created?.secret) throw new SmokeError(`Webhook (${environment}) did not return its secret.`);
+  await hooks.ok(`/webhooks/${created.id}/test`, { method: 'POST', headers });
+  return { id: created.id, secret: created.secret };
+}
+
+async function scenarioInvestigation(ctx) {
+  const { operatorA, storeId } = ctx;
+  const desk = operatorA.client;
+  const base = `/operator/stores/${storeId}`;
+
+  step('4. Read: a TEST and a LIVE webhook, each with one delivery log');
+  const hooks = {
+    TEST: await createWebhookWithTestLog(ctx.testKey, 'TEST'),
+    LIVE: await createWebhookWithTestLog(ctx.liveKey, 'LIVE'),
+  };
+  const secrets = [hooks.TEST.secret, hooks.LIVE.secret, ctx.testKey, ctx.liveKey];
+  const leaks = (label, body) => {
+    const text = JSON.stringify(body);
+    const leaked = secrets.filter((secret) => text.includes(secret));
+    check(leaked.length === 0, `${label} leaked ${leaked.length} secret(s) to the desk.`);
+  };
+
+  const trailBefore = await trailTotal(desk, operatorA.id);
+
+  step('4. Read: payments per environment, each carrying its environment');
+  const testPayments = await desk.ok(`${base}/payments?environment=TEST`);
+  const livePayments = await desk.ok(`${base}/payments?environment=LIVE`);
+  const testIds = testPayments.payments.map((payment) => payment.id);
+  const liveIds = livePayments.payments.map((payment) => payment.id);
+  check(
+    testIds.includes(ctx.oldTermsPaymentId) &&
+      testIds.includes(ctx.newTermsPayment.id) &&
+      !testIds.includes(ctx.livePaymentId),
+    `TEST payments for the desk were ${JSON.stringify(testIds)}.`,
+  );
+  check(
+    liveIds.length === 1 && liveIds[0] === ctx.livePaymentId,
+    `LIVE payments for the desk were ${JSON.stringify(liveIds)}; expected only ${ctx.livePaymentId}.`,
+  );
+  check(
+    testPayments.payments.every((payment) => payment.environment === 'TEST') &&
+      livePayments.payments.every((payment) => payment.environment === 'LIVE'),
+    'A payment read by the desk carried the wrong environment.',
+  );
+  const noEnvironment = await desk.request(`${base}/payments`);
+  check(
+    noEnvironment.status === 400,
+    `Payments without environment answered ${describe(noEnvironment)}; the desk has no default.`,
+  );
+
+  step('4. Read: timeline, account and ledger of the store');
+  const timeline = await desk.ok(
+    `${base}/payments/${ctx.newTermsPayment.id}/timeline?environment=TEST`,
+  );
+  check(
+    timeline?.payment?.id === ctx.newTermsPayment.id && timeline.payment.fee === 300,
+    `Timeline returned ${JSON.stringify(timeline?.payment?.id)} fee ${timeline?.payment?.fee}.`,
+  );
+  const account = await desk.ok(`${base}/account?environment=TEST`);
+  check(
+    account?.account?.storeId === storeId && account.account.environment === 'TEST',
+    `Account read returned ${JSON.stringify(account?.account)}.`,
+  );
+  const transactions = await desk.ok(`${base}/transactions?environment=TEST`);
+  check(
+    Array.isArray(transactions?.data),
+    `Transactions read returned ${JSON.stringify(transactions)}.`,
+  );
+
+  step('4. Read: webhooks of both environments, secret only as a prefix');
+  const webhooks = await desk.ok(`${base}/webhooks`);
+  for (const environment of ['TEST', 'LIVE']) {
+    const hook = webhooks.webhooks.find((item) => item.id === hooks[environment].id);
+    check(
+      hook?.environment === environment,
+      `Webhook ${hooks[environment].id} came back as ${hook?.environment}.`,
+    );
+    check(
+      hook?.prefix === hooks[environment].secret.slice(0, 12) && !('secret' in hook),
+      `Webhook ${environment} exposed ${JSON.stringify(hook)}; expected the 12-char prefix and no secret.`,
+    );
+  }
+  leaks('GET webhooks', webhooks);
+
+  const logs = await desk.ok(`${base}/webhooks/logs`);
+  for (const environment of ['TEST', 'LIVE']) {
+    const log = logs.logs.find((item) => item.configId === hooks[environment].id);
+    check(
+      log?.environment === environment && log.eventType === 'webhook.test',
+      `Delivery log of the ${environment} webhook came back as ${JSON.stringify(log?.environment)}.`,
+    );
+  }
+  leaks('GET webhooks/logs', logs);
+  for (const [label, body] of [
+    ['payments', [testPayments, livePayments]],
+    ['timeline', timeline],
+    ['account', account],
+    ['transactions', transactions],
+  ]) {
+    leaks(`GET ${label}`, body);
+  }
+
+  step('4. Read: the sub-reads write nothing on the trail, opening the store writes one line');
+  check(
+    (await trailTotal(desk, operatorA.id)) === trailBefore,
+    'A sub-read of the investigation wrote a line on the trail.',
+  );
+  const opened = await desk.ok(base);
+  check(
+    opened?.store?.id === storeId &&
+      opened.store.liveStatus === 'SUSPENDED' &&
+      opened.store.feePercent === 2.5 &&
+      opened.store.feeFixed === 50 &&
+      opened.store.settlementDays === 7,
+    `Opening the store returned ${JSON.stringify(opened?.store)}.`,
+  );
+  leaks('GET store', opened);
+  check(
+    (await trailTotal(desk, operatorA.id)) === trailBefore + 1,
+    'Opening the store did not write exactly one trail line.',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Mover dinheiro pela loja
+// ---------------------------------------------------------------------------
+
+async function merchantBalance(merchant) {
+  const { account } = await merchant.client.ok('/accounts/me');
+  return { available: account.available, pending: account.pending, blocked: account.blocked };
+}
+
+/** Linhas da trilha do operador mais novas que `sinceTotal`, a mais nova primeiro. */
+async function newTrailLines(desk, operatorId, sinceTotal) {
+  const page = await desk.ok(`/operator/audit-logs?operatorId=${operatorId}&limit=100`);
+  return page.data.slice(0, page.total - sinceTotal);
+}
+
+async function scenarioMoney(ctx) {
+  const { operatorA, merchant, storeId, testKey } = ctx;
+  const desk = operatorA.client;
+  const base = `/operator/stores/${storeId}`;
+  const simulate = (paymentId, action) =>
+    new Client('simulate').ok(`/dev/simulate/${paymentId}/${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${testKey}` },
+    });
+
+  step('5. Money: fund the TEST ledger (one released, one only confirmed)');
+  // 10.000 a 2,5% + 50 -> liquido 9.700, liberado. 10.000 a 1,5% + 15 ->
+  // liquido 9.835, confirmado e ainda pendente.
+  await simulate(ctx.newTermsPayment.id, 'confirm');
+  await simulate(ctx.newTermsPayment.id, 'release');
+  await simulate(ctx.oldTermsPaymentId, 'confirm');
+  const funded = await merchantBalance(merchant);
+  check(
+    funded.available === 9700 && funded.pending === 9835 && funded.blocked === 0,
+    `Funded balance is ${JSON.stringify(funded)}; expected available 9700, pending 9835, blocked 0.`,
+  );
+
+  step('5. Money: the desk sees the Pix destination the merchant registered');
+  const bankAccount = await merchant.client.ok('/bank-accounts', {
+    method: 'POST',
+    body: {
+      pixKey: merchant.document,
+      pixKeyType: 'CPF',
+      holderName: `Operator Smoke main ${runId}`,
+      holderDocument: merchant.document,
+      isDefault: true,
+    },
+  });
+  check(
+    bankAccount?.isVerified === true,
+    `Bank account is not verified: ${JSON.stringify(bankAccount)}`,
+  );
+  const destinations = await desk.ok(`${base}/bank-accounts`);
+  check(
+    destinations.bankAccounts.some((item) => item.id === bankAccount.id),
+    `The desk does not see bank account ${bankAccount.id}.`,
+  );
+
+  const trailBeforeMoney = await trailTotal(desk, operatorA.id);
+
+  step('5. Money: refusals move nothing and write nothing');
+  const withdrawalBody = {
+    bankAccountId: bankAccount.id,
+    amount: 5000,
+    environment: 'TEST',
+    reason: `smoke withdrawal ${runId}`,
+  };
+  const noKey = await desk.request(`${base}/withdrawals`, { method: 'POST', body: withdrawalBody });
+  check(
+    noKey.status === 400 && errorCode(noKey) === 'IDEMPOTENCY_KEY_REQUIRED',
+    `Withdrawal without Idempotency-Key answered ${describe(noKey)}.`,
+  );
+  const noReason = await desk.request(`${base}/withdrawals`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `op-wd-noreason-${runId}` },
+    body: { ...withdrawalBody, reason: '' },
+  });
+  check(noReason.status === 400, `Withdrawal without reason answered ${describe(noReason)}.`);
+  const wrongLedger = await desk.request(`${base}/refunds`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `op-rf-wrong-${runId}` },
+    body: {
+      paymentId: ctx.oldTermsPaymentId,
+      amount: 10000,
+      environment: 'LIVE',
+      reason: 'smoke refund in the wrong ledger',
+    },
+  });
+  check(
+    wrongLedger.status === 422 && errorCode(wrongLedger) === 'LIVE_ENVIRONMENT_NOT_ALLOWED',
+    `Refund of a TEST payment stated as LIVE answered ${describe(wrongLedger)}.`,
+  );
+  const unchanged = await merchantBalance(merchant);
+  check(
+    unchanged.available === 9700 && unchanged.pending === 9835 && unchanged.blocked === 0,
+    `A refused desk action moved money: ${JSON.stringify(unchanged)}.`,
+  );
+  check(
+    (await trailTotal(desk, operatorA.id)) === trailBeforeMoney,
+    'A refused desk action wrote a line on the trail.',
+  );
+
+  step('5. Money: withdrawal by the desk blocks the merchant balance and is idempotent');
+  const withdrawalKey = `op-wd-${runId}`;
+  const withdrawal = await desk.request(`${base}/withdrawals`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': withdrawalKey },
+    body: withdrawalBody,
+  });
+  // Saque de 5.000 com a tarifa fixa de 1,99: liquido 4.801.
+  check(
+    withdrawal.status === 201 &&
+      withdrawal.body?.withdrawal?.amount === 5000 &&
+      withdrawal.body.withdrawal.fee === 199 &&
+      withdrawal.body.withdrawal.netAmount === 4801,
+    `Desk withdrawal answered ${describe(withdrawal)}; expected 201, 5000 - 199 = 4801.`,
+  );
+  ctx.withdrawalId = withdrawal.body.withdrawal.id;
+  ctx.bankAccountId = bankAccount.id;
+  const replay = await desk.request(`${base}/withdrawals`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': withdrawalKey },
+    body: withdrawalBody,
+  });
+  check(
+    replay.status === 201 &&
+      replay.body?.withdrawal?.id === ctx.withdrawalId &&
+      replay.headers.get('x-idempotency-replayed') === 'true',
+    `Replayed desk withdrawal answered ${describe(replay)}; expected the same withdrawal, replayed.`,
+  );
+  const afterWithdrawal = await merchantBalance(merchant);
+  check(
+    afterWithdrawal.available === 4700 &&
+      afterWithdrawal.blocked === 5000 &&
+      afterWithdrawal.pending === 9835,
+    `After the desk withdrawal the merchant sees ${JSON.stringify(afterWithdrawal)}; expected available 4700, blocked 5000.`,
+  );
+
+  step('5. Money: refund by the desk takes the confirmed payment out of pending');
+  const refund = await desk.request(`${base}/refunds`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `op-rf-${runId}` },
+    body: {
+      paymentId: ctx.oldTermsPaymentId,
+      amount: 10000,
+      environment: 'TEST',
+      reason: `smoke refund ${runId}`,
+    },
+  });
+  // Estorno total: a taxa de 165 volta inteira, e sai do pendente o liquido 9.835.
+  check(
+    refund.status === 201 &&
+      refund.body?.refund?.amount === 10000 &&
+      refund.body.refund.feeRefunded === 165 &&
+      refund.body?.payment?.status === 'REFUNDED',
+    `Desk refund answered ${describe(refund)}; expected 201, fee 165 refunded, payment REFUNDED.`,
+  );
+  ctx.refundId = refund.body.refund.id;
+  const afterRefund = await merchantBalance(merchant);
+  check(
+    afterRefund.available === 4700 && afterRefund.blocked === 5000 && afterRefund.pending === 0,
+    `After the desk refund the merchant sees ${JSON.stringify(afterRefund)}; expected pending 0.`,
+  );
+
+  step('5. Money: the merchant statement shows both movements');
+  const statement = await merchant.client.ok('/transactions?limit=50');
+  const reserved = statement.data.find(
+    (item) => item.type === 'WITHDRAWAL_RESERVED' && item.referenceId === ctx.withdrawalId,
+  );
+  const deducted = statement.data.find(
+    (item) => item.type === 'REFUND_DEDUCTED' && item.referenceId === ctx.refundId,
+  );
+  check(
+    reserved?.amount === 5000 && reserved.fee === 199 && reserved.netAmount === 4801,
+    `Merchant statement WITHDRAWAL_RESERVED is ${JSON.stringify(reserved)}.`,
+  );
+  check(
+    deducted?.amount === 10000 && deducted.fee === 165 && deducted.netAmount === 9835,
+    `Merchant statement REFUND_DEDUCTED is ${JSON.stringify(deducted)}.`,
+  );
+
+  step('5. Money: one trail line per movement, with reason and before/after');
+  const lines = await newTrailLines(desk, operatorA.id, trailBeforeMoney);
+  check(
+    lines.length === 2,
+    `Money wrote ${lines.length} trail lines; expected 2 (replay writes none).`,
+  );
+  const [refundLine, withdrawalLine] = lines;
+  check(
+    withdrawalLine?.action === 'store.withdrawal_created' &&
+      withdrawalLine.targetId === storeId &&
+      withdrawalLine.reason === `smoke withdrawal ${runId}` &&
+      withdrawalLine.before?.available === 9700 &&
+      withdrawalLine.before?.blocked === 0 &&
+      withdrawalLine.after?.available === 4700 &&
+      withdrawalLine.after?.blocked === 5000 &&
+      withdrawalLine.after?.withdrawalId === ctx.withdrawalId &&
+      withdrawalLine.after?.environment === 'TEST',
+    `Withdrawal trail line is ${JSON.stringify(withdrawalLine)}.`,
+  );
+  check(
+    refundLine?.action === 'store.refund_created' &&
+      refundLine.targetId === storeId &&
+      refundLine.reason === `smoke refund ${runId}` &&
+      refundLine.before?.status === 'CONFIRMED' &&
+      refundLine.before?.totalRefunded === 0 &&
+      refundLine.after?.status === 'REFUNDED' &&
+      refundLine.after?.totalRefunded === 10000 &&
+      refundLine.after?.refundId === ctx.refundId &&
+      refundLine.after?.feeRefunded === 165,
+    `Refund trail line is ${JSON.stringify(refundLine)}.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Trilha
+// ---------------------------------------------------------------------------
+
+async function scenarioTrail(ctx) {
+  const { operatorA, storeId, rejectedStoreId } = ctx;
+
+  step('6. Trail: operator A has exactly the lines of the actions above, in order');
+  // O operador A nasceu neste script: a trilha dele e esta lista e nada mais.
+  // As recusas (decisao invalida, sem motivo, transicao proibida, condicao
+  // fora da faixa, condicao parcial, saque sem chave, estorno no ledger
+  // errado) e o replay do saque nao aparecem. Mais nova primeiro, como a rota.
+  const expected = [
+    ['store.refund_created', storeId, `smoke refund ${runId}`],
+    ['store.withdrawal_created', storeId, `smoke withdrawal ${runId}`],
+    ['store.investigated', storeId, null],
+    ['store.commercial_terms_changed', storeId, `smoke terms ${runId}`],
+    ['store.live_rejected', rejectedStoreId, `smoke reject ${runId}`],
+    ['store.live_suspended', storeId, `smoke suspend ${runId}`],
+    ['store.live_approved', storeId, `smoke approve ${runId}`],
+    ['operator.login', operatorA.id, null],
+  ];
+  const trail = await collectPages(
+    operatorA.client,
+    '/operator/audit-logs',
+    { operatorId: operatorA.id },
+    100,
+  );
+  const actual = trail.items.map((line) => [line.action, line.targetId, line.reason]);
+  check(
+    JSON.stringify(actual) === JSON.stringify(expected),
+    `Operator A trail is ${JSON.stringify(actual)}; expected ${JSON.stringify(expected)}.`,
+  );
+  check(
+    trail.items.every((line) => line.operatorId === operatorA.id),
+    'The trail filtered by operator A returned a line of another operator.',
+  );
+
+  const byAction = Object.fromEntries(trail.items.map((line) => [line.action, line]));
+  const liveStatusChange = (action) => [
+    byAction[action].before?.liveStatus,
+    byAction[action].after?.liveStatus,
+  ];
+  check(
+    JSON.stringify([
+      liveStatusChange('store.live_approved'),
+      liveStatusChange('store.live_suspended'),
+      liveStatusChange('store.live_rejected'),
+    ]) ===
+      JSON.stringify([
+        ['PENDING', 'APPROVED'],
+        ['APPROVED', 'SUSPENDED'],
+        ['PENDING', 'REJECTED'],
+      ]),
+    'The LIVE decisions do not carry the expected before/after on the trail.',
+  );
+  const terms = byAction['store.commercial_terms_changed'];
+  // JSONB nao guarda a ordem das chaves: compara campo a campo.
+  const sameTerms = (state, [feePercent, feeFixed, settlementDays]) =>
+    state?.feePercent === feePercent &&
+    state?.feeFixed === feeFixed &&
+    state?.settlementDays === settlementDays;
+  check(
+    sameTerms(terms.before, [1.5, 15, 30]) && sameTerms(terms.after, [2.5, 50, 7]),
+    `Commercial terms trail line is ${JSON.stringify(terms)}.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7. Paginacao com total
+// ---------------------------------------------------------------------------
+
+/**
+ * Prova que `total` e o numero de itens que a mesma consulta devolve
+ * percorrendo as paginas -- contado aqui, item a item, e nao lido do servidor.
+ * Um `count` sem o filtro da pagina passa em qualquer teste que so olha a
+ * primeira pagina; percorrendo todas, ele aparece.
+ */
+function checkWalk(label, walk, limit) {
+  const ids = walk.items.map((item) => item.id);
+  check(
+    new Set(ids).size === ids.length,
+    `${label}: walking the pages returned ${ids.length - new Set(ids).size} repeated item(s); the page order is not stable.`,
+  );
+  check(
+    walk.totals.every((total) => total === ids.length),
+    `${label}: total per page was ${JSON.stringify(walk.totals)}, but walking ${walk.pages} page(s) of ${limit} found ${ids.length} item(s).`,
+  );
+}
+
+async function scenarioPagination(ctx) {
+  const { operatorA, otherMerchant, storeId, rejectedStoreId } = ctx;
+  const desk = operatorA.client;
+  const PAGE = 2;
+  const NEW_PENDING = 5;
+
+  step(`7. Queue: ${NEW_PENDING} new PENDING stores and one that never asked`);
+  const before = await desk.ok('/operator/stores?liveStatus=PENDING&limit=1');
+  const pendingIds = [];
+  for (let index = 0; index < NEW_PENDING; index += 1) {
+    const id = await createStore(otherMerchant, `queue-${index}`);
+    await otherMerchant.client.ok(`/stores/${id}/live-request`, { method: 'POST' });
+    pendingIds.push(id);
+  }
+  const notRequestedId = await createStore(otherMerchant, 'queue-never');
+
+  step(`7. Queue: walking liveStatus=PENDING ${PAGE} by ${PAGE}`);
+  const pending = await collectPages(desk, '/operator/stores', { liveStatus: 'PENDING' }, PAGE);
+  checkWalk('PENDING queue', pending, PAGE);
+  check(
+    pending.pages >= 3,
+    `PENDING queue fit in ${pending.pages} page(s) of ${PAGE}; the smoke needs more than one.`,
+  );
+  check(
+    pending.items.every((store) => store.liveStatus === 'PENDING'),
+    'The PENDING queue returned a store in another state.',
+  );
+  const pendingSeen = new Set(pending.items.map((store) => store.id));
+  check(
+    pendingIds.every((id) => pendingSeen.has(id)) &&
+      ![storeId, rejectedStoreId, notRequestedId].some((id) => pendingSeen.has(id)),
+    'The PENDING queue is missing one of the 5 new stores or holds one that is not PENDING.',
+  );
+  check(
+    pending.totals[0] === before.total + NEW_PENDING,
+    `PENDING total went from ${before.total} to ${pending.totals[0]}; expected +${NEW_PENDING}.`,
+  );
+
+  step('7. Queue: the unfiltered total counts the other states too');
+  const all = await collectPages(desk, '/operator/stores', {}, 100);
+  checkWalk('Unfiltered queue', all, 100);
+  const allSeen = new Set(all.items.map((store) => store.id));
+  // Tres lojas deste smoke fora de PENDING: SUSPENDED, REJECTED e NOT_REQUESTED.
+  check(
+    [storeId, rejectedStoreId, notRequestedId, ...pendingIds].every((id) => allSeen.has(id)) &&
+      all.totals[0] >= pending.totals[0] + 3,
+    `Unfiltered total ${all.totals[0]} should exceed the PENDING total ${pending.totals[0]} by at least 3.`,
+  );
+
+  step('7. Trail: operator A walked 3 by 3 against operator B');
+  const operatorB = await createOperator('b');
+  await operatorB.client.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operatorB.email, password: operatorB.password },
+  });
+  const meB = await operatorB.client.ok('/operator/me');
+  ctx.operatorB = { ...operatorB, id: meB.id };
+  const trailA = await collectPages(desk, '/operator/audit-logs', { operatorId: operatorA.id }, 3);
+  checkWalk('Trail of operator A', trailA, 3);
+  // As 8 linhas da secao 6, em 3 paginas de 3.
+  check(
+    trailA.items.length === 8 && trailA.pages === 3,
+    `Trail of operator A walked to ${trailA.items.length} line(s) in ${trailA.pages} page(s); expected 8 in 3.`,
+  );
+  const trailB = await collectPages(desk, '/operator/audit-logs', { operatorId: meB.id }, 3);
+  checkWalk('Trail of operator B', trailB, 3);
+  check(
+    trailB.items.length === 1 && trailB.items[0].action === 'operator.login',
+    `Trail of operator B is ${JSON.stringify(trailB.items.map((line) => line.action))}; expected only its login.`,
+  );
+  const trailAll = await collectPages(desk, '/operator/audit-logs', {}, 100);
+  checkWalk('Unfiltered trail', trailAll, 100);
+  check(
+    trailAll.totals[0] >= 8 + 1 && trailAll.totals[0] > trailA.totals[0],
+    `Unfiltered trail total ${trailAll.totals[0]} should exceed operator A's 8 by B's line at least.`,
+  );
+  const nobody = await desk.ok(
+    '/operator/audit-logs?operatorId=00000000-0000-0000-0000-000000000000',
+  );
+  check(
+    nobody.total === 0 && nobody.data.length === 0,
+    `Trail of an operator that does not exist is ${JSON.stringify(nobody)}.`,
+  );
+
+  step('7. Pagination: a limit that is not a number is a 400, not a 500');
+  for (const path of [
+    '/operator/stores?limit=abc',
+    '/operator/stores?liveStatus=PENDING&limit=abc',
+    '/operator/audit-logs?limit=abc',
+    `/operator/audit-logs?operatorId=${operatorA.id}&limit=abc`,
+    '/operator/stores?limit=0',
+    '/operator/audit-logs?limit=101',
+    '/operator/stores?offset=-1',
+    '/operator/stores?liveStatus=xyz',
+  ]) {
+    const refused = await desk.request(path);
+    check(refused.status === 400, `GET ${path} answered ${describe(refused)}; expected 400.`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fim da sessao: o logout tambem e linha da trilha
+// ---------------------------------------------------------------------------
+
+async function scenarioLogout(ctx) {
+  const { operatorA, operatorB } = ctx;
+
+  step('1/6. Logout: clears the operator cookies and writes its own line');
+  const logout = await operatorA.client.request('/operator/auth/logout', { method: 'POST' });
+  check(logout.status === 204, `Operator logout answered ${describe(logout)}.`);
+  check(
+    !operatorA.client.cookies.has('hockpay_op_at') &&
+      !operatorA.client.cookies.has('hockpay_op_rt'),
+    'Operator logout did not clear hockpay_op_at and hockpay_op_rt.',
+  );
+  const after = await operatorA.client.request('/operator/me');
+  check(after.status === 401, `GET /operator/me after logout answered ${describe(after)}.`);
+  const trail = await operatorB.client.ok(
+    `/operator/audit-logs?operatorId=${operatorA.id}&limit=1`,
+  );
+  check(
+    trail.total === 9 && trail.data[0]?.action === 'operator.logout',
+    `After logout operator A has ${trail.total} line(s), newest ${trail.data[0]?.action}; expected 9, operator.logout.`,
+  );
+}
+
+async function run() {
+  const startedAt = Date.now();
+  step(`Using API ${API_URL}`);
+
+  const merchant = await createMerchant('main');
+  const storeId = await createStore(merchant, 'main');
+  const testKey = await createApiKey(merchant, 'TEST');
+  const otherMerchant = await createMerchant('other');
+  const operatorA = await createOperator('a');
+
+  const ctx = { merchant, otherMerchant, storeId, testKey, operatorA };
+
+  await scenarioAuthBoundary(ctx);
+  await scenarioLiveEnablement(ctx);
+  await scenarioCommercialTerms(ctx);
+  await scenarioInvestigation(ctx);
+  await scenarioMoney(ctx);
+  await scenarioTrail(ctx);
+  await scenarioPagination(ctx);
+  await scenarioLogout(ctx);
+
+  step(`Smoke flow completed: ${assertions} assertions in ${Date.now() - startedAt}ms`);
+}
+
+try {
+  await run();
+} catch (error) {
+  console.error(`[smoke:operator] FAILED after ${assertions} assertions: ${formatError(error)}`);
+  process.exitCode = 1;
+}
