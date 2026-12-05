@@ -1,10 +1,8 @@
 # PRD - Superficie de operador
 
-> **Status: proposta. Nada descrito aqui existe no runtime.**
-> Este documento define uma superficie que ainda nao foi construida. Ele nao
-> descreve o sistema atual -- para isso, [CURRENT_STATE.md](CURRENT_STATE.md).
-> Enquanto a Matriz de Maturidade nao tiver as linhas correspondentes como
-> `Implementado`, tudo abaixo e intencao.
+> **Status: fatias 1 a 5 implementadas (`2026-09-06` a `2026-09-10`); a fatia 6,
+> antifraude e fila de revisao, nao comecou e precisa de PRD proprio.** O
+> comportamento atual esta em [CURRENT_STATE.md](CURRENT_STATE.md).
 
 Last reviewed: `2026-09-05`
 Depende de: isolamento de ledger por ambiente (ver [Dependencia dura](#dependencia-dura-ledger-por-ambiente))
@@ -43,12 +41,12 @@ dinheiro real ou obrigacao regulatoria.
 
 ## Persona: operador
 
-| Aspecto      | Descricao                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Quem e       | Quem opera a instancia do hockpay. Num simulador local, e a mesma pessoa que integra -- mas atuando por outra porta, com outro conjunto de poderes.     |
-| O que precisa| Aprovar loja para producao, ajustar condicao comercial, investigar um caso especifico atravessando lojas, e revisar o que o motor de risco sinalizou.  |
-| O que teme   | Fazer uma mudanca com consequencia financeira sem conseguir explicar depois quem fez, quando e por que.                                                 |
-| Como aprende | Ver, na propria ferramenta, o formato de decisao que um gateway real toma -- inclusive as que ele **nao** pode tomar.                                   |
+| Aspecto       | Descricao                                                                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quem e        | Quem opera a instancia do hockpay. Num simulador local, e a mesma pessoa que integra -- mas atuando por outra porta, com outro conjunto de poderes.   |
+| O que precisa | Aprovar loja para producao, ajustar condicao comercial, investigar um caso especifico atravessando lojas, e revisar o que o motor de risco sinalizou. |
+| O que teme    | Fazer uma mudanca com consequencia financeira sem conseguir explicar depois quem fez, quando e por que.                                               |
+| Como aprende  | Ver, na propria ferramenta, o formato de decisao que um gateway real toma -- inclusive as que ele **nao** pode tomar.                                 |
 
 ## Modelo de autorizacao
 
@@ -81,13 +79,13 @@ pre-requisito de nada aqui. Fica para PRD proprio.
 
 ## O que o operador pode
 
-| Poder                              | Escopo                                                                              |
-| ---------------------------------- | ----------------------------------------------------------------------------------- |
-| Aprovar/rejeitar loja para LIVE    | Muda o estado de habilitacao de producao. Nao afeta TEST.                            |
-| Suspender loja                     | Interrompe cobranca nova sem apagar historico.                                       |
-| Ajustar taxa e prazo               | `feePercent`, `feeFixed`, `settlementDays`. Vale para cobranca futura.               |
-| Ler dados de qualquer loja         | Payments, ledger, webhooks e timeline, para investigar chamado.                      |
-| Revisar alerta de risco            | Marcar como procedente ou falso positivo (quando o motor existir).                   |
+| Poder                           | Escopo                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| Aprovar/rejeitar loja para LIVE | Muda o estado de habilitacao de producao. Nao afeta TEST.              |
+| Suspender loja                  | Interrompe cobranca nova sem apagar historico.                         |
+| Ajustar taxa e prazo            | `feePercent`, `feeFixed`, `settlementDays`. Vale para cobranca futura. |
+| Ler dados de qualquer loja      | Payments, ledger, webhooks e timeline, para investigar chamado.        |
+| Revisar alerta de risco         | Marcar como procedente ou falso positivo (quando o motor existir).     |
 
 ## O que o operador nao pode
 
@@ -134,13 +132,13 @@ cadastro seria produto pior e simulacao menos fiel ao mesmo tempo.
 
 O modelo, entao, nao e "aprovar a loja". E **habilitar a loja para LIVE**:
 
-| Estado          | Significado                                                        |
-| --------------- | ------------------------------------------------------------------ |
-| `NOT_REQUESTED` | Loja existe e opera em TEST. Estado inicial de toda loja.           |
-| `PENDING`       | Lojista pediu habilitacao para producao. Aguarda a mesa.            |
-| `APPROVED`      | Pode operar em LIVE.                                                |
-| `REJECTED`      | Pedido recusado, com motivo registrado.                             |
-| `SUSPENDED`     | Habilitacao revogada depois de concedida.                           |
+| Estado          | Significado                                               |
+| --------------- | --------------------------------------------------------- |
+| `NOT_REQUESTED` | Loja existe e opera em TEST. Estado inicial de toda loja. |
+| `PENDING`       | Lojista pediu habilitacao para producao. Aguarda a mesa.  |
+| `APPROVED`      | Pode operar em LIVE.                                      |
+| `REJECTED`      | Pedido recusado, com motivo registrado.                   |
+| `SUSPENDED`     | Habilitacao revogada depois de concedida.                 |
 
 TEST funciona em todos os estados. Isso mantem a promessa do produto -- "reduzir
 o tempo ate o primeiro pagamento" -- intacta, e ainda ensina a distincao real.

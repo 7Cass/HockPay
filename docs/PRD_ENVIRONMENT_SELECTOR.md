@@ -1,6 +1,8 @@
 # PRD - O lojista escolhe o ambiente
 
-> **Status: proposta. Nada descrito aqui existe no runtime.**
+> **Status: implementado em `2026-09-08`.** O texto abaixo e a decisao como foi
+> escrita; o comportamento atual esta em [CURRENT_STATE.md](CURRENT_STATE.md)
+> ("Troca de ambiente do dashboard").
 > Este documento decide onde o ambiente de uma sessao de merchant mora, e o que
 > saque e estorno em LIVE passam a significar. Ele nao descreve o sistema atual
 > -- para isso, [CURRENT_STATE.md](CURRENT_STATE.md).
@@ -116,8 +118,8 @@ deixar. Fechar a janela exige um guard com estado -- versao de sessao no
 merchant ou epoch no Redis -- e uma leitura por request num caminho que hoje so
 verifica assinatura.
 
-**A regra que fica para quem precisar de mais que isso:** um caminho que *move
-dinheiro* nao pode confiar no ambiente do token. Ele relê a loja na propria
+**A regra que fica para quem precisar de mais que isso:** um caminho que _move
+dinheiro_ nao pode confiar no ambiente do token. Ele relê a loja na propria
 chamada, como `CreatePaymentUseCase` faz. Foi assim que a habilitacao LIVE
 ficou correta sem precisar revogar token nenhum, e e assim que o congelamento de
 loja suspensa tem que ser construido.

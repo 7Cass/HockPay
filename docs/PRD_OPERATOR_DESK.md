@@ -1,6 +1,8 @@
 # PRD - A mesa vira mesa
 
-> **Status: proposta. Nada descrito aqui existe no runtime.**
+> **Status: implementado em `2026-09-08`** (a tela de mover dinheiro pela loja veio
+> depois, em `2026-09-10`). O comportamento atual esta em
+> [CURRENT_STATE.md](CURRENT_STATE.md).
 > Este documento detalha as **fatias 4 e 5** do
 > [PRD - Superficie de operador](PRD_OPERATOR_SURFACE.md), mais a tela que
 > torna as tres primeiras fatias operaveis. Ele nao descreve o sistema atual --
@@ -310,13 +312,13 @@ nao um risco a mitigar.
 
 ## D14. O que a tela mostra
 
-| Tela               | Conteudo                                                                  |
+| Tela | Conteudo |
 | ------------------ | ------------------------------------------------------------------------- | --------------- |
-| Fila               | `GET /operator/stores?liveStatus=PENDING`, com filtro por estado          |
-| Decisao            | Aprovar/rejeitar/suspender, motivo obrigatorio no formulario **e** na API |
-| Condicao comercial | Os tres campos editaveis, com o valor atual visivel ao lado do novo       |
-| Trilha             | `GET /operator/audit-logs`, com `before`/`after` legiveis, nao JSON cru   |
-| Investigacao       | Detalhe da loja, e as leituras de D7 com seletor `TEST                    | LIVE` explicito |
+| Fila | `GET /operator/stores?liveStatus=PENDING`, com filtro por estado |
+| Decisao | Aprovar/rejeitar/suspender, motivo obrigatorio no formulario **e** na API |
+| Condicao comercial | Os tres campos editaveis, com o valor atual visivel ao lado do novo |
+| Trilha | `GET /operator/audit-logs`, com `before`/`after` legiveis, nao JSON cru |
+| Investigacao | Detalhe da loja, e as leituras de D7 com seletor `TEST                    | LIVE` explicito |
 
 O seletor de ambiente da investigacao e da **mesa**, e nao tem relacao com o
 seletor do lojista (PRD proprio): aqui ele e um parametro de consulta, la ele e

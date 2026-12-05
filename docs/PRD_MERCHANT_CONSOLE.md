@@ -4,7 +4,8 @@ Proposta para a proxima passagem: **redesenhar o dashboard do lojista e trocar a
 arquitetura dele**, no mesmo movimento e pelas mesmas razoes que levaram o admin a
 sair de `features/operator` para `app/admin/` em `2026-09-09`.
 
-Status: `proposta`. Nada aqui foi implementado.
+Status: `implementado` em `2026-09-16` (PRs #22 a #29, as sete fatias). O que segue e
+a proposta como foi escrita; o estado atual esta em [CURRENT_STATE.md](CURRENT_STATE.md).
 Medido em `2026-09-15`, contra a `main` em `a5fce01` e o dashboard de pe com a loja
 semeada (Cafe Figo, 1.092 pagamentos).
 
@@ -25,14 +26,14 @@ ficou sem nenhum dos tres.**
 
 ### 2.1 Tamanho
 
-| Area                        | Linhas | Observacao                                     |
-| --------------------------- | ------ | ---------------------------------------------- |
-| `features/dashboard/`       | 12.698 | 18 paginas (5.458 ts, 5.159 html, 2.081 css)  |
-| `styles/primitives.css`     | 1.329  | classes globais, usadas pelas 18 paginas      |
-| `shared/ui/`                | 1.494  | 6 componentes                                  |
-| `shared/layouts/dashboard-` | 2.008  | casca, sidebar, topbar, paleta, seletor       |
-| `libs/ui/` (spartan)        | 10.740 | 58 componentes, **1 em uso**                  |
-| `app/admin/` (comparacao)   | 11.289 | 4 paginas, 24 componentes de ui proprios      |
+| Area                        | Linhas | Observacao                                   |
+| --------------------------- | ------ | -------------------------------------------- |
+| `features/dashboard/`       | 12.698 | 18 paginas (5.458 ts, 5.159 html, 2.081 css) |
+| `styles/primitives.css`     | 1.329  | classes globais, usadas pelas 18 paginas     |
+| `shared/ui/`                | 1.494  | 6 componentes                                |
+| `shared/layouts/dashboard-` | 2.008  | casca, sidebar, topbar, paleta, seletor      |
+| `libs/ui/` (spartan)        | 10.740 | 58 componentes, **1 em uso**                 |
+| `app/admin/` (comparacao)   | 11.289 | 4 paginas, 24 componentes de ui proprios     |
 
 ### 2.2 Desenho por classe solta
 
@@ -100,12 +101,12 @@ comido na captura.
 
 ### 2.7 Capacidade que existe na API e nao aparece na tela
 
-| Rota                                 | Estado no dashboard                                    |
-| ------------------------------------ | ------------------------------------------------------ |
-| `POST /payments/:id/simulate/:action` | **Nao existe no front.** Zero ocorrencias.            |
-| `PATCH /customers/:externalId`        | Nao existe no front: cliente e so leitura.            |
-| `GET /dashboard/metrics`              | Servico tem o metodo; ninguem chama. Codigo orfao.    |
-| `GET /receipts/payment/:paymentId`    | Nao chamado; o recibo so chega pela timeline.         |
+| Rota                                  | Estado no dashboard                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| `POST /payments/:id/simulate/:action` | **Nao existe no front.** Zero ocorrencias.                                    |
+| `PATCH /customers/:externalId`        | Nao existe no front: cliente e so leitura.                                    |
+| `GET /dashboard/metrics`              | Servico tem o metodo; ninguem chama. Codigo orfao (removido em `2026-12-05`). |
+| `GET /receipts/payment/:paymentId`    | Nao chamado; o recibo so chega pela timeline.                                 |
 
 A primeira e a mais cara. O produto e um **simulador dev-first**, e o lojista nao
 tem um botao para forcar o desfecho de uma cobranca: confirmar, falhar, expirar e
@@ -222,16 +223,16 @@ Tres coisas que sao consequencia do redesign, nao enfeite:
 
 ### 3.6 O que sai
 
-| Sai                                     | Tamanho   | Por que                                              |
-| --------------------------------------- | --------- | ---------------------------------------------------- |
-| `libs/ui/` inteiro                      | 10.740 ln | 58 componentes, 1 em uso                            |
-| `@spartan-ng/brain`, `cli`              | -         | so existe para `libs/ui`                            |
-| `clsx`, `class-variance-authority`, `tailwind-merge`, `embla-carousel-angular` | - | idem |
-| `ngx-sonner` + `HlmToaster`             | -         | toaster proprio, como o do admin                    |
-| `apexcharts`, `ng-apexcharts`           | 900 kB    | um grafico de uma serie                             |
-| `:root.dark` do shadcn e tokens `oklch` | ~60 ln    | ninguem liga a classe                               |
-| `getMetrics` orfao                      | -         | codigo morto                                        |
-| `primitives.css`                        | 1.329 ln  | encolhe para o que a landing usa de fato            |
+| Sai                                                                            | Tamanho   | Por que                                  |
+| ------------------------------------------------------------------------------ | --------- | ---------------------------------------- |
+| `libs/ui/` inteiro                                                             | 10.740 ln | 58 componentes, 1 em uso                 |
+| `@spartan-ng/brain`, `cli`                                                     | -         | so existe para `libs/ui`                 |
+| `clsx`, `class-variance-authority`, `tailwind-merge`, `embla-carousel-angular` | -         | idem                                     |
+| `ngx-sonner` + `HlmToaster`                                                    | -         | toaster proprio, como o do admin         |
+| `apexcharts`, `ng-apexcharts`                                                  | 900 kB    | um grafico de uma serie                  |
+| `:root.dark` do shadcn e tokens `oklch`                                        | ~60 ln    | ninguem liga a classe                    |
+| `getMetrics` orfao                                                             | -         | codigo morto                             |
+| `primitives.css`                                                               | 1.329 ln  | encolhe para o que a landing usa de fato |
 
 `@angular/cdk` fica se alguma peca precisar de overlay; sai se nao precisar.
 
@@ -240,16 +241,16 @@ Tres coisas que sao consequencia do redesign, nao enfeite:
 Cada fatia e um PR, com testes verdes e captura de tela. Nenhuma quebra a anterior:
 o console novo nasce ao lado e as rotas migram tela a tela.
 
-| #  | Fatia                    | Entrega                                                                                     |
-| -- | ------------------------ | ------------------------------------------------------------------------------------------- |
-| 0  | Fundacao                 | `app/merchant/` com tokens, costura, **spec de fronteira** e casca vazia. Nenhuma tela muda. |
-| 1  | Nucleo de dados          | `httpResource` + `listQuery` + comandos, provados em **Pagamentos** (a lista mais simples).  |
-| 2  | Kit de ui v1             | painel, tabela, chip, campo, botao, cabecalho, estado, paginacao. Pagamentos, Comprovantes, Clientes migram. |
-| 3  | Dinheiro                 | Saldo e Extrato, Saques, Detalhe do saque. Formulario de saque por sinal.                   |
-| 4  | Cobranca                 | Detalhe do pagamento (**o corte morre aqui**), Links, Detalhe do link, **forcar desfecho**. |
-| 5  | Integracao               | API, Webhooks, Alertas. Toaster proprio; `ngx-sonner` sai.                                  |
-| 6  | Visao geral              | Grafico proprio; `apexcharts` sai.                                                          |
-| 7  | Produtos, Configuracoes e limpeza | `features/dashboard/`, `shared/ui`, `libs/ui` e as dependencias saem. `lint:check`/`format:check` do web entram na CI. |
+| #   | Fatia                             | Entrega                                                                                                                |
+| --- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 0   | Fundacao                          | `app/merchant/` com tokens, costura, **spec de fronteira** e casca vazia. Nenhuma tela muda.                           |
+| 1   | Nucleo de dados                   | `httpResource` + `listQuery` + comandos, provados em **Pagamentos** (a lista mais simples).                            |
+| 2   | Kit de ui v1                      | painel, tabela, chip, campo, botao, cabecalho, estado, paginacao. Pagamentos, Comprovantes, Clientes migram.           |
+| 3   | Dinheiro                          | Saldo e Extrato, Saques, Detalhe do saque. Formulario de saque por sinal.                                              |
+| 4   | Cobranca                          | Detalhe do pagamento (**o corte morre aqui**), Links, Detalhe do link, **forcar desfecho**.                            |
+| 5   | Integracao                        | API, Webhooks, Alertas. Toaster proprio; `ngx-sonner` sai.                                                             |
+| 6   | Visao geral                       | Grafico proprio; `apexcharts` sai.                                                                                     |
+| 7   | Produtos, Configuracoes e limpeza | `features/dashboard/`, `shared/ui`, `libs/ui` e as dependencias saem. `lint:check`/`format:check` do web entram na CI. |
 
 Ordem defendida: dado antes de pele (a fatia 1 prova o padrao numa tela so),
 listas antes de detalhes (o kit nasce do caso comum), dinheiro antes de integracao

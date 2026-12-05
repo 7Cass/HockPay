@@ -77,7 +77,6 @@ dinheiro pela loja.
 
 ## Achados abertos, sem dono
 
-- **`GET /dashboard/metrics` e orfao** -- a rota existe na API e nenhuma tela chama.
 - **Cliente e so leitura no dashboard**: `PATCH /customers/:externalId` existe na API
   e nao esta na tela. Desde a fatia 7 e decisao de produto, nao acabamento.
 - **`apps/web` nao tem eslint.** Checkout, demo, backends e pacotes estao no

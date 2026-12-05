@@ -34,13 +34,13 @@ nenhum caminho de escrita que o mude depois, e nenhuma loja jamais teve o valor
 
 Os cinco gates que o consultam sao, na pratica, no-ops que duplicam `isActive`:
 
-| Use case                          | Linha do gate |
-| --------------------------------- | ------------- |
-| `create-payment.use-case`         | `:136`        |
-| `create-checkout-session.use-case`| `:59`         |
-| `create-payment-link.use-case`    | `:80`         |
-| `create-withdrawal.use-case`      | `:49`         |
-| `switch-store.use-case`           | `:64`         |
+| Use case                           | Linha do gate |
+| ---------------------------------- | ------------- |
+| `create-payment.use-case`          | `:136`        |
+| `create-checkout-session.use-case` | `:59`         |
+| `create-payment-link.use-case`     | `:80`         |
+| `create-withdrawal.use-case`       | `:49`         |
+| `switch-store.use-case`            | `:64`         |
 
 E ha dois consumidores fora dos use cases, que tambem so leem `true`:
 `StoreRepository.listActiveApproved()` (usado pelo `SettlementJob`) e a clausula
@@ -56,21 +56,21 @@ Duas consequencias:
 
 ## Estado atual que esta fatia toca
 
-| Onde                                                                | Fato de hoje                                                                                     |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `packages/database/prisma/schema.prisma`                            | `Store.isApproved Boolean @default(false)`; nenhum estado de habilitacao                          |
-| `create-store.use-case.ts:81`                                       | `isApproved: true, // Auto-approve for MVP`                                                       |
-| Os cinco use cases da tabela acima                                  | `if (!store.isApproved) throw new StoreNotApprovedError(...)`                                     |
-| `StoreRepository`                                                   | `save`, `update` e `toDomain` carregam `isApproved`; `listActiveApproved()` filtra por ele        |
-| `AccountRepository.findWithPendingBalance`                          | `AND s.is_approved = true` no SQL bruto                                                           |
-| `apps/api/src/modules/payment/dev.controller.ts:157`                | `validateTestEnvironment` recusa key LIVE em confirm/expire/fail/release                          |
-| `confirm-payment`, `expire-payment`, `fail-payment`                 | `assertNotLiveEnvironment(payment.environment)`                                                   |
-| `release-payment.use-case.ts:60`                                    | `assertNotLiveEnvironment` **exceto** quando `allowLiveEnvironment: true` (so o `SettlementJob`)   |
-| `pay-payment-link` e `fail-payment-link`                            | `ensureSimulationAllowed` recusa LIVE na request **e** no link                                    |
-| `simulate-checkout-payment.use-case.ts:78`                          | recusa `payment.environment === LIVE`                                                             |
-| `apps/api/src/common/constants/error-codes.ts`                      | `STORE_NOT_APPROVED: 422`, categoria `BUSINESS`                                                   |
-| `apps/web/.../financials.html:4`                                    | `"A conta da loja inteira. TEST e LIVE dividem o mesmo saldo."` -- **mentira desde a fatia 2**     |
-| `OPERATOR_AUDIT_ACTION`                                             | So `LOGIN` e `LOGOUT`                                                                             |
+| Onde                                                 | Fato de hoje                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `packages/database/prisma/schema.prisma`             | `Store.isApproved Boolean @default(false)`; nenhum estado de habilitacao                         |
+| `create-store.use-case.ts:81`                        | `isApproved: true, // Auto-approve for MVP`                                                      |
+| Os cinco use cases da tabela acima                   | `if (!store.isApproved) throw new StoreNotApprovedError(...)`                                    |
+| `StoreRepository`                                    | `save`, `update` e `toDomain` carregam `isApproved`; `listActiveApproved()` filtra por ele       |
+| `AccountRepository.findWithPendingBalance`           | `AND s.is_approved = true` no SQL bruto                                                          |
+| `apps/api/src/modules/payment/dev.controller.ts:157` | `validateTestEnvironment` recusa key LIVE em confirm/expire/fail/release                         |
+| `confirm-payment`, `expire-payment`, `fail-payment`  | `assertNotLiveEnvironment(payment.environment)`                                                  |
+| `release-payment.use-case.ts:60`                     | `assertNotLiveEnvironment` **exceto** quando `allowLiveEnvironment: true` (so o `SettlementJob`) |
+| `pay-payment-link` e `fail-payment-link`             | `ensureSimulationAllowed` recusa LIVE na request **e** no link                                   |
+| `simulate-checkout-payment.use-case.ts:78`           | recusa `payment.environment === LIVE`                                                            |
+| `apps/api/src/common/constants/error-codes.ts`       | `STORE_NOT_APPROVED: 422`, categoria `BUSINESS`                                                  |
+| `apps/web/.../financials.html:4`                     | `"A conta da loja inteira. TEST e LIVE dividem o mesmo saldo."` -- **mentira desde a fatia 2**   |
+| `OPERATOR_AUDIT_ACTION`                              | So `LOGIN` e `LOGOUT`                                                                            |
 
 ## Decisoes
 
@@ -243,17 +243,17 @@ tela diz isso. Nao e acabamento: um LIVE que se apresenta como dinheiro real
 transforma o simulador numa mentira, e o projeto inteiro e construido no oposto.
 
 E ha uma frase que ja esta errada desde a fatia 2 e sai junto:
-`financials.html` diz *"A conta da loja inteira. TEST e LIVE dividem o mesmo
-saldo."* -- os saldos foram separados na fatia 2 e a tela nunca foi corrigida.
+`financials.html` diz _"A conta da loja inteira. TEST e LIVE dividem o mesmo
+saldo."_ -- os saldos foram separados na fatia 2 e a tela nunca foi corrigida.
 
 ## Superficie HTTP
 
 ### Operador
 
-| Rota                                     | Auth     | O que faz                                                          |
-| ---------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `GET /operator/stores`                   | operador | Fila de habilitacao. Filtro `liveStatus`, paginado, ordem decrescente |
-| `POST /operator/stores/:id/live-status`  | operador | `{ decision: 'approve' \| 'reject' \| 'suspend', reason }`          |
+| Rota                                    | Auth     | O que faz                                                             |
+| --------------------------------------- | -------- | --------------------------------------------------------------------- |
+| `GET /operator/stores`                  | operador | Fila de habilitacao. Filtro `liveStatus`, paginado, ordem decrescente |
+| `POST /operator/stores/:id/live-status` | operador | `{ decision: 'approve' \| 'reject' \| 'suspend', reason }`            |
 
 `GET /operator/stores` devolve **so o que a decisao exige**: `id`, `name`,
 `slug`, `merchantId`, `liveStatus`, `liveStatusReason`, `liveStatusChangedAt`,
@@ -263,20 +263,20 @@ saldo."* -- os saldos foram separados na fatia 2 e a tela nunca foi corrigida.
 
 ### Merchant
 
-| Rota                              | Auth | O que faz                                          |
-| --------------------------------- | ---- | -------------------------------------------------- |
-| `POST /stores/:id/live-request`   | JWT  | `NOT_REQUESTED \| REJECTED -> PENDING`             |
-| `GET /stores`                     | JWT  | Passa a devolver `liveStatus` e a ultima razao     |
+| Rota                            | Auth | O que faz                                      |
+| ------------------------------- | ---- | ---------------------------------------------- |
+| `POST /stores/:id/live-request` | JWT  | `NOT_REQUESTED \| REJECTED -> PENDING`         |
+| `GET /stores`                   | JWT  | Passa a devolver `liveStatus` e a ultima razao |
 
 ## Erros
 
 Sai do catalogo: `STORE_NOT_APPROVED` (D1). Entram:
 
-| Code                                  | HTTP | Quando                                                     |
-| ------------------------------------- | ---- | ---------------------------------------------------------- |
-| `STORE_LIVE_NOT_ENABLED`              | 422  | Operacao LIVE numa loja cujo `liveStatus` nao e `APPROVED`  |
-| `INVALID_STORE_LIVE_STATUS_TRANSITION`| 422  | Transicao fora da tabela de D8                             |
-| `OPERATOR_DECISION_REASON_REQUIRED`   | 422  | Decisao da mesa sem motivo, ou com motivo em branco         |
+| Code                                   | HTTP | Quando                                                     |
+| -------------------------------------- | ---- | ---------------------------------------------------------- |
+| `STORE_LIVE_NOT_ENABLED`               | 422  | Operacao LIVE numa loja cujo `liveStatus` nao e `APPROVED` |
+| `INVALID_STORE_LIVE_STATUS_TRANSITION` | 422  | Transicao fora da tabela de D8                             |
+| `OPERATOR_DECISION_REASON_REQUIRED`    | 422  | Decisao da mesa sem motivo, ou com motivo em branco        |
 
 Todos na categoria `BUSINESS`, como os vizinhos. Nenhum e 500: a recusa de LIVE
 e um fato de dominio, nao uma falha.
@@ -317,7 +317,7 @@ Sem backfill, e sem loja perdendo nada:
 - **Seletor de ambiente no dashboard.** O dashboard continua TEST por sessao.
 - **Condicao comercial** (taxa e prazo). Fatia 4.
 - **Leitura cross-merchant para investigar chamado.** Fatia 5. `GET
-  /operator/stores` le o minimo da fila, e nada alem.
+/operator/stores` le o minimo da fila, e nada alem.
 - **Tela de operador em `apps/web`.** A mesa e API nesta fatia, como a trilha
   foi na fatia 1.
 - **KYC de verdade.** O simulador representa os estados de uma analise sem
@@ -401,14 +401,14 @@ observavel, porque a simulacao LIVE so abre no PR 3.
 
 ## Riscos
 
-| Risco                                                | Como aparece                                              | O que segura                                                                     |
-| ---------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Caminho de simulacao esquecido no PR 3               | Loja nao habilitada credita LIVE                          | Teste por caminho (dev, payment link, checkout), listados um a um em D5           |
-| Gate novo aplicado tambem em TEST                    | Loja nova para de cobrar -- quebra a promessa do produto   | D3, e teste de que loja `NOT_REQUESTED` cobra em TEST                             |
-| Trilha escrita fora da transacao                     | `liveStatus` muda sem linha correspondente                | Repositorio da trilha so existe em `ITransactedRepositories` (fatia 1)            |
-| `reason` validado so no DTO                          | Cliente HTTP direto decide sem motivo                     | D6: validacao no use case, e teste que chama o use case sem passar pelo controller|
-| Suspensao prendendo dinheiro em `pending`            | Saldo LIVE preso para sempre                              | D4: o `SettlementJob` e excecao explicita, com teste                              |
-| `apps/web` quebrando com a remocao de `isApproved`   | Build do dashboard falha                                  | PR 1 remove o campo em API e web na mesma passagem; `web-test` no CI              |
+| Risco                                              | Como aparece                                             | O que segura                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Caminho de simulacao esquecido no PR 3             | Loja nao habilitada credita LIVE                         | Teste por caminho (dev, payment link, checkout), listados um a um em D5            |
+| Gate novo aplicado tambem em TEST                  | Loja nova para de cobrar -- quebra a promessa do produto | D3, e teste de que loja `NOT_REQUESTED` cobra em TEST                              |
+| Trilha escrita fora da transacao                   | `liveStatus` muda sem linha correspondente               | Repositorio da trilha so existe em `ITransactedRepositories` (fatia 1)             |
+| `reason` validado so no DTO                        | Cliente HTTP direto decide sem motivo                    | D6: validacao no use case, e teste que chama o use case sem passar pelo controller |
+| Suspensao prendendo dinheiro em `pending`          | Saldo LIVE preso para sempre                             | D4: o `SettlementJob` e excecao explicita, com teste                               |
+| `apps/web` quebrando com a remocao de `isApproved` | Build do dashboard falha                                 | PR 1 remove o campo em API e web na mesma passagem; `web-test` no CI               |
 
 ## O que reabre estas decisoes
 
