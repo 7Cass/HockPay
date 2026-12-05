@@ -1,7 +1,24 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
+ * Dois isolamentos de webhook, contra a stack real.
+ *
+ * 1. Ambiente (TEST x LIVE). Na mesma loja, um destino criado com chave TEST e
+ *    outro com chave LIVE. Prova contra o banco de verdade -- e a unica camada
+ *    que pega uma query do Prisma sem o filtro de ambiente -- que:
+ *    - evento LIVE so chega no destino LIVE, e evento TEST so no TEST;
+ *    - a chave TEST nao lista, nao le, nao altera, nao apaga, nao testa, nao
+ *      le logs/inbox e nao reenvia entrega do destino LIVE (e vice-versa), e
+ *      responde com o mesmo 404 de um id que nao existe.
+ *    LIVE exige a loja aprovada pela mesa: o smoke pede LIVE como lojista e
+ *    aprova como operador, pelo caminho que existe -- nada de UPDATE direto.
+ *
+ * 2. Fila (abaixo).
+ *
  * Prova que um destino de webhook pendurado nao segura a fila dos outros.
  *
  * Este e o cenario que motivou o circuit breaker: um endpoint que aceita a
@@ -22,6 +39,8 @@ import { createServer } from 'node:http';
 const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
 const HEALTHY_PORT = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_PORT ?? 3999);
 const HUNG_PORT = HEALTHY_PORT + 1;
+const ENVIRONMENT_PORT = HEALTHY_PORT + 2;
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TIMEOUT_MS = Number(process.env.HOCKPAY_SMOKE_TIMEOUT_MS ?? 60000);
 const POLL_INTERVAL_MS = 250;
 
@@ -47,8 +66,11 @@ const cookieJar = new Map();
 const healthyDeliveries = [];
 /** Sockets pendurados de proposito, para fechar no final. */
 const hungSockets = new Set();
+/** Entregas do cenario de ambiente, por destino (`/test` ou `/live`). */
+const environmentDeliveries = { TEST: [], LIVE: [] };
 let healthyReceiver;
 let hungReceiver;
+let environmentReceiver;
 
 class SmokeError extends Error {
   constructor(message) {
@@ -266,9 +288,32 @@ async function startReceivers() {
     socket.unref();
   });
 
+  // Um servidor, dois caminhos: o que chegou em `/test` foi entregue ao
+  // destino TEST, o que chegou em `/live` ao LIVE. Aqui o corpo interessa.
+  environmentReceiver = createServer((request, response) => {
+    const environment = { '/test': 'TEST', '/live': 'LIVE' }[request.url];
+    if (request.method !== 'POST' || !environment) {
+      response.writeHead(404).end();
+      return;
+    }
+
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+      try {
+        environmentDeliveries[environment].push(JSON.parse(Buffer.concat(chunks).toString()));
+      } catch {
+        environmentDeliveries[environment].push({ unparseable: true });
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ received: true }));
+    });
+  });
+
   await Promise.all([
     listen(healthyReceiver, HEALTHY_PORT, 'healthy'),
     listen(hungReceiver, HUNG_PORT, 'hung'),
+    listen(environmentReceiver, ENVIRONMENT_PORT, 'environment'),
   ]);
 }
 
@@ -292,7 +337,7 @@ async function stopReceivers() {
   hungSockets.clear();
 
   await Promise.all(
-    [healthyReceiver, hungReceiver].map(
+    [healthyReceiver, hungReceiver, environmentReceiver].map(
       (server) =>
         new Promise((resolve) => {
           if (!server?.listening) {
@@ -386,6 +431,268 @@ async function createPayment(store, index) {
   });
 }
 
+/** Como `requestJson`, mas devolve status e corpo em vez de falhar no 4xx. */
+async function requestRaw(path, { apiKey, method = 'GET', body } = {}) {
+  let response;
+  try {
+    response = await fetch(apiPath(path), {
+      method,
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    throw new SmokeError(`Could not reach ${apiPath(path)}. ${formatError(error)}`);
+  }
+  const text = await response.text();
+  return { status: response.status, body: text ? parseJson(text, `${method} ${path}`) : undefined };
+}
+
+/**
+ * Provisiona um operador pelo script do repo. A superficie de operador nao tem
+ * cadastro publico; o script grava direto no banco do `DATABASE_URL`, o mesmo
+ * que a stack do smoke usa.
+ */
+async function createOperator() {
+  const email = `desk-${runId}@hockpay.local`;
+  const password = randomPassword();
+
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn(
+      process.execPath,
+      [
+        '--env-file-if-exists=.env',
+        'scripts/operator-create.mjs',
+        '--email',
+        email,
+        '--name',
+        `Smoke Desk ${runId}`,
+      ],
+      { cwd: REPO_ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] },
+    );
+    let output = '';
+    child.stdout.on('data', (chunk) => (output += chunk));
+    child.stderr.on('data', (chunk) => (output += chunk));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) {
+        resolvePromise();
+      } else {
+        reject(
+          new SmokeError(
+            `operator-create exited with ${code}: ${output.trim()}. It writes to DATABASE_URL; run this smoke with the stack's database env.`,
+          ),
+        );
+      }
+    });
+    child.stdin.end(`${password}\n`);
+  });
+
+  return { email, password };
+}
+
+/** Lojista pede LIVE, operador aprova: o caminho real, sem UPDATE no banco. */
+async function approveLive(storeId) {
+  await requestJson(`/stores/${storeId}/live-request`, { method: 'POST', jwtCookie: true });
+
+  const operator = await createOperator();
+  await requestJson('/operator/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(operator),
+  });
+  assert(cookieJar.has('hockpay_op_at'), 'Operator login did not set the hockpay_op_at cookie.');
+
+  const decision = await requestJson(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    jwtCookie: true,
+    body: JSON.stringify({ decision: 'approve', reason: `smoke webhook-isolation ${runId}` }),
+  });
+  assert(
+    decision?.store?.liveStatus === 'APPROVED',
+    `Store ${storeId} was not APPROVED by the operator: ${JSON.stringify(decision?.store)}`,
+  );
+}
+
+async function createApiKey(label, environment) {
+  const apiKey = await requestJson('/api-keys', {
+    method: 'POST',
+    jwtCookie: true,
+    body: JSON.stringify({ name: `Isolation ${label} ${runId}`, environment }),
+  });
+  assert(apiKey?.plainKey, `API key creation (${environment}) did not return plainKey.`);
+  return apiKey.plainKey;
+}
+
+function paymentIdsDeliveredTo(environment) {
+  return environmentDeliveries[environment]
+    .filter((delivery) => delivery?.type === 'payment.created')
+    .map((delivery) => delivery.data?.id);
+}
+
+/**
+ * Cenario 1: na mesma loja, destino TEST e destino LIVE. Cada chave so enxerga
+ * e so mexe no do proprio ambiente, e cada evento so vai para o do proprio
+ * ambiente.
+ */
+async function runEnvironmentScenario() {
+  step('Environment: creating a store with a TEST and a LIVE webhook');
+  const slug = `iso-env-${runId}`.replace(/[^a-z0-9-]/g, '-').slice(0, 50);
+  const storeResult = await requestJson('/stores', {
+    method: 'POST',
+    jwtCookie: true,
+    body: JSON.stringify({ name: `Isolation env ${runId}`, slug }),
+  });
+  const storeId = storeResult?.store?.id;
+  assert(storeId, 'Store creation for the environment scenario did not return an id.');
+
+  await approveLive(storeId);
+  const keys = {
+    TEST: await createApiKey('env-test', 'TEST'),
+    LIVE: await createApiKey('env-live', 'LIVE'),
+  };
+
+  const hooks = {};
+  for (const environment of ['TEST', 'LIVE']) {
+    const created = await requestJson('/webhooks', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${keys[environment]}` },
+      body: JSON.stringify({
+        url: `http://127.0.0.1:${ENVIRONMENT_PORT}/${environment.toLowerCase()}`,
+        events: ['payment.created'],
+      }),
+    });
+    assert(created?.id, `Webhook creation with the ${environment} key did not return an id.`);
+    assert(
+      created.environment === environment,
+      `Webhook created with the ${environment} key came back as ${created.environment}.`,
+    );
+    hooks[environment] = created;
+  }
+
+  step('Environment: each key lists only its own destination');
+  for (const [caller, other] of [
+    ['TEST', 'LIVE'],
+    ['LIVE', 'TEST'],
+  ]) {
+    const listed = await requestRaw('/webhooks', { apiKey: keys[caller] });
+    const ids = listed.body?.webhooks?.map((hook) => hook.id) ?? [];
+    assert(
+      ids.includes(hooks[caller].id) && !ids.includes(hooks[other].id),
+      `The ${caller} key listed ${JSON.stringify(ids)}; expected its own ${hooks[caller].id} and not the ${other} ${hooks[other].id}.`,
+    );
+  }
+
+  step('Environment: one payment per environment, each delivered only to its own destination');
+  const payments = {
+    TEST: (await createPayment({ label: 'env-test', apiKey: keys.TEST }, 0))?.payment,
+    LIVE: (await createPayment({ label: 'env-live', apiKey: keys.LIVE }, 0))?.payment,
+  };
+  for (const environment of ['TEST', 'LIVE']) {
+    assert(
+      payments[environment]?.environment === environment,
+      `Payment created with the ${environment} key came back as ${payments[environment]?.environment}.`,
+    );
+  }
+  for (const environment of ['TEST', 'LIVE']) {
+    await pollUntil(
+      `${environment} payment.created delivered to the ${environment} destination`,
+      async () => paymentIdsDeliveredTo(environment),
+      (ids) => ids.includes(payments[environment].id),
+    );
+  }
+  // A entrega de um evento vai para todos os destinos dele no mesmo passo: se
+  // o evento LIVE fosse para o destino TEST, teria chegado junto. Os logs, logo
+  // abaixo, conferem o mesmo pelo lado do banco.
+  for (const [environment, other] of [
+    ['TEST', 'LIVE'],
+    ['LIVE', 'TEST'],
+  ]) {
+    assert(
+      !paymentIdsDeliveredTo(environment).includes(payments[other].id),
+      `The ${environment} destination received the ${other} payment ${payments[other].id}.`,
+    );
+    const ownDelivery = environmentDeliveries[environment].find(
+      (delivery) => delivery.data?.id === payments[environment].id,
+    );
+    assert(
+      ownDelivery?.data?.environment === environment,
+      `The ${environment} delivery carried data.environment=${ownDelivery?.data?.environment}.`,
+    );
+  }
+
+  const logsOf = {};
+  for (const environment of ['TEST', 'LIVE']) {
+    logsOf[environment] = await pollUntil(
+      `${environment} delivery log`,
+      async () =>
+        requestRaw(`/webhooks/${hooks[environment].id}/logs`, { apiKey: keys[environment] }),
+      (result) =>
+        result.status === 200 &&
+        result.body?.logs?.some((log) => log.payload?.data?.id === payments[environment].id),
+    );
+    const other = environment === 'TEST' ? 'LIVE' : 'TEST';
+    assert(
+      !logsOf[environment].body.logs.some((log) => log.payload?.data?.id === payments[other].id),
+      `The ${environment} destination has a delivery log for the ${other} payment.`,
+    );
+  }
+
+  step('Environment: a key reaches the other environment destination only as "not found"');
+  const missing = await requestRaw(`/webhooks/${randomUUID()}`, { apiKey: keys.TEST });
+  assert(missing.status === 404, `A nonexistent webhook answered ${missing.status}, not 404.`);
+  const notFoundCode = missing.body?.error?.code ?? missing.body?.code;
+
+  for (const [caller, other] of [
+    ['TEST', 'LIVE'],
+    ['LIVE', 'TEST'],
+  ]) {
+    const target = hooks[other].id;
+    const otherLogId = logsOf[other].body.logs[0].id;
+    const attempts = [
+      ['GET', `/webhooks/${target}`],
+      [
+        'PATCH',
+        `/webhooks/${target}`,
+        { url: 'https://attacker.example/webhook', isActive: false },
+      ],
+      ['POST', `/webhooks/${target}/test`],
+      ['GET', `/webhooks/${target}/logs`],
+      ['GET', `/webhooks/${target}/inbox-events`],
+      ['POST', `/webhooks/${target}/logs/${otherLogId}/retry`],
+      ['DELETE', `/webhooks/${target}`],
+    ];
+    for (const [method, path, body] of attempts) {
+      const result = await requestRaw(path, { apiKey: keys[caller], method, body });
+      const code = result.body?.error?.code ?? result.body?.code;
+      assert(
+        result.status === 404 && code === notFoundCode,
+        `${caller} key ${method} ${path} answered ${result.status} ${JSON.stringify(result.body)}; expected the same 404 (${notFoundCode}) as a nonexistent webhook.`,
+      );
+    }
+
+    // O destino do outro ambiente segue intacto, visto pela chave dona dele.
+    const owned = await requestRaw(`/webhooks/${target}`, { apiKey: keys[other] });
+    assert(
+      owned.status === 200 &&
+        owned.body?.webhook?.url === hooks[other].url &&
+        owned.body?.webhook?.isActive === true,
+      `The ${other} webhook changed after the ${caller} key tried to touch it: ${JSON.stringify(owned.body)}.`,
+    );
+  }
+
+  return {
+    storeId,
+    webhooks: { TEST: hooks.TEST.id, LIVE: hooks.LIVE.id },
+    deliveredTo: {
+      TEST: paymentIdsDeliveredTo('TEST'),
+      LIVE: paymentIdsDeliveredTo('LIVE'),
+    },
+  };
+}
+
 async function run() {
   step(`Using API ${API_URL}`);
   step(
@@ -395,8 +702,14 @@ async function run() {
   await startReceivers();
   step(`Receivers up: healthy :${HEALTHY_PORT}, hung :${HUNG_PORT}`);
 
-  step('Creating one merchant with two stores');
+  step('Creating one merchant');
   await createMerchant();
+
+  // Antes da fila: o cenario de fila enche o worker de proposito, e o de
+  // ambiente so precisa de uma entrega de cada lado.
+  const environmentResult = await runEnvironmentScenario();
+
+  step('Queue: creating two stores');
   const hungStore = await createStoreWithWebhook('hung', `http://127.0.0.1:${HUNG_PORT}/webhook`);
   const healthyStore = await createStoreWithWebhook(
     'healthy',
@@ -459,6 +772,7 @@ async function run() {
         budgetMs,
         noBreakerWorstCaseMs: worstCaseMs,
         hungCircuit: hungHook.circuit,
+        environment: environmentResult,
       },
       null,
       2,
