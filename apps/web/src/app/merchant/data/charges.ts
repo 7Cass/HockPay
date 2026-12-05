@@ -5,6 +5,7 @@ import type { PaymentObject } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { MerchantApi, type Result } from './api';
 import type { LedgerEntry } from './money';
+import { readable } from './resource-value';
 
 /* ── Pagamento: a linha do tempo ─────────────────────────────────────────── */
 
@@ -69,8 +70,10 @@ export interface PaymentTimeline {
 export function paymentTimelineResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<PaymentTimeline | undefined>(() =>
-    id() ? api.request(`/payments/${id()}/timeline`) : undefined,
+  return readable(
+    httpResource<PaymentTimeline | undefined>(() =>
+      id() ? api.request(`/payments/${id()}/timeline`) : undefined,
+    ),
   );
 }
 
@@ -170,16 +173,20 @@ export function linksParams(query: LinkQuery): Record<string, string | number | 
 export function linksResource(query: Signal<LinkQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<LinkPage>(() => api.request('/payment-links', linksParams(query())), {
-    defaultValue: EMPTY_LINKS,
-  });
+  return readable(
+    httpResource<LinkPage>(() => api.request('/payment-links', linksParams(query())), {
+      defaultValue: EMPTY_LINKS,
+    }),
+  );
 }
 
 export function linkResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ paymentLink: PaymentLink } | undefined>(() =>
-    id() ? api.request(`/payment-links/${id()}`) : undefined,
+  return readable(
+    httpResource<{ paymentLink: PaymentLink } | undefined>(() =>
+      id() ? api.request(`/payment-links/${id()}`) : undefined,
+    ),
   );
 }
 
@@ -195,14 +202,16 @@ export interface Product {
 export function productSearchResource(term: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ products: readonly Product[] }>(
-    () =>
-      api.request('/products', {
-        isActive: true,
-        limit: 20,
-        ...(term().trim() ? { search: term().trim() } : {}),
-      }),
-    { defaultValue: { products: [] } },
+  return readable(
+    httpResource<{ products: readonly Product[] }>(
+      () =>
+        api.request('/products', {
+          isActive: true,
+          limit: 20,
+          ...(term().trim() ? { search: term().trim() } : {}),
+        }),
+      { defaultValue: { products: [] } },
+    ),
   );
 }
 

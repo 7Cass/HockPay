@@ -6,6 +6,7 @@ import type { ListParams } from '../domain/list-params';
 import { MerchantApi } from './api';
 import { EMPTY_PAGE } from './payments';
 import { EMPTY_RECEIPTS, type ReceiptPage } from './receipts';
+import { readable } from './resource-value';
 
 export interface CustomerRow {
   readonly id: string;
@@ -55,9 +56,11 @@ export function customersParams(query: CustomerQuery): Record<string, string | n
 export function customersResource(query: Signal<CustomerQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<CustomerPage>(() => api.request('/customers', customersParams(query())), {
-    defaultValue: EMPTY_CUSTOMERS,
-  });
+  return readable(
+    httpResource<CustomerPage>(() => api.request('/customers', customersParams(query())), {
+      defaultValue: EMPTY_CUSTOMERS,
+    }),
+  );
 }
 
 /** O nome que a lista mostra: o primeiro campo que identifica a pessoa. */
@@ -111,9 +114,11 @@ const EMPTY_CUSTOMER: CustomerDetail = {
 export function customerResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ customer: CustomerDetail }>(
-    () => (id() ? api.request(`/customers/id/${id()}`) : undefined),
-    { defaultValue: { customer: EMPTY_CUSTOMER } },
+  return readable(
+    httpResource<{ customer: CustomerDetail }>(
+      () => (id() ? api.request(`/customers/id/${id()}`) : undefined),
+      { defaultValue: { customer: EMPTY_CUSTOMER } },
+    ),
   );
 }
 
@@ -143,17 +148,21 @@ export function locationLine(customer: CustomerDetail): string {
 export function customerPaymentsResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<ListPaymentsResponseDto>(
-    () => (id() ? api.request('/payments', { customerId: id(), page: 1, limit: 10 }) : undefined),
-    { defaultValue: EMPTY_PAGE },
+  return readable(
+    httpResource<ListPaymentsResponseDto>(
+      () => (id() ? api.request('/payments', { customerId: id(), page: 1, limit: 10 }) : undefined),
+      { defaultValue: EMPTY_PAGE },
+    ),
   );
 }
 
 export function customerReceiptsResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<ReceiptPage>(
-    () => (id() ? api.request('/receipts', { customerId: id(), page: 1, limit: 10 }) : undefined),
-    { defaultValue: EMPTY_RECEIPTS },
+  return readable(
+    httpResource<ReceiptPage>(
+      () => (id() ? api.request('/receipts', { customerId: id(), page: 1, limit: 10 }) : undefined),
+      { defaultValue: EMPTY_RECEIPTS },
+    ),
   );
 }

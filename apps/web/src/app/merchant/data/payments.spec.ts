@@ -26,6 +26,21 @@ describe('pagamentos', () => {
       expect(params).toEqual({ page: 1, limit: 20, externalId: 'FIG-11134' });
     });
 
+    it('filtrar um dia só cobre o dia inteiro, e não um instante', () => {
+      const params = paymentsParams({
+        ...PAYMENT_QUERY,
+        startDate: '2026-12-04',
+        endDate: '2026-12-04',
+      });
+
+      // Com o `yyyy-mm-dd` cru a API lia meia-noite UTC nas duas pontas: um
+      // intervalo vazio, e a lista do dia vinha vazia.
+      expect(new Date(params['endDate']).getTime() - new Date(params['startDate']).getTime()).toBe(
+        24 * 60 * 60 * 1000 - 1,
+      );
+      expect(params['startDate']).toBe(new Date(2026, 11, 4).toISOString());
+    });
+
     it('ignora busca que é só espaço', () => {
       expect(paymentsParams({ ...PAYMENT_QUERY, q: '   ' })).toEqual({ page: 1, limit: 20 });
     });
@@ -43,8 +58,8 @@ describe('pagamentos', () => {
         page: 3,
         limit: 20,
         status: 'CONFIRMED',
-        startDate: '2026-09-01',
-        endDate: '2026-09-15',
+        startDate: new Date(2026, 8, 1, 0, 0, 0, 0).toISOString(),
+        endDate: new Date(2026, 8, 15, 23, 59, 59, 999).toISOString(),
       });
     });
   });
@@ -92,6 +107,34 @@ describe('pagamentos', () => {
       expect(second.request.params.get('page')).toBe('2');
       second.flush(EMPTY_PAGE);
       await settle();
+    });
+
+    it('em erro, value() devolve a lista vazia em vez de lançar', async () => {
+      const payments = TestBed.runInInjectionContext(() =>
+        paymentsResource(signal<PaymentQuery>(PAYMENT_QUERY)),
+      );
+
+      await settle();
+      http
+        .expectOne((request) => request.url === `${BASE}/payments`)
+        .flush({ error: { message: 'boom' } }, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      // O Angular 21 lança `ResourceValueError` aqui; a tela que lia value()
+      // fora do ramo de erro quebrava, e o painel de falha nunca aparecia.
+      expect(payments.error()).toBeTruthy();
+      expect(() => payments.value()).not.toThrow();
+      expect(payments.value()).toEqual(EMPTY_PAGE);
+
+      payments.reload();
+      await settle();
+      http
+        .expectOne((request) => request.url === `${BASE}/payments`)
+        .flush({ ...EMPTY_PAGE, total: 3 });
+      await settle();
+
+      expect(payments.error()).toBeUndefined();
+      expect(payments.value().total).toBe(3);
     });
   });
 });

@@ -3,6 +3,7 @@ import { Signal, inject } from '@angular/core';
 
 import type { ListParams } from '../domain/list-params';
 import { MerchantApi, type Result } from './api';
+import { readable } from './resource-value';
 
 export interface ProductRow {
   readonly id: string;
@@ -66,9 +67,11 @@ export function productsParams(query: ProductQuery): Record<string, string | num
 export function productsResource(query: Signal<ProductQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<ProductPage>(() => api.request('/products', productsParams(query())), {
-    defaultValue: EMPTY_PRODUCTS,
-  });
+  return readable(
+    httpResource<ProductPage>(() => api.request('/products', productsParams(query())), {
+      defaultValue: EMPTY_PRODUCTS,
+    }),
+  );
 }
 
 /**

@@ -2,7 +2,9 @@ import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
 import type { ListParams } from '../domain/list-params';
+import { endOfDayIso, startOfDayIso } from '../domain/period';
 import { MerchantApi, type Result } from './api';
+import { readable } from './resource-value';
 
 /* ── Saldo ────────────────────────────────────────────────────────────────── */
 
@@ -30,9 +32,11 @@ const EMPTY_ACCOUNT: Account = {
 export function accountResource() {
   const api = inject(MerchantApi);
 
-  return httpResource<{ account: Account }>(() => api.request('/accounts/me'), {
-    defaultValue: { account: EMPTY_ACCOUNT },
-  });
+  return readable(
+    httpResource<{ account: Account }>(() => api.request('/accounts/me'), {
+      defaultValue: { account: EMPTY_ACCOUNT },
+    }),
+  );
 }
 
 /* ── Extrato ──────────────────────────────────────────────────────────────── */
@@ -92,17 +96,19 @@ export function ledgerParams(query: LedgerQuery): Record<string, string | number
     page: query.page,
     limit: query.limit,
     ...(query.type ? { type: query.type } : {}),
-    ...(query.startDate ? { startDate: query.startDate } : {}),
-    ...(query.endDate ? { endDate: query.endDate } : {}),
+    ...(query.startDate ? { startDate: startOfDayIso(query.startDate) } : {}),
+    ...(query.endDate ? { endDate: endOfDayIso(query.endDate) } : {}),
   };
 }
 
 export function ledgerResource(query: Signal<LedgerQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<LedgerPage>(() => api.request('/transactions', ledgerParams(query())), {
-    defaultValue: EMPTY_LEDGER,
-  });
+  return readable(
+    httpResource<LedgerPage>(() => api.request('/transactions', ledgerParams(query())), {
+      defaultValue: EMPTY_LEDGER,
+    }),
+  );
 }
 
 /** O vocabulário do extrato: o tipo técnico vira frase de dinheiro. */
@@ -141,9 +147,11 @@ export interface PixDestination {
 export function destinationsResource() {
   const api = inject(MerchantApi);
 
-  return httpResource<readonly PixDestination[]>(() => api.request('/bank-accounts'), {
-    defaultValue: [],
-  });
+  return readable(
+    httpResource<readonly PixDestination[]>(() => api.request('/bank-accounts'), {
+      defaultValue: [],
+    }),
+  );
 }
 
 /* ── Saques ───────────────────────────────────────────────────────────────── */
@@ -244,25 +252,28 @@ export function withdrawalsParams(query: WithdrawalQuery): Record<string, string
     // A tela chama de "conta"; a API, de `bankAccountId`.
     ...(query.account ? { bankAccountId: query.account } : {}),
     ...(query.q.trim() ? { q: query.q.trim() } : {}),
-    ...(query.startDate ? { startDate: query.startDate } : {}),
-    ...(query.endDate ? { endDate: query.endDate } : {}),
+    ...(query.startDate ? { startDate: startOfDayIso(query.startDate) } : {}),
+    ...(query.endDate ? { endDate: endOfDayIso(query.endDate) } : {}),
   };
 }
 
 export function withdrawalsResource(query: Signal<WithdrawalQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<WithdrawalPage>(
-    () => api.request('/withdrawals', withdrawalsParams(query())),
-    { defaultValue: EMPTY_WITHDRAWALS },
+  return readable(
+    httpResource<WithdrawalPage>(() => api.request('/withdrawals', withdrawalsParams(query())), {
+      defaultValue: EMPTY_WITHDRAWALS,
+    }),
   );
 }
 
 export function withdrawalResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<WithdrawalDetail | undefined>(() =>
-    id() ? api.request(`/withdrawals/${id()}`) : undefined,
+  return readable(
+    httpResource<WithdrawalDetail | undefined>(() =>
+      id() ? api.request(`/withdrawals/${id()}`) : undefined,
+    ),
   );
 }
 

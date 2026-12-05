@@ -4,6 +4,7 @@ import { Signal, inject } from '@angular/core';
 import type { ListParams } from '../domain/list-params';
 import { type PeriodPreset, endOfDayIso, rangeFor, startOfDayIso } from '../domain/period';
 import { MerchantApi } from './api';
+import { readable } from './resource-value';
 
 /* ── O que a visão geral lê ──────────────────────────────────────────────── */
 
@@ -184,7 +185,9 @@ export function overviewParams(query: OverviewQuery): Record<string, string> {
 export function overviewResource(query: Signal<OverviewQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<Overview>(() => api.request('/dashboard/overview', overviewParams(query())), {
-    defaultValue: EMPTY_OVERVIEW,
-  });
+  return readable(
+    httpResource<Overview>(() => api.request('/dashboard/overview', overviewParams(query())), {
+      defaultValue: EMPTY_OVERVIEW,
+    }),
+  );
 }

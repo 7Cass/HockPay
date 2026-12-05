@@ -25,8 +25,8 @@ describe('parâmetros do dinheiro', () => {
         page: 2,
         limit: 20,
         type: 'WITHDRAWAL_SENT',
-        startDate: '2026-09-01',
-        endDate: '2026-09-15',
+        startDate: new Date(2026, 8, 1, 0, 0, 0, 0).toISOString(),
+        endDate: new Date(2026, 8, 15, 23, 59, 59, 999).toISOString(),
       });
     });
 
@@ -59,6 +59,17 @@ describe('parâmetros do dinheiro', () => {
 
     it('não manda filtro vazio', () => {
       expect(withdrawalsParams(WITHDRAWAL_QUERY)).toEqual({ page: 1, limit: 20 });
+    });
+
+    it('manda o período como o dia inteiro do lojista, não meia-noite UTC', () => {
+      const params = withdrawalsParams({
+        ...WITHDRAWAL_QUERY,
+        startDate: '2026-12-04',
+        endDate: '2026-12-04',
+      });
+
+      expect(params['startDate']).toBe(new Date(2026, 11, 4, 0, 0, 0, 0).toISOString());
+      expect(params['endDate']).toBe(new Date(2026, 11, 4, 23, 59, 59, 999).toISOString());
     });
   });
 });

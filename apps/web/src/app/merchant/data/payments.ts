@@ -3,7 +3,9 @@ import { Signal, inject } from '@angular/core';
 
 import type { ListPaymentsResponseDto, PaymentObject } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
+import { endOfDayIso, startOfDayIso } from '../domain/period';
 import { MerchantApi } from './api';
+import { readable } from './resource-value';
 
 /** O que a tela de pagamentos escolhe, e o que a URL guarda. */
 export interface PaymentQuery extends ListParams {
@@ -52,8 +54,10 @@ export function paymentsParams(query: PaymentQuery): Record<string, string | num
     limit: query.limit,
     ...(query.status ? { status: query.status } : {}),
     ...(query.q.trim() ? { externalId: query.q.trim() } : {}),
-    ...(query.startDate ? { startDate: query.startDate } : {}),
-    ...(query.endDate ? { endDate: query.endDate } : {}),
+    // O campo de data diz um dia do lojista; a API filtra instantes. Mandar o
+    // `yyyy-mm-dd` cru vira meia-noite UTC e deixa o último dia de fora.
+    ...(query.startDate ? { startDate: startOfDayIso(query.startDate) } : {}),
+    ...(query.endDate ? { endDate: endOfDayIso(query.endDate) } : {}),
   };
 }
 
@@ -69,9 +73,10 @@ export function paymentsParams(query: PaymentQuery): Record<string, string | num
 export function paymentsResource(query: Signal<PaymentQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<ListPaymentsResponseDto>(
-    () => api.request('/payments', paymentsParams(query())),
-    { defaultValue: EMPTY_PAGE },
+  return readable(
+    httpResource<ListPaymentsResponseDto>(() => api.request('/payments', paymentsParams(query())), {
+      defaultValue: EMPTY_PAGE,
+    }),
   );
 }
 

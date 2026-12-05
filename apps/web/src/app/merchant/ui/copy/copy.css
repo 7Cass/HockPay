@@ -1,5 +1,7 @@
 :host {
   display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   /* `min-width: 0` so vale como item de flex ou grid. Dentro de um bloco
      comum o host cresce ate o tamanho do texto, e as reticencias abaixo nunca
      disparam: medido em 588px de largura dentro de uma trilha de 321, numa
@@ -37,6 +39,9 @@
 }
 
 .copy span:first-child {
+  /* Sem clipboard, o lojista copia à mão: o valor tem de ser selecionável
+     mesmo dentro do botão. */
+  user-select: all;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -50,4 +55,14 @@
 
 .copy:hover:not([disabled]) .mark {
   color: var(--mer-ok);
+}
+
+.mark.is-failed {
+  color: var(--mer-bad);
+}
+
+.manual {
+  margin-left: 0.35rem;
+  font-size: 11px;
+  color: var(--mer-bad);
 }

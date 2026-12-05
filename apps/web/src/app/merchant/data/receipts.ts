@@ -3,6 +3,7 @@ import { Signal, inject } from '@angular/core';
 
 import type { ListParams } from '../domain/list-params';
 import { MerchantApi } from './api';
+import { readable } from './resource-value';
 
 export interface ReceiptRow {
   readonly id: string;
@@ -53,9 +54,11 @@ export function receiptsParams(query: ReceiptQuery): Record<string, string | num
 export function receiptsResource(query: Signal<ReceiptQuery>) {
   const api = inject(MerchantApi);
 
-  return httpResource<ReceiptPage>(() => api.request('/receipts', receiptsParams(query())), {
-    defaultValue: EMPTY_RECEIPTS,
-  });
+  return readable(
+    httpResource<ReceiptPage>(() => api.request('/receipts', receiptsParams(query())), {
+      defaultValue: EMPTY_RECEIPTS,
+    }),
+  );
 }
 
 /* ── O comprovante inteiro ───────────────────────────────────────────────── */
@@ -107,8 +110,10 @@ const EMPTY_RECEIPT: ReceiptDetail = {
 export function receiptResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ receipt: ReceiptDetail }>(
-    () => (id() ? api.request(`/receipts/${id()}`) : undefined),
-    { defaultValue: { receipt: EMPTY_RECEIPT } },
+  return readable(
+    httpResource<{ receipt: ReceiptDetail }>(
+      () => (id() ? api.request(`/receipts/${id()}`) : undefined),
+      { defaultValue: { receipt: EMPTY_RECEIPT } },
+    ),
   );
 }

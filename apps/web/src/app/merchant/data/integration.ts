@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
 import { MerchantApi, type Result } from './api';
+import { readable } from './resource-value';
 
 /* ── Chaves de API ───────────────────────────────────────────────────────── */
 
@@ -19,9 +20,11 @@ export interface ApiKey {
 export function apiKeysResource() {
   const api = inject(MerchantApi);
 
-  return httpResource<{ apiKeys: readonly ApiKey[] }>(() => api.request('/api-keys'), {
-    defaultValue: { apiKeys: [] },
-  });
+  return readable(
+    httpResource<{ apiKeys: readonly ApiKey[] }>(() => api.request('/api-keys'), {
+      defaultValue: { apiKeys: [] },
+    }),
+  );
 }
 
 /* ── Webhooks ────────────────────────────────────────────────────────────── */
@@ -73,24 +76,28 @@ export interface InboxEvent {
 export function webhooksResource() {
   const api = inject(MerchantApi);
 
-  return httpResource<{ webhooks: readonly Webhook[] }>(() => api.request('/webhooks'), {
-    defaultValue: { webhooks: [] },
-  });
+  return readable(
+    httpResource<{ webhooks: readonly Webhook[] }>(() => api.request('/webhooks'), {
+      defaultValue: { webhooks: [] },
+    }),
+  );
 }
 
 /** O histórico de entregas de um destino. `id` vazio não busca nada. */
 export function webhookLogsResource(id: Signal<string>, status: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ logs: readonly WebhookLog[]; total: number }>(
-    () =>
-      id()
-        ? api.request(`/webhooks/${id()}/logs`, {
-            limit: 50,
-            ...(status() ? { status: status() } : {}),
-          })
-        : undefined,
-    { defaultValue: { logs: [], total: 0 } },
+  return readable(
+    httpResource<{ logs: readonly WebhookLog[]; total: number }>(
+      () =>
+        id()
+          ? api.request(`/webhooks/${id()}/logs`, {
+              limit: 50,
+              ...(status() ? { status: status() } : {}),
+            })
+          : undefined,
+      { defaultValue: { logs: [], total: 0 } },
+    ),
   );
 }
 
@@ -98,9 +105,11 @@ export function webhookLogsResource(id: Signal<string>, status: Signal<string>) 
 export function inboxEventsResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ events: readonly InboxEvent[]; total: number }>(
-    () => (id() ? api.request(`/webhooks/${id()}/inbox-events`, { limit: 50 }) : undefined),
-    { defaultValue: { events: [], total: 0 } },
+  return readable(
+    httpResource<{ events: readonly InboxEvent[]; total: number }>(
+      () => (id() ? api.request(`/webhooks/${id()}/inbox-events`, { limit: 50 }) : undefined),
+      { defaultValue: { events: [], total: 0 } },
+    ),
   );
 }
 
@@ -132,17 +141,21 @@ export interface AlertLog {
 export function alertsResource() {
   const api = inject(MerchantApi);
 
-  return httpResource<{ alerts: readonly Alert[] }>(() => api.request('/alerts'), {
-    defaultValue: { alerts: [] },
-  });
+  return readable(
+    httpResource<{ alerts: readonly Alert[] }>(() => api.request('/alerts'), {
+      defaultValue: { alerts: [] },
+    }),
+  );
 }
 
 export function alertLogsResource(id: Signal<string>) {
   const api = inject(MerchantApi);
 
-  return httpResource<{ logs: readonly AlertLog[]; total: number }>(
-    () => (id() ? api.request(`/alerts/${id()}/logs`, { limit: 50 }) : undefined),
-    { defaultValue: { logs: [], total: 0 } },
+  return readable(
+    httpResource<{ logs: readonly AlertLog[]; total: number }>(
+      () => (id() ? api.request(`/alerts/${id()}/logs`, { limit: 50 }) : undefined),
+      { defaultValue: { logs: [], total: 0 } },
+    ),
   );
 }
 
