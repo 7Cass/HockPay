@@ -77,8 +77,6 @@ dinheiro pela loja.
 
 - **Cliente e so leitura no dashboard**: `PATCH /customers/:externalId` existe na API
   e nao esta na tela. Desde a fatia 7 e decisao de produto, nao acabamento.
-- **`apps/web` nao tem eslint.** Checkout, demo, backends e pacotes estao no
-  `lint:check` da CI; o web so tem `format:check`.
 - **A API nao tem `trust proxy`.** Sem balanceador na frente, `req.ip` basta; atras
   de um, todos os limites por IP (inclusive o de login) viram um balde so. Ligar
   restrito ao balanceador quando o deploy existir.
@@ -91,7 +89,6 @@ dinheiro pela loja.
 - **A decisao da mesa nao revoga a sessao do lojista.** Quem rebaixa e o proximo
   login ou refresh.
 - **Ambiente e por sessao, e nao por aba.**
-- **Nenhum teste cobre texto de tela.**
 - **Trilha de operador cresce sem retencao.** Decisao registrada, nao esquecida.
 - **A politica de saque existe em tres lugares** -- no core, no painel do lojista e
   no admin. As telas so avisam; a API decide.
