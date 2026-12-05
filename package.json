@@ -48,7 +48,8 @@
   "pnpm": {
     "overrides": {
       "@prisma/config>deepmerge-ts": "^8.0.2",
-      "@prisma/config>effect": "^3.22.6"
+      "@prisma/config>effect": "^3.22.6",
+    "yaml@<2.8.3": "^2.8.3"
     }
   }
 }
