@@ -9,9 +9,11 @@ on:
   schedule:
     - cron: "0 9 * * *"
 
+# Em PR, um push novo cancela o anterior. Na main nao: o agendado e o unico
+# que roda o smoke-minimal, e um push no mesmo minuto o cancelava.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

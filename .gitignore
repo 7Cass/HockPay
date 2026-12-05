@@ -15,9 +15,10 @@ build/
 
 # Environment
 .env
-.env*.local
-.env.local
-.env.*.local
+# Qualquer variacao (.env.local, .env.bak-*, .env.production...) e local;
+# so os exemplos vao para o git.
+.env.*
+!.env.example
 
 # Logs
 logs/

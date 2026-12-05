@@ -1,9 +1,20 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    ".prettierrc.json",
+    ".prettierignore"
+  ],
   "tasks": {
     "build": {
       "dependsOn": [
         "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ],
+      "env": [
+        "NEXT_PUBLIC_*"
       ],
       "outputs": [
         "dist/**",
@@ -35,6 +46,18 @@
         "coverage/**"
       ]
     },
+    "@hockpay/core#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/EVENTS.md"
+      ],
+      "outputs": [
+        "coverage/**"
+      ]
+    },
     "test:cov": {
       "dependsOn": [
         "^build"
@@ -49,6 +72,9 @@
       ]
     },
     "dev": {
+      "dependsOn": [
+        "^build"
+      ],
       "cache": false,
       "persistent": true
     },
