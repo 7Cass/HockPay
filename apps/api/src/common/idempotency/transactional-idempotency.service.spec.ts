@@ -20,7 +20,7 @@ describe('TransactionalIdempotencyService', () => {
 
     return {
       service: new TransactionalIdempotencyService(
-        unitOfWork as any,
+        unitOfWork,
         cacheService as any,
       ),
       repos,

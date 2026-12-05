@@ -69,7 +69,7 @@ describe('CheckoutSessionController', () => {
           name: 'Joao',
           email: 'joao@example.com',
         },
-      } as any,
+      },
       'store-1',
       Environment.TEST,
       {
@@ -122,7 +122,7 @@ describe('CheckoutSessionController', () => {
           },
         ],
         description: 'Catalog checkout',
-      } as any,
+      },
       'store-1',
       Environment.TEST,
       {

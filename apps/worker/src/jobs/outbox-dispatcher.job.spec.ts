@@ -42,11 +42,7 @@ describe('OutboxDispatcherJob', () => {
         calls.push('alert.enqueue');
       }),
     };
-    const job = new OutboxDispatcherJob(
-      outboxRepository as any,
-      webhookQueue as any,
-      alertQueue as any,
-    );
+    const job = new OutboxDispatcherJob(outboxRepository as any, webhookQueue, alertQueue);
 
     await job.handleDispatch();
 
@@ -75,11 +71,7 @@ describe('OutboxDispatcherJob', () => {
     const alertQueue = {
       enqueue: jest.fn(),
     };
-    const job = new OutboxDispatcherJob(
-      outboxRepository as any,
-      webhookQueue as any,
-      alertQueue as any,
-    );
+    const job = new OutboxDispatcherJob(outboxRepository as any, webhookQueue, alertQueue);
 
     await job.handleDispatch();
 
@@ -103,11 +95,7 @@ describe('OutboxDispatcherJob', () => {
     const alertQueue = {
       enqueue: jest.fn().mockRejectedValue(new Error('alert queue down')),
     };
-    const job = new OutboxDispatcherJob(
-      outboxRepository as any,
-      webhookQueue as any,
-      alertQueue as any,
-    );
+    const job = new OutboxDispatcherJob(outboxRepository as any, webhookQueue, alertQueue);
     jest.spyOn((job as any).logger, 'error').mockImplementation(() => undefined);
 
     await job.handleDispatch();
@@ -135,11 +123,7 @@ describe('OutboxDispatcherJob', () => {
     };
     const webhookQueue = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const alertQueue = { enqueue: jest.fn().mockResolvedValue(undefined) };
-    const job = new OutboxDispatcherJob(
-      outboxRepository as any,
-      webhookQueue as any,
-      alertQueue as any,
-    );
+    const job = new OutboxDispatcherJob(outboxRepository as any, webhookQueue, alertQueue);
     (job as any).logger = logger;
 
     await job.handleDispatch();

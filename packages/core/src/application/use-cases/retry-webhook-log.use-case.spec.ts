@@ -65,7 +65,7 @@ describe('RetryWebhookLogUseCase', () => {
       useCase: new RetryWebhookLogUseCase(
         webhookLogRepository as any,
         webhookConfigRepository as any,
-        webhookSender as any,
+        webhookSender,
         hmacSigner as any,
         encryption as any,
       ),

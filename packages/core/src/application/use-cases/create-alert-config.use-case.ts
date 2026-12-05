@@ -1,8 +1,4 @@
-import {
-  AlertConfig,
-  AlertConfigObject,
-  AlertChannel,
-} from '../../domain/entities/alert-config.entity';
+import { AlertConfig, AlertConfigObject } from '../../domain/entities/alert-config.entity';
 import { IAlertConfigRepository } from '../../domain/repositories/alert-config.repository.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { IEncryptionPort } from '../ports/encryption.port';
@@ -48,7 +44,7 @@ export class CreateAlertConfigUseCase {
       storeId: input.storeId,
       environment: input.environment,
       name: input.name.trim(),
-      channel: input.channel as AlertChannel,
+      channel: input.channel,
       encryptedConfig,
       configPreview,
       events: input.events,

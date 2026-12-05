@@ -67,8 +67,8 @@ describe('ProcessAlertDeliveryUseCase: ambiente do evento', () => {
       outboxRepository as any,
       alertConfigRepository as any,
       alertLogRepository as any,
-      sender as any,
-      { encrypt: (value: string) => value, decrypt: (value: string) => value } as any,
+      sender,
+      { encrypt: (value: string) => value, decrypt: (value: string) => value },
     );
     return { useCase, sent, savedLogs, outboxRepository };
   }

@@ -87,7 +87,7 @@ describe('gate de habilitacao LIVE na saida de dinheiro', () => {
       const repos = makeRepos(store);
       const useCase = new CreateWithdrawalUseCase({
         execute: async (work: any) => work(repos),
-      } as any);
+      });
 
       return useCase.execute({
         storeId: 'store-1',
@@ -162,7 +162,7 @@ describe('gate de habilitacao LIVE na saida de dinheiro', () => {
       const { payment, repos } = makeRepos(store, environment);
       const useCase = new CreateRefundUseCase({
         execute: async (work: any) => work(repos),
-      } as any);
+      });
 
       return useCase.execute({
         storeId: 'store-1',

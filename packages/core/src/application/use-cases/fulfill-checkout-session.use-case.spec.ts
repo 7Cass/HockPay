@@ -44,7 +44,7 @@ describe('FulfillCheckoutSessionUseCase', () => {
     };
 
     return {
-      useCase: new FulfillCheckoutSessionUseCase(unitOfWork as any, createPaymentUseCase as any),
+      useCase: new FulfillCheckoutSessionUseCase(unitOfWork, createPaymentUseCase as any),
       unitOfWork,
       sessionRepository,
       createPaymentUseCase,

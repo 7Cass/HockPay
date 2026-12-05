@@ -13,8 +13,7 @@ import { type ApiFailure, toApiFailure } from '../domain/api-error';
  * ignora o retorno não compila para dentro de um `if`.
  */
 export type Result<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly failure: ApiFailure };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly failure: ApiFailure };
 
 export interface CommandOptions {
   /**

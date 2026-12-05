@@ -70,7 +70,7 @@ describe('ReleasePaymentUseCase', () => {
 
     const useCase = new ReleasePaymentUseCase({
       execute: async (work: any) => work(repos),
-    } as any);
+    });
 
     const result = await useCase.execute({
       paymentId: payment.id,
@@ -118,7 +118,7 @@ describe('ReleasePaymentUseCase', () => {
     const repos = makeRepos(payment, account);
     const useCase = new ReleasePaymentUseCase({
       execute: async (work: any) => work(repos),
-    } as any);
+    });
 
     const result = await useCase.execute({
       paymentId: payment.id,
@@ -159,7 +159,7 @@ describe('ReleasePaymentUseCase', () => {
     const repos = makeRepos(payment, account);
     const useCase = new ReleasePaymentUseCase({
       execute: async (work: any) => work(repos),
-    } as any);
+    });
 
     await useCase.execute({
       storeId: 'store-1',
@@ -197,7 +197,7 @@ describe('ReleasePaymentUseCase', () => {
     const repos = makeRepos(payment, account);
     const useCase = new ReleasePaymentUseCase({
       execute: async (work: any) => work(repos),
-    } as any);
+    });
 
     await expect(
       useCase.execute({
@@ -244,7 +244,7 @@ describe('ReleasePaymentUseCase', () => {
     const repos = makeRepos(payment, account);
     const useCase = new ReleasePaymentUseCase({
       execute: async (work: any) => work(repos),
-    } as any);
+    });
 
     await useCase.execute({ paymentId: payment.id, systemInitiated: true });
 

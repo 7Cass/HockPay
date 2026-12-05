@@ -67,7 +67,7 @@ describe('ConfirmPaymentUseCase', () => {
         }),
     };
 
-    const useCase = new ConfirmPaymentUseCase(unitOfWork as any);
+    const useCase = new ConfirmPaymentUseCase(unitOfWork);
 
     await useCase.execute({
       storeId: 'store-1',
@@ -134,7 +134,7 @@ describe('ConfirmPaymentUseCase', () => {
         }),
     };
 
-    await new ConfirmPaymentUseCase(unitOfWork as any).execute({
+    await new ConfirmPaymentUseCase(unitOfWork).execute({
       storeId: 'store-1',
       paymentId: payment.id,
       callerEnvironment: Environment.TEST,
@@ -301,7 +301,7 @@ describe('ConfirmPaymentUseCase', () => {
         }),
     };
 
-    const useCase = new ConfirmPaymentUseCase(unitOfWork as any);
+    const useCase = new ConfirmPaymentUseCase(unitOfWork);
 
     await useCase.execute({
       storeId: 'store-1',

@@ -9,9 +9,8 @@
   @if (step() === 'fill') {
     <div class="form" data-testid="withdraw-fill">
       <p class="env-line">
-        Sai do disponível <strong>{{ environment() }}</strong
-        >, que agora tem <strong>{{ available() / 100 | currency: 'BRL' }}</strong
-        >.
+        Sai do disponível <strong>{{ environment() }}</strong>, que agora tem
+        <strong>{{ available() / 100 | currency: 'BRL' }}</strong>.
       </p>
 
       @if (destinationsError(); as message) {

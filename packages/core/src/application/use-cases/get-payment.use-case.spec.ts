@@ -47,7 +47,7 @@ describe('GetPaymentUseCase', () => {
     return {
       repos,
       unitOfWork,
-      useCase: new GetPaymentUseCase(unitOfWork as any),
+      useCase: new GetPaymentUseCase(unitOfWork),
     };
   }
 

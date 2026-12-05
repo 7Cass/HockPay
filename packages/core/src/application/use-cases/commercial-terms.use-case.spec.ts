@@ -196,14 +196,14 @@ describe('commercial terms are not retroactive', () => {
     };
 
     const useCase = new CreatePaymentUseCase(
-      { execute: vi.fn((work: any) => work(repos)) } as any,
+      { execute: vi.fn((work: any) => work(repos)) },
       {
         generate: vi.fn().mockResolvedValue({
           qrCodeBase64: 'qr',
           copyPaste: 'pix',
           txId: 'txid',
         }),
-      } as any,
+      },
       { scheduleExpiration: vi.fn() } as any,
       new FeePolicy(),
       'test@hockpay.com',

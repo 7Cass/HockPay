@@ -124,7 +124,7 @@ describe('Webhook inbox use cases', () => {
       const useCase = new ReceiveWebhookInboxEventUseCase(
         { findById: vi.fn().mockResolvedValue(config) } as any,
         repository as any,
-        { verify, sign: vi.fn() } as any,
+        { verify, sign: vi.fn() },
         { decrypt: vi.fn().mockReturnValue('plain-secret') } as any,
       );
       return { useCase, repository, verify };

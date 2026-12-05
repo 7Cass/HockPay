@@ -96,7 +96,7 @@ function webhookLogWithSignature(): WebhookLog {
     attempt: 1,
     maxAttempts: 5,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
-  } as never);
+  });
 }
 
 /**
@@ -238,9 +238,11 @@ function instantiate(controller: ControllerClass): Record<string, unknown> {
     (name) => mocks[name] ?? { execute: async () => ({}) },
   );
 
-  return new (controller as unknown as new (
-    ...args: unknown[]
-  ) => Record<string, unknown>)(...deps);
+  type AnyController = new (...args: unknown[]) => Record<string, unknown>;
+  // O typescript-eslint 8.74 acha esta assercao inutil, mas sem ela o tsc
+  // falha (TS2345: os construtores da uniao viram parametro `never`).
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+  return new (controller as unknown as AnyController)(...deps);
 }
 
 /**

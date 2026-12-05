@@ -114,7 +114,7 @@ describe('CreateRefundUseCase', () => {
     };
 
     return {
-      useCase: new CreateRefundUseCase(unitOfWork as any),
+      useCase: new CreateRefundUseCase(unitOfWork),
       repos,
       account,
       liveAccount,
@@ -442,7 +442,7 @@ describe('CreateRefundUseCase', () => {
               update: vi.fn(),
             },
           }),
-      } as any);
+      });
 
       await release.execute({ paymentId: refunded.id, systemInitiated: true });
 

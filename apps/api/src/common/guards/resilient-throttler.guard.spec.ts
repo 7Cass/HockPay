@@ -52,9 +52,7 @@ describe('ResilientThrottlerGuard', () => {
   });
 
   it('passes through the allowed decision untouched', async () => {
-    jest
-      .spyOn(throttlerPrototype, 'handleRequest')
-      .mockResolvedValue(true as never);
+    jest.spyOn(throttlerPrototype, 'handleRequest').mockResolvedValue(true);
 
     await expect(handle(buildGuard())).resolves.toBe(true);
   });

@@ -55,7 +55,6 @@ export function getIdempotencyRequestContext(
 ): IdempotencyRequestContext | undefined {
   return request
     ? ((request as any)[IDEMPOTENCY_REQUEST_CONTEXT] as
-        | IdempotencyRequestContext
-        | undefined)
+        IdempotencyRequestContext | undefined)
     : undefined;
 }

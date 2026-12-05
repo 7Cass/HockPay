@@ -73,7 +73,7 @@ describe('PaymentLinkController', () => {
       {
         amount: 2500,
         title: 'Avulso',
-      } as any,
+      },
       'store-1',
       Environment.TEST,
       {

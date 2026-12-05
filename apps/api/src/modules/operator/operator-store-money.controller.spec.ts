@@ -1,9 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  Environment,
-  OperatorCreateRefundUseCase,
-  OperatorCreateWithdrawalUseCase,
-} from '@hockpay/core';
+import { Environment } from '@hockpay/core';
 import { OperatorStoreMoneyController } from './operator-store-money.controller';
 
 /**
@@ -49,8 +45,8 @@ describe('OperatorStoreMoneyController', () => {
 
     return {
       controller: new OperatorStoreMoneyController(
-        operatorCreateWithdrawalUseCase as unknown as OperatorCreateWithdrawalUseCase,
-        operatorCreateRefundUseCase as unknown as OperatorCreateRefundUseCase,
+        operatorCreateWithdrawalUseCase,
+        operatorCreateRefundUseCase,
         idempotencyService,
         storeRepository,
       ),

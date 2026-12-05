@@ -52,12 +52,12 @@ describe('PaymentLink use cases', () => {
       pixChargeRepository as any,
       storeRepository as any,
       tokenGenerator as any,
-      pixQrCodeGenerator as any,
+      pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       undefined,
-      outboxWriter as any,
+      outboxWriter,
     );
 
     const result = await useCase.execute({
@@ -141,10 +141,10 @@ describe('PaymentLink use cases', () => {
           copyPaste: 'pix-copy-paste',
           txId: 'pix-tx-id',
         }),
-      } as any,
+      },
       'http://localhost:3333',
       'test@hockpay.com',
-      unitOfWork as any,
+      unitOfWork,
     );
 
     await useCase.execute({
@@ -175,12 +175,12 @@ describe('PaymentLink use cases', () => {
         }),
       } as any,
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
-      pixQrCodeGenerator as any,
+      pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       { findByIdAndStoreId: vi.fn() } as any,
-      { save: vi.fn() } as any,
+      { save: vi.fn() },
     );
 
     await expect(
@@ -227,12 +227,12 @@ describe('PaymentLink use cases', () => {
         }),
       } as any,
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
-      pixQrCodeGenerator as any,
+      pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       productRepository as any,
-      { save: vi.fn() } as any,
+      { save: vi.fn() },
     );
 
     const result = await useCase.execute({
@@ -285,12 +285,12 @@ describe('PaymentLink use cases', () => {
         }),
       } as any,
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
-      pixQrCodeGenerator as any,
+      pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       productRepository as any,
-      { save: vi.fn() } as any,
+      { save: vi.fn() },
     );
 
     await expect(
@@ -317,12 +317,12 @@ describe('PaymentLink use cases', () => {
         }),
       } as any,
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
-      { generate: vi.fn() } as any,
+      { generate: vi.fn() },
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       undefined,
-      outboxWriter as any,
+      outboxWriter,
     );
 
     // R$0,10 com 1,5% + 15 centavos: o link nascia ACTIVE e todo pagamento
@@ -366,12 +366,12 @@ describe('PaymentLink use cases', () => {
       pixChargeRepository as any,
       storeRepository as any,
       tokenGenerator as any,
-      pixQrCodeGenerator as any,
+      pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       undefined,
-      { save: vi.fn() } as any,
+      { save: vi.fn() },
     );
     const expiresAt = new Date(Date.now() + 60_000);
 
@@ -414,12 +414,12 @@ describe('PaymentLink use cases', () => {
       pixChargeRepository as any,
       storeRepository as any,
       tokenGenerator as any,
-      pixQrCodeGenerator as any,
+      pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
       undefined,
       undefined,
-      { save: vi.fn() } as any,
+      { save: vi.fn() },
     );
 
     await expect(
@@ -867,7 +867,7 @@ describe('PaymentLink use cases', () => {
         },
       };
       const UseCase = action === 'pay' ? PayPaymentLinkUseCase : FailPaymentLinkUseCase;
-      const useCase = new UseCase({} as any, unitOfWork as any, {} as any);
+      const useCase = new UseCase({} as any, unitOfWork, {} as any);
 
       await expect(
         useCase.execute({
@@ -916,8 +916,8 @@ describe('PaymentLink use cases', () => {
     };
     const useCase = new FailPaymentLinkUseCase(
       { findPublicByToken: vi.fn().mockResolvedValue(item) } as any,
-      unitOfWork as any,
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) } as any,
+      unitOfWork,
+      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
     );
 
     const result = await useCase.execute({
@@ -982,8 +982,8 @@ describe('PaymentLink use cases', () => {
             outboxWriter: { save: vi.fn() },
           }),
         ),
-      } as any,
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) } as any,
+      },
+      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
     );
 
     const result = await useCase.execute({
@@ -1048,8 +1048,8 @@ describe('PaymentLink use cases', () => {
             outboxWriter,
           }),
         ),
-      } as any,
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) } as any,
+      },
+      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
     );
 
     const result = await useCase.execute({
@@ -1103,8 +1103,8 @@ describe('PaymentLink use cases', () => {
             paymentRepository: { save: vi.fn() },
           }),
         ),
-      } as any,
-      { calculate: vi.fn() } as any,
+      },
+      { calculate: vi.fn() },
     );
 
     await expect(
@@ -1167,8 +1167,8 @@ describe('PaymentLink use cases', () => {
             outboxWriter: { save: vi.fn() },
           }),
         ),
-      } as any,
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) } as any,
+      },
+      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
     );
 
     const first = await useCase.execute({
@@ -1211,8 +1211,8 @@ describe('PaymentLink use cases', () => {
             paymentRepository,
           }),
         ),
-      } as any,
-      { calculate: vi.fn() } as any,
+      },
+      { calculate: vi.fn() },
     );
 
     await expect(
@@ -1265,7 +1265,7 @@ function makeCancelPaymentLinkSut(options: {
       }),
     ),
   };
-  const useCase = new CancelPaymentLinkUseCase({} as never, {} as never, unitOfWork as never);
+  const useCase = new CancelPaymentLinkUseCase({} as never, {} as never, unitOfWork);
 
   return {
     useCase,

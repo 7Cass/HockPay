@@ -200,11 +200,11 @@ describe('Webhook configs por ambiente', () => {
     it('nao dispara o teste para a URL do config do outro ambiente', async () => {
       const { configRepository, logRepository, sender, configIdOf } = makeWorld();
       const useCase = new TestWebhookConfigUseCase(
-        configRepository as any,
+        configRepository,
         logRepository as any,
-        sender as any,
-        hmacSigner as any,
-        encryption as any,
+        sender,
+        hmacSigner,
+        encryption,
       );
 
       await expect(
@@ -244,10 +244,10 @@ describe('Webhook configs por ambiente', () => {
       const { configRepository, logRepository, sender, configIdOf, logIdOf } = makeWorld();
       const useCase = new RetryWebhookLogUseCase(
         logRepository as any,
-        configRepository as any,
-        sender as any,
-        hmacSigner as any,
-        encryption as any,
+        configRepository,
+        sender,
+        hmacSigner,
+        encryption,
       );
 
       await expect(
@@ -270,7 +270,7 @@ describe('Webhook configs por ambiente', () => {
       };
       const useCase = new ListWebhookInboxEventsUseCase(
         inboxEventRepository as any,
-        configRepository as any,
+        configRepository,
       );
 
       await expect(
@@ -285,9 +285,9 @@ describe('Webhook configs por ambiente', () => {
     it('cria o config no proprio ambiente: o outro ambiente nao o enxerga', async () => {
       const { configRepository } = makeWorld();
       const create = new CreateWebhookConfigUseCase(
-        configRepository as any,
+        configRepository,
         tokenGenerator as any,
-        encryption as any,
+        encryption,
       );
       const list = new ListWebhookConfigsUseCase(configRepository);
 
@@ -307,9 +307,9 @@ describe('Webhook configs por ambiente', () => {
     it('cria a inbox no proprio ambiente: o outro ambiente nao o enxerga', async () => {
       const { configRepository } = makeWorld();
       const create = new CreateWebhookInboxUseCase(
-        configRepository as any,
+        configRepository,
         tokenGenerator as any,
-        encryption as any,
+        encryption,
       );
       const list = new ListWebhookConfigsUseCase(configRepository);
 

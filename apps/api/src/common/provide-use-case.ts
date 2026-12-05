@@ -5,9 +5,7 @@ import { Provider } from '@nestjs/common';
  * (`'IPaymentRepository'`) ou a propria classe para adapters.
  */
 type InjectionToken =
-  | string
-  | symbol
-  | (abstract new (...args: never[]) => unknown);
+  string | symbol | (abstract new (...args: never[]) => unknown);
 
 type UseCaseClass<T> = new (...args: never[]) => T;
 

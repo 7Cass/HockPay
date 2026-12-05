@@ -745,7 +745,7 @@ describe('ProcessWebhookUseCase', () => {
         outboxRepository as any,
         webhookConfigRepository as any,
         webhookLogRepository as any,
-        sender as any,
+        sender,
         { sign: () => 'signature' } as any,
         { decrypt: () => 'plain-secret' } as any,
       );

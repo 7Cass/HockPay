@@ -94,7 +94,7 @@ describe('ExpirePaymentUseCase', () => {
       repos,
       unitOfWork,
       expirationQueue,
-      useCase: new ExpirePaymentUseCase(unitOfWork as any, expirationQueue as any),
+      useCase: new ExpirePaymentUseCase(unitOfWork, expirationQueue),
     };
   }
 

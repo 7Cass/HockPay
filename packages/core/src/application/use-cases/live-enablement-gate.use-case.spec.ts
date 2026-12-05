@@ -66,7 +66,7 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
     function run(store: Store, environment: Environment) {
       const repos = makeRepos(store);
       const useCase = new CreatePaymentUseCase(
-        { execute: async (work: any) => work(repos) } as any,
+        { execute: async (work: any) => work(repos) },
         pixQrCodeGenerator,
         { scheduleExpiration: vi.fn() } as any,
         { calculate: () => ({ feeInCents: 135, netAmountInCents: 7855 }) } as any,
@@ -78,7 +78,7 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
         amount: 7990,
         environment,
         customer: { name: 'Comprador', email: 'comprador@example.com' },
-      } as any);
+      });
     }
 
     it.each(ALL_STATUSES)('cobra em TEST com liveStatus %s', async (status) => {
@@ -107,7 +107,7 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
         pixQrCodeGenerator,
         'http://localhost:3333',
         'pix-key',
-        { execute: async (work: any) => work(repos) } as any,
+        { execute: async (work: any) => work(repos) },
       );
 
       return useCase.execute({
@@ -115,7 +115,7 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
         amount: 7990,
         environment,
         title: 'Camiseta',
-      } as any);
+      });
     }
 
     it.each(ALL_STATUSES)('cria link em TEST com liveStatus %s', async (status) => {
@@ -137,7 +137,7 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
     function run(store: Store, environment: Environment) {
       const repos = makeRepos(store);
       const useCase = new CreateCheckoutSessionUseCase(
-        { execute: async (work: any) => work(repos) } as any,
+        { execute: async (work: any) => work(repos) },
         tokenGenerator,
         'http://localhost:3333',
       );
@@ -146,7 +146,7 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
         storeId: 'store-1',
         amount: 7990,
         environment,
-      } as any);
+      });
     }
 
     it.each(ALL_STATUSES)('cria sessao em TEST com liveStatus %s', async (status) => {

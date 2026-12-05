@@ -146,7 +146,7 @@ describe('Alert configs por ambiente', () => {
   describe.each(directions)('sessao $caller', ({ caller, other }) => {
     it('lista so os alertas do proprio ambiente', async () => {
       const { configRepository, configIdOf } = makeWorld();
-      const useCase = new ListAlertConfigsUseCase(configRepository as any);
+      const useCase = new ListAlertConfigsUseCase(configRepository);
 
       const result = await useCase.execute({ storeId: STORE_ID, environment: caller });
 
@@ -155,7 +155,7 @@ describe('Alert configs por ambiente', () => {
 
     it('le o alerta do outro ambiente como inexistente', async () => {
       const { configRepository, configIdOf } = makeWorld();
-      const useCase = new GetAlertConfigUseCase(configRepository as any);
+      const useCase = new GetAlertConfigUseCase(configRepository);
 
       await expect(
         useCase.execute({
@@ -168,7 +168,7 @@ describe('Alert configs por ambiente', () => {
 
     it('nao troca o destino, os eventos nem desativa o alerta do outro ambiente', async () => {
       const { configRepository, configIdOf } = makeWorld();
-      const useCase = new UpdateAlertConfigUseCase(configRepository as any, encryption as any);
+      const useCase = new UpdateAlertConfigUseCase(configRepository, encryption);
 
       await expect(
         useCase.execute({
@@ -191,7 +191,7 @@ describe('Alert configs por ambiente', () => {
 
     it('nao apaga o alerta do outro ambiente', async () => {
       const { configRepository, configIdOf } = makeWorld();
-      const useCase = new DeleteAlertConfigUseCase(configRepository as any);
+      const useCase = new DeleteAlertConfigUseCase(configRepository);
 
       await expect(
         useCase.execute({
@@ -207,10 +207,10 @@ describe('Alert configs por ambiente', () => {
     it('nao dispara o teste para o canal do alerta do outro ambiente', async () => {
       const { configRepository, logRepository, sender, configIdOf } = makeWorld();
       const useCase = new TestAlertConfigUseCase(
-        configRepository as any,
-        logRepository as any,
-        sender as any,
-        encryption as any,
+        configRepository,
+        logRepository,
+        sender,
+        encryption,
       );
 
       await expect(
@@ -226,10 +226,7 @@ describe('Alert configs por ambiente', () => {
 
     it('nao le o historico de entregas do alerta do outro ambiente', async () => {
       const { configRepository, logRepository, configIdOf } = makeWorld();
-      const useCase = new ListAlertDeliveryLogsUseCase(
-        logRepository as any,
-        configRepository as any,
-      );
+      const useCase = new ListAlertDeliveryLogsUseCase(logRepository, configRepository);
 
       await expect(
         useCase.execute({
@@ -243,10 +240,10 @@ describe('Alert configs por ambiente', () => {
     it('nao reenvia uma entrega do alerta do outro ambiente', async () => {
       const { configRepository, logRepository, sender, configIdOf, logIdOf } = makeWorld();
       const useCase = new RetryAlertDeliveryLogUseCase(
-        logRepository as any,
-        configRepository as any,
-        sender as any,
-        encryption as any,
+        logRepository,
+        configRepository,
+        sender,
+        encryption,
       );
 
       await expect(
@@ -264,9 +261,9 @@ describe('Alert configs por ambiente', () => {
 
     it('cria o alerta no proprio ambiente: o outro ambiente nao o enxerga', async () => {
       const { configRepository } = makeWorld();
-      const create = new CreateAlertConfigUseCase(configRepository as any, encryption as any);
-      const list = new ListAlertConfigsUseCase(configRepository as any);
-      const get = new GetAlertConfigUseCase(configRepository as any);
+      const create = new CreateAlertConfigUseCase(configRepository, encryption);
+      const list = new ListAlertConfigsUseCase(configRepository);
+      const get = new GetAlertConfigUseCase(configRepository);
 
       const { alertConfig } = await create.execute({
         storeId: STORE_ID,
@@ -275,7 +272,7 @@ describe('Alert configs por ambiente', () => {
         channel: 'discord',
         discord: { webhookUrl: 'https://discord.com/api/webhooks/1234567890/abcdefghijkl' },
         events: ['payment.confirmed'],
-      } as any);
+      });
 
       const seenByCaller = await list.execute({ storeId: STORE_ID, environment: caller });
       const seenByOther = await list.execute({ storeId: STORE_ID, environment: other });

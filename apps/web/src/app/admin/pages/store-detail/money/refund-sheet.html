@@ -11,10 +11,9 @@
       <p class="lead">
         {{ payment().description || 'Cobrança Pix' }} de
         <strong>{{ payment().amount / 100 | currency: 'BRL' }}</strong> em
-        <strong>{{ environment() }}</strong
-        >. Já estornado {{ (payment().totalRefunded ?? 0) / 100 | currency: 'BRL' }}; estornável
-        <strong>{{ refundable() / 100 | currency: 'BRL' }}</strong
-        >.
+        <strong>{{ environment() }}</strong>. Já estornado
+        {{ (payment().totalRefunded ?? 0) / 100 | currency: 'BRL' }}; estornável
+        <strong>{{ refundable() / 100 | currency: 'BRL' }}</strong>.
       </p>
 
       <adm-field label="Valor (R$)" for="rf-amount" [error]="amountError()">

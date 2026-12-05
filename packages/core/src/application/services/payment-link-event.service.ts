@@ -64,10 +64,7 @@ export function toPaymentLinkEventData(item: PaymentLinkListItem): PaymentLinkEv
 }
 
 export type PaymentLinkEventType =
-  | 'payment_link.created'
-  | 'payment_link.paid'
-  | 'payment_link.expired'
-  | 'payment_link.cancelled';
+  'payment_link.created' | 'payment_link.paid' | 'payment_link.expired' | 'payment_link.cancelled';
 
 export function buildPaymentLinkOutboxEvent(input: {
   eventType: PaymentLinkEventType;

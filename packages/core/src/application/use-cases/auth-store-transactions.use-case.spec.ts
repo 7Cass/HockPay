@@ -25,7 +25,7 @@ describe('auth/store transactional use cases', () => {
     unitOfWork.failRefreshCreate = true;
 
     const useCase = new LoginUseCase(
-      unitOfWork as any,
+      unitOfWork,
       { verify: vi.fn().mockResolvedValue(true) } as any,
       makeJwtService() as any,
       makeTokenGenerator('new-token') as any,
@@ -50,8 +50,8 @@ describe('auth/store transactional use cases', () => {
     };
 
     const useCase = new LoginUseCase(
-      unitOfWork as any,
-      hasher as any,
+      unitOfWork,
+      hasher,
       makeJwtService() as any,
       makeTokenGenerator('new-token') as any,
     );
@@ -74,7 +74,7 @@ describe('auth/store transactional use cases', () => {
     unitOfWork.failRefreshCreate = true;
 
     const useCase = new CreateStoreUseCase(
-      unitOfWork as any,
+      unitOfWork,
       makeJwtService() as any,
       makeTokenGenerator('new-token') as any,
       {
@@ -109,7 +109,7 @@ describe('auth/store transactional use cases', () => {
     unitOfWork.failRefreshCreate = true;
 
     const useCase = new SwitchStoreUseCase(
-      unitOfWork as any,
+      unitOfWork,
       makeJwtService() as any,
       makeTokenGenerator('new-token') as any,
     );
@@ -132,7 +132,7 @@ describe('auth/store transactional use cases', () => {
     const unitOfWork = new SnapshotUnitOfWork(state);
 
     const useCase = new RefreshTokenUseCase(
-      unitOfWork as any,
+      unitOfWork,
       makeJwtService() as any,
       makeTokenGenerator('new-token') as any,
     );

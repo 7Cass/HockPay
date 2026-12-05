@@ -26,7 +26,7 @@ function makeUseCase(
             }),
           },
         }),
-    } as any,
+    },
     {
       generateBase64: vi.fn().mockReturnValue('checkout-token'),
     } as any,

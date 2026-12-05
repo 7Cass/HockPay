@@ -30,7 +30,7 @@ describe('session environment', () => {
     const merchant = world.addMerchant(store.id, Environment.LIVE);
 
     const useCase = new LoginUseCase(
-      world.unitOfWork as never,
+      world.unitOfWork,
       { verify: vi.fn().mockResolvedValue(true) } as never,
       world.jwtService as never,
       world.tokenGenerator as never,
@@ -51,7 +51,7 @@ describe('session environment', () => {
     world.addRefreshToken(merchant.id, 'live-refresh');
 
     const useCase = new RefreshTokenUseCase(
-      world.unitOfWork as never,
+      world.unitOfWork,
       world.jwtService as never,
       world.tokenGenerator as never,
     );
@@ -68,7 +68,7 @@ describe('session environment', () => {
     world.addRefreshToken(merchant.id, 'test-refresh');
 
     const useCase = new RefreshTokenUseCase(
-      world.unitOfWork as never,
+      world.unitOfWork,
       world.jwtService as never,
       world.tokenGenerator as never,
     );
@@ -87,7 +87,7 @@ describe('session environment', () => {
     const merchant = world.addMerchant(origin.id, Environment.LIVE);
 
     const useCase = new SwitchStoreUseCase(
-      world.unitOfWork as never,
+      world.unitOfWork,
       world.jwtService as never,
       world.tokenGenerator as never,
     );
@@ -181,7 +181,7 @@ describe('session environment', () => {
       world.addRefreshToken(merchant.id, 'live-refresh');
 
       const useCase = new RefreshTokenUseCase(
-        world.unitOfWork as never,
+        world.unitOfWork,
         world.jwtService as never,
         world.tokenGenerator as never,
       );
@@ -205,7 +205,7 @@ describe('session environment', () => {
       world.addRefreshToken(merchant.id, 'live-refresh');
 
       await new RefreshTokenUseCase(
-        world.unitOfWork as never,
+        world.unitOfWork,
         world.jwtService as never,
         world.tokenGenerator as never,
       ).execute({ refreshToken: 'live-refresh' });
@@ -219,7 +219,7 @@ describe('session environment', () => {
       const merchant = world.addMerchant(store.id, Environment.LIVE);
 
       await new LoginUseCase(
-        world.unitOfWork as never,
+        world.unitOfWork,
         { verify: vi.fn().mockResolvedValue(true) } as never,
         world.jwtService as never,
         world.tokenGenerator as never,
@@ -238,7 +238,7 @@ describe('session environment', () => {
       const merchant = world.addMerchant(origin.id, Environment.LIVE);
 
       await new SwitchStoreUseCase(
-        world.unitOfWork as never,
+        world.unitOfWork,
         world.jwtService as never,
         world.tokenGenerator as never,
       ).execute({ merchantId: merchant.id, storeId: target.id });
@@ -329,7 +329,7 @@ function makeWorld() {
 
     switchEnvironment(): SwitchEnvironmentUseCase {
       return new SwitchEnvironmentUseCase(
-        this.unitOfWork as never,
+        this.unitOfWork,
         this.jwtService as never,
         this.tokenGenerator as never,
       );

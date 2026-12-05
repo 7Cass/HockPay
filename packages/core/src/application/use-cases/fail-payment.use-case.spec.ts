@@ -62,7 +62,7 @@ describe('FailPaymentUseCase', () => {
       repos,
       unitOfWork,
       expirationQueue,
-      useCase: new FailPaymentUseCase(unitOfWork as any, expirationQueue as any),
+      useCase: new FailPaymentUseCase(unitOfWork, expirationQueue),
     };
   }
 

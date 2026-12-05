@@ -97,8 +97,8 @@ function makeOperator(overrides: { isActive?: boolean } = {}): Operator {
 
 function makeLoginUseCase(unitOfWork: FakeUnitOfWork, passwordMatches = true) {
   return new OperatorLoginUseCase(
-    unitOfWork as never,
-    { hash: vi.fn(), verify: vi.fn().mockResolvedValue(passwordMatches) } as never,
+    unitOfWork,
+    { hash: vi.fn(), verify: vi.fn().mockResolvedValue(passwordMatches) },
     { generateAccessToken: vi.fn().mockResolvedValue('operator-access') } as never,
     { generateBase64: vi.fn().mockReturnValue('operator-refresh') } as never,
   );
@@ -160,8 +160,8 @@ describe('operator authentication', () => {
       verify: vi.fn().mockResolvedValue(true),
     };
     const useCase = new OperatorLoginUseCase(
-      unitOfWork as never,
-      hasher as never,
+      unitOfWork,
+      hasher,
       { generateAccessToken: vi.fn() } as never,
       { generateBase64: vi.fn() } as never,
     );
@@ -194,7 +194,7 @@ describe('operator authentication', () => {
       OperatorRefreshToken.create({ operatorId: 'operator-1', token: 'operator-refresh' }),
     );
 
-    await new OperatorLogoutUseCase(unitOfWork as never).execute({
+    await new OperatorLogoutUseCase(unitOfWork).execute({
       operatorId: 'operator-1',
       requestId: 'req-2',
     });
@@ -207,7 +207,7 @@ describe('operator authentication', () => {
   it('leaves no line when logging out with no open session', async () => {
     const unitOfWork = new FakeUnitOfWork();
 
-    await new OperatorLogoutUseCase(unitOfWork as never).execute({
+    await new OperatorLogoutUseCase(unitOfWork).execute({
       operatorId: 'operator-1',
     });
 
@@ -223,7 +223,7 @@ describe('operator authentication', () => {
     );
 
     const useCase = new OperatorRefreshTokenUseCase(
-      unitOfWork as never,
+      unitOfWork,
       { generateAccessToken: vi.fn() } as never,
       { generateBase64: vi.fn().mockReturnValue('new-refresh') } as never,
     );
@@ -241,7 +241,7 @@ describe('operator authentication', () => {
     unitOfWork.operators.set('operator-1', makeOperator());
 
     const useCase = new OperatorRefreshTokenUseCase(
-      unitOfWork as never,
+      unitOfWork,
       { generateAccessToken: vi.fn() } as never,
       { generateBase64: vi.fn().mockReturnValue('new-refresh') } as never,
     );

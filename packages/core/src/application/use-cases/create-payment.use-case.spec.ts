@@ -66,10 +66,10 @@ describe('CreatePaymentUseCase', () => {
             receiptRepository: {} as any,
           }),
         ),
-      } as any,
-      pixQrCodeGenerator as any,
+      },
+      pixQrCodeGenerator,
       queue,
-      feePolicy as any,
+      feePolicy,
       'test@hockpay.com',
     );
   }
@@ -332,10 +332,10 @@ describe('CreatePaymentUseCase', () => {
     };
 
     const useCase = new CreatePaymentUseCase(
-      unitOfWork as any,
-      pixQrCodeGenerator as any,
+      unitOfWork,
+      pixQrCodeGenerator,
       { scheduleExpiration: vi.fn() } as any,
-      feePolicy as any,
+      feePolicy,
       'test@hockpay.com',
     );
 
