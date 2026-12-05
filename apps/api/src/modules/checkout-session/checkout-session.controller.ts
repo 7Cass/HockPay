@@ -30,6 +30,7 @@ import {
 import type { Request, Response } from 'express';
 import { Res } from '@nestjs/common';
 import { getRequestId } from '../../common/request-id';
+import { ThrottlePerPublicToken } from '../../common/decorators/throttle-per-public-token.decorator';
 
 @Controller('checkout-sessions')
 @Public()
@@ -91,6 +92,7 @@ export class CheckoutSessionController {
   }
 
   @Get(':token')
+  @ThrottlePerPublicToken()
   @HttpCode(HttpStatus.OK)
   async getSession(@Param('token') token: string) {
     return this.getUseCase.execute(token);

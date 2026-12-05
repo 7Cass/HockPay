@@ -34,6 +34,7 @@ import {
   readIdempotencyKeyHeader,
 } from '../../common/idempotency/idempotency-request-context';
 import { getRequestId } from '../../common/request-id';
+import { ThrottlePerPublicToken } from '../../common/decorators/throttle-per-public-token.decorator';
 import type { Response } from 'express';
 import { Res } from '@nestjs/common';
 import { CreatePaymentLinkDto } from './dtos/create-payment-link.dto';
@@ -123,6 +124,7 @@ export class PaymentLinkController {
   }
 
   @Get('public/:token')
+  @ThrottlePerPublicToken()
   @HttpCode(HttpStatus.OK)
   async openPublic(@Param('token') token: string) {
     return this.openUseCase.execute({

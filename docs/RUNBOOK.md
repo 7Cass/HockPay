@@ -51,7 +51,7 @@ Use `.env.example` como base local, sem copiar valores reais de `.env`. API e wo
 | `ENCRYPTION_KEY`            | Chave hex de 32 bytes para segredos sensíveis                                         | 64 caracteres hex placeholder                                                    |
 | `REDIS_URL`                 | Redis operacional de API, worker, throttling, idempotência/cache e BullMQ             | `redis://localhost:6379`                                                         |
 | `REDIS_HOST` / `REDIS_PORT` | Forma alternativa para o mesmo Redis operacional                                      | `localhost` / `6379`                                                             |
-| `THROTTLE_LIMIT`            | Requisicoes por IP em cada janela do rate limit da API                                | `100`                                                                            |
+| `THROTTLE_LIMIT`            | Requisicoes por IP em cada janela; nos GET publicos do checkout, por token da URL     | `100`                                                                            |
 | `THROTTLE_TTL_MS`           | Tamanho da janela do rate limit da API, em ms                                         | `60000`                                                                          |
 | `THROTTLE_LOGIN_LIMIT`      | Tentativas de `POST /auth/login` e `POST /operator/auth/login` por IP na mesma janela | `5`                                                                              |
 
