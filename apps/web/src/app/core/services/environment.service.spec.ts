@@ -4,7 +4,11 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 
 import { ApiClientService } from './api-client.service';
 import { AuthService, CurrentUser } from './auth.service';
-import { EnvironmentService } from './environment.service';
+import {
+  EnvironmentService,
+  LIVE_BLOCKED_REASON,
+  STORE_UNREADABLE_REASON,
+} from './environment.service';
 import { Store, StoreLiveStatus, StoreService } from './store.service';
 
 describe('EnvironmentService', () => {
@@ -37,23 +41,33 @@ describe('EnvironmentService', () => {
   let api: { post: ReturnType<typeof vi.fn> };
   let user: ReturnType<typeof signal<CurrentUser | null>>;
   let currentStore: ReturnType<typeof signal<Store | null>>;
+  let loadFailed: ReturnType<typeof signal<boolean>>;
   let service: EnvironmentService;
 
   beforeEach(() => {
     api = { post: vi.fn() };
     user = signal<CurrentUser | null>(makeUser('TEST'));
     currentStore = signal<Store | null>(makeStore('NOT_REQUESTED'));
+    loadFailed = signal(false);
 
     TestBed.configureTestingModule({
       providers: [
         EnvironmentService,
         { provide: ApiClientService, useValue: api },
         { provide: AuthService, useValue: { currentUser: user } },
-        { provide: StoreService, useValue: { currentStore } },
+        { provide: StoreService, useValue: { currentStore, loadFailed } },
       ],
     });
 
     service = TestBed.inject(EnvironmentService);
+  });
+
+  it('does not blame the store for LIVE being closed when the store could not be read', () => {
+    currentStore.set(null);
+    loadFailed.set(true);
+
+    expect(service.liveBlockedReason()).toBe(STORE_UNREADABLE_REASON);
+    expect(service.liveBlockedReason()).not.toBe(LIVE_BLOCKED_REASON.NOT_REQUESTED);
   });
 
   it('reads the environment the server says the session is in', () => {

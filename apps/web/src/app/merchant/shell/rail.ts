@@ -1,8 +1,8 @@
 import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { MerchantSession, type Store } from '../data/session';
-import { MerButton, MerField } from '../ui';
+import { MerButton, MerField, MerToastService } from '../ui';
 import { CONSOLE_NAV, CONSOLE_SETTINGS } from './console-nav';
 
 /**
@@ -30,7 +30,7 @@ import { CONSOLE_NAV, CONSOLE_SETTINGS } from './console-nav';
 })
 export class ConsoleRail {
   private readonly host = inject(ElementRef<HTMLElement>);
-  private readonly router = inject(Router);
+  private readonly toast = inject(MerToastService);
 
   protected readonly session = inject(MerchantSession);
 
@@ -72,7 +72,9 @@ export class ConsoleRail {
 
   protected selectStore(store: Store): void {
     this.closeMenus();
-    this.session.switchStore(store);
+    this.session.switchStore(store, (message) =>
+      this.toast.bad('Não foi possível trocar de loja.', message),
+    );
   }
 
   protected onNavigate(): void {
@@ -94,6 +96,6 @@ export class ConsoleRail {
 
   protected logout(): void {
     this.closeMenus();
-    this.session.logout(() => void this.router.navigate(['/login']));
+    this.session.logout();
   }
 }

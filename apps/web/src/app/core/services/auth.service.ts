@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService } from './api-client.service';
+import { SessionSyncService } from './session-sync.service';
 import {
   catchError,
   finalize,
@@ -31,6 +32,12 @@ export interface LoginResponse {
   };
 }
 
+/** O que o refresh devolve: os tokens ficam nos cookies. */
+interface RefreshResponse {
+  expiresIn: number;
+  environment?: 'TEST' | 'LIVE';
+}
+
 export interface CurrentUser {
   id: string;
   name: string;
@@ -50,6 +57,7 @@ export interface CurrentUser {
 })
 export class AuthService {
   private readonly api = inject(ApiClientService);
+  private readonly sync = inject(SessionSyncService);
 
   /**
    * Centralized authentication state.
@@ -73,20 +81,27 @@ export class AuthService {
    * Populates currentUser with the data from the login response.
    */
   login(dto: LoginDto): Observable<LoginResponse> {
-    return this.api
-      .post<LoginResponse>('/auth/login', dto)
-      .pipe(switchMap((response) => this.hydrateCurrentUser().pipe(map(() => response))));
+    return this.api.post<LoginResponse>('/auth/login', dto).pipe(
+      switchMap((response) => this.hydrateCurrentUser().pipe(map(() => response))),
+      // Outra aba aberta com outra conta passaria a mandar os cookies desta.
+      tap(() => this.sync.announce('/dashboard')),
+    );
   }
 
   /**
-   * Logs out the current merchant.
-   * Clears all authentication state.
+   * Logs out the current merchant and reloads into the login page.
+   *
+   * The reload is the cleanup: lojas, ambiente e telas guardam estado em
+   * serviços `root`, e só um reload duro garante que o próximo lojista no mesmo
+   * navegador não veja nada do anterior. Vale também quando o `POST` falha: o
+   * botão disse "sair", e ficar com o estado local de pé deixava o guestGuard
+   * devolvendo para o dashboard.
    */
   logout(): Observable<void> {
     return this.api.post<void>('/auth/logout', {}).pipe(
-      tap(() => {
-        this.isAuthenticated.set(false);
-        this.currentUser.set(null);
+      finalize(() => {
+        this.markSignedOut();
+        this.sync.changed('/login');
       }),
     );
   }
@@ -96,8 +111,17 @@ export class AuthService {
    */
   handleTokenRefresh(): Observable<unknown> {
     if (!this.refreshRequest$) {
-      this.refreshRequest$ = this.api.post('/auth/refresh', {}).pipe(
-        tap(() => this.isAuthenticated.set(true)),
+      this.refreshRequest$ = this.api.post<RefreshResponse>('/auth/refresh', {}).pipe(
+        tap((response) => {
+          this.isAuthenticated.set(true);
+          // O refresh reconfere a habilitação LIVE e pode rebaixar a sessão
+          // para TEST. A tela que continuasse dizendo LIVE seria a mentira que o
+          // EnvironmentService existe para evitar: recarrega, como na troca.
+          const shown = this.currentUser()?.currentEnvironment;
+          if (response?.environment && shown && response.environment !== shown) {
+            this.sync.changed('/dashboard');
+          }
+        }),
         catchError((err) => {
           // Um 401 aqui pode ser só a corrida entre abas: outra aba girou o
           // refresh token e o browser já guarda o par novo. Quem decide é o

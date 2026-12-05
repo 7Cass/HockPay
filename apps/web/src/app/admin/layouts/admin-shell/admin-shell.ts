@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -12,6 +12,7 @@ import {
 } from '@ng-icons/lucide';
 import { filter } from 'rxjs';
 
+import { SessionSyncService } from '../../../core/services/session-sync.service';
 import { OperatorAuthService } from '../../services/operator-auth.service';
 import {
   AdmButton,
@@ -80,6 +81,7 @@ export class AdminShell {
   protected readonly theme = inject(AdmThemeService);
   private readonly toast = inject(AdmToastService);
   private readonly router = inject(Router);
+  private readonly sync = inject(SessionSyncService);
 
   protected readonly nav = ADMIN_NAV;
   protected readonly isLeaving = signal(false);
@@ -174,6 +176,14 @@ export class AdminShell {
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => this.url.set(event.urlAfterRedirects));
+
+    // Sessão expirada no meio do uso: o interceptor não navega e o guard só
+    // roda em navegação, então sem isto a mesa ficava presa em telas de erro.
+    effect(() => {
+      if (this.operatorAuth.isAuthenticated() === false) {
+        void this.router.navigate(['/operator/login']);
+      }
+    });
   }
 
   protected openPalette(): void {
@@ -190,9 +200,10 @@ export class AdminShell {
     this.isLeaving.set(true);
 
     this.operatorAuth.logout().subscribe({
-      next: () => {
-        void this.router.navigate(['/operator/login']);
-      },
+      // Reload duro, não navegação: investigação, fila e loja aberta moram em
+      // serviços `root`, e o próximo operador no mesmo navegador não pode
+      // herdar nada disso.
+      next: () => this.sync.reload('/operator/login'),
       error: () => {
         this.isLeaving.set(false);
         this.toast.bad('Não foi possível encerrar a sessão.');

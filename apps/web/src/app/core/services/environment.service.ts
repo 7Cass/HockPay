@@ -3,6 +3,7 @@ import { Observable, tap } from 'rxjs';
 
 import { ApiClientService } from './api-client.service';
 import { AuthService } from './auth.service';
+import { SessionSyncService } from './session-sync.service';
 import { StoreLiveStatus, StoreService } from './store.service';
 
 export type ApiEnvironment = 'TEST' | 'LIVE';
@@ -25,6 +26,10 @@ export const LIVE_BLOCKED_REASON: Record<Exclude<StoreLiveStatus, 'APPROVED'>, s
   SUSPENDED: 'A mesa suspendeu a habilitação LIVE desta loja.',
 };
 
+/** Sem a loja, a tela não sabe por que LIVE está fechado, e diz isso. */
+export const STORE_UNREADABLE_REASON =
+  'Não foi possível ler a loja. Recarregue para tentar de novo.';
+
 /**
  * O ambiente da sessão do dashboard.
  *
@@ -44,6 +49,7 @@ export class EnvironmentService {
   private readonly api = inject(ApiClientService);
   private readonly authService = inject(AuthService);
   private readonly storeService = inject(StoreService);
+  private readonly sync = inject(SessionSyncService);
 
   /** Troca em andamento — a tela desabilita o seletor enquanto isso. */
   readonly isSwitching = signal(false);
@@ -69,6 +75,9 @@ export class EnvironmentService {
 
   /** `null` quando LIVE está aberto. */
   readonly liveBlockedReason = computed<string | null>(() => {
+    if (!this.storeService.currentStore() && this.storeService.loadFailed()) {
+      return STORE_UNREADABLE_REASON;
+    }
     const status = this.liveStatus();
     return status === 'APPROVED' ? null : LIVE_BLOCKED_REASON[status];
   });
@@ -94,6 +103,6 @@ export class EnvironmentService {
   }
 
   private reloadDashboard(): void {
-    window.location.href = '/dashboard';
+    this.sync.changed('/dashboard');
   }
 }

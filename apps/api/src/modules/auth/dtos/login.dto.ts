@@ -50,6 +50,9 @@ export class RefreshTokenRequestDto {
  */
 export class RefreshTokenResponseDto {
   expiresIn: number;
+
+  /** The environment of the new session; a refresh may demote LIVE to TEST. */
+  environment: 'TEST' | 'LIVE';
 }
 
 /**

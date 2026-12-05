@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { ApiClientService } from './api-client.service';
 import { AuthService } from './auth.service';
+import { SessionSyncService } from './session-sync.service';
 import { map, Observable, switchMap, tap } from 'rxjs';
 
 export type StoreLiveStatus = 'NOT_REQUESTED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -46,6 +47,7 @@ export interface CreateStoreResponse {
 export class StoreService {
   private readonly api = inject(ApiClientService);
   private readonly authService = inject(AuthService);
+  private readonly sync = inject(SessionSyncService);
 
   /** Reactive list of stores for the current merchant. */
   readonly stores = signal<Store[]>([]);
@@ -54,12 +56,20 @@ export class StoreService {
   readonly currentStore = signal<Store | null>(null);
 
   /**
+   * A última leitura de `/stores` falhou. Sem isto, "não há loja carregada"
+   * parecia "a loja nunca pediu LIVE", e o seletor dava um motivo falso.
+   */
+  readonly loadFailed = signal(false);
+
+  /**
    * Fetches all stores for the authenticated merchant.
    * Updates the internal stores signal.
    */
   loadStores(): Observable<ListStoresResponse> {
     return this.api.get<ListStoresResponse>('/stores').pipe(
+      tap({ error: () => this.loadFailed.set(true) }),
       tap((response) => {
+        this.loadFailed.set(false);
         this.stores.set(response.stores);
 
         const selectedStore = this.currentStore();
@@ -148,7 +158,8 @@ export class StoreService {
 
   private redirectToDashboard(): void {
     // Hard reload to prevent memory leakage between tenants
-    // and inject cleanly the new HttpOnly cookies into the new session.
-    window.location.href = '/dashboard';
+    // and inject cleanly the new HttpOnly cookies into the new session. The
+    // other tabs share those cookies, so they reload too.
+    this.sync.changed('/dashboard');
   }
 }

@@ -7,6 +7,7 @@ import { ITokenGeneratorPort } from '../ports/token-generator.port';
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { resolveSessionEnvironment } from '../services/session-environment';
+import { Environment } from '../../domain/value-objects/environment.vo';
 
 /**
  * Input DTO for RefreshTokenUseCase.
@@ -22,6 +23,11 @@ export interface IRefreshTokenOutput {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  /**
+   * The environment the new token carries. A refresh may demote LIVE to TEST
+   * (step 5), and the dashboard has to learn it or it keeps saying LIVE.
+   */
+  environment: Environment;
 }
 
 /**
@@ -110,6 +116,7 @@ export class RefreshTokenUseCase {
         accessToken,
         refreshToken: newRefreshTokenString,
         expiresIn: 900, // 15 minutes in seconds
+        environment,
       };
     });
   }

@@ -3,11 +3,17 @@ import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ApiClientService } from '../../../core/services/api-client.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { SessionSyncService } from '../../../core/services/session-sync.service';
 import { OperatorAuthService } from '../../services/operator-auth.service';
 import { AdminShell } from './admin-shell';
 
 describe('AdminShell', () => {
   let api: { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> };
+  let sync: {
+    reload: ReturnType<typeof vi.fn>;
+    changed: ReturnType<typeof vi.fn>;
+    announce: ReturnType<typeof vi.fn>;
+  };
 
   // O toaster do shell consulta `prefers-reduced-motion`; jsdom não tem.
   beforeAll(() => {
@@ -26,10 +32,15 @@ describe('AdminShell', () => {
 
   async function render() {
     api = { get: vi.fn(), post: vi.fn() };
+    sync = { reload: vi.fn(), changed: vi.fn(), announce: vi.fn() };
 
     TestBed.configureTestingModule({
       imports: [AdminShell],
-      providers: [provideRouter([]), { provide: ApiClientService, useValue: api }],
+      providers: [
+        provideRouter([]),
+        { provide: ApiClientService, useValue: api },
+        { provide: SessionSyncService, useValue: sync },
+      ],
     });
 
     const operatorAuth = TestBed.inject(OperatorAuthService);
@@ -83,14 +94,24 @@ describe('AdminShell', () => {
     expect(el.querySelector('a[href^="/dashboard"]')).toBeNull();
   });
 
-  it('leaves through the operator endpoint and lands on the desk login', async () => {
+  it('leaves through the operator endpoint and reloads into the desk login', async () => {
     const { openExit } = await render();
     api.post.mockReturnValueOnce(of(undefined));
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     openExit().click();
 
     expect(api.post).toHaveBeenCalledWith('/operator/auth/logout', {});
+    // Reload duro, não navegação: nada da sessão anterior fica em memória.
+    expect(sync.reload).toHaveBeenCalledWith('/operator/login');
+  });
+
+  it('sends the desk to its login when the session dies mid-use', async () => {
+    const { operatorAuth, settle } = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    operatorAuth.markSignedOut();
+    await settle();
+
     expect(navigate).toHaveBeenCalledWith(['/operator/login']);
   });
 

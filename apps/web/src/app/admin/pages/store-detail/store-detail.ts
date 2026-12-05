@@ -208,24 +208,27 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
     const terms = this.parsed();
     if (!terms || !this.canSave()) return;
 
+    // O rascunho vem da loja carregada, e a rota pode já apontar para outra:
+    // gravar a condição de uma na outra é o erro que isto existe para impedir.
+    const storeId = this.desk.store()?.id;
+    if (!storeId || storeId !== this.storeId()) return;
+
     this.isSaving.set(true);
 
-    this.desk
-      .updateCommercialTerms(this.storeId(), { ...terms, reason: this.reason().trim() })
-      .subscribe({
-        next: () => {
-          this.isSaving.set(false);
-          this.reason.set('');
-          this.toast.ok(
-            'Condição comercial registrada.',
-            'A trilha guarda o antes, o depois e o motivo.',
-          );
-        },
-        error: (err: HttpErrorResponse) => {
-          this.isSaving.set(false);
-          this.toast.bad(err.error?.error?.message || 'Não foi possível mudar a condição.');
-        },
-      });
+    this.desk.updateCommercialTerms(storeId, { ...terms, reason: this.reason().trim() }).subscribe({
+      next: () => {
+        this.isSaving.set(false);
+        this.reason.set('');
+        this.toast.ok(
+          'Condição comercial registrada.',
+          'A trilha guarda o antes, o depois e o motivo.',
+        );
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isSaving.set(false);
+        this.toast.bad(err.error?.error?.message || 'Não foi possível mudar a condição.');
+      },
+    });
   }
 }
 

@@ -1,5 +1,5 @@
 import { inject, Injectable, signal, type Signal } from '@angular/core';
-import { finalize, Observable } from 'rxjs';
+import { finalize, Observable, type Subscription } from 'rxjs';
 import { ApiClientService, toHttpParams } from '../domain/api-contracts';
 import type {
   GetPaymentTimelineResponseDto,
@@ -49,11 +49,23 @@ class Section<T> {
   readonly isLoading: Signal<boolean> = this.loadingState.asReadonly();
   readonly error: Signal<string | null> = this.errorState.asReadonly();
 
-  load(request: Observable<T>): void {
+  private inFlight: Subscription | null = null;
+  private scope: string | null = null;
+
+  /**
+   * Carrega a seção. Só a última leitura vale: a anterior é cancelada, senão
+   * uma resposta TEST lenta chegava depois da LIVE e ficava na tela rotulada
+   * LIVE. `scope` diz de quem é o dado (loja e ambiente); se ele mudou, o dado
+   * velho sai da tela na hora, em vez de esperar a resposta nova.
+   */
+  load(request: Observable<T>, scope: string): void {
+    this.inFlight?.unsubscribe();
+    if (scope !== this.scope) this.dataState.set(null);
+    this.scope = scope;
     this.loadingState.set(true);
     this.errorState.set(null);
 
-    request.pipe(finalize(() => this.loadingState.set(false))).subscribe({
+    this.inFlight = request.pipe(finalize(() => this.loadingState.set(false))).subscribe({
       next: (value) => this.dataState.set(value),
       error: (err) => {
         this.dataState.set(null);
@@ -63,6 +75,9 @@ class Section<T> {
   }
 
   reset(): void {
+    this.inFlight?.unsubscribe();
+    this.inFlight = null;
+    this.scope = null;
     this.dataState.set(null);
     this.errorState.set(null);
     this.loadingState.set(false);
@@ -112,6 +127,7 @@ export class OperatorInvestigationService {
         `/operator/stores/${storeId}/payments`,
         { params },
       ),
+      `${storeId}:${environment}`,
     );
   }
 
@@ -120,6 +136,7 @@ export class OperatorInvestigationService {
       this.api.get<{ account: Account }>(`/operator/stores/${storeId}/account`, {
         params: toHttpParams({ environment }),
       }),
+      `${storeId}:${environment}`,
     );
   }
 
@@ -129,6 +146,7 @@ export class OperatorInvestigationService {
         `/operator/stores/${storeId}/transactions`,
         { params: toHttpParams({ environment, page, limit: 20 }) },
       ),
+      `${storeId}:${environment}`,
     );
   }
 
@@ -140,6 +158,7 @@ export class OperatorInvestigationService {
   loadWebhooks(storeId: string): void {
     this.webhooks.load(
       this.api.get<{ webhooks: WebhookConfig[] }>(`/operator/stores/${storeId}/webhooks`),
+      storeId,
     );
   }
 
@@ -149,6 +168,7 @@ export class OperatorInvestigationService {
         `/operator/stores/${storeId}/webhooks/logs`,
         { params: toHttpParams({ configId, page, limit: 20 }) },
       ),
+      `${storeId}:${configId ?? ''}`,
     );
   }
 

@@ -75,6 +75,7 @@ describe('API HTTP boundary (e2e)', () => {
       accessToken: 'access-token-2',
       refreshToken: 'refresh-token-2',
       expiresIn: 900,
+      environment: 'TEST',
     });
     mocks.logoutUseCase.execute.mockResolvedValue(undefined);
 
@@ -105,7 +106,7 @@ describe('API HTTP boundary (e2e)', () => {
     expect(mocks.refreshTokenUseCase.execute).toHaveBeenCalledWith({
       refreshToken: 'refresh-token-1',
     });
-    expect(refresh.body).toEqual({ expiresIn: 900 });
+    expect(refresh.body).toEqual({ expiresIn: 900, environment: 'TEST' });
     expect(setCookies(refresh)).toEqual(
       expect.arrayContaining([
         expect.stringContaining('hockpay_at=access-token-2'),

@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { finalize, map, Observable, tap } from 'rxjs';
+import { finalize, map, Observable, tap, type Subscription } from 'rxjs';
 import { ApiClientService, toHttpParams } from '../domain/api-contracts';
 import type { AdminStore, AdminStoreListItem, StoreLiveStatus } from '../domain/store';
 
@@ -62,6 +62,8 @@ export class OperatorStoreService {
   private readonly limitState = signal(20);
   private readonly offsetState = signal(0);
 
+  private storeRequest: Subscription | null = null;
+
   readonly store = computed(() => this.storeState());
   readonly isStoreLoading = computed(() => this.isStoreLoadingState());
   readonly storeError = computed(() => this.storeErrorState());
@@ -111,15 +113,21 @@ export class OperatorStoreService {
    * aconteceu.
    */
   loadStore(storeId: string): void {
+    // Só a última loja pedida vale: a paleta troca de loja sem sair da tela, e
+    // uma resposta atrasada da anterior viraria o rascunho da condição
+    // comercial da loja aberta.
+    this.storeRequest?.unsubscribe();
     this.isStoreLoadingState.set(true);
     this.storeErrorState.set(null);
     this.storeState.set(null);
 
-    this.api
+    this.storeRequest = this.api
       .get<{ store: AdminStore }>(`/operator/stores/${storeId}`)
       .pipe(finalize(() => this.isStoreLoadingState.set(false)))
       .subscribe({
-        next: (response) => this.storeState.set(response.store),
+        next: (response) => {
+          if (response.store.id === storeId) this.storeState.set(response.store);
+        },
         error: (err) => {
           this.storeErrorState.set(
             err.error?.error?.message || err.message || 'Erro ao carregar a loja',
@@ -144,8 +152,11 @@ export class OperatorStoreService {
       .pipe(
         map((response) => response.store),
         tap((store) => {
-          this.storeState.set(store);
           this.patchInQueue(store);
+          // A tela pode já estar em outra loja quando a resposta chega.
+          if (this.storeState()?.id === store.id) {
+            this.storeState.set(store);
+          }
         }),
       );
   }

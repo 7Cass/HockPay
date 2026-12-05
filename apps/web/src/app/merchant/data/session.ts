@@ -30,6 +30,13 @@ export class MerchantSession {
 
   /* ── Quem está logado ──────────────────────────────────────────────── */
   readonly user = computed(() => this.auth.currentUser());
+
+  /**
+   * A sessão acabou de vez: o refresh falhou e a repetição confirmou. O
+   * interceptor não navega, e os guards só rodam em navegação; quem leva ao
+   * login é a casca, que observa isto.
+   */
+  readonly signedOut = computed(() => this.auth.isAuthenticated() === false);
   readonly name = computed(() => this.user()?.name ?? '');
   readonly email = computed(() => this.user()?.email ?? '');
 
@@ -84,10 +91,20 @@ export class MerchantSession {
     });
   }
 
-  /** Troca de loja. O backend re-emite o par de tokens e o console recarrega. */
-  switchStore(store: Store): void {
+  /**
+   * Troca de loja. O backend re-emite o par de tokens e o console recarrega.
+   * Se a troca falhar, nada recarrega: quem chama tem de dizer isso ao lojista,
+   * senão o clique parece não ter feito nada.
+   */
+  switchStore(store: Store, onError: (message: string) => void): void {
     if (store.id === this.store()?.id) return;
-    this.stores.switchStore(store.id).subscribe({ error: () => undefined });
+    this.stores.switchStore(store.id).subscribe({
+      error: (error: unknown) =>
+        onError(
+          (error as { error?: { error?: { message?: string } } })?.error?.error?.message ??
+            'Não foi possível trocar de loja.',
+        ),
+    });
   }
 
   /**
@@ -123,8 +140,9 @@ export class MerchantSession {
     this.environments.switchEnvironment(environment).subscribe({ error: onError });
   }
 
-  logout(onDone: () => void): void {
-    this.auth.logout().subscribe({ next: onDone, error: onDone });
+  /** Sai e recarrega no login, dando certo ou não (ver `AuthService.logout`). */
+  logout(): void {
+    this.auth.logout().subscribe({ error: () => undefined });
   }
 }
 

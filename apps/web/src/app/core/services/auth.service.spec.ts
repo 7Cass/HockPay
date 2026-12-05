@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { ApiClientService } from './api-client.service';
 import { AuthService, CurrentUser, LoginResponse } from './auth.service';
+import { SessionSyncService } from './session-sync.service';
 
 describe('AuthService', () => {
   const fullUser: CurrentUser = {
@@ -21,6 +22,7 @@ describe('AuthService', () => {
     post: ReturnType<typeof vi.fn>;
   };
   let service: AuthService;
+  let sync: { changed: ReturnType<typeof vi.fn>; announce: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     api = {
@@ -28,8 +30,14 @@ describe('AuthService', () => {
       post: vi.fn(),
     };
 
+    sync = { changed: vi.fn(), announce: vi.fn() };
+
     TestBed.configureTestingModule({
-      providers: [AuthService, { provide: ApiClientService, useValue: api }],
+      providers: [
+        AuthService,
+        { provide: ApiClientService, useValue: api },
+        { provide: SessionSyncService, useValue: sync },
+      ],
     });
 
     service = TestBed.inject(AuthService);
@@ -89,5 +97,44 @@ describe('AuthService', () => {
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(service.isAuthenticated()).toBe(false);
     expect(service.currentUser()).toBeNull();
+  });
+
+  it('reloads when a silent refresh demotes the LIVE session to TEST', async () => {
+    service.currentUser.set({ ...fullUser, currentEnvironment: 'LIVE' });
+    api.post.mockReturnValueOnce(of({ expiresIn: 900, environment: 'TEST' }));
+
+    await firstValueFrom(service.handleTokenRefresh());
+
+    expect(sync.changed).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('does not reload when the refresh keeps the environment', async () => {
+    service.currentUser.set({ ...fullUser, currentEnvironment: 'LIVE' });
+    api.post.mockReturnValueOnce(of({ expiresIn: 900, environment: 'LIVE' }));
+
+    await firstValueFrom(service.handleTokenRefresh());
+
+    expect(sync.changed).not.toHaveBeenCalled();
+  });
+
+  it('tells the other tabs after a login', async () => {
+    api.post.mockReturnValueOnce(of({ expiresIn: 900, merchant: {} }));
+    api.get.mockReturnValueOnce(of(fullUser));
+
+    await firstValueFrom(service.login({ email: 'merchant@example.com', password: 'x' }));
+
+    expect(sync.announce).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('clears the session and reloads into the login even when logout fails', async () => {
+    service.isAuthenticated.set(true);
+    service.currentUser.set(fullUser);
+    api.post.mockReturnValueOnce(throwError(() => new Error('offline')));
+
+    await expect(firstValueFrom(service.logout())).rejects.toThrow('offline');
+
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.currentUser()).toBeNull();
+    expect(sync.changed).toHaveBeenCalledWith('/login');
   });
 });

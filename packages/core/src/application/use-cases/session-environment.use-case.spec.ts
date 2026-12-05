@@ -188,8 +188,11 @@ describe('session environment', () => {
 
       // Locking the merchant out of their own session is worse than what the
       // suspension is trying to prevent. They lose LIVE, and keep getting in.
+      // The response says so too: the dashboard reloads on it instead of
+      // keeping a LIVE label over a TEST session.
       await expect(useCase.execute({ refreshToken: 'live-refresh' })).resolves.toMatchObject({
         expiresIn: 900,
+        environment: Environment.TEST,
       });
 
       expect(world.lastIssuedEnvironment()).toBe(Environment.TEST);

@@ -1,5 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, effect, inject, signal } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
 
 import { MerchantSession } from '../data/session';
 import { MerThemeService, MerToaster } from '../ui';
@@ -37,8 +37,16 @@ export class ConsoleShell {
   /** A gaveta do celular, onde o trilho não cabe. */
   protected readonly drawerOpen = signal(false);
 
+  private readonly router = inject(Router);
+
   constructor() {
     this.session.loadStores();
+
+    // Sessão expirada no meio do uso: sem isto, toda tela virava erro e o
+    // lojista nunca era levado ao login.
+    effect(() => {
+      if (this.session.signedOut()) void this.router.navigate(['/login']);
+    });
   }
 
   protected openDrawer(): void {

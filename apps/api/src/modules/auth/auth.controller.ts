@@ -162,7 +162,7 @@ export class AuthController {
 
       setAuthCookies(response, result);
 
-      return { expiresIn: result.expiresIn };
+      return { expiresIn: result.expiresIn, environment: result.environment };
     } catch (error) {
       // A token that no longer exists was most likely rotated a moment ago by
       // another tab of the same browser. Its response may already have stored
