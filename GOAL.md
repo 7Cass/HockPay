@@ -88,10 +88,7 @@ dinheiro pela loja.
   aplicacao nao faz.
 - **A decisao da mesa nao revoga a sessao do lojista.** Quem rebaixa e o proximo
   login ou refresh.
-- **Ambiente e por sessao, e nao por aba.**
 - **Trilha de operador cresce sem retencao.** Decisao registrada, nao esquecida.
-- **A politica de saque existe em tres lugares** -- no core, no painel do lojista e
-  no admin. As telas so avisam; a API decide.
 
 ## Passagens anteriores
 
