@@ -12,6 +12,10 @@ pnpm run db:migrate
 pnpm run dev
 ```
 
+A ordem importa: `pnpm run dev` builda `core`, `database` e `infrastructure` antes de subir os apps (eles consomem `dist/`), e o build do `database` copia o client gerado pelo `db:generate`. Depois de mudar o schema, rode `db:generate` de novo antes do `dev`.
+
+O compose publica Postgres e Redis so em `127.0.0.1` (a senha padrao esta versionada e o Redis nao tem senha). Se a porta ja estiver ocupada na sua maquina (ex.: outro Postgres em `127.0.0.1:5432`), troque com `HOCKPAY_POSTGRES_PORT=127.0.0.1:55432` ou `HOCKPAY_REDIS_PORT=127.0.0.1:56379` no `docker compose up` e ajuste `DATABASE_URL`/`REDIS_URL` no `.env`. Confira quem escuta antes com `lsof -nP -iTCP:5432 -sTCP:LISTEN`: um servico local na mesma porta captura `localhost` sem aviso.
+
 Processos principais em desenvolvimento:
 
 ```bash
@@ -98,6 +102,8 @@ curl http://localhost:3001/health/ready
 
 ### Checkout
 
+Lidas de `apps/checkout/.env.local` (modelo em `apps/checkout/.env.example`), nao do `.env` da raiz.
+
 | Variável               | Uso                                                     | Default local                    |
 | ---------------------- | ------------------------------------------------------- | -------------------------------- |
 | `NEXT_PUBLIC_API_URL`  | Base completa da API no browser, incluindo `/api/v1`    | `http://localhost:3000/api/v1`   |
@@ -105,6 +111,8 @@ curl http://localhost:3001/health/ready
 | `PORT`                 | Porta do Next.js                                        | `3333`                           |
 
 ### Demo Media Kit
+
+Lidas de `apps/demo-mediakit/.env.local` (modelo em `apps/demo-mediakit/.env.example`).
 
 | Variável                 | Uso                                                               | Default/placeholder local |
 | ------------------------ | ----------------------------------------------------------------- | ------------------------- |
@@ -115,6 +123,8 @@ curl http://localhost:3001/health/ready
 | `PORT`                   | Porta do Next.js                                                  | `3005`                    |
 
 ### Smokes
+
+Nenhum processo le estas variaveis do `.env` da raiz: exporte no shell antes de rodar (ex.: `HOCKPAY_SMOKE_SUITE=p0 pnpm run smoke:docker`). Os smokes que abrem `PrismaClient` sozinhos (`smoke:idempotency*`, `smoke:db-concurrency`, `dlq`) carregam o `.env` da raiz se existir, sem sobrescrever o que ja esta no ambiente.
 
 | Variável                                                                                                           | Uso                                                                                                         | Default local                                                 |
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -133,7 +143,7 @@ curl http://localhost:3001/health/ready
 | `HOCKPAY_SMOKE_HEALTH_TIMEOUT_MS`                                                                                  | Timeout do runner para Postgres, Redis e health checks HTTP da API/worker                                   | `90000`                                                       |
 | `HOCKPAY_SMOKE_HTTP_REQUEST_TIMEOUT_MS`                                                                            | Timeout por tentativa de health check HTTP no runner                                                        | `5000`                                                        |
 | `HOCKPAY_SMOKE_ARTIFACT_DIR`                                                                                       | Diretório para diagnosticos quando `smoke:docker` falha                                                     | `artifacts/smoke`                                             |
-| `HOCKPAY_SMOKE_TIMEOUT_MS`                                                                                         | Timeout repassado aos scripts filhos; use `180000` para a suite default completa porque ela inclui `system` | `180000` em `.env.example`; fallback interno varia por script |
+| `HOCKPAY_SMOKE_TIMEOUT_MS`                                                                                         | Timeout repassado aos scripts filhos; exporte `180000` para a suite default completa porque ela inclui `system` | fallback interno por script, de 30 s a 60 s                   |
 | `HOCKPAY_SMOKE_POSTGRES_USER`                                                                                      | Usuario do Postgres de smoke Docker                                                                         | `hockpay`                                                     |
 | `HOCKPAY_SMOKE_POSTGRES_PASSWORD`                                                                                  | Senha do Postgres de smoke Docker; se ausente, o runner gera uma senha temporaria                           | obrigatório no compose, gerado pelo runner quando ausente     |
 | `HOCKPAY_SMOKE_POSTGRES_DB`                                                                                        | Banco do Postgres de smoke Docker                                                                           | `hockpay_smoke`                                               |
@@ -153,7 +163,7 @@ curl http://localhost:3001/health/ready
 pnpm run smoke:docker
 ```
 
-Esse runner sobe Postgres e Redis em Docker usando `infrastructure/docker/docker-compose.smoke.yml`, aplica migrations e inicia API, worker e checkout como processos Node no host. Ele valida portas `15432`, `16379`, `3000`, `3001`, `3333`, `3005` e `3999`.
+Esse runner sobe Postgres e Redis em Docker usando `infrastructure/docker/docker-compose.smoke.yml` (em `127.0.0.1:15432` e `127.0.0.1:16379`), aplica migrations e inicia API, worker e checkout como processos Node no host. Ele confere so as portas que a suite escolhida usa: infra e API para as suites api-only; mais worker e receiver de webhook (`3001`, `3999`) para `webhook-isolation`; e tudo (`3333` do checkout e `3005` da demo inclusive) para as demais.
 
 Antes de executar suites que dependem do worker, o runner aguarda `http://localhost:3001/health/live` e `http://localhost:3001/health/ready`. Suites API-only (`idempotency`, `idempotency-redis-unavailable`, `db-concurrency`) continuam subindo apenas API, Postgres e Redis. Em falha, o runner grava diagnosticos em `artifacts/smoke` por default, incluindo `docker-compose-ps.txt`, logs dos containers de Postgres/Redis e `failure.txt`.
 
@@ -183,7 +193,7 @@ HOCKPAY_SMOKE_MIGRATE_MODE=deploy pnpm run smoke:docker
 HOCKPAY_SMOKE_MIGRATE_MODE=dev pnpm run smoke:docker
 ```
 
-Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studycase`, `system`, `withdrawals`, `idempotency`, `idempotency-redis-unavailable` e `db-concurrency`. Quando a suite contem apenas `idempotency`, `idempotency-redis-unavailable` e/ou `db-concurrency`, o runner sobe somente API, Postgres e Redis.
+Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studycase`, `system`, `withdrawals`, `idempotency`, `idempotency-redis-unavailable`, `db-concurrency` e `webhook-isolation`. Quando a suite contem apenas `idempotency`, `idempotency-redis-unavailable` e/ou `db-concurrency`, o runner sobe somente API, Postgres e Redis; com `webhook-isolation` (e no maximo essas), sobe tambem o worker, mas nao o checkout.
 
 ## Smokes
 
@@ -363,13 +373,7 @@ Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, co
 
 ## CI
 
-O workflow `.github/workflows/ci.yml` roda:
-
-- build: `lint:check` e `format:check` (API/worker), `pnpm db:generate` e `pnpm build`.
-- testes focados: `@hockpay/core test:ci`, `@hockpay/infrastructure test`, `@hockpay/api test`, `@hockpay/worker test`.
-- web-test: `@hockpay/web test --watch=false`.
-- API e2e: `pnpm --filter @hockpay/api test:e2e`.
-- smoke-minimal (`p0,payment-link`) apenas em cron/`workflow_dispatch`.
+O que o workflow `.github/workflows/ci.yml` roda, job por job, esta em [CURRENT_STATE.md, secao "CI e Smokes"](CURRENT_STATE.md#ci-e-smokes). Uma fonte so: a copia que morava aqui envelheceu sem ninguem notar.
 
 Settlement do worker libera, por store, os payments confirmados com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados.
 

@@ -79,7 +79,7 @@ pnpm run db:migrate
 pnpm run dev
 ```
 
-The API runs at `http://localhost:3000/api/v1`. Copy `.env.example` to `.env` to start. Per-app environment variables are listed in the [Runbook](./docs/RUNBOOK.md#vari%C3%A1veis-de-ambiente-por-app).
+The API runs at `http://localhost:3000/api/v1`. Copy `.env.example` to `.env` to start. Docker publishes PostgreSQL and Redis on `127.0.0.1` only; if port 5432 or 6379 is already taken locally, see the [Runbook setup](./docs/RUNBOOK.md#setup-local). Per-app environment variables are listed in the [Runbook](./docs/RUNBOOK.md#vari%C3%A1veis-de-ambiente-por-app).
 
 To load a demo merchant with sample data:
 
@@ -91,10 +91,11 @@ pnpm run seed:demo
 
 GitHub Actions runs on every pull request:
 
-- lint and format checks;
-- a full workspace build;
-- unit tests for `core`, `infrastructure`, `api`, `worker` and the Angular dashboard;
-- API end-to-end tests.
+- a production dependency audit, lint and format checks;
+- a full workspace build and a full API typecheck (specs included);
+- unit tests for `core`, `infrastructure`, `api`, `worker`, the checkout, the root scripts and the Angular dashboard;
+- API end-to-end tests;
+- a concurrency, idempotency and webhook-isolation smoke against Dockerized PostgreSQL and Redis.
 
 A smaller smoke suite (`p0`, `payment-link`) also runs daily on a schedule and on demand.
 
