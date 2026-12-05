@@ -74,8 +74,8 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 ### Alerts
 
-- `AlertConfig` guarda canal, eventos e configuracao criptografada.
-- `AlertDeliveryLog` guarda tentativas, status e resposta do destino.
+- `AlertConfig` guarda canal, eventos e configuracao criptografada, e pertence a uma store e a um environment (`TEST`/`LIVE`): so recebe eventos do proprio ambiente e so e visto por sessao dele.
+- `AlertDeliveryLog` guarda tentativas, status e resposta do destino; herda o ambiente pelo `AlertConfig`.
 
 ### Product e PaymentItem
 

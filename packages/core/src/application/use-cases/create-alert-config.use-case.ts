@@ -4,6 +4,7 @@ import {
   AlertChannel,
 } from '../../domain/entities/alert-config.entity';
 import { IAlertConfigRepository } from '../../domain/repositories/alert-config.repository.interface';
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { IEncryptionPort } from '../ports/encryption.port';
 import {
   buildDiscordAlertConfig,
@@ -13,6 +14,8 @@ import {
 
 export interface ICreateAlertConfigInput {
   storeId: string;
+  /** O ambiente de quem cria: o alerta so recebe eventos dele. */
+  environment: Environment;
   name: string;
   channel: string;
   discord: {
@@ -43,6 +46,7 @@ export class CreateAlertConfigUseCase {
 
     const alertConfig = AlertConfig.create({
       storeId: input.storeId,
+      environment: input.environment,
       name: input.name.trim(),
       channel: input.channel as AlertChannel,
       encryptedConfig,

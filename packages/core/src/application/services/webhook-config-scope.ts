@@ -1,7 +1,7 @@
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { WebhookConfigNotFoundError } from '../../domain/errors/webhook-config-not-found.error';
 import { IWebhookConfigRepository } from '../../domain/repositories/webhook-config.repository.interface';
-import { Environment } from '../../domain/value-objects/environment.vo';
+import { CallerScope, isInCallerScope } from './caller-scope';
 
 /**
  * O config que quem chama pode tocar: da mesma loja e do mesmo ambiente.
@@ -12,10 +12,10 @@ import { Environment } from '../../domain/value-objects/environment.vo';
  */
 export async function findScopedWebhookConfig(
   repository: Pick<IWebhookConfigRepository, 'findById'>,
-  scope: { configId: string; storeId: string; environment: Environment },
+  scope: CallerScope & { configId: string },
 ): Promise<WebhookConfig> {
   const config = await repository.findById(scope.configId);
-  if (!config || config.storeId !== scope.storeId || config.environment !== scope.environment) {
+  if (!isInCallerScope(config, scope)) {
     throw new WebhookConfigNotFoundError(scope.configId);
   }
   return config;

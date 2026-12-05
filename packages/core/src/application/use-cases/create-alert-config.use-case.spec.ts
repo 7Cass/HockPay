@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AlertConfig, IAlertConfigRepository, IEncryptionPort } from '../..';
+import { AlertConfig, Environment, IAlertConfigRepository, IEncryptionPort } from '../..';
 import { CreateAlertConfigUseCase } from './create-alert-config.use-case';
 import { InvalidAlertConfigError } from '../../domain/errors/invalid-alert-config.error';
 import { InvalidAlertEventsError } from '../../domain/errors/invalid-alert-events.error';
@@ -20,13 +20,22 @@ class InMemoryAlertConfigRepository implements IAlertConfigRepository {
     return this.configs.find((config) => config.id === id) ?? null;
   }
 
-  async findByStoreId(storeId: string): Promise<AlertConfig[]> {
-    return this.configs.filter((config) => config.storeId === storeId);
+  async findByStoreId(storeId: string, environment: Environment): Promise<AlertConfig[]> {
+    return this.configs.filter(
+      (config) => config.storeId === storeId && config.environment === environment,
+    );
   }
 
-  async findActiveForEvent(storeId: string, eventType: string): Promise<AlertConfig[]> {
+  async findActiveForEvent(
+    storeId: string,
+    environment: Environment,
+    eventType: string,
+  ): Promise<AlertConfig[]> {
     return this.configs.filter(
-      (config) => config.storeId === storeId && config.shouldReceiveEvent(eventType),
+      (config) =>
+        config.storeId === storeId &&
+        config.environment === environment &&
+        config.shouldReceiveEvent(eventType),
     );
   }
 
@@ -53,6 +62,7 @@ describe('CreateAlertConfigUseCase', () => {
 
     const result = await useCase.execute({
       storeId: 'store-1',
+      environment: Environment.TEST,
       name: 'Vendas aprovadas',
       channel: 'discord',
       discord: {
@@ -79,6 +89,7 @@ describe('CreateAlertConfigUseCase', () => {
     await expect(
       useCase.execute({
         storeId: 'store-1',
+        environment: Environment.TEST,
         name: 'Invalid',
         channel: 'discord',
         discord: {
@@ -98,6 +109,7 @@ describe('CreateAlertConfigUseCase', () => {
     await expect(
       useCase.execute({
         storeId: 'store-1',
+        environment: Environment.TEST,
         name: 'Invalid',
         channel: 'discord',
         discord: {

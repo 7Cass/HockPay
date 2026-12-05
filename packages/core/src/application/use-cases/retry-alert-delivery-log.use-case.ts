@@ -1,14 +1,16 @@
 import { AlertDeliveryLog } from '../../domain/entities/alert-delivery-log.entity';
 import { IAlertConfigRepository } from '../../domain/repositories/alert-config.repository.interface';
 import { IAlertDeliveryLogRepository } from '../../domain/repositories/alert-delivery-log.repository.interface';
-import { AlertConfigNotFoundError } from '../../domain/errors/alert-config-not-found.error';
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { AlertDeliveryLogNotFoundError } from '../../domain/errors/alert-delivery-log-not-found.error';
 import { IEncryptionPort } from '../ports/encryption.port';
 import { IAlertSenderPort } from '../ports/alert-sender.port';
+import { findScopedAlertConfig } from '../services/alert-config-scope';
 import { decryptAlertConfig } from './alert-config.helpers';
 
 export interface IRetryAlertDeliveryLogInput {
   storeId: string;
+  environment: Environment;
   configId: string;
   logId: string;
 }
@@ -30,11 +32,7 @@ export class RetryAlertDeliveryLogUseCase {
   ) {}
 
   async execute(input: IRetryAlertDeliveryLogInput): Promise<IRetryAlertDeliveryLogOutput> {
-    const alertConfig = await this.alertConfigRepository.findById(input.configId);
-
-    if (!alertConfig || alertConfig.storeId !== input.storeId) {
-      throw new AlertConfigNotFoundError(input.configId);
-    }
+    const alertConfig = await findScopedAlertConfig(this.alertConfigRepository, input);
 
     const log = await this.alertLogRepository.findById(input.logId);
     if (!log || log.alertConfigId !== alertConfig.id) {

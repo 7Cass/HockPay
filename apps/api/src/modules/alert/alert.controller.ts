@@ -14,6 +14,7 @@ import {
 import {
   AlertDeliveryStatus,
   CreateAlertConfigUseCase,
+  Environment,
   DeleteAlertConfigUseCase,
   GetAlertConfigUseCase,
   ListAlertConfigsUseCase,
@@ -22,8 +23,11 @@ import {
   TestAlertConfigUseCase,
   UpdateAlertConfigUseCase,
 } from '@hockpay/core';
+import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
+import { JwtOnlyGuard } from '../auth/guards/jwt-only.guard';
 import { RequireStoreGuard } from '../auth/guards/require-store.guard';
 import { CurrentStore } from '../auth/decorators/current-store.decorator';
+import { CurrentEnvironment } from '../auth/decorators/current-environment.decorator';
 import { CreateAlertDto } from './dtos/create-alert.dto';
 import { UpdateAlertDto } from './dtos/update-alert.dto';
 import { ListAlertLogsQueryDto } from './dtos/list-alert-logs.dto';
@@ -37,8 +41,22 @@ import {
   mapAlertDeliveryLogToDto,
 } from './dtos/alert-response.dto';
 
+/**
+ * Alertas operacionais (Discord) da loja: so sessao do dashboard.
+ *
+ * Ambiente: toda rota fala no ambiente da sessao. Alerta de outro ambiente
+ * responde o mesmo 404 de alerta inexistente, e os logs de entrega herdam o
+ * ambiente do alerta -- a mesma regra das rotas de /webhooks.
+ *
+ * Sem `@Public()` o JwtAuthGuard global ja exige o cookie de sessao, mas ele
+ * so preenche `request.user`; o ambiente que `@CurrentEnvironment()` le vem do
+ * CombinedAuthGuard. Sem ele toda sessao cairia no default TEST, e uma sessao
+ * LIVE criaria e leria alertas TEST. O JwtOnlyGuard recusa o caso de cookie
+ * com `Bearer hk_*`, que o CombinedAuthGuard resolveria como chave de API --
+ * o mesmo arranjo do DashboardController.
+ */
 @Controller('alerts')
-@UseGuards(RequireStoreGuard)
+@UseGuards(CombinedAuthGuard, JwtOnlyGuard, RequireStoreGuard)
 export class AlertController {
   constructor(
     private readonly createAlertConfigUseCase: CreateAlertConfigUseCase,
@@ -56,9 +74,11 @@ export class AlertController {
   async create(
     @Body() dto: CreateAlertDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<GetAlertResponseDto> {
     const result = await this.createAlertConfigUseCase.execute({
       storeId,
+      environment,
       name: dto.name,
       channel: dto.channel,
       discord: dto.discord,
@@ -73,9 +93,13 @@ export class AlertController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
-  async list(@CurrentStore() storeId: string): Promise<ListAlertsResponseDto> {
+  async list(
+    @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
+  ): Promise<ListAlertsResponseDto> {
     const result = await this.listAlertConfigsUseCase.execute({
       storeId,
+      environment,
     });
 
     return {
@@ -90,9 +114,11 @@ export class AlertController {
   async get(
     @Param('id') id: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<GetAlertResponseDto> {
     const result = await this.getAlertConfigUseCase.execute({
       storeId,
+      environment,
       configId: id,
     });
 
@@ -107,9 +133,11 @@ export class AlertController {
     @Param('id') id: string,
     @Body() dto: UpdateAlertDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<GetAlertResponseDto> {
     const result = await this.updateAlertConfigUseCase.execute({
       storeId,
+      environment,
       configId: id,
       name: dto.name,
       discord: dto.discord,
@@ -127,9 +155,11 @@ export class AlertController {
   async delete(
     @Param('id') id: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<void> {
     await this.deleteAlertConfigUseCase.execute({
       storeId,
+      environment,
       configId: id,
     });
   }
@@ -139,9 +169,11 @@ export class AlertController {
   async test(
     @Param('id') id: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<TestAlertResponseDto> {
     const result = await this.testAlertConfigUseCase.execute({
       storeId,
+      environment,
       configId: id,
     });
 
@@ -161,9 +193,11 @@ export class AlertController {
     @Param('id') id: string,
     @Query() query: ListAlertLogsQueryDto,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<ListAlertLogsResponseDto> {
     const result = await this.listAlertDeliveryLogsUseCase.execute({
       storeId,
+      environment,
       configId: id,
       page: query.page,
       limit: query.limit,
@@ -184,9 +218,11 @@ export class AlertController {
     @Param('id') id: string,
     @Param('logId') logId: string,
     @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
   ): Promise<RetryAlertLogResponseDto> {
     const result = await this.retryAlertDeliveryLogUseCase.execute({
       storeId,
+      environment,
       configId: id,
       logId,
     });

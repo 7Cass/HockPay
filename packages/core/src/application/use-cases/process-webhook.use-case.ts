@@ -5,7 +5,7 @@ import {
 } from '../../domain/entities/outbox-event.entity';
 import { WebhookConfig } from '../../domain/entities/webhook-config.entity';
 import { WebhookLog } from '../../domain/entities/webhook-log.entity';
-import { Environment } from '../../domain/value-objects/environment.vo';
+import { eventEnvironment } from '../services/event-environment';
 import { IOutboxRepository } from '../../domain/repositories/outbox.repository.interface';
 import { IWebhookConfigRepository } from '../../domain/repositories/webhook-config.repository.interface';
 import { IWebhookLogRepository } from '../../domain/repositories/webhook-log.repository.interface';
@@ -22,12 +22,6 @@ type OperationalLogger = {
   debug(message: string): void;
   warn(message: string): void;
 };
-
-/** O ambiente que o produtor gravou no payload, ou nada se nao for um valido. */
-function eventEnvironment(payload: Record<string, unknown>): Environment | undefined {
-  const value = payload.environment;
-  return value === Environment.TEST || value === Environment.LIVE ? value : undefined;
-}
 
 /**
  * Input DTO for ProcessWebhookUseCase.

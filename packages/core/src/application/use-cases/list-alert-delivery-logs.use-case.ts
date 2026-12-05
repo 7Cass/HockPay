@@ -4,10 +4,13 @@ import {
 } from '../../domain/entities/alert-delivery-log.entity';
 import { IAlertConfigRepository } from '../../domain/repositories/alert-config.repository.interface';
 import { IAlertDeliveryLogRepository } from '../../domain/repositories/alert-delivery-log.repository.interface';
-import { AlertConfigNotFoundError } from '../../domain/errors/alert-config-not-found.error';
+import { Environment } from '../../domain/value-objects/environment.vo';
+import { findScopedAlertConfig } from '../services/alert-config-scope';
 
 export interface IListAlertDeliveryLogsInput {
   storeId: string;
+  /** O log nao tem ambiente proprio: herda o do alerta. */
+  environment: Environment;
   configId: string;
   page?: number;
   limit?: number;
@@ -28,11 +31,7 @@ export class ListAlertDeliveryLogsUseCase {
   ) {}
 
   async execute(input: IListAlertDeliveryLogsInput): Promise<IListAlertDeliveryLogsOutput> {
-    const alertConfig = await this.alertConfigRepository.findById(input.configId);
-
-    if (!alertConfig || alertConfig.storeId !== input.storeId) {
-      throw new AlertConfigNotFoundError(input.configId);
-    }
+    await findScopedAlertConfig(this.alertConfigRepository, input);
 
     const page = input.page ?? 1;
     const limit = Math.min(input.limit ?? 50, 100);

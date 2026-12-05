@@ -668,6 +668,9 @@ model WebhookLog {
 model AlertConfig {
   id              String       @id @default(uuid())
   storeId         String       @map("store_id")
+  // Fixo desde a criacao: so recebe eventos deste ambiente e so e visto por
+  // sessao deste ambiente. Logs de entrega herdam pelo alerta.
+  environment     Environment  @default(TEST)
   name            String
   channel         AlertChannel
   encryptedConfig Json         @map("encrypted_config")
@@ -680,7 +683,7 @@ model AlertConfig {
   store        Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
   deliveryLogs AlertDeliveryLog[]
 
-  @@index([storeId, isActive])
+  @@index([storeId, environment, isActive])
   @@map("alert_configs")
 }
 

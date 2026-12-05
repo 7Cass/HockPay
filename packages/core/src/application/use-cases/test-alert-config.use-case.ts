@@ -2,13 +2,15 @@ import { AlertConfig } from '../../domain/entities/alert-config.entity';
 import { AlertDeliveryLog } from '../../domain/entities/alert-delivery-log.entity';
 import { IAlertConfigRepository } from '../../domain/repositories/alert-config.repository.interface';
 import { IAlertDeliveryLogRepository } from '../../domain/repositories/alert-delivery-log.repository.interface';
-import { AlertConfigNotFoundError } from '../../domain/errors/alert-config-not-found.error';
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { IEncryptionPort } from '../ports/encryption.port';
 import { IAlertSenderPort } from '../ports/alert-sender.port';
+import { findScopedAlertConfig } from '../services/alert-config-scope';
 import { decryptAlertConfig } from './alert-config.helpers';
 
 export interface ITestAlertConfigInput {
   storeId: string;
+  environment: Environment;
   configId: string;
 }
 
@@ -30,11 +32,7 @@ export class TestAlertConfigUseCase {
   ) {}
 
   async execute(input: ITestAlertConfigInput): Promise<ITestAlertConfigOutput> {
-    const alertConfig = await this.alertConfigRepository.findById(input.configId);
-
-    if (!alertConfig || alertConfig.storeId !== input.storeId) {
-      throw new AlertConfigNotFoundError(input.configId);
-    }
+    const alertConfig = await findScopedAlertConfig(this.alertConfigRepository, input);
 
     const payload = {
       test: true,

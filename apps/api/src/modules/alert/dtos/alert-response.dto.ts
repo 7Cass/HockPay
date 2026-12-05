@@ -1,7 +1,13 @@
-import { AlertConfigPublicObject, AlertDeliveryLogObject } from '@hockpay/core';
+import {
+  AlertConfigPublicObject,
+  AlertDeliveryLogObject,
+  Environment,
+} from '@hockpay/core';
 
 export class AlertConfigDto {
   id: string;
+  /** O ambiente do alerta: so recebe eventos dele e so e visto por ele. */
+  environment: Environment;
   name: string;
   channel: string;
   configPreview: {
@@ -69,6 +75,7 @@ export function mapAlertConfigToDto(
 ): AlertConfigDto {
   return {
     id: config.id,
+    environment: config.environment,
     name: config.name,
     channel: config.channel,
     configPreview: {

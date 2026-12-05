@@ -4,10 +4,16 @@ import {
   AlertConfigPreview,
   AlertEncryptedConfig,
   AlertConfigProps,
+  Environment,
   IAlertConfigRepository,
 } from '@hockpay/core';
-import { AlertChannel as PrismaAlertChannel, Prisma, PrismaClient } from '@hockpay/database';
-import { fromPrismaJson, toPrismaJson } from './prisma-mapping';
+import {
+  AlertChannel as PrismaAlertChannel,
+  Prisma,
+  PrismaClient,
+  type $Enums,
+} from '@hockpay/database';
+import { fromPrismaJson, toDomainEnvironment, toPrismaJson } from './prisma-mapping';
 
 export class AlertConfigRepository implements IAlertConfigRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -17,6 +23,7 @@ export class AlertConfigRepository implements IAlertConfigRepository {
       data: {
         id: config.id,
         storeId: config.storeId,
+        environment: config.environment,
         name: config.name,
         channel: toPrismaChannel(config.channel),
         encryptedConfig: toPrismaJson(config.encryptedConfig),
@@ -48,18 +55,23 @@ export class AlertConfigRepository implements IAlertConfigRepository {
     return config ? this.toDomain(config) : null;
   }
 
-  async findByStoreId(storeId: string): Promise<AlertConfig[]> {
+  async findByStoreId(storeId: string, environment: Environment): Promise<AlertConfig[]> {
     const configs = await this.prisma.alertConfig.findMany({
-      where: { storeId },
+      where: { storeId, environment },
       orderBy: { createdAt: 'desc' },
     });
     return configs.map((config) => this.toDomain(config));
   }
 
-  async findActiveForEvent(storeId: string, eventType: string): Promise<AlertConfig[]> {
+  async findActiveForEvent(
+    storeId: string,
+    environment: Environment,
+    eventType: string,
+  ): Promise<AlertConfig[]> {
     const configs = await this.prisma.alertConfig.findMany({
       where: {
         storeId,
+        environment,
         isActive: true,
         events: { has: eventType },
       },
@@ -75,6 +87,7 @@ export class AlertConfigRepository implements IAlertConfigRepository {
   private toDomain(config: {
     id: string;
     storeId: string;
+    environment: $Enums.Environment;
     name: string;
     channel: PrismaAlertChannel;
     encryptedConfig: Prisma.JsonValue;
@@ -87,6 +100,7 @@ export class AlertConfigRepository implements IAlertConfigRepository {
     const props: AlertConfigProps = {
       id: config.id,
       storeId: config.storeId,
+      environment: toDomainEnvironment(config.environment),
       name: config.name,
       channel: toDomainChannel(config.channel),
       encryptedConfig: fromPrismaJson<AlertEncryptedConfig>(config.encryptedConfig),

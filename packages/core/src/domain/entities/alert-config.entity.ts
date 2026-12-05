@@ -1,3 +1,5 @@
+import { Environment } from '../value-objects/environment.vo';
+
 export type AlertChannel = 'discord';
 
 export interface AlertConfigPreview {
@@ -17,10 +19,14 @@ export interface AlertEncryptedConfig {
  *
  * Represents an operational alert configuration for a store team.
  * Public webhooks are integration contracts; alerts are internal notifications.
+ *
+ * O ambiente e fixo desde a criacao: um alerta TEST so recebe evento TEST e so
+ * e visto por quem fala em TEST; o mesmo vale para LIVE.
  */
 export class AlertConfig {
   private readonly _id: string;
   private readonly _storeId: string;
+  private readonly _environment: Environment;
   private _name: string;
   private readonly _channel: AlertChannel;
   private _encryptedConfig: AlertEncryptedConfig;
@@ -33,6 +39,7 @@ export class AlertConfig {
   private constructor(props: AlertConfigProps) {
     this._id = props.id;
     this._storeId = props.storeId;
+    this._environment = props.environment;
     this._name = props.name;
     this._channel = props.channel;
     this._encryptedConfig = props.encryptedConfig;
@@ -47,6 +54,7 @@ export class AlertConfig {
     return new AlertConfig({
       id: crypto.randomUUID(),
       storeId: props.storeId,
+      environment: props.environment,
       name: props.name,
       channel: props.channel,
       encryptedConfig: props.encryptedConfig,
@@ -68,6 +76,10 @@ export class AlertConfig {
 
   get storeId(): string {
     return this._storeId;
+  }
+
+  get environment(): Environment {
+    return this._environment;
   }
 
   get name(): string {
@@ -131,6 +143,7 @@ export class AlertConfig {
     return {
       id: this._id,
       storeId: this._storeId,
+      environment: this._environment,
       name: this._name,
       channel: this._channel,
       encryptedConfig: this.encryptedConfig,
@@ -146,6 +159,7 @@ export class AlertConfig {
     return {
       id: this._id,
       storeId: this._storeId,
+      environment: this._environment,
       name: this._name,
       channel: this._channel,
       configPreview: this.configPreview,
@@ -159,6 +173,7 @@ export class AlertConfig {
 
 export interface CreateAlertConfigProps {
   storeId: string;
+  environment: Environment;
   name: string;
   channel: AlertChannel;
   encryptedConfig: AlertEncryptedConfig;
@@ -187,6 +202,7 @@ export type AlertConfigObject = AlertConfigProps;
 export interface AlertConfigPublicObject {
   id: string;
   storeId: string;
+  environment: Environment;
   name: string;
   channel: AlertChannel;
   configPreview: AlertConfigPreview;

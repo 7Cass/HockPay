@@ -16,6 +16,9 @@ import {
 import { provideUseCase } from '../../common/provide-use-case';
 import { AlertController } from './alert.controller';
 import { RequireStoreGuard } from '../auth/guards/require-store.guard';
+import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
+import { AuthModule } from '../auth/auth.module';
+import { ApiKeyModule } from '../api-key/api-key.module';
 
 /**
  * Alert Module
@@ -24,8 +27,10 @@ import { RequireStoreGuard } from '../auth/guards/require-store.guard';
  * InfrastructureModule global.
  */
 @Module({
+  imports: [AuthModule, ApiKeyModule],
   controllers: [AlertController],
   providers: [
+    CombinedAuthGuard,
     RequireStoreGuard,
 
     provideUseCase(CreateAlertConfigUseCase, [

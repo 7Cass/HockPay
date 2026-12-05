@@ -4,6 +4,7 @@ import { IAlertDeliveryLogRepository } from '../../domain/repositories/alert-del
 import { AlertDeliveryLog } from '../../domain/entities/alert-delivery-log.entity';
 import { IAlertSenderPort } from '../ports/alert-sender.port';
 import { IEncryptionPort } from '../ports/encryption.port';
+import { eventEnvironment } from '../services/event-environment';
 import { decryptAlertConfig } from './alert-config.helpers';
 
 export interface IProcessAlertDeliveryInput {
@@ -39,7 +40,28 @@ export class ProcessAlertDeliveryUseCase {
       return { processed: 0, delivered: 0, failed: 0, skipped: 1 };
     }
 
-    const configs = await this.alertConfigRepository.findActiveForEvent(storeId, event.eventType);
+    // A mesma decisao do webhook (ProcessWebhookUseCase): sem ambiente nao ha
+    // alerta certo, e TEST por default avisaria o canal de teste de um evento
+    // LIVE (ou o contrario). Nada sai e o job falha com o motivo: o BullMQ
+    // tenta de novo (5 vezes, backoff exponencial), esgota e o AlertProcessor
+    // move o job para a DLQ de alerta. Nao vira loop: as tentativas tem teto,
+    // o jobId `alert-<eventId>` e deterministico (o job falho fica retido por 7
+    // dias e um novo enqueue do mesmo evento e ignorado) e o caminho de alerta
+    // nao mexe no status do outbox.
+    const environment = eventEnvironment(event.payload);
+    if (!environment) {
+      throw new Error(
+        `Outbox event ${event.id} has no valid environment in its payload; refusing to deliver alerts`,
+      );
+    }
+
+    // So alertas do ambiente do evento: evento LIVE nao avisa o canal de um
+    // alerta TEST, nem o contrario.
+    const configs = await this.alertConfigRepository.findActiveForEvent(
+      storeId,
+      environment,
+      event.eventType,
+    );
     let delivered = 0;
     let failed = 0;
     let skipped = 0;

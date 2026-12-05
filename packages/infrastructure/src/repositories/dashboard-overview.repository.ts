@@ -277,6 +277,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
         this.prisma.alertConfig.count({
           where: {
             storeId: input.storeId,
+            environment: input.environment,
             isActive: true,
           },
         }),
@@ -399,6 +400,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       where: {
         alertConfig: {
           storeId: input.storeId,
+          environment: input.environment,
         },
         status,
         createdAt: dateRange(input),
