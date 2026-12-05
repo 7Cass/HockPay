@@ -109,7 +109,7 @@ describe('OperatorStoreDetail', () => {
     const rows = Array.from(el.querySelectorAll('[data-testid="terms-diff"] tbody tr'));
     expect(rows.map((row) => row.classList.contains('is-changed'))).toEqual([true, false, false]);
     const [before, after] = Array.from(rows[0].querySelectorAll('td.adm-col-num')).map((td) =>
-      td.textContent!.trim(),
+      td.textContent.trim(),
     );
     expect([before, after]).toEqual(['1.5%', '2.9%']);
   });

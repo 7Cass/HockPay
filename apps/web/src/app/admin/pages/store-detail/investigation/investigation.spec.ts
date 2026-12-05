@@ -72,7 +72,7 @@ describe('OperatorInvestigation', () => {
   /** Aba por rótulo, para o teste não depender da ordem. */
   function tab(label: string): HTMLButtonElement {
     return Array.from(el.querySelectorAll<HTMLButtonElement>('.seg-tabs button')).find(
-      (button) => button.textContent!.trim() === label,
+      (button) => button.textContent.trim() === label,
     )!;
   }
 
@@ -357,7 +357,7 @@ describe('OperatorInvestigation', () => {
     await flushPayments();
 
     const labels = Array.from(el.querySelectorAll('.seg-tabs button')).map((b) =>
-      b.textContent!.trim(),
+      b.textContent.trim(),
     );
 
     expect(labels).toEqual(['Pagamentos', 'Saldo e extrato', 'Webhooks']);

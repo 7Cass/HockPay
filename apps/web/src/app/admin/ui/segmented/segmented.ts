@@ -78,7 +78,7 @@ export class AdmSegmented<T> {
     const next = (index + step + options.length) % options.length;
 
     event.preventDefault();
-    this.valueChange.emit(options[next]!.value);
+    this.valueChange.emit(options[next].value);
     this.buttons()[next]?.nativeElement.focus();
   }
 }

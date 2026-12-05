@@ -99,7 +99,7 @@ describe('OperatorQueue', () => {
 
     const rows = Array.from(el.querySelectorAll('tbody tr'));
     const actions = rows.map((row) =>
-      Array.from(row.querySelectorAll('td.col-actions button')).map((b) => b.textContent!.trim()),
+      Array.from(row.querySelectorAll('td.col-actions button')).map((b) => b.textContent.trim()),
     );
 
     expect(actions).toEqual([['Aprovar', 'Rejeitar'], ['Suspender'], ['Aprovar'], []]);

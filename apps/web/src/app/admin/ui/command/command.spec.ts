@@ -58,7 +58,7 @@ describe('AdmCommandPalette', () => {
       options: () => Array.from(el.querySelectorAll<HTMLButtonElement>('.list button')),
       groups: () =>
         Array.from(el.querySelectorAll('.group > .adm-overline')).map((span) =>
-          span.textContent!.trim(),
+          span.textContent.trim(),
         ),
       type: async (value: string) => {
         const field = el.querySelector<HTMLInputElement>('.search input')!;
@@ -88,13 +88,13 @@ describe('AdmCommandPalette', () => {
     const { options, type } = await render();
 
     await type('trilha');
-    expect(options().map((option) => option.textContent!.trim())).toEqual(['Trilha']);
+    expect(options().map((option) => option.textContent.trim())).toEqual(['Trilha']);
 
     await type('PREFERENCIAS');
-    expect(options().map((option) => option.textContent!.trim())).toEqual(['Alternar tema']);
+    expect(options().map((option) => option.textContent.trim())).toEqual(['Alternar tema']);
 
     await type('escuro');
-    expect(options().map((option) => option.textContent!.trim())).toEqual(['Alternar tema']);
+    expect(options().map((option) => option.textContent.trim())).toEqual(['Alternar tema']);
   });
 
   /*

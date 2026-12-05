@@ -166,7 +166,7 @@ describe('OperatorWithdrawSheet', () => {
     expect(summary.textContent).toMatch(/200[.,]00/);
     expect(el.querySelector('[data-testid="live-warning"]')).not.toBeNull();
 
-    const label = button('withdraw-confirm-button').textContent!;
+    const label = button('withdraw-confirm-button').textContent;
     expect(label).toContain('em LIVE');
     expect(label).toMatch(/50[.,]00/);
 

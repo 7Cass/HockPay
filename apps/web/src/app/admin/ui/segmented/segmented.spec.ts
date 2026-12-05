@@ -48,7 +48,7 @@ describe('AdmSegmented', () => {
   it('shows the alternatives together with the choice', async () => {
     const { buttons } = await render();
 
-    expect(buttons().map((button) => button.textContent!.trim())).toEqual([
+    expect(buttons().map((button) => button.textContent.trim())).toEqual([
       'Pendentes 3',
       'Aprovadas',
       'Todas',

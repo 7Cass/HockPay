@@ -97,7 +97,7 @@ describe('OperatorAuditLogPage', () => {
 
     const changes = Array.from(el.querySelectorAll('.trail-changes li')).map((li) =>
       Array.from(li.querySelectorAll('.trail-field, .trail-before, .trail-after')).map((span) =>
-        span.textContent!.trim(),
+        span.textContent.trim(),
       ),
     );
 
