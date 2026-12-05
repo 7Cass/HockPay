@@ -1,6 +1,12 @@
 <mer-page-header
   heading="Alertas"
-  description="Avisos operacionais para uma pessoa acompanhar — não para a sua aplicação reagir."
+  [description]="
+    'Avisos operacionais para uma pessoa acompanhar — não para a sua aplicação reagir. Aqui estão os alertas de ' +
+    session.environment() +
+    ': eles só avisam eventos ' +
+    session.environment() +
+    '.'
+  "
 >
   <ng-container pageActions>
     <button
@@ -43,7 +49,11 @@
   </mer-page-state>
 } @else {
   <div class="alert-split">
-    <mer-panel heading="Alertas" [note]="list().length + ' configurado(s)'" flush>
+    <mer-panel
+      heading="Alertas"
+      [note]="list().length + ' configurado(s) em ' + session.environment()"
+      flush
+    >
       <ul class="alert-list">
         @for (alert of list(); track alert.id) {
           <li>
@@ -55,6 +65,11 @@
             >
               <span class="alert-name">{{ alert.name }}</span>
               <span class="alert-meta">
+                <mer-chip
+                  [status]="alert.environment"
+                  [label]="alert.environment"
+                  [tone]="environmentTone(alert.environment)"
+                />
                 <mer-chip
                   [status]="alert.isActive ? 'ACTIVE' : 'INACTIVE'"
                   [label]="alert.isActive ? 'ativo' : 'pausado'"
@@ -106,6 +121,17 @@
           </ng-container>
 
           <dl class="alert-facts">
+            <div>
+              <dt>Ambiente</dt>
+              <dd>
+                <mer-chip
+                  [status]="alert.environment"
+                  [label]="alert.environment"
+                  [tone]="environmentTone(alert.environment)"
+                />
+                <span class="mer-cell-quiet">só avisa eventos {{ alert.environment }}</span>
+              </dd>
+            </div>
             <div>
               <dt>Canal</dt>
               <dd>{{ channelName(alert.channel) }}</dd>
@@ -203,7 +229,15 @@
   [open]="sheetOpen()"
   [eyebrow]="editing() ? 'Editar alerta' : 'Novo alerta'"
   [heading]="editing() ? 'Editar ' + (editing()?.name ?? '') : 'Criar alerta'"
-  description="Escolha o canal, cole o destino e marque o que você quer saber."
+  [description]="
+    editing()
+      ? 'Escolha o canal, cole o destino e marque o que você quer saber.'
+      : 'O alerta nasce em ' +
+        session.environment() +
+        ' e só avisa eventos ' +
+        session.environment() +
+        '. Escolha o canal, cole o destino e marque o que você quer saber.'
+  "
   (closed)="closeSheet()"
 >
   <mer-field label="Nome" note="como você vai reconhecer este alerta na lista">

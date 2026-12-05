@@ -7,6 +7,7 @@ import {
   alertsResource,
   integrationCommands,
 } from '../../data/integration';
+import { MerchantSession } from '../../data/session';
 import { CHANNEL_OPTIONS, alertBlocker, channelLabel } from '../../domain/alert-channels';
 import { toApiFailure } from '../../domain/api-error';
 import { eventLabel, eventSummary } from '../../domain/webhook-events';
@@ -40,6 +41,11 @@ import {
  *   isso em vez de deixar o lojista achar que apagou.
  * - **os canais que ainda não existem aparecem desligados.** Uma lista com uma
  *   opção só é lida como "este produto não faz isso".
+ *
+ * O ambiente aparece em cada alerta, como na tela de webhooks. A API só lista
+ * os alertas do ambiente da sessão, e cada um só avisa eventos dele: sem o
+ * selo, quem troca para LIVE e não vê o alerta que criou em TEST acha que ele
+ * sumiu.
  */
 @Component({
   selector: 'app-console-alerts',
@@ -63,6 +69,7 @@ export class ConsoleAlerts {
   private readonly commands = integrationCommands();
   private readonly toast = inject(MerToastService);
 
+  protected readonly session = inject(MerchantSession);
   protected readonly alerts = alertsResource();
   protected readonly channels = CHANNEL_OPTIONS;
 
@@ -86,6 +93,11 @@ export class ConsoleAlerts {
   });
 
   protected readonly isEmpty = computed(() => !this.alerts.isLoading() && this.list().length === 0);
+
+  /** O mesmo tom do seletor de ambiente da sessão, para o selo ler igual nos dois lugares. */
+  protected environmentTone(environment: string): 'ok' | 'warn' {
+    return environment === 'LIVE' ? 'ok' : 'warn';
+  }
 
   /* ── Criar e editar: a mesma folha ──────────────────────────────────── */
   protected readonly sheetOpen = signal(false);

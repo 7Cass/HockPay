@@ -119,6 +119,8 @@ export function inboxEventsResource(id: Signal<string>) {
 
 export interface Alert {
   readonly id: string;
+  /** O ambiente do alerta: só avisa eventos dele, e só aparece nele. */
+  readonly environment: 'TEST' | 'LIVE';
   readonly name: string;
   readonly channel: 'discord';
   readonly configPreview: { readonly webhookUrl: string };
