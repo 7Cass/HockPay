@@ -1,4 +1,5 @@
 import {
+  CountOperatorAuditLogsQuery,
   IOperatorAuditLogRepository,
   ListOperatorAuditLogsQuery,
   OperatorAuditAction,
@@ -39,13 +40,22 @@ export class OperatorAuditLogRepository implements IOperatorAuditLogRepository {
 
   async list(query: ListOperatorAuditLogsQuery): Promise<DomainOperatorAuditLog[]> {
     const rows = await this.prisma.operatorAuditLog.findMany({
-      where: query.operatorId ? { operatorId: query.operatorId } : undefined,
+      where: this.where(query),
       orderBy: { createdAt: 'desc' },
       take: query.limit,
       skip: query.offset,
     });
 
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async count(query: CountOperatorAuditLogsQuery): Promise<number> {
+    return this.prisma.operatorAuditLog.count({ where: this.where(query) });
+  }
+
+  /** O mesmo filtro na pagina e na contagem: um total de outro filtro mente. */
+  private where(query: CountOperatorAuditLogsQuery) {
+    return query.operatorId ? { operatorId: query.operatorId } : undefined;
   }
 
   private toDomain(log: PrismaOperatorAuditLog): DomainOperatorAuditLog {

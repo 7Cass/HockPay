@@ -12,6 +12,8 @@ export interface IListOperatorAuditLogsInput {
 
 export interface IListOperatorAuditLogsOutput {
   data: OperatorAuditLogObject[];
+  /** Linhas no filtro, todas as paginas somadas. */
+  total: number;
   limit: number;
   offset: number;
 }
@@ -29,16 +31,20 @@ export class ListOperatorAuditLogsUseCase {
     const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
     const offset = Math.max(input.offset ?? 0, 0);
 
-    const logs = await this.unitOfWork.execute((repos) =>
-      repos.operatorAuditLogRepository.list({
-        limit,
-        offset,
-        operatorId: input.operatorId,
-      }),
+    const [logs, total] = await this.unitOfWork.execute((repos) =>
+      Promise.all([
+        repos.operatorAuditLogRepository.list({
+          limit,
+          offset,
+          operatorId: input.operatorId,
+        }),
+        repos.operatorAuditLogRepository.count({ operatorId: input.operatorId }),
+      ]),
     );
 
     return {
       data: logs.map((log) => log.toObject()),
+      total,
       limit,
       offset,
     };

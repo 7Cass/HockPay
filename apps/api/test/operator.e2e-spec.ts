@@ -149,22 +149,29 @@ describe('Operator surface boundary (e2e)', () => {
       });
     });
 
-    it('reads the audit trail', async () => {
+    it('reads the audit trail, with the total of the filter beside the page', async () => {
       mocks.listOperatorAuditLogsUseCase.execute.mockResolvedValue({
         data: [],
-        limit: 50,
+        total: 137,
+        limit: 10,
         offset: 0,
       });
 
-      await request(app.getHttpServer())
-        .get('/api/v1/operator/audit-logs?limit=10')
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/operator/audit-logs?limit=10&operatorId=operator-1')
         .set('Cookie', OPERATOR_COOKIE)
         .expect(200);
 
       expect(mocks.listOperatorAuditLogsUseCase.execute).toHaveBeenCalledWith({
         limit: 10,
         offset: undefined,
-        operatorId: undefined,
+        operatorId: 'operator-1',
+      });
+      expect(response.body).toEqual({
+        data: [],
+        total: 137,
+        limit: 10,
+        offset: 0,
       });
     });
 
@@ -190,17 +197,25 @@ describe('Operator surface boundary (e2e)', () => {
       },
     );
 
-    it('reads the enablement queue', async () => {
+    it('reads the enablement queue, with the total of the filter beside the page', async () => {
       mocks.listStoresForOperatorUseCase.execute.mockResolvedValue({
         data: [],
+        total: 42,
         limit: 50,
         offset: 0,
       });
 
-      await request(app.getHttpServer())
+      const response = await request(app.getHttpServer())
         .get('/api/v1/operator/stores?liveStatus=PENDING')
         .set('Cookie', OPERATOR_COOKIE)
         .expect(200);
+
+      expect(response.body).toEqual({
+        data: [],
+        total: 42,
+        limit: 50,
+        offset: 0,
+      });
 
       expect(mocks.listStoresForOperatorUseCase.execute).toHaveBeenCalledWith({
         liveStatus: 'PENDING',

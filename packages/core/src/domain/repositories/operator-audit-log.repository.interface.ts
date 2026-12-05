@@ -14,10 +14,18 @@ export interface IOperatorAuditLogRepository {
    * Read a page of the trail, newest first.
    */
   list(query: ListOperatorAuditLogsQuery): Promise<OperatorAuditLog[]>;
+
+  /**
+   * How many lines the trail has under the same filter, ignoring the page.
+   */
+  count(query: CountOperatorAuditLogsQuery): Promise<number>;
 }
 
-export interface ListOperatorAuditLogsQuery {
+export interface CountOperatorAuditLogsQuery {
+  operatorId?: string;
+}
+
+export interface ListOperatorAuditLogsQuery extends CountOperatorAuditLogsQuery {
   limit: number;
   offset: number;
-  operatorId?: string;
 }

@@ -84,4 +84,9 @@ export interface IStoreRepository {
     limit: number;
     offset: number;
   }): Promise<Store[]>;
+
+  /**
+   * How many stores the queue has under the same filter, ignoring the page.
+   */
+  countByLiveStatus(params: { liveStatus?: StoreLiveStatus }): Promise<number>;
 }

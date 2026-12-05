@@ -31,6 +31,8 @@ export interface OperatorStoreListItem {
 
 export interface IListStoresForOperatorOutput {
   data: OperatorStoreListItem[];
+  /** Lojas no filtro, todas as paginas somadas. */
+  total: number;
   limit: number;
   offset: number;
 }
@@ -45,12 +47,15 @@ export class ListStoresForOperatorUseCase {
     const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
     const offset = Math.max(input.offset ?? 0, 0);
 
-    const stores = await this.unitOfWork.execute((repos) =>
-      repos.storeRepository.listByLiveStatus({
-        liveStatus: input.liveStatus,
-        limit,
-        offset,
-      }),
+    const [stores, total] = await this.unitOfWork.execute((repos) =>
+      Promise.all([
+        repos.storeRepository.listByLiveStatus({
+          liveStatus: input.liveStatus,
+          limit,
+          offset,
+        }),
+        repos.storeRepository.countByLiveStatus({ liveStatus: input.liveStatus }),
+      ]),
     );
 
     return {
@@ -64,6 +69,7 @@ export class ListStoresForOperatorUseCase {
         liveStatusChangedAt: store.liveStatusChangedAt,
         createdAt: store.createdAt,
       })),
+      total,
       limit,
       offset,
     };

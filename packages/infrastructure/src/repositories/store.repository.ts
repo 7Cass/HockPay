@@ -194,13 +194,22 @@ export class StoreRepository implements IStoreRepository {
     offset: number;
   }): Promise<DomainStore[]> {
     const rows = await this.prisma.store.findMany({
-      where: params.liveStatus ? { liveStatus: params.liveStatus } : undefined,
+      where: this.liveStatusWhere(params.liveStatus),
       orderBy: { createdAt: 'desc' },
       take: params.limit,
       skip: params.offset,
     });
 
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async countByLiveStatus(params: { liveStatus?: StoreLiveStatus }): Promise<number> {
+    return this.prisma.store.count({ where: this.liveStatusWhere(params.liveStatus) });
+  }
+
+  /** O mesmo filtro na pagina e na contagem: um total de outro filtro mente. */
+  private liveStatusWhere(liveStatus?: StoreLiveStatus) {
+    return liveStatus ? { liveStatus } : undefined;
   }
 
   private toDomainFromRaw(row: StoreRow): DomainStore {
