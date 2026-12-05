@@ -8,10 +8,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import {
-  DashboardMetricsDto,
   DashboardOverviewDto,
   Environment,
-  GetDashboardMetricsUseCase,
   GetDashboardOverviewUseCase,
 } from '@hockpay/core';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
@@ -21,7 +19,7 @@ import { CurrentEnvironment } from '../auth/decorators/current-environment.decor
 
 import { IsOptional, IsString } from 'class-validator';
 
-class GetMetricsQueryDto {
+class DashboardRangeQueryDto {
   @IsOptional()
   @IsString()
   startDate?: string;
@@ -48,32 +46,14 @@ class GetMetricsQueryDto {
 @UseGuards(CombinedAuthGuard, JwtOnlyGuard)
 export class DashboardController {
   constructor(
-    private readonly getDashboardMetricsUseCase: GetDashboardMetricsUseCase,
     private readonly getDashboardOverviewUseCase: GetDashboardOverviewUseCase,
   ) {}
-
-  @Get('metrics')
-  @HttpCode(HttpStatus.OK)
-  async getMetrics(
-    @CurrentStore() storeId: string,
-    @CurrentEnvironment() environment: Environment,
-    @Query() query: GetMetricsQueryDto,
-  ): Promise<DashboardMetricsDto> {
-    const { startDate, endDate } = this.parseDateRange(query);
-
-    return this.getDashboardMetricsUseCase.execute(
-      storeId,
-      environment,
-      startDate,
-      endDate,
-    );
-  }
 
   @Get('overview')
   @HttpCode(HttpStatus.OK)
   async getOverview(
     @CurrentStore() storeId: string,
-    @Query() query: GetMetricsQueryDto,
+    @Query() query: DashboardRangeQueryDto,
     @CurrentEnvironment() environment: Environment,
   ): Promise<DashboardOverviewDto> {
     const { startDate, endDate } = this.parseDateRange(query);
@@ -86,7 +66,7 @@ export class DashboardController {
     });
   }
 
-  private parseDateRange(query: GetMetricsQueryDto): {
+  private parseDateRange(query: DashboardRangeQueryDto): {
     startDate: Date;
     endDate: Date;
   } {

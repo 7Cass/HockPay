@@ -272,7 +272,6 @@ export * from './application/use-cases/simulate-checkout-payment.use-case';
 export * from './application/use-cases/get-account.use-case';
 export * from './application/use-cases/list-transactions.use-case';
 export * from './application/use-cases/get-dashboard-overview.use-case';
-export * from './application/use-cases/get-dashboard-metrics.use-case';
 export * from './application/use-cases/create-bank-account.use-case';
 export * from './application/use-cases/list-bank-accounts.use-case';
 export * from './application/use-cases/delete-bank-account.use-case';

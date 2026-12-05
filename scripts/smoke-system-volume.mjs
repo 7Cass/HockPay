@@ -1224,12 +1224,12 @@ async function validateFinalState(apiKey) {
   const startDate = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const endDate = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const metrics = await requestJson(
-    `/dashboard/metrics?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+    `/dashboard/overview?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
     { jwtCookie: true },
   );
-  assert(metrics?.currentBalance?.pending === expected.account.pending, 'Dashboard pending balance did not match account.');
-  assert(metrics?.currentBalance?.available === expected.account.available, 'Dashboard available balance did not match account.');
-  assert(metrics?.processing?.salesCount === expected.transactions.PAYMENT_RECEIVED, 'Dashboard sales count did not match received transactions.');
+  assert(metrics?.balance?.pending === expected.account.pending, 'Dashboard pending balance did not match account.');
+  assert(metrics?.balance?.available === expected.account.available, 'Dashboard available balance did not match account.');
+  assert(metrics?.performance?.salesCount === expected.transactions.PAYMENT_RECEIVED, 'Dashboard sales count did not match received transactions.');
 
   const links = await requestJson('/payment-links?limit=100', { jwtCookie: true });
   assert(links?.total === PAYMENT_LINK_COUNT || links?.stats?.total === PAYMENT_LINK_COUNT, 'Payment link list total did not match created links.');

@@ -3,11 +3,8 @@ import {
   Transaction as DomainTransaction,
   TransactionType,
   ITransactionFilters,
-  DailyVolume,
-  TransactionSums,
 } from '@hockpay/core';
 import { PrismaClient, Prisma, Transaction as PrismaTransaction } from '@hockpay/database';
-import { utcTimestamp } from '../sql/utc-timestamp';
 import { toDomainTransactionType } from './prisma-mapping';
 
 /**
@@ -98,35 +95,6 @@ export class TransactionRepository implements ITransactionRepository {
     return latestTransaction?.balanceAfter ?? 0;
   }
 
-  async sumByTypeAndDateRange(
-    accountId: string,
-    type: TransactionType,
-    startDate: Date,
-    endDate: Date,
-  ): Promise<TransactionSums> {
-    const aggregation = await this.prisma.transaction.aggregate({
-      where: {
-        accountId,
-        type: type,
-        createdAt: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      _sum: {
-        amount: true,
-        fee: true,
-        netAmount: true,
-      },
-    });
-
-    return {
-      amount: aggregation._sum.amount ?? 0,
-      fee: aggregation._sum.fee ?? 0,
-      netAmount: aggregation._sum.netAmount ?? 0,
-    };
-  }
-
   private toDomain(prismaTransaction: PrismaTransaction): DomainTransaction {
     return DomainTransaction.reconstitute({
       id: prismaTransaction.id,
@@ -178,28 +146,5 @@ export class TransactionRepository implements ITransactionRepository {
       if (filters.endDate) where.createdAt.lte = filters.endDate;
     }
     return where;
-  }
-
-  async getDailyVolume(accountId: string, startDate: Date, endDate: Date): Promise<DailyVolume[]> {
-    const result = await this.prisma.$queryRaw<
-      Array<{ date: string; volume: number; count: number }>
-    >`
-            SELECT 
-                TO_CHAR(created_at, 'YYYY-MM-DD') as date,
-                CAST(SUM(net_amount) AS INTEGER) as volume,
-                CAST(COUNT(*) AS INTEGER) as count
-            FROM transactions
-            WHERE account_id = ${accountId}
-              AND created_at >= ${utcTimestamp(startDate)}
-              AND created_at <= ${utcTimestamp(endDate)}
-            GROUP BY TO_CHAR(created_at, 'YYYY-MM-DD')
-            ORDER BY TO_CHAR(created_at, 'YYYY-MM-DD') ASC
-        `;
-
-    return result.map((row) => ({
-      date: row.date,
-      volume: Number(row.volume),
-      count: Number(row.count),
-    }));
   }
 }
