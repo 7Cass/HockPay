@@ -9,6 +9,8 @@ Aplicação Next.js orientada ao comprador final. Ela cobre o checkout hospedado
 - Testes: `pnpm --filter @hockpay/checkout test` (vitest + Testing Library)
 - Lint: `pnpm --filter @hockpay/checkout lint:check` (`eslint-config-next`)
 - Otimizacao de imagem desligada (`images.unoptimized`): o unico `next/image` e o QR Code em data URI
+- So 404 vira "nao encontrado". API fora (5xx, 429, rede) mostra "tente de novo"; link de pagamento cancelado ou expirado (422) tem tela propria. Caminho que nao pode ser token (`favicon.ico`, sondas de bot) nem chega a API
+- O relogio da tela nao encerra o pagamento: ao zerar, a pagina consulta a API e segue o estado dela
 - Porta de desenvolvimento: `3333`
 - Base URL padrão da API no frontend: `http://localhost:3000/api/v1`
   - o contrato real exposto pela API principal usa `/api/v1`

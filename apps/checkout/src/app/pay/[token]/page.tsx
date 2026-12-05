@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { fetchPaymentLinkSession } from '@/lib/api-client';
 import { PaymentLinkPage } from '@/components/checkout/PaymentLinkPage';
+import { LinkUnavailableState } from '@/components/checkout/PageStates';
 
 interface PageProps {
   params: Promise<{
@@ -10,11 +11,17 @@ interface PageProps {
 
 export default async function Page({ params }: PageProps) {
   const { token } = await params;
-  const session = await fetchPaymentLinkSession(token);
+  // 404 vira "não encontrado"; 422 (cancelado ou expirado) tem tela própria;
+  // API fora lança e cai no error.tsx, que oferece tentar de novo.
+  const result = await fetchPaymentLinkSession(token);
 
-  if (!session) {
+  if (result.kind === 'not_found') {
     notFound();
   }
 
-  return <PaymentLinkPage initialSession={session} token={token} />;
+  if (result.kind === 'unavailable') {
+    return <LinkUnavailableState message={result.message} />;
+  }
+
+  return <PaymentLinkPage initialSession={result.session} token={token} />;
 }

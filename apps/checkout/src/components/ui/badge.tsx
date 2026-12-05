@@ -27,6 +27,10 @@ const statusConfig: Record<PaymentStatus | SessionStatus | PaymentLinkStatus, { 
     label: 'Falhou',
     className: 'bg-red-100 text-red-800 border-red-200',
   },
+  REFUNDED: {
+    label: 'Estornado',
+    className: 'bg-gray-100 text-gray-800 border-gray-200',
+  },
   OPEN: {
     label: 'Dados Pendentes',
     className: 'bg-yellow-100 text-yellow-800 border-yellow-200',
@@ -54,7 +58,12 @@ const statusConfig: Record<PaymentStatus | SessionStatus | PaymentLinkStatus, { 
 };
 
 export function StatusBadge({ status, className }: BadgeProps) {
-  const config = statusConfig[status];
+  // Um status que a API passe a mandar antes de o checkout conhecê-lo vira um
+  // rótulo neutro, e não uma exceção que derruba a página inteira.
+  const config = statusConfig[status] ?? {
+    label: status,
+    className: 'bg-gray-100 text-gray-800 border-gray-200',
+  };
 
   return (
     <span

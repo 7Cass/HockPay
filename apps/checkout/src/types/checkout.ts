@@ -1,4 +1,4 @@
-export type PaymentStatus = 'PENDING' | 'CONFIRMED' | 'RELEASED' | 'EXPIRED' | 'FAILED';
+export type PaymentStatus = 'PENDING' | 'CONFIRMED' | 'RELEASED' | 'EXPIRED' | 'FAILED' | 'REFUNDED';
 export type SessionStatus = 'OPEN' | 'COMPLETED' | 'EXPIRED';
 export type Environment = 'TEST' | 'LIVE';
 export type CustomerCollectionMode = 'IDENTIFIED' | 'GUEST';
@@ -87,7 +87,7 @@ export interface PaymentLinkPublicSession {
   };
 }
 
-export const TERMINAL_STATUSES: PaymentStatus[] = ['CONFIRMED', 'RELEASED', 'EXPIRED', 'FAILED'];
+export const TERMINAL_STATUSES: PaymentStatus[] = ['CONFIRMED', 'RELEASED', 'EXPIRED', 'FAILED', 'REFUNDED'];
 
 export function isTerminalStatus(status: PaymentStatus): boolean {
   return TERMINAL_STATUSES.includes(status);

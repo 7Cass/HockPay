@@ -36,7 +36,7 @@ describe('Timer', () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByText('Expirado')).toBeTruthy();
+    expect(screen.getByText('Verificando pagamento...')).toBeTruthy();
 
     // O pai re-renderiza com outra arrow function, como fazem CheckoutPage e
     // PaymentLinkPage. Isso nao pode disparar a expiracao de novo.
@@ -52,7 +52,7 @@ describe('Timer', () => {
     const onExpire = vi.fn();
     render(<Timer expiresAt={inSeconds(-30)} onExpire={onExpire} />);
 
-    expect(screen.getByText('Expirado')).toBeTruthy();
+    expect(screen.getByText('Verificando pagamento...')).toBeTruthy();
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
 

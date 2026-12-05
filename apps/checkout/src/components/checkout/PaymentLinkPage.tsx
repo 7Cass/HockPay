@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle, Clock, Loader2, Play, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
@@ -26,24 +26,36 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
   const [document, setDocument] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  /** O servidor recusou o link (422): cancelado ou expirado do lado de lá. */
+  const [refusedMessage, setRefusedMessage] = useState<string | null>(null);
   const payment = session.lastPayment;
   const isPaid = session.paymentLink.status === 'PAID' || payment?.status === 'CONFIRMED' || payment?.status === 'RELEASED';
   const isUnavailable =
+    refusedMessage !== null ||
     session.paymentLink.status === 'EXPIRED' ||
     session.paymentLink.status === 'CANCELLED' ||
     session.pixCharge.status === 'EXPIRED' ||
     session.pixCharge.status === 'CANCELLED';
 
+  // Pergunta ao servidor e adota a resposta. Um 422 quer dizer que o link foi
+  // cancelado ou expirou lá; antes ele virava `null` e a tela seguia pagável.
+  const refresh = useCallback(async () => {
+    try {
+      const result = await fetchPaymentLinkSession(token);
+      if (result.kind === 'ok') setSession(result.session);
+      if (result.kind === 'unavailable') setRefusedMessage(result.message);
+    } catch {
+      // API fora por um instante: o próximo intervalo tenta de novo.
+    }
+  }, [token]);
+
   useEffect(() => {
     if (isPaid || isUnavailable) return;
 
-    const interval = setInterval(async () => {
-      const updated = await fetchPaymentLinkSession(token);
-      if (updated) setSession(updated);
-    }, 5000);
+    const interval = setInterval(refresh, 5000);
 
     return () => clearInterval(interval);
-  }, [isPaid, isUnavailable, token]);
+  }, [isPaid, isUnavailable, refresh]);
 
   const handleSimulate = async (action: 'pay' | 'fail') => {
     if (action === 'pay' && !session.actions.canPay) return;
@@ -68,9 +80,9 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
         return;
       }
 
-      const updated = await fetchPaymentLinkSession(token);
-      if (updated) {
-        setSession({ ...updated, lastPayment: result.payment ?? updated.lastPayment });
+      const updated = await fetchPaymentLinkSession(token).catch(() => null);
+      if (updated?.kind === 'ok') {
+        setSession({ ...updated.session, lastPayment: result.payment ?? updated.session.lastPayment });
       }
     } finally {
       setLoadingAction(null);
@@ -111,21 +123,15 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
           <div className="flex flex-col items-center py-8 text-center">
             <Clock className="w-16 h-16 text-gray-400 mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Link indisponível</h2>
-            <p className="text-gray-600">Este link expirou ou foi cancelado.</p>
+            <p className="text-gray-600">{refusedMessage ?? 'Este link expirou ou foi cancelado.'}</p>
           </div>
         )}
 
         {!isPaid && !isUnavailable && (
           <>
             <div className="flex justify-center mb-4">
-              <Timer
-                expiresAt={session.pixCharge.expiresAt}
-                onExpire={() => setSession((current) => ({
-                  ...current,
-                  paymentLink: { ...current.paymentLink, status: 'EXPIRED' },
-                  pixCharge: { ...current.pixCharge, status: 'EXPIRED' },
-                }))}
-              />
+              {/* O relógio local zerado não fecha o link: quem decide é o servidor. */}
+              <Timer expiresAt={session.pixCharge.expiresAt} onExpire={refresh} />
             </div>
             <div className="flex justify-center mb-6">
               <QRCodeDisplay qrCodeBase64={session.pixCharge.pixQrCode} />

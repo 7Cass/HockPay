@@ -143,4 +143,30 @@ describe('StatusPoller', () => {
 
     expect(fetchSession).toHaveBeenCalledTimes(1);
   });
+
+  it('API fora num intervalo nao derruba o polling', async () => {
+    fetchSession.mockRejectedValueOnce(new Error('503'));
+    fetchSession.mockResolvedValueOnce(session('COMPLETED', 'CONFIRMED'));
+    const onSessionChange = vi.fn();
+
+    render(
+      <StatusPoller
+        token="tok"
+        session={session('COMPLETED', 'PENDING')}
+        intervalMs={1000}
+        onSessionChange={onSessionChange}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(onSessionChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(onSessionChange).toHaveBeenCalledWith(session('COMPLETED', 'CONFIRMED'));
+  });
 });
+

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
-import { CheckCircle, XCircle, Clock, Loader2 } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Loader2, RotateCcw } from 'lucide-react';
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { AmountDisplay } from './AmountDisplay';
 import { DevSimulateButton } from './DevSimulateButton';
 import { LineItemsSummary } from './LineItemsSummary';
 import { StatusPoller } from './StatusPoller';
-import { fulfillCheckoutSession } from '@/lib/api-client';
+import { fetchCheckoutSession, fulfillCheckoutSession } from '@/lib/api-client';
 import { getCheckoutRedirectUrl } from '@/lib/redirect';
 import type { CheckoutSession, PaymentStatus } from '@/types/checkout';
 
@@ -44,6 +44,19 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
   const handleSessionChange = useCallback((updated: CheckoutSession) => {
     setSession(updated);
   }, []);
+
+  // O relógio do navegador não decide que acabou: o servidor pode já ter
+  // confirmado um pagamento que o polling ainda não trouxe. Ao zerar, a tela
+  // pergunta ao servidor e segue a resposta; o polling continua até ele
+  // devolver um estado terminal.
+  const checkWithServer = useCallback(async () => {
+    try {
+      const latest = await fetchCheckoutSession(token);
+      if (latest) setSession(latest);
+    } catch {
+      // Servidor fora: o polling tenta de novo no próximo intervalo.
+    }
+  }, [token]);
 
   const redirectUrl = getCheckoutRedirectUrl(session);
   const isRedirecting = redirectUrl !== undefined;
@@ -88,7 +101,7 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
       <LineItemsSummary items={session.items} currency={session.currency} />
 
       <div className="flex justify-center mb-4">
-        <Timer expiresAt={session.expiresAt} onExpire={() => handleSessionChange({ ...session, status: 'EXPIRED' })} />
+        <Timer expiresAt={session.expiresAt} onExpire={checkWithServer} />
       </div>
 
       <div className="space-y-4">
@@ -203,8 +216,16 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
           </div>
         );
 
+      case 'REFUNDED':
+        return (
+          <div className="flex flex-col items-center py-8 text-center">
+            <RotateCcw className="w-16 h-16 text-gray-400 mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Pagamento Estornado</h2>
+            <p className="text-gray-600 mb-4">Este pagamento foi pago e depois estornado pela loja.</p>
+          </div>
+        );
+
       case 'PENDING':
-      default:
         return (
           <>
             <div className="mb-6">
@@ -218,7 +239,7 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
             <LineItemsSummary items={payment.items ?? session.items} currency={session.currency} />
 
             <div className="flex justify-center mb-4">
-              <Timer expiresAt={payment.expiresAt} onExpire={() => handleSessionChange({ ...session, payment: { ...payment, status: 'EXPIRED' } })} />
+              <Timer expiresAt={payment.expiresAt} onExpire={checkWithServer} />
             </div>
 
             <div className="flex justify-center mb-6">
@@ -242,6 +263,17 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
               }
             }} />
           </>
+        );
+
+      default:
+        // Status que o checkout ainda não conhece: sem QR nem botão de pagar,
+        // porque nada garante que ele aceite pagamento.
+        return (
+          <div className="flex flex-col items-center py-8 text-center">
+            <Clock className="w-16 h-16 text-gray-400 mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Pagamento em processamento</h2>
+            <p className="text-gray-600 mb-4">Consulte a loja para saber a situação deste pagamento.</p>
+          </div>
         );
     }
   };

@@ -37,10 +37,15 @@ export function StatusPoller({
     }
 
     pollingRef.current = setInterval(async () => {
-      const s = await fetchCheckoutSession(token);
-      if (s) {
-        // Just trigger change, parent can handle pure state replacement
-        onSessionChange(s);
+      try {
+        const s = await fetchCheckoutSession(token);
+        if (s) {
+          // Just trigger change, parent can handle pure state replacement
+          onSessionChange(s);
+        }
+      } catch {
+        // API fora por um instante: a tela segue como está e o próximo
+        // intervalo tenta de novo.
       }
     }, intervalMs);
 

@@ -72,11 +72,13 @@ export function Timer({ expiresAt, onExpire }: TimerProps) {
     );
   }
 
+  // Zerar o relógio local não encerra nada: quem diz se expirou é o servidor,
+  // e a página pergunta a ele em `onExpire`.
   if (remaining === 0) {
     return (
-      <div className="flex items-center gap-2 text-red-600">
+      <div className="flex items-center gap-2 text-gray-600">
         <Clock className="w-5 h-5" />
-        <span className="font-medium">Expirado</span>
+        <span className="font-medium">Verificando pagamento...</span>
       </div>
     );
   }

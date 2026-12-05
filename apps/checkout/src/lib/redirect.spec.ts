@@ -52,6 +52,12 @@ describe('getCheckoutRedirectUrl', () => {
     ).toBe(CANCEL);
   });
 
+  it('pagamento estornado nao manda o comprador a lugar nenhum', () => {
+    expect(
+      getCheckoutRedirectUrl(session({ status: 'COMPLETED', payment: payment('REFUNDED') })),
+    ).toBeUndefined();
+  });
+
   it('pagamento pendente segura o comprador na tela', () => {
     expect(
       getCheckoutRedirectUrl(session({ status: 'COMPLETED', payment: payment('PENDING') })),
