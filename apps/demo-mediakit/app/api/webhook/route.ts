@@ -1,11 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyWebhookSignature } from "@/lib/hmac";
+import { parseFreshTimestamp, verifyWebhookSignature } from "@/lib/hmac";
 import {
   markMediaKitExpired,
   markMediaKitFailed,
   markMediaKitReady,
+  rememberWebhookProcessed,
+  wasWebhookProcessed,
 } from "@/store/mediakit-store";
 import { getStudyCaseEvent, studyCaseConfig } from "@/study-case.config";
+
+/** O envelope que o HockPay entrega. Tipado para o compilador pegar divergência. */
+interface HockpayWebhook {
+  id?: string;
+  type?: string;
+  data?: {
+    failedReason?: string;
+    metadata?: Record<string, unknown>;
+  };
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,10 +40,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Fora da janela de 5 minutos é replay (ou relógio muito torto): a
+    // assinatura pode ser válida, mas não vale de novo.
+    const freshTimestamp = parseFreshTimestamp(timestamp);
+    if (freshTimestamp === null) {
+      return NextResponse.json({ error: "Stale timestamp" }, { status: 401 });
+    }
+
     const isValid = verifyWebhookSignature(
       secret,
       rawBody,
-      parseInt(timestamp, 10),
+      freshTimestamp,
       signature,
     );
 
@@ -39,8 +58,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
-    const payload = JSON.parse(rawBody);
-    const eventType = payload.type;
+    const payload = JSON.parse(rawBody) as HockpayWebhook;
+
+    // O HockPay entrega pelo menos uma vez: retry e reenvio manual trazem o
+    // mesmo evento. Processar de novo não pode desfazer o que já valeu.
+    if (payload.id && wasWebhookProcessed(payload.id)) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
+
+    const eventType = payload.type ?? "";
     const data = payload.data;
     const studyCaseEvent = getStudyCaseEvent(eventType);
 
@@ -48,7 +74,7 @@ export async function POST(req: NextRequest) {
       studyCaseEvent &&
       data?.metadata?.type === studyCaseConfig.metadataType
     ) {
-      const metadata = data.metadata as Record<string, unknown>;
+      const metadata = data.metadata;
       const sessionId = metadata.sessionId as string;
 
       if (sessionId) {
@@ -58,7 +84,7 @@ export async function POST(req: NextRequest) {
           markMediaKitFailed(
             sessionId,
             metadata,
-            (data.failureReason as string) || "payment.failed",
+            data.failedReason || "payment.failed",
           );
         } else {
           markMediaKitExpired(sessionId, metadata, "payment.expired");
@@ -66,6 +92,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (payload.id) rememberWebhookProcessed(payload.id);
     return NextResponse.json({ received: true });
   } catch {
     return NextResponse.json(

@@ -20,7 +20,9 @@ function SuccessContent() {
     if (!sessionId) return;
 
     try {
-      const res = await fetch(`/api/mediakit?sessionId=${sessionId}`);
+      const res = await fetch(
+        `/api/mediakit?sessionId=${encodeURIComponent(sessionId)}`,
+      );
       const json = await res.json();
 
       if (json.status === "ready" && json.data) {
@@ -37,8 +39,12 @@ function SuccessContent() {
     }
   }, [sessionId]);
 
+  // Pronto, falho ou expirado é o fim: a página para de perguntar.
+  const isTerminal =
+    status === "ready" || status === "failed" || status === "expired";
+
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId || isTerminal) return;
 
     // A primeira consulta sai na proxima tarefa, nao dentro do effect: o
     // setState de pollMediaKit nunca roda sincrono no corpo do effect.
@@ -48,7 +54,7 @@ function SuccessContent() {
       clearTimeout(first);
       clearInterval(interval);
     };
-  }, [sessionId, pollMediaKit]);
+  }, [sessionId, pollMediaKit, isTerminal]);
 
   if (!sessionId) {
     return (

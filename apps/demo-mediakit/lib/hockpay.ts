@@ -21,9 +21,10 @@ export async function createCheckoutSession(input: {
   });
 
   if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
+    const body = await res.json().catch(() => ({}));
+    // A API responde no envelope `{ error: { code, message } }`.
     throw new Error(
-      error?.message || `Failed to create session: ${res.status}`,
+      body?.error?.message || `Failed to create session: ${res.status}`,
     );
   }
 
@@ -42,7 +43,7 @@ export async function simulatePayment(
   });
 
   if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    throw new Error(error?.message || `Failed to simulate: ${res.status}`);
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error?.message || `Failed to simulate: ${res.status}`);
   }
 }

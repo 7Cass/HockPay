@@ -90,6 +90,11 @@ class MemoryMediaKitStore implements MediaKitStore {
     failureReason?: string,
   ): MediaKitRecord {
     const existing = this.records.get(sessionId);
+    // Pago é pago: um payment.failed ou expired atrasado (ou reenviado) não
+    // tira do comprador o media kit que ele já recebeu.
+    if (existing?.status === "ready" && status !== "ready") {
+      return existing;
+    }
     const now = new Date();
     const record: MediaKitRecord = {
       sessionId,
@@ -109,6 +114,22 @@ class MemoryMediaKitStore implements MediaKitStore {
 }
 
 const store: MediaKitStore = new MemoryMediaKitStore();
+
+/** Ids de evento já processados. Em memória, como o resto do estudo de caso. */
+const processedEvents = new Set<string>();
+
+/** O evento já foi processado: retry e reenvio manual trazem o mesmo `id`. */
+export function wasWebhookProcessed(eventId: string): boolean {
+  return processedEvents.has(eventId);
+}
+
+/**
+ * Marca o evento só depois de processado: se o processamento falhar, o retry
+ * do HockPay ainda é aceito.
+ */
+export function rememberWebhookProcessed(eventId: string): void {
+  processedEvents.add(eventId);
+}
 
 export function saveMediaKit(record: MediaKitRecord): void {
   store.save(record);

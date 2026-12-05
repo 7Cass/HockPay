@@ -72,15 +72,16 @@ pnpm --filter @hockpay/demo-mediakit dev
 | Metadata | Implementado |
 | Redirect flow | Implementado |
 | Checkout hospedado | Usa `apps/checkout` |
-| Webhook com HMAC | Valida `X-Hockpay-Signature` |
-| Estados terminais | Trata `payment.confirmed`, `payment.failed` e `payment.expired` |
+| Webhook com HMAC | Valida `X-Hockpay-Signature` em tempo constante sobre o corpo cru; recusa `X-Hockpay-Timestamp` (segundos) a mais de 300 s do relógio e ignora evento repetido pelo `id` |
+| Estados terminais | Trata `payment.confirmed`, `payment.failed` e `payment.expired`; um media kit pronto não volta para falho ou expirado |
 | Dev mode | Usa fluxo de simulação do checkout |
 | Study-case smoke | `pnpm run smoke:studycase:mediakit` |
 
 ## Observações
 
 - O storage da demo é in-memory.
-- O storage possui uma interface mínima de estados terminais; para produção,
+- O storage possui uma interface mínima de estados terminais, e a deduplicação
+  de webhooks também é em memória (some num restart); para produção,
   substitua por persistência real e deduplicação durável de webhooks.
 - O checkout Hockpay coleta os dados mínimos do pagador no fluxo hospedado.
 - A API base do Hockpay usada pela demo deve apontar para `http://localhost:3000`; as chamadas internas usam `/api/v1`.
