@@ -230,6 +230,19 @@ describe('Operator surface boundary (e2e)', () => {
       });
     });
 
+    it('names the accepted decisions when the decision is unknown', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/stores/store-1/live-status')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send({ decision: 'aprovar', reason: 'documentos conferidos' })
+        .expect(400);
+
+      expect(response.body.error.message).toContain(
+        'decision must be one of the following values: approve, reject, suspend',
+      );
+      expect(mocks.decideLiveEnablementUseCase.execute).not.toHaveBeenCalled();
+    });
+
     it('does not reach a merchant route', async () => {
       await request(app.getHttpServer())
         .get('/api/v1/withdrawals')
@@ -293,6 +306,17 @@ describe('Operator surface boundary (e2e)', () => {
         storeId: 'store-1',
         environment: 'LIVE',
       });
+    });
+
+    it('names the accepted delivery statuses when the filter is unknown', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/operator/stores/store-1/webhooks/logs?status=sent')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(400);
+
+      expect(response.body.error.message).toContain(
+        'status must be one of the following values: pending, delivered, failed',
+      );
     });
 
     it('leaves the webhook secret behind, keeping only the prefix', async () => {

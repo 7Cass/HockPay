@@ -1,5 +1,6 @@
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -18,7 +19,10 @@ import { OperatorOffsetPageQueryDto } from './operator-offset-page-query.dto';
  * the audit rule belongs to the domain, not to a class-validator decorator.
  */
 export class DecideLiveEnablementDto {
-  @IsEnum(['approve', 'reject', 'suspend'])
+  // IsIn, nao IsEnum: IsEnum com array valida certo, mas monta a mensagem a
+  // partir das chaves nao numericas do objeto -- e um array nao tem nenhuma,
+  // entao o 400 dizia "one of the following values: " e parava ai.
+  @IsIn(['approve', 'reject', 'suspend'])
   decision!: 'approve' | 'reject' | 'suspend';
 
   @IsString()

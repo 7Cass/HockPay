@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Environment, PaymentStatus, TransactionType } from '@hockpay/core';
 
 /**
@@ -63,6 +63,8 @@ export class OperatorListWebhookLogsQueryDto extends PaginationQueryDto {
   configId?: string;
 
   @IsOptional()
-  @IsEnum(['pending', 'delivered', 'failed'])
+  // IsIn pelo mesmo motivo de DecideLiveEnablementDto: IsEnum com array
+  // deixa a lista de valores aceitos vazia na mensagem do 400.
+  @IsIn(['pending', 'delivered', 'failed'])
   status?: 'pending' | 'delivered' | 'failed';
 }
