@@ -68,9 +68,10 @@ dinheiro pela loja.
 
 ## Candidatas que ficaram para depois
 
-- **Versionar os smokes que ja rodaram.** Tres ciclos de validacao contra a API de
-  verdade foram script descartavel; o ultimo ja e o esqueleto de um `smoke:operator`,
-  com 21 assercoes. Nao existe smoke nenhum da mesa, e ela escreve no ledger.
+- **Smoke do seletor de ambiente.** O da mesa entrou em `2026-12-05` (`smoke:operator`,
+  134 assercoes, no gate de PR); o seletor segue sem nenhum.
+- **Alertas por ambiente.** `AlertConfig` tem o buraco que o webhook tinha: alerta
+  criado com chave TEST recebe evento LIVE. Mesmo molde da correcao do webhook.
 - **Fatia 6 -- antifraude e a fila de revisao.** O ultimo passo do PRD pai, e a unica
   fatia que ainda precisa de PRD do zero.
 - **Retencao da trilha.** O resto do acabamento da mesa (total na fila e na trilha,
