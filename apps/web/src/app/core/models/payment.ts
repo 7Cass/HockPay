@@ -38,7 +38,7 @@ export interface PaymentObject {
   status: PaymentStatus;
   environment?: string;
   paymentMethod?: string;
-  paymentDetails?: Record<string, any>;
+  paymentDetails?: Record<string, unknown>;
   acquirerId?: string;
   totalRefunded?: number;
   items?: PaymentLineItem[];
@@ -56,7 +56,7 @@ export interface PaymentObject {
   paidAt?: Date;
   releasedAt?: Date;
   failedReason?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -71,7 +71,7 @@ export interface PaymentLineItem {
   unitPrice: number;
   totalPrice: number;
   imageUrl?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface CheckoutSessionObject {
@@ -81,14 +81,14 @@ export interface CheckoutSessionObject {
   currency: string;
   description?: string | null;
   customerCollectionMode: string;
-  prefillCustomer?: Record<string, any> | null;
+  prefillCustomer?: Record<string, unknown> | null;
   paymentId?: string | null;
   checkoutToken: string;
   status: string;
   expiresAt: Date | string;
   successUrl?: string | null;
   cancelUrl?: string | null;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -112,7 +112,7 @@ export interface WebhookLogDto {
   requestId?: string;
   deliveryId: string;
   eventType: string;
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
   requestHeaders?: Record<string, string>;
   responseStatus?: number;
   responseBody?: string;
@@ -145,7 +145,7 @@ export interface PaymentTimelineEvent {
   description?: string;
   occurredAt: Date | string;
   entityId?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface GetPaymentTimelineResponseDto {

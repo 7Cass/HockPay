@@ -10,7 +10,9 @@ export interface ApiKey {
   readonly id: string;
   readonly name: string;
   readonly prefix: string;
-  readonly environment: 'TEST' | 'LIVE' | string;
+  // `string & {}`, e não `string`: aceita o que a API mandar a mais sem apagar
+  // os valores conhecidos do tipo (com `| string` a união inteira vira `string`).
+  readonly environment: 'TEST' | 'LIVE' | (string & {});
   readonly createdAt: string;
   readonly lastUsedAt?: string;
   /** Presente quando a chave já foi revogada — ela continua na lista. */

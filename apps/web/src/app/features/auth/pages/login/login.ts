@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { apiErrorMessage } from '../../../../core/http/api-error-message';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Reveal } from '../../../../shared/directives/reveal';
 import { AuthStage } from '../../../../shared/layouts/auth-layout/auth-stage';
@@ -37,7 +38,7 @@ export class Login {
   constructor() {
     this.stage.open('Sessão', 'POST /auth/login');
 
-    const created = this.router.currentNavigation()?.extras.state?.['email'];
+    const created: unknown = this.router.currentNavigation()?.extras.state?.['email'];
     if (typeof created === 'string' && created) {
       this.loginForm.patchValue({ email: created });
       this.justCreated.set(true);
@@ -94,7 +95,7 @@ export class Login {
       },
       error: (err: HttpErrorResponse) => {
         this.isLoading.set(false);
-        const raw: string | undefined = err.error?.error?.message;
+        const raw = apiErrorMessage(err);
         // A API responde em inglês; quem está entrando lê em português. O
         // texto cru do servidor fica no log do palco, que é para devs.
         const message =

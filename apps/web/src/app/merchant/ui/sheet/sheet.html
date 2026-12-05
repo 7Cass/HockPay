@@ -1,3 +1,7 @@
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus --
+     O clique só fecha quando cai no fundo (`onBackdrop` confere o alvo). No
+     teclado, o `<dialog>` aberto com `showModal` já fecha no Escape, e o foco
+     fica preso dentro dele: não há o que focar no fundo. -->
 <dialog
   #dlg
   class="sheet"

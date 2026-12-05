@@ -53,7 +53,7 @@ export class AdminRail {
 
   readonly isLeaving = input(false);
 
-  readonly search = output<void>();
+  readonly openSearch = output<void>();
   readonly shortcuts = output<void>();
   readonly leave = output<void>();
 

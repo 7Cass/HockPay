@@ -27,21 +27,21 @@ export class ApiClientService {
   /**
    * Performs an HTTP POST request.
    */
-  post<T>(endpoint: string, body: any, options?: HttpOptions): Observable<T> {
+  post<T>(endpoint: string, body: unknown, options?: HttpOptions): Observable<T> {
     return this.http.post<T>(`${this.baseUrl}${endpoint}`, body, options);
   }
 
   /**
    * Performs an HTTP PUT request.
    */
-  put<T>(endpoint: string, body: any, options?: HttpOptions): Observable<T> {
+  put<T>(endpoint: string, body: unknown, options?: HttpOptions): Observable<T> {
     return this.http.put<T>(`${this.baseUrl}${endpoint}`, body, options);
   }
 
   /**
    * Performs an HTTP PATCH request.
    */
-  patch<T>(endpoint: string, body: any, options?: HttpOptions): Observable<T> {
+  patch<T>(endpoint: string, body: unknown, options?: HttpOptions): Observable<T> {
     return this.http.patch<T>(`${this.baseUrl}${endpoint}`, body, options);
   }
 

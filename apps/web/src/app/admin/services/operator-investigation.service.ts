@@ -1,6 +1,7 @@
 import { inject, Injectable, signal, type Signal } from '@angular/core';
 import { finalize, Observable, type Subscription } from 'rxjs';
-import { ApiClientService, toHttpParams } from '../domain/api-contracts';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type {
   GetPaymentTimelineResponseDto,
   PaymentObject,
@@ -67,9 +68,9 @@ class Section<T> {
 
     this.inFlight = request.pipe(finalize(() => this.loadingState.set(false))).subscribe({
       next: (value) => this.dataState.set(value),
-      error: (err) => {
+      error: (err: HttpErrorResponse) => {
         this.dataState.set(null);
-        this.errorState.set(err.error?.error?.message || err.message || 'Erro ao carregar');
+        this.errorState.set(apiErrorMessage(err) || err.message || 'Erro ao carregar');
       },
     });
   }

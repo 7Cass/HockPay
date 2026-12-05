@@ -7,8 +7,9 @@
  *
  * O que passa por aqui é de dois tipos, e nenhum é do lojista:
  *
- * - `ApiClientService` e `toHttpParams` são encanamento HTTP. Não sabem de
- *   lojista nem de operador; sabem de `baseUrl` e de query string.
+ * - `ApiClientService`, `toHttpParams` e `apiErrorMessage` são encanamento
+ *   HTTP. Não sabem de lojista nem de operador; sabem de `baseUrl`, de query
+ *   string e do envelope de erro.
  * - Os `type` são DTOs da API. Um pagamento tem uma forma só, e ela é definida
  *   pelo backend — redeclarar essa forma aqui não desacoplaria nada, só criaria
  *   uma segunda cópia livre para divergir em silêncio do contrato de verdade.
@@ -24,6 +25,7 @@
 export { ApiClientService } from '../../core/services/api-client.service';
 export { toHttpParams } from '../../core/http/list-query';
 export { createIdempotencyKey } from '../../core/http/idempotency-key';
+export { apiErrorMessage } from '../../core/http/api-error-message';
 export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
 
 export type {

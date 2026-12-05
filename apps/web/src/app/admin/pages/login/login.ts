@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEye, lucideEyeOff, lucideShieldCheck } from '@ng-icons/lucide';
 
+import { apiErrorMessage } from '../../domain/api-contracts';
 import { OperatorAuthService } from '../../services/operator-auth.service';
 import {
   AdmBrandMark,
@@ -83,7 +84,7 @@ export class OperatorLogin {
       },
       error: (err: HttpErrorResponse) => {
         this.isLoading.set(false);
-        this.toast.bad(err.error?.error?.message || 'Credenciais inválidas.');
+        this.toast.bad(apiErrorMessage(err) || 'Credenciais inválidas.');
       },
     });
   }

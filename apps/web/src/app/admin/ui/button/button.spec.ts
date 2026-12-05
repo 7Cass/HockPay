@@ -22,10 +22,11 @@ describe('AdmButton', () => {
   async function render() {
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
 
     return {
       host: fixture.componentInstance,
-      button: fixture.nativeElement.querySelector('button') as HTMLButtonElement,
+      button: el.querySelector('button') as HTMLButtonElement,
       settle: async () => {
         fixture.detectChanges();
         await fixture.whenStable();

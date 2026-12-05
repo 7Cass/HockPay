@@ -54,7 +54,9 @@ export type TransactionKind =
 
 export interface LedgerEntry {
   readonly id: string;
-  readonly type: TransactionKind | string;
+  // `string & {}`, e não `string`: aceita o que a API mandar a mais sem apagar
+  // os valores conhecidos do tipo (com `| string` a união inteira vira `string`).
+  readonly type: TransactionKind | (string & {});
   readonly amount: number;
   readonly fee: number;
   readonly netAmount: number;

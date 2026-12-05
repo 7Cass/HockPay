@@ -11,6 +11,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgxMaskDirective, provideNgxMask } from 'ngx-mask';
 
+import { apiErrorMessage } from '../../../../core/http/api-error-message';
 import { MerchantService } from '../../../../core/services/merchant.service';
 import { Reveal } from '../../../../shared/directives/reveal';
 import { AuthStage } from '../../../../shared/layouts/auth-layout/auth-stage';
@@ -18,8 +19,8 @@ import { AuthStage } from '../../../../shared/layouts/auth-layout/auth-stage';
 type FieldName = 'name' | 'email' | 'document' | 'password' | 'confirmPassword';
 
 function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmPassword = control.get('confirmPassword')?.value;
+  const password: unknown = control.get('password')?.value;
+  const confirmPassword: unknown = control.get('confirmPassword')?.value;
   return password && confirmPassword && password !== confirmPassword ? { noMatch: true } : null;
 }
 
@@ -120,7 +121,7 @@ export class Register {
         error: (err: HttpErrorResponse) => {
           this.isLoading.set(false);
           const message =
-            err.error?.error?.message ||
+            apiErrorMessage(err) ||
             (err.status === 0 ? 'o servidor não respondeu' : 'não foi possível criar a conta');
           this.failure.set(message);
           this.stage.settle({

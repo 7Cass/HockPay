@@ -33,7 +33,7 @@ import { MerChip } from '../ui';
   },
 })
 export class ConsoleEnvironment {
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly session = inject(MerchantSession);
 

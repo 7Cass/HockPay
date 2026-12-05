@@ -82,7 +82,7 @@ describe('StoreService', () => {
     };
     api.post.mockReturnValueOnce(of(response));
     const redirect = vi
-      .spyOn(service as any, 'redirectToDashboard')
+      .spyOn(service as unknown as { redirectToDashboard: () => void }, 'redirectToDashboard')
       .mockImplementation(() => undefined);
 
     const result = await firstValueFrom(service.createStore({ name: 'Store B', slug: 'store-b' }));

@@ -22,6 +22,9 @@ import { Component, ElementRef, ViewEncapsulation, inject, input, signal } from 
   selector: 'adm-menu',
   standalone: true,
   template: `
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus --
+         O clique sobe do gatilho projetado, que é um <button>: Enter e Espaço
+         nele já disparam click, e o foco fica nele, não no invólucro. -->
     <div class="trigger" (click)="toggle()">
       <ng-content select="[menuTrigger]" />
     </div>

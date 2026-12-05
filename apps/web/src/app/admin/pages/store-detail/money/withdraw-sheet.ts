@@ -2,7 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 
-import type { BankAccount } from '../../../domain/api-contracts';
+import { apiErrorMessage, type BankAccount } from '../../../domain/api-contracts';
 import { WITHDRAWAL_POLICY, formatCents, parseReaisToCents } from '../../../domain/money';
 import {
   OperatorMoneyService,
@@ -91,7 +91,7 @@ export class OperatorWithdrawSheet implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.destinationsError.set(
-          err.error?.error?.message || 'Não foi possível ler os destinos Pix da loja.',
+          apiErrorMessage(err) || 'Não foi possível ler os destinos Pix da loja.',
         );
       },
     });

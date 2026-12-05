@@ -36,8 +36,8 @@ export interface WebhookLog {
   requestId?: string;
   deliveryId: string;
   eventType: string;
-  payload: any;
-  requestHeaders?: any;
+  payload: Record<string, unknown>;
+  requestHeaders?: Record<string, string>;
   responseStatus?: number;
   responseBody?: string;
   status?: WebhookDeliveryStatus;

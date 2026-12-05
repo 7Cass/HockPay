@@ -22,7 +22,7 @@ import { Component, booleanAttribute, input } from '@angular/core';
   selector: 'adm-panel',
   standalone: true,
   template: `
-    @if (heading() || hasHead()) {
+    @if (heading() || head()) {
       <div class="head">
         <div class="head-text">
           <h2>{{ heading() }}</h2>
@@ -55,5 +55,5 @@ export class AdmPanel {
    * Desenha a faixa do cabeçalho mesmo sem título, para o painel que só tem
    * controles no topo.
    */
-  readonly hasHead = input(false, { transform: booleanAttribute, alias: 'head' });
+  readonly head = input(false, { transform: booleanAttribute });
 }

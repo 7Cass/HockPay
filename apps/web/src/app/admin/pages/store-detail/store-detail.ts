@@ -24,6 +24,7 @@ import {
   AdmTable,
   AdmToastService,
 } from '../../ui';
+import { apiErrorMessage } from '../../domain/api-contracts';
 import { OperatorInvestigation } from './investigation/investigation';
 import { LIVE_STATUS_LABEL, LIVE_STATUS_TONE } from '../../domain/live-status';
 
@@ -226,7 +227,7 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.isSaving.set(false);
-        this.toast.bad(err.error?.error?.message || 'Não foi possível mudar a condição.');
+        this.toast.bad(apiErrorMessage(err) || 'Não foi possível mudar a condição.');
       },
     });
   }

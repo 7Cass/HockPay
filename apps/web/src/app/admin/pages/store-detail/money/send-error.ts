@@ -1,5 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http';
 
+import { apiErrorMessage } from '../../../domain/api-contracts';
+
 /**
  * A frase que a tela mostra quando mover dinheiro falha.
  *
@@ -16,5 +18,5 @@ export function sendErrorMessage(err: HttpErrorResponse, fallback: string): stri
     );
   }
 
-  return err.error?.error?.message || fallback;
+  return apiErrorMessage(err) || fallback;
 }

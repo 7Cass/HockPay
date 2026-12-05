@@ -25,6 +25,9 @@ import { Component, ViewEncapsulation, booleanAttribute, input } from '@angular/
   selector: 'mer-field',
   standalone: true,
   template: `
+    <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control --
+         O controle chega por <ng-content /> dentro do próprio <label>, e o
+         aninhamento é a associação; a regra não enxerga conteúdo projetado. -->
     <label class="mer-field-label">
       <span class="mer-field-name">
         {{ label() }}

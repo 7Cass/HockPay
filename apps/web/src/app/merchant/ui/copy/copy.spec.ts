@@ -19,8 +19,9 @@ describe('MerCopy', () => {
     fixture.componentRef.setInput('value', value);
     fixture.componentRef.setInput('truncate', 0);
     fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
 
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const button = el.querySelector('button') as HTMLButtonElement;
     button.click();
     // A escrita no clipboard é uma promessa: o check só pode vir depois dela.
     await Promise.resolve();
@@ -28,9 +29,9 @@ describe('MerCopy', () => {
     fixture.detectChanges();
 
     return {
-      mark: (fixture.nativeElement.querySelector('.mark') as HTMLElement).textContent?.trim(),
+      mark: (el.querySelector('.mark') as HTMLElement).textContent?.trim(),
       label: button.getAttribute('aria-label'),
-      manual: fixture.nativeElement.querySelector('.manual') as HTMLElement | null,
+      manual: el.querySelector<HTMLElement>('.manual'),
     };
   }
 

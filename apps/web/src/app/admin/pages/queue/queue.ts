@@ -6,6 +6,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInbox, lucideRefreshCcw } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
 
+import { apiErrorMessage } from '../../domain/api-contracts';
 import { OperatorStoreService } from '../../services/operator-store.service';
 import type { AdminStoreListItem, StoreLiveStatus } from '../../domain/store';
 import {
@@ -209,7 +210,7 @@ export class OperatorQueue implements OnInit, OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.isDeciding.set(false);
-        this.toast.bad(err.error?.error?.message || 'Não foi possível registrar a decisão.');
+        this.toast.bad(apiErrorMessage(err) || 'Não foi possível registrar a decisão.');
       },
     });
   }

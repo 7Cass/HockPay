@@ -45,7 +45,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
         return session.handleTokenRefresh().pipe(
           map(() => true),
-          catchError((refreshError) => {
+          catchError((refreshError: unknown) => {
             // A refresh that is not a 401 already cleared the session state.
             if (!(refreshError instanceof HttpErrorResponse && refreshError.status === 401)) {
               return throwError(() => refreshError);

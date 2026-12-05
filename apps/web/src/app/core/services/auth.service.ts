@@ -122,7 +122,7 @@ export class AuthService {
             this.sync.changed('/dashboard');
           }
         }),
-        catchError((err) => {
+        catchError((err: unknown) => {
           // Um 401 aqui pode ser só a corrida entre abas: outra aba girou o
           // refresh token e o browser já guarda o par novo. Quem decide é o
           // interceptor, que repete a requisição original antes de chamar

@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize } from 'rxjs';
-import { ApiClientService, toHttpParams } from '../domain/api-contracts';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 
 export type OperatorAuditAction =
   | 'operator.login'
@@ -15,7 +16,9 @@ export type OperatorAuditAction =
 export interface OperatorAuditLog {
   id: string;
   operatorId: string;
-  action: OperatorAuditAction | string;
+  // `string & {}`, e não `string`: aceita o que a API mandar a mais sem apagar
+  // os valores conhecidos do tipo (com `| string` a união inteira vira `string`).
+  action: OperatorAuditAction | (string & {});
   targetType: string;
   targetId: string | null;
   before: Record<string, unknown> | null;
@@ -91,10 +94,8 @@ export class OperatorAuditService {
           this.limitState.set(response.limit);
           this.offsetState.set(response.offset);
         },
-        error: (err) => {
-          this.errorState.set(
-            err.error?.error?.message || err.message || 'Erro ao carregar a trilha',
-          );
+        error: (err: HttpErrorResponse) => {
+          this.errorState.set(apiErrorMessage(err) || err.message || 'Erro ao carregar a trilha');
         },
       });
   }

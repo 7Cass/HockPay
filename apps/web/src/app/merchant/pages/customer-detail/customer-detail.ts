@@ -12,6 +12,7 @@ import {
   locationLine,
 } from '../../data/customers';
 import { toApiFailure } from '../../domain/api-error';
+import { PaymentStatus } from '../../domain/api-contracts';
 import {
   MerButton,
   MerChip,
@@ -75,7 +76,10 @@ export class ConsoleCustomerDetail {
   protected readonly paid = computed(() =>
     this.payments
       .value()
-      .payments.filter((payment) => payment.status === 'CONFIRMED' || payment.status === 'RELEASED')
+      .payments.filter(
+        (payment) =>
+          payment.status === PaymentStatus.CONFIRMED || payment.status === PaymentStatus.RELEASED,
+      )
       .reduce((total, payment) => total + payment.amount, 0),
   );
 

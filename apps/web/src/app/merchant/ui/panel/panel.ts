@@ -18,7 +18,7 @@ import { Component, booleanAttribute, input } from '@angular/core';
   selector: 'mer-panel',
   standalone: true,
   template: `
-    @if (heading() || hasHead()) {
+    @if (heading() || head()) {
       <div class="head">
         <div class="head-text">
           @if (heading(); as text) {
@@ -50,5 +50,5 @@ export class MerPanel {
   readonly flush = input(false, { transform: booleanAttribute });
 
   /** Desenha a faixa do topo mesmo sem título, para painel que só tem ações. */
-  readonly hasHead = input(false, { transform: booleanAttribute, alias: 'head' });
+  readonly head = input(false, { transform: booleanAttribute });
 }

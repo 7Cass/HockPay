@@ -69,7 +69,7 @@ export class OperatorAuthService {
     if (!this.refreshRequest$) {
       this.refreshRequest$ = this.api.post('/operator/auth/refresh', {}).pipe(
         tap(() => this.isAuthenticated.set(true)),
-        catchError((err) => {
+        catchError((err: unknown) => {
           // 401 pode ser só a corrida entre abas (o browser já tem o par novo):
           // o interceptor repete a requisição antes de chamar markSignedOut().
           if (!(err instanceof HttpErrorResponse && err.status === 401)) {

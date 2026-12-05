@@ -29,7 +29,7 @@ import { CONSOLE_NAV, CONSOLE_SETTINGS } from './console-nav';
   },
 })
 export class ConsoleRail {
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toast = inject(MerToastService);
 
   protected readonly session = inject(MerchantSession);

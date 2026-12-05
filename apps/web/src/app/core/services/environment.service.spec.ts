@@ -112,7 +112,7 @@ describe('EnvironmentService', () => {
       }),
     );
     const reload = vi
-      .spyOn(service as never as { reloadDashboard: () => void }, 'reloadDashboard')
+      .spyOn(service as unknown as { reloadDashboard: () => void }, 'reloadDashboard')
       .mockImplementation(() => undefined);
 
     await firstValueFrom(service.switchEnvironment('LIVE'));

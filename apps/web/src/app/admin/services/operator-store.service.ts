@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize, map, Observable, tap, type Subscription } from 'rxjs';
-import { ApiClientService, toHttpParams } from '../domain/api-contracts';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type { AdminStore, AdminStoreListItem, StoreLiveStatus } from '../domain/store';
 
 export type LiveEnablementDecision = 'approve' | 'reject' | 'suspend';
@@ -102,10 +103,8 @@ export class OperatorStoreService {
           this.limitState.set(response.limit);
           this.offsetState.set(response.offset);
         },
-        error: (err) => {
-          this.errorState.set(
-            err.error?.error?.message || err.message || 'Erro ao carregar a fila',
-          );
+        error: (err: HttpErrorResponse) => {
+          this.errorState.set(apiErrorMessage(err) || err.message || 'Erro ao carregar a fila');
         },
       });
   }
@@ -135,9 +134,9 @@ export class OperatorStoreService {
         next: (response) => {
           if (response.store.id === storeId) this.storeState.set(response.store);
         },
-        error: (err) => {
+        error: (err: HttpErrorResponse) => {
           this.storeErrorState.set(
-            err.error?.error?.message || err.message || 'Erro ao carregar a loja',
+            apiErrorMessage(err) || err.message || 'Erro ao carregar a loja',
           );
         },
       });
