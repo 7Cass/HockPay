@@ -10,6 +10,7 @@ import {
   type CurrentOperatorData,
 } from './decorators/current-operator.decorator';
 import { OperatorDto } from './dtos/operator-auth.dto';
+import { ListOperatorAuditLogsQueryDto } from './dtos/operator-audit-log.dto';
 
 /**
  * Operator surface.
@@ -41,14 +42,12 @@ export class OperatorController {
    */
   @Get('audit-logs')
   async auditLogs(
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-    @Query('operatorId') operatorId?: string,
+    @Query() query: ListOperatorAuditLogsQueryDto,
   ): Promise<IListOperatorAuditLogsOutput> {
     return this.listOperatorAuditLogsUseCase.execute({
-      limit: limit ? Number(limit) : undefined,
-      offset: offset ? Number(offset) : undefined,
-      operatorId,
+      limit: query.limit,
+      offset: query.offset,
+      operatorId: query.operatorId,
     });
   }
 }

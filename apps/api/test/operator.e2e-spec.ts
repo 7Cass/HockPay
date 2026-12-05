@@ -168,6 +168,28 @@ describe('Operator surface boundary (e2e)', () => {
       });
     });
 
+    it.each([
+      'limit=abc',
+      'limit=0',
+      'limit=101',
+      'offset=-1',
+      'offset=abc',
+    ])(
+      'answers 400 to a malformed page of the trail (%s), like the queue',
+      async (query) => {
+        // Sem DTO, `Number('abc')` virava NaN, passava pelo `??` e pelo clamp
+        // do use case e chegava ao Prisma.
+        await request(app.getHttpServer())
+          .get(`/api/v1/operator/audit-logs?${query}`)
+          .set('Cookie', OPERATOR_COOKIE)
+          .expect(400);
+
+        expect(
+          mocks.listOperatorAuditLogsUseCase.execute,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
     it('reads the enablement queue', async () => {
       mocks.listStoresForOperatorUseCase.execute.mockResolvedValue({
         data: [],

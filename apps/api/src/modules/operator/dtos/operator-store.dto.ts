@@ -1,4 +1,3 @@
-import { Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -6,11 +5,10 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
 import { StoreLiveStatus } from '@hockpay/core';
+import { OperatorOffsetPageQueryDto } from './operator-offset-page-query.dto';
 
 /**
  * The desk's decision on a store's LIVE enablement.
@@ -70,21 +68,8 @@ export class UpdateCommercialTermsDto {
  * Filtros da fila da mesa. Sem DTO, `liveStatus=xyz` e `limit=abc` (NaN)
  * chegavam ao Prisma e voltavam como 500.
  */
-export class ListOperatorStoresQueryDto {
+export class ListOperatorStoresQueryDto extends OperatorOffsetPageQueryDto {
   @IsOptional()
   @IsEnum(StoreLiveStatus)
   liveStatus?: StoreLiveStatus;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  offset?: number;
 }
