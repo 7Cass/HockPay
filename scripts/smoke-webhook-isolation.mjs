@@ -17,6 +17,12 @@ import { fileURLToPath } from 'node:url';
  *    LIVE exige a loja aprovada pela mesa: o smoke pede LIVE como lojista e
  *    aprova como operador, pelo caminho que existe -- nada de UPDATE direto.
  *
+ * 1b. Alertas por ambiente, na mesma loja: alerta criado em sessao TEST e
+ *    alerta criado em sessao LIVE. Cada sessao so lista o proprio, e ler,
+ *    editar, testar, ler logs, reenviar e apagar o do outro ambiente responde o
+ *    mesmo 404 de um id inexistente, sem alterar nada. So o lado das rotas: o
+ *    canal de alerta so aceita URL https do Discord (ver o cenario).
+ *
  * 2. Fila (abaixo).
  *
  * Prova que um destino de webhook pendurado nao segura a fila dos outros.
@@ -693,6 +699,142 @@ async function runEnvironmentScenario() {
   };
 }
 
+/** Como `requestRaw`, mas pela sessao do dashboard (cookie), que e o que /alerts aceita. */
+async function requestRawSession(path, { method = 'GET', body } = {}) {
+  let response;
+  try {
+    response = await fetch(apiPath(path), {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...buildCookieHeader(),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    throw new SmokeError(`Could not reach ${apiPath(path)}. ${formatError(error)}`);
+  }
+  captureCookies(response.headers);
+  const text = await response.text();
+  return { status: response.status, body: text ? parseJson(text, `${method} ${path}`) : undefined };
+}
+
+async function switchSessionEnvironment(environment) {
+  const switched = await requestJson('/auth/switch-environment', {
+    method: 'POST',
+    jwtCookie: true,
+    body: JSON.stringify({ environment }),
+  });
+  assert(
+    switched?.environment === environment,
+    `Switching the session to ${environment} answered ${JSON.stringify(switched)}.`,
+  );
+}
+
+/**
+ * Cenario 1b: na mesma loja (ja aprovada para LIVE), um alerta TEST e um LIVE.
+ *
+ * So o lado das rotas. O unico canal de alerta e o Discord, e a politica de URL
+ * (`validateDiscordWebhookUrl`, no core) so aceita https num host do Discord:
+ * nao da para apontar um alerta para um receiver local sem afrouxar a regra de
+ * producao, e isto nao afrouxa. Os alertas assinam `payment.refunded`, que o
+ * smoke nunca produz, para que nada saia para o Discord de verdade. A entrega
+ * so para alertas do ambiente do evento fica com o teste do core
+ * (process-alert-delivery.use-case.spec.ts).
+ *
+ * /alerts so aceita sessao, entao o ambiente aqui e o da sessao, trocado pelo
+ * caminho real (`/auth/switch-environment`).
+ */
+async function runAlertEnvironmentScenario() {
+  step('Alerts: creating a TEST alert in a TEST session and a LIVE alert in a LIVE session');
+  const alerts = {};
+  for (const environment of ['TEST', 'LIVE']) {
+    await switchSessionEnvironment(environment);
+    const created = await requestJson('/alerts', {
+      method: 'POST',
+      jwtCookie: true,
+      body: JSON.stringify({
+        name: `Isolation ${environment} ${runId}`,
+        channel: 'discord',
+        discord: {
+          webhookUrl: `https://discord.com/api/webhooks/${runId.replace(/\D/g, '')}/smoke-${environment.toLowerCase()}`,
+        },
+        events: ['payment.refunded'],
+      }),
+    });
+    assert(created?.alert?.id, `Alert creation in a ${environment} session did not return an id.`);
+    assert(
+      created.alert.environment === environment,
+      `Alert created in a ${environment} session came back as ${created.alert.environment}.`,
+    );
+    alerts[environment] = created.alert;
+  }
+
+  // A sessao termina em TEST, como comecou: o cenario seguinte cria lojas e
+  // chaves pela sessao.
+  for (const [caller, other] of [
+    ['LIVE', 'TEST'],
+    ['TEST', 'LIVE'],
+  ]) {
+    await switchSessionEnvironment(caller);
+
+    step(`Alerts: the ${caller} session lists only its own alert`);
+    const listed = await requestRawSession('/alerts');
+    const ids = listed.body?.alerts?.map((alert) => alert.id) ?? [];
+    assert(
+      listed.status === 200 && ids.includes(alerts[caller].id) && !ids.includes(alerts[other].id),
+      `The ${caller} session listed ${listed.status} ${JSON.stringify(ids)}; expected its own ${alerts[caller].id} and not the ${other} ${alerts[other].id}.`,
+    );
+
+    step(`Alerts: the ${caller} session reaches the ${other} alert only as "not found"`);
+    const missing = await requestRawSession(`/alerts/${randomUUID()}`);
+    assert(missing.status === 404, `A nonexistent alert answered ${missing.status}, not 404.`);
+    const notFoundCode = missing.body?.error?.code ?? missing.body?.code;
+
+    const target = alerts[other].id;
+    const attempts = [
+      ['GET', `/alerts/${target}`],
+      [
+        'PATCH',
+        `/alerts/${target}`,
+        {
+          discord: { webhookUrl: 'https://discord.com/api/webhooks/1/attacker' },
+          events: ['payment.created'],
+          isActive: false,
+        },
+      ],
+      ['POST', `/alerts/${target}/test`],
+      ['GET', `/alerts/${target}/logs`],
+      ['POST', `/alerts/${target}/logs/${randomUUID()}/retry`],
+      ['DELETE', `/alerts/${target}`],
+    ];
+    for (const [method, path, body] of attempts) {
+      const result = await requestRawSession(path, { method, body });
+      const code = result.body?.error?.code ?? result.body?.code;
+      assert(
+        result.status === 404 && code === notFoundCode,
+        `${caller} session ${method} ${path} answered ${result.status} ${JSON.stringify(result.body)}; expected the same 404 (${notFoundCode}) as a nonexistent alert.`,
+      );
+    }
+  }
+
+  // Cada alerta segue intacto, visto pela sessao dona dele.
+  for (const environment of ['LIVE', 'TEST']) {
+    await switchSessionEnvironment(environment);
+    const owned = await requestRawSession(`/alerts/${alerts[environment].id}`);
+    assert(
+      owned.status === 200 &&
+        owned.body?.alert?.isActive === true &&
+        owned.body?.alert?.configPreview?.webhookUrl === alerts[environment].configPreview.webhookUrl &&
+        JSON.stringify(owned.body?.alert?.events) === JSON.stringify(['payment.refunded']),
+      `The ${environment} alert changed after the other session tried to touch it: ${JSON.stringify(owned.body)}.`,
+    );
+  }
+
+  return { TEST: alerts.TEST.id, LIVE: alerts.LIVE.id };
+}
+
 async function run() {
   step(`Using API ${API_URL}`);
   step(
@@ -708,6 +850,8 @@ async function run() {
   // Antes da fila: o cenario de fila enche o worker de proposito, e o de
   // ambiente so precisa de uma entrega de cada lado.
   const environmentResult = await runEnvironmentScenario();
+  // Mesma loja, ja aprovada para LIVE pelo cenario acima.
+  environmentResult.alerts = await runAlertEnvironmentScenario();
 
   step('Queue: creating two stores');
   const hungStore = await createStoreWithWebhook('hung', `http://127.0.0.1:${HUNG_PORT}/webhook`);
