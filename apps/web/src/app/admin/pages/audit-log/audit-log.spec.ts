@@ -30,7 +30,11 @@ describe('OperatorAuditLogPage', () => {
   let harness: RouterTestingHarness;
   let el: HTMLElement;
 
-  async function open(url = '/operator/audit-logs', data: OperatorAuditLog[] = [log()]) {
+  async function open(
+    url = '/operator/audit-logs',
+    data: OperatorAuditLog[] = [log()],
+    total = data.length,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'operator/audit-logs', component: OperatorAuditLogPage }]),
@@ -50,7 +54,12 @@ describe('OperatorAuditLogPage', () => {
     await harness.navigateByUrl(url, OperatorAuditLogPage);
 
     const request = httpMock.expectOne((req) => req.url === `${API}/operator/audit-logs`);
-    request.flush({ data, limit: 50, offset: Number(request.request.params.get('offset') ?? 0) });
+    request.flush({
+      data,
+      total,
+      limit: 50,
+      offset: Number(request.request.params.get('offset') ?? 0),
+    });
 
     el = harness.routeNativeElement as HTMLElement;
     await settle();
@@ -131,16 +140,29 @@ describe('OperatorAuditLogPage', () => {
     expect(TestBed.inject(Router).url).toBe('/operator/audit-logs?mine=1');
     const request = httpMock.expectOne((req) => req.url === `${API}/operator/audit-logs`);
     expect(request.request.params.get('operatorId')).toBe('operator-1');
-    request.flush({ data: [], limit: 50, offset: 0 });
+    request.flush({ data: [], total: 0, limit: 50, offset: 0 });
     await settle();
 
     expect(el.querySelector('adm-page-state')?.textContent).toContain('Você ainda não decidiu');
   });
 
-  it('walks by offset, like the queue, because there is no total to page against', async () => {
+  it('says how many lines the trail holds and which page of them this is', async () => {
+    await open(
+      '/operator/audit-logs?offset=100',
+      Array.from({ length: 50 }, (_, i) => log({ id: `l${i}` })),
+      1234,
+    );
+
+    expect(el.querySelector('adm-pagination .count')?.textContent?.trim()).toBe(
+      '101–150 de 1.234 · página 3 de 25',
+    );
+  });
+
+  it('walks by offset, like the queue, until the total runs out', async () => {
     await open(
       '/operator/audit-logs',
       Array.from({ length: 50 }, (_, i) => log({ id: `l${i}` })),
+      51,
     );
 
     const [previous, next] = Array.from(
@@ -153,7 +175,7 @@ describe('OperatorAuditLogPage', () => {
 
     const request = httpMock.expectOne((req) => req.url === `${API}/operator/audit-logs`);
     expect(request.request.params.get('offset')).toBe('50');
-    request.flush({ data: [log()], limit: 50, offset: 50 });
+    request.flush({ data: [log()], total: 51, limit: 50, offset: 50 });
     await settle();
 
     expect(el.querySelectorAll<HTMLButtonElement>('adm-pagination button')[1].disabled).toBe(true);

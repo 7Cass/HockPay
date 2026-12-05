@@ -33,6 +33,8 @@ export interface ListAuditLogsQuery {
 
 interface ListAuditLogsResponse {
   data: OperatorAuditLog[];
+  /** Linhas no filtro, todas as páginas somadas. */
+  total: number;
   limit: number;
   offset: number;
 }
@@ -41,8 +43,8 @@ interface ListAuditLogsResponse {
  * A trilha da mesa.
  *
  * É append-only e vem da mais nova para a mais antiga. Como a fila, ela pagina
- * por offset e não devolve total — uma trilha que cresce a cada investigação
- * não tem um "total" que valha a pena contar a cada página.
+ * por offset e devolve o total do filtro, para a tela dizer quantas linhas há
+ * e em que página se está.
  */
 @Injectable({
   providedIn: 'root',
@@ -55,13 +57,19 @@ export class OperatorAuditService {
   private readonly errorState = signal<string | null>(null);
   private readonly limitState = signal(50);
   private readonly offsetState = signal(0);
+  private readonly totalState = signal(0);
 
   readonly logs = computed(() => this.logsState());
   readonly isLoading = computed(() => this.isLoadingState());
   readonly error = computed(() => this.errorState());
   readonly limit = computed(() => this.limitState());
   readonly offset = computed(() => this.offsetState());
-  readonly hasMore = computed(() => this.logsState().length >= this.limitState());
+  readonly total = computed(() => this.totalState());
+
+  /** Há mais páginas quando esta não chega ao fim do total. */
+  readonly hasMore = computed(
+    () => this.offsetState() + this.logsState().length < this.totalState(),
+  );
 
   loadLogs(query: ListAuditLogsQuery = {}): void {
     this.isLoadingState.set(true);
@@ -79,6 +87,7 @@ export class OperatorAuditService {
       .subscribe({
         next: (response) => {
           this.logsState.set(response.data);
+          this.totalState.set(response.total);
           this.limitState.set(response.limit);
           this.offsetState.set(response.offset);
         },

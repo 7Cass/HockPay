@@ -36,6 +36,8 @@ export interface ListOperatorStoresQuery {
 
 interface ListOperatorStoresResponse {
   data: AdminStoreListItem[];
+  /** Lojas no filtro, todas as páginas somadas. */
+  total: number;
   limit: number;
   offset: number;
 }
@@ -43,9 +45,9 @@ interface ListOperatorStoresResponse {
 /**
  * A fila da mesa e as decisões que ela toma sobre uma loja.
  *
- * A API pagina por `offset`/`limit` e não devolve total — a fila é uma pilha
- * de trabalho, não um relatório —, então a tela navega por "próxima" e
- * "anterior" e não por número de página.
+ * A API pagina por `offset`/`limit` e devolve o total do filtro, então a tela
+ * diz quantas lojas há e em que página se está, e navega por "próxima" e
+ * "anterior".
  */
 @Injectable({
   providedIn: 'root',
@@ -61,6 +63,7 @@ export class OperatorStoreService {
   private readonly errorState = signal<string | null>(null);
   private readonly limitState = signal(20);
   private readonly offsetState = signal(0);
+  private readonly totalState = signal(0);
 
   private storeRequest: Subscription | null = null;
 
@@ -72,9 +75,12 @@ export class OperatorStoreService {
   readonly error = computed(() => this.errorState());
   readonly limit = computed(() => this.limitState());
   readonly offset = computed(() => this.offsetState());
+  readonly total = computed(() => this.totalState());
 
-  /** Há mais páginas quando a atual veio cheia. Sem total, é o que se sabe. */
-  readonly hasMore = computed(() => this.storesState().length >= this.limitState());
+  /** Há mais páginas quando esta não chega ao fim do total. */
+  readonly hasMore = computed(
+    () => this.offsetState() + this.storesState().length < this.totalState(),
+  );
 
   loadQueue(query: ListOperatorStoresQuery = {}): void {
     this.isLoadingState.set(true);
@@ -92,6 +98,7 @@ export class OperatorStoreService {
       .subscribe({
         next: (response) => {
           this.storesState.set(response.data);
+          this.totalState.set(response.total);
           this.limitState.set(response.limit);
           this.offsetState.set(response.offset);
         },

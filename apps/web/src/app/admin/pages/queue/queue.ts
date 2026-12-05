@@ -112,20 +112,19 @@ export class OperatorQueue implements OnInit, OnDestroy {
   protected readonly isDeciding = signal(false);
 
   protected readonly page = computed(() => Math.floor(this.offset() / LIMIT) + 1);
+  protected readonly pageCount = computed(() => Math.max(Math.ceil(this.queue.total() / LIMIT), 1));
 
   /**
-   * A faixa que esta página cobre — "21–40", por exemplo.
-   *
-   * A API pagina por offset e não devolve total (a fila é pilha de trabalho,
-   * não relatório), então não há "de N". O que dá para dizer com honestidade é
-   * onde se está, e é melhor do que o "página 2" solto: ele não responde nem
-   * quantas lojas há na tela.
+   * A faixa que esta página cobre, de quantas, e em que página se está —
+   * "21–40 de 45 · página 2 de 3". A faixa responde onde se está; o total e
+   * o "de N" respondem quanto falta.
    */
   protected readonly range = computed(() => {
     const count = this.queue.stores().length;
     if (count === 0) return '';
     const first = this.offset() + 1;
-    return `${first}–${this.offset() + count} · página ${this.page()}`;
+    const total = this.queue.total().toLocaleString('pt-BR');
+    return `${first}–${this.offset() + count} de ${total} · página ${this.page()} de ${this.pageCount()}`;
   });
 
   ngOnInit(): void {

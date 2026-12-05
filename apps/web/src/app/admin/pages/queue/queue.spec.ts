@@ -25,7 +25,11 @@ describe('OperatorQueue', () => {
   let harness: RouterTestingHarness;
   let el: HTMLElement;
 
-  async function open(url = '/operator', data: AdminStoreListItem[] = [store()]) {
+  async function open(
+    url = '/operator',
+    data: AdminStoreListItem[] = [store()],
+    total = data.length,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'operator', component: OperatorQueue }]),
@@ -39,7 +43,12 @@ describe('OperatorQueue', () => {
     await harness.navigateByUrl(url, OperatorQueue);
 
     const request = httpMock.expectOne((req) => req.url === `${API}/operator/stores`);
-    request.flush({ data, limit: 20, offset: Number(request.request.params.get('offset') ?? 0) });
+    request.flush({
+      data,
+      total,
+      limit: 20,
+      offset: Number(request.request.params.get('offset') ?? 0),
+    });
 
     el = harness.routeNativeElement as HTMLElement;
     await settle();
@@ -155,10 +164,23 @@ describe('OperatorQueue', () => {
     expect(el.querySelector('table')).toBeNull();
   });
 
-  it('walks the queue by offset, because the API reports no total', async () => {
+  it('says how many stores the filter holds and which page of them this is', async () => {
+    await open(
+      '/operator?offset=20',
+      Array.from({ length: 20 }, (_, i) => store({ id: `s${i}` })),
+      45,
+    );
+
+    expect(el.querySelector('adm-pagination .count')?.textContent?.trim()).toBe(
+      '21–40 de 45 · página 2 de 3',
+    );
+  });
+
+  it('walks the queue by offset until the total runs out', async () => {
     await open(
       '/operator',
       Array.from({ length: 20 }, (_, i) => store({ id: `s${i}` })),
+      21,
     );
 
     const [previous, next] = Array.from(
@@ -173,7 +195,7 @@ describe('OperatorQueue', () => {
     expect(TestBed.inject(Router).url).toBe('/operator?offset=20');
     const request = httpMock.expectOne((req) => req.url === `${API}/operator/stores`);
     expect(request.request.params.get('offset')).toBe('20');
-    request.flush({ data: [store()], limit: 20, offset: 20 });
+    request.flush({ data: [store()], total: 21, limit: 20, offset: 20 });
     await settle();
 
     expect(el.querySelectorAll<HTMLButtonElement>('adm-pagination button')[1].disabled).toBe(true);

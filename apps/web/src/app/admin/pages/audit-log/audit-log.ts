@@ -63,12 +63,14 @@ export class OperatorAuditLogPage implements OnInit, OnDestroy {
   protected readonly mineOnly = signal(false);
   protected readonly offset = signal(0);
   protected readonly page = computed(() => Math.floor(this.offset() / LIMIT) + 1);
+  protected readonly pageCount = computed(() => Math.max(Math.ceil(this.trail.total() / LIMIT), 1));
 
-  /** A faixa de linhas nesta página. A API não devolve total; veja `queue.ts`. */
+  /** A faixa de linhas nesta página, de quantas, e a página; veja `queue.ts`. */
   protected readonly range = computed(() => {
     const count = this.trail.logs().length;
     if (count === 0) return '';
-    return `${this.offset() + 1}–${this.offset() + count} · página ${this.page()}`;
+    const total = this.trail.total().toLocaleString('pt-BR');
+    return `${this.offset() + 1}–${this.offset() + count} de ${total} · página ${this.page()} de ${this.pageCount()}`;
   });
 
   ngOnInit(): void {

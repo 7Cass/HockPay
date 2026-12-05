@@ -5,17 +5,16 @@ import { AdmButton } from '../button/button';
 /**
  * O rodapé de uma listagem: onde mora a consciência de posição.
  *
- *   <adm-pagination [label]="range() + ' · página ' + page()"
+ *   <adm-pagination [label]="range()"
  *                   [canPrev]="offset() > 0"
  *                   [canNext]="queue.hasMore()"
  *                   (previous)="goToOffset(offset() - limit)"
  *                   (next)="goToOffset(offset() + limit)" />
  *
- * Sem número de página clicável, e é uma escolha: parte da API da mesa pagina
- * por `offset` e não devolve total — a fila é pilha de trabalho, não relatório —,
- * então uma régua de páginas mostraria um "de N" que ninguém sabe. O que dá
- * para dizer com honestidade é onde se está e para onde dá para ir, e é isso
- * que este rodapé diz. Quem tem total passa o total dentro de `label`.
+ * Sem número de página clicável: a mesa anda uma página por vez, por
+ * `offset`. O que o rodapé diz é onde se está, de quantos, e para onde dá para
+ * ir. A conta da faixa e do total é de quem chama, dentro de `label`
+ * ("21–40 de 45 · página 2 de 3").
  */
 @Component({
   selector: 'adm-pagination',
@@ -56,7 +55,7 @@ import { AdmButton } from '../button/button';
   },
 })
 export class AdmPagination {
-  /** O que esta página cobre — "21–40 · página 2", "18 de 240". */
+  /** O que esta página cobre — "21–40 de 45 · página 2 de 3". */
   readonly label = input('');
 
   readonly canPrev = input(false, { transform: booleanAttribute });
