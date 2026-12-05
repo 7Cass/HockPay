@@ -56,6 +56,7 @@ const suiteCommands = new Map([
   ["db-concurrency", ["pnpm", ["run", "smoke:db-concurrency"]]],
   ["webhook-isolation", ["pnpm", ["run", "smoke:webhook-isolation"]]],
   ["operator", ["pnpm", ["run", "smoke:operator"]]],
+  ["environment", ["pnpm", ["run", "smoke:environment"]]],
 ]);
 
 const children = new Set();
@@ -505,12 +506,15 @@ async function main() {
   const env = smokeEnv(ports);
   const suites = selectedSuites();
   // A mesa so precisa da API: o webhook de teste que ela le e entregue pela
-  // propria API, e o saldo sai por /dev/simulate, sem cron do worker.
+  // propria API, e o saldo sai por /dev/simulate, sem cron do worker. O
+  // seletor de ambiente tambem: os saques ficam PENDING de proposito, e o que
+  // ele prova e a reserva em cada ledger, nao o processamento.
   const apiOnlySuites = new Set([
     "idempotency",
     "idempotency-redis-unavailable",
     "db-concurrency",
     "operator",
+    "environment",
   ]);
   // Precisam de worker (entrega de webhook), mas nao do checkout. Subir um Next
   // dev server so para nao usa-lo custa dezenas de segundos em todo PR.
