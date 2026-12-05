@@ -148,7 +148,8 @@ The detailed docs are written in Portuguese:
 - [Event Catalog](./docs/EVENTS.md)
 - [Runbook](./docs/RUNBOOK.md)
 - [Target Architecture](./docs/TARGET_ARCHITECTURE.md)
-- Product requirement documents (PRDs): [Operator Surface](./docs/PRD_OPERATOR_SURFACE.md), [Operator Authorization](./docs/PRD_OPERATOR_AUTHZ.md), [Environment Ledger](./docs/PRD_ENVIRONMENT_LEDGER.md)
+- [Architecture decisions (ADRs)](./docs/adr/)
+- [Open items](./GOAL.md)
 
 ## License
 
