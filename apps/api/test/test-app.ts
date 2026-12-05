@@ -19,6 +19,7 @@ import helmet from 'helmet';
 import {
   CreateStoreUseCase,
   CreateWithdrawalUseCase,
+  GetWithdrawalPolicyUseCase,
   GetWithdrawalUseCase,
   ListStoresUseCase,
   UpdateStoreProfileUseCase,
@@ -98,6 +99,8 @@ export type ApiE2eMocks = {
   operatorListWebhookConfigsUseCase: { execute: jest.Mock };
   operatorListWebhookLogsUseCase: { execute: jest.Mock };
   createWithdrawalUseCase: { executeInTransaction: jest.Mock };
+  /** Uma so para as duas superficies: o lojista e a mesa leem a mesma regra. */
+  getWithdrawalPolicyUseCase: { execute: jest.Mock };
   listWithdrawalsUseCase: { execute: jest.Mock };
   getWithdrawalUseCase: { execute: jest.Mock };
   transactionalIdempotencyService: { execute: jest.Mock };
@@ -187,6 +190,7 @@ export async function createApiE2eTestApp(): Promise<{
     operatorListWebhookConfigsUseCase: { execute: jest.fn() },
     operatorListWebhookLogsUseCase: { execute: jest.fn() },
     createWithdrawalUseCase: { executeInTransaction: jest.fn() },
+    getWithdrawalPolicyUseCase: { execute: jest.fn() },
     listWithdrawalsUseCase: { execute: jest.fn() },
     getWithdrawalUseCase: { execute: jest.fn() },
     transactionalIdempotencyService: { execute: jest.fn() },
@@ -417,6 +421,10 @@ export async function createApiE2eTestApp(): Promise<{
       {
         provide: GetWithdrawalUseCase,
         useValue: mocks.getWithdrawalUseCase,
+      },
+      {
+        provide: GetWithdrawalPolicyUseCase,
+        useValue: mocks.getWithdrawalPolicyUseCase,
       },
       {
         provide: TransactionalIdempotencyService,

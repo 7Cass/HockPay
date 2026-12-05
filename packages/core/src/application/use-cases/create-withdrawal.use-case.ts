@@ -13,6 +13,7 @@ import {
   IUnitOfWork,
 } from '../../domain/repositories/unit-of-work.interface';
 import { WithdrawalPolicy } from '../services/withdrawal-policy.service';
+import { readWithdrawalDailyUsage } from '../services/withdrawal-daily-usage';
 import { assertLiveEnvironmentEnabled } from '../services/live-environment-guard';
 import { Environment } from '../../domain/value-objects/environment.vo';
 
@@ -80,21 +81,11 @@ export class CreateWithdrawalUseCase {
       throw new BankAccountNotVerifiedError(bankAccount.id);
     }
 
-    const { startOfDay, endOfDay } = getDayRange(new Date());
-    const dailyAmount = await repos.withdrawalRepository.sumAmountCreatedInRange(
-      account.id,
-      startOfDay,
-      endOfDay,
-    );
-    const dailyCount = await repos.withdrawalRepository.countCreatedInRange(
-      account.id,
-      startOfDay,
-      endOfDay,
-    );
+    const today = await readWithdrawalDailyUsage(repos.withdrawalRepository, account.id);
     this.policy.validate({
       amountInCents: input.amount,
-      dailyAmountAlreadyRequested: dailyAmount,
-      dailyCountAlreadyRequested: dailyCount,
+      dailyAmountAlreadyRequested: today.requestedAmountInCents,
+      dailyCountAlreadyRequested: today.requestedCount,
     });
     const feeResult = this.policy.calculate(input.amount);
 
@@ -144,14 +135,6 @@ export class CreateWithdrawalUseCase {
       account: account.toObject(),
     };
   }
-}
-
-function getDayRange(now: Date): { startOfDay: Date; endOfDay: Date } {
-  const startOfDay = new Date(now);
-  startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(now);
-  endOfDay.setHours(23, 59, 59, 999);
-  return { startOfDay, endOfDay };
 }
 
 export function sanitizeWithdrawal(

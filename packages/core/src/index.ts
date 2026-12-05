@@ -281,6 +281,7 @@ export * from './application/use-cases/get-receipt.use-case';
 export * from './application/use-cases/list-receipts.use-case';
 export * from './application/use-cases/create-refund.use-case';
 export * from './application/use-cases/create-withdrawal.use-case';
+export * from './application/use-cases/get-withdrawal-policy.use-case';
 export * from './application/use-cases/list-withdrawals.use-case';
 export * from './application/use-cases/get-withdrawal.use-case';
 export * from './application/use-cases/claim-processable-withdrawals.use-case';

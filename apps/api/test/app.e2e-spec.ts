@@ -317,6 +317,37 @@ describe('API HTTP boundary (e2e)', () => {
     });
   });
 
+  it('GET /api/v1/withdrawals/policy reaches the policy, and not a withdrawal with id "policy"', async () => {
+    const policy = {
+      policy: {
+        feeInCents: 199,
+        minAmountInCents: 1000,
+        maxAmountInCents: 500000,
+        dailyAmountLimitInCents: 1000000,
+        dailyCountLimit: 10,
+      },
+      today: {
+        requestedAmountInCents: 0,
+        requestedCount: 0,
+        remainingAmountInCents: 1000000,
+        remainingCount: 10,
+      },
+    };
+    mocks.getWithdrawalPolicyUseCase.execute.mockResolvedValueOnce(policy);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/withdrawals/policy')
+      .set('Cookie', 'hockpay_at=valid-access-token')
+      .expect(200);
+
+    expect(response.body).toEqual(policy);
+    expect(mocks.getWithdrawalPolicyUseCase.execute).toHaveBeenCalledWith({
+      storeId: 'store-1',
+      environment: 'TEST',
+    });
+    expect(mocks.getWithdrawalUseCase.execute).not.toHaveBeenCalled();
+  });
+
   it('GET /api/v1/withdrawals returns NO_CURRENT_STORE for a valid JWT without store context', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/withdrawals')

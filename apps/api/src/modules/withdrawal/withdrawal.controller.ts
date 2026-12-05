@@ -15,6 +15,7 @@ import type { Request, Response } from 'express';
 import {
   CreateWithdrawalUseCase,
   Environment,
+  GetWithdrawalPolicyUseCase,
   GetWithdrawalUseCase,
   ListWithdrawalsUseCase,
 } from '@hockpay/core';
@@ -39,6 +40,7 @@ import {
   ListWithdrawalsResponseDto,
   WithdrawalResponseDto,
 } from './dtos/withdrawal-response.dto';
+import type { WithdrawalPolicyResponseDto } from './dtos/withdrawal-policy-response.dto';
 
 @Controller('withdrawals')
 @Public()
@@ -49,6 +51,7 @@ export class WithdrawalController {
     private readonly listWithdrawalsUseCase: ListWithdrawalsUseCase,
     private readonly getWithdrawalUseCase: GetWithdrawalUseCase,
     private readonly idempotencyService: TransactionalIdempotencyService,
+    private readonly getWithdrawalPolicyUseCase: GetWithdrawalPolicyUseCase,
   ) {}
 
   @Post()
@@ -128,6 +131,21 @@ export class WithdrawalController {
       ...result,
       withdrawals: result.withdrawals.map(WithdrawalResponseDto.fromObject),
     };
+  }
+
+  /**
+   * GET /api/v1/withdrawals/policy
+   *
+   * Declarada antes de `:id` de proposito: o Express casa as rotas na ordem em
+   * que sao registradas, e `policy` viraria o id de um saque.
+   */
+  @Get('policy')
+  @HttpCode(HttpStatus.OK)
+  async policy(
+    @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
+  ): Promise<WithdrawalPolicyResponseDto> {
+    return this.getWithdrawalPolicyUseCase.execute({ storeId, environment });
   }
 
   @Get(':id')

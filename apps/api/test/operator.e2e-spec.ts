@@ -317,6 +317,31 @@ describe('Operator surface boundary (e2e)', () => {
       });
     });
 
+    it('reads the withdrawal policy of the environment the operator asked for', async () => {
+      mocks.getWithdrawalPolicyUseCase.execute.mockResolvedValue({
+        policy: { feeInCents: 199 },
+        today: { remainingCount: 10 },
+      });
+
+      await request(app.getHttpServer())
+        .get('/api/v1/operator/stores/store-1/withdrawal-policy')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .get(
+          '/api/v1/operator/stores/store-1/withdrawal-policy?environment=LIVE',
+        )
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(200);
+
+      expect(mocks.getWithdrawalPolicyUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(mocks.getWithdrawalPolicyUseCase.execute).toHaveBeenCalledWith({
+        storeId: 'store-1',
+        environment: 'LIVE',
+      });
+    });
+
     it('names the accepted delivery statuses when the filter is unknown', async () => {
       const response = await request(app.getHttpServer())
         .get('/api/v1/operator/stores/store-1/webhooks/logs?status=sent')

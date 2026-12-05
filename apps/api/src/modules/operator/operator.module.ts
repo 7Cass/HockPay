@@ -8,6 +8,7 @@ import {
   GetAccountUseCase,
   GetPaymentTimelineUseCase,
   GetStoreForOperatorUseCase,
+  GetWithdrawalPolicyUseCase,
   ListBankAccountsUseCase,
   ListPaymentsUseCase,
   ListStoresForOperatorUseCase,
@@ -22,6 +23,7 @@ import {
   OperatorCreateWithdrawalUseCase,
   OperatorRefreshTokenUseCase,
   UpdateCommercialTermsUseCase,
+  WithdrawalPolicy,
 } from '@hockpay/core';
 import { OperatorAuthController } from './operator-auth.controller';
 import { OperatorController } from './operator.controller';
@@ -95,7 +97,8 @@ import {
     // Moving money for a store. The desk does not own a ledger path: these are
     // the merchant's own use cases, wrapped by an operator use case that adds
     // the reason and the trail line inside the same transaction.
-    provideUseCase(CreateWithdrawalUseCase, ['IUnitOfWork']),
+    WithdrawalPolicy,
+    provideUseCase(CreateWithdrawalUseCase, ['IUnitOfWork', WithdrawalPolicy]),
     provideUseCase(CreateRefundUseCase, ['IUnitOfWork']),
     provideUseCase(OperatorCreateWithdrawalUseCase, [
       'IUnitOfWork',
@@ -127,6 +130,13 @@ import {
     // Where a withdrawal by the desk can go. Without it the desk would withdraw
     // to a destination id pasted from somewhere else.
     provideUseCase(ListBankAccountsUseCase, ['IBankAccountRepository']),
+    // What the desk's withdrawal sheet warns with: the same policy instance the
+    // withdrawal above refuses with, and the account's own day.
+    provideUseCase(GetWithdrawalPolicyUseCase, [
+      'IAccountRepository',
+      'IWithdrawalRepository',
+      WithdrawalPolicy,
+    ]),
     provideUseCase(ListWebhookConfigsUseCase, [
       'IWebhookConfigRepository',
       WEBHOOK_CIRCUIT_BREAKER,

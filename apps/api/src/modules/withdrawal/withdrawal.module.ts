@@ -3,6 +3,7 @@ import {
   CompleteWithdrawalUseCase,
   CreateWithdrawalUseCase,
   FailWithdrawalUseCase,
+  GetWithdrawalPolicyUseCase,
   GetWithdrawalUseCase,
   ListWithdrawalsUseCase,
   WithdrawalPolicy,
@@ -32,6 +33,12 @@ import { WithdrawalDevController } from './withdrawal-dev.controller';
       'IAccountRepository',
     ]),
     provideUseCase(GetWithdrawalUseCase, ['IUnitOfWork']),
+    // A mesma instancia da regra que recusa o saque, lida pelas telas.
+    provideUseCase(GetWithdrawalPolicyUseCase, [
+      'IAccountRepository',
+      'IWithdrawalRepository',
+      WithdrawalPolicy,
+    ]),
     provideUseCase(CompleteWithdrawalUseCase, ['IUnitOfWork']),
     provideUseCase(FailWithdrawalUseCase, ['IUnitOfWork']),
   ],

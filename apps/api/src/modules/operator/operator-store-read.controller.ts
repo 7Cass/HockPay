@@ -4,6 +4,7 @@ import {
   GetAccountUseCase,
   GetPaymentTimelineUseCase,
   GetStoreForOperatorUseCase,
+  GetWithdrawalPolicyUseCase,
   ListBankAccountsUseCase,
   ListPaymentsUseCase,
   ListTransactionsUseCase,
@@ -52,6 +53,7 @@ export class OperatorStoreReadController {
     private readonly listBankAccountsUseCase: ListBankAccountsUseCase,
     private readonly listWebhookConfigsUseCase: ListWebhookConfigsUseCase,
     private readonly listWebhookLogsUseCase: ListWebhookLogsUseCase,
+    private readonly getWithdrawalPolicyUseCase: GetWithdrawalPolicyUseCase,
   ) {}
 
   /**
@@ -117,6 +119,23 @@ export class OperatorStoreReadController {
     @Query() query: OperatorEnvironmentQueryDto,
   ) {
     return this.getAccountUseCase.execute({
+      storeId: id,
+      environment: query.environment,
+    });
+  }
+
+  /**
+   * GET /operator/stores/:id/withdrawal-policy
+   *
+   * A regra de saque e o dia da conta do ambiente pedido. O limite diario e da
+   * conta, e nao de quem saca: saque da mesa e do lojista gastam o mesmo dia.
+   */
+  @Get(':id/withdrawal-policy')
+  async getWithdrawalPolicy(
+    @Param('id') id: string,
+    @Query() query: OperatorEnvironmentQueryDto,
+  ) {
+    return this.getWithdrawalPolicyUseCase.execute({
       storeId: id,
       environment: query.environment,
     });

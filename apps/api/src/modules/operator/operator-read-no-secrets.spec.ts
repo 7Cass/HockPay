@@ -197,6 +197,23 @@ function plantedUseCases(): Record<
         },
       ],
     },
+    getWithdrawalPolicyUseCase: {
+      execute: async () => ({
+        policy: {
+          feeInCents: 199,
+          minAmountInCents: 1000,
+          maxAmountInCents: 500000,
+          dailyAmountLimitInCents: 1000000,
+          dailyCountLimit: 10,
+        },
+        today: {
+          requestedAmountInCents: 0,
+          requestedCount: 0,
+          remainingAmountInCents: 1000000,
+          remainingCount: 10,
+        },
+      }),
+    },
     listWebhookConfigsUseCase: {
       execute: async () => ({
         webhookConfigs: configs,

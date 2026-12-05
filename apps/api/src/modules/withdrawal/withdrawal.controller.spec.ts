@@ -1,6 +1,7 @@
 import {
   CreateWithdrawalUseCase,
   Environment,
+  GetWithdrawalPolicyUseCase,
   GetWithdrawalUseCase,
   ListWithdrawalsUseCase,
 } from '@hockpay/core';
@@ -13,6 +14,7 @@ describe('WithdrawalController', () => {
       listWithdrawalsUseCase?: Partial<ListWithdrawalsUseCase>;
       getWithdrawalUseCase?: Partial<GetWithdrawalUseCase>;
       idempotencyService?: any;
+      getWithdrawalPolicyUseCase?: Partial<GetWithdrawalPolicyUseCase>;
     } = {},
   ) {
     const createWithdrawalUseCase = {
@@ -31,6 +33,10 @@ describe('WithdrawalController', () => {
       execute: jest.fn(),
       ...overrides.idempotencyService,
     };
+    const getWithdrawalPolicyUseCase = {
+      execute: jest.fn(),
+      ...overrides.getWithdrawalPolicyUseCase,
+    };
 
     return {
       controller: new WithdrawalController(
@@ -38,13 +44,46 @@ describe('WithdrawalController', () => {
         listWithdrawalsUseCase as unknown as ListWithdrawalsUseCase,
         getWithdrawalUseCase as unknown as GetWithdrawalUseCase,
         idempotencyService,
+        getWithdrawalPolicyUseCase as unknown as GetWithdrawalPolicyUseCase,
       ),
       createWithdrawalUseCase,
       listWithdrawalsUseCase,
       getWithdrawalUseCase,
       idempotencyService,
+      getWithdrawalPolicyUseCase,
     };
   }
+
+  it('reads the withdrawal policy for the session store and environment', async () => {
+    const policy = {
+      policy: {
+        feeInCents: 199,
+        minAmountInCents: 1000,
+        maxAmountInCents: 500000,
+        dailyAmountLimitInCents: 1000000,
+        dailyCountLimit: 10,
+      },
+      today: {
+        requestedAmountInCents: 0,
+        requestedCount: 0,
+        remainingAmountInCents: 1000000,
+        remainingCount: 10,
+      },
+    };
+    const { controller, getWithdrawalPolicyUseCase } = makeController({
+      getWithdrawalPolicyUseCase: {
+        execute: jest.fn().mockResolvedValue(policy),
+      },
+    });
+
+    await expect(
+      controller.policy('store-1', Environment.LIVE),
+    ).resolves.toEqual(policy);
+    expect(getWithdrawalPolicyUseCase.execute).toHaveBeenCalledWith({
+      storeId: 'store-1',
+      environment: Environment.LIVE,
+    });
+  });
 
   it('creates withdrawals through the transactional idempotency service', async () => {
     const repos = { withdrawalRepository: {} };

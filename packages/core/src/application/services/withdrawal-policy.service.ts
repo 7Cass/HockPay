@@ -9,6 +9,18 @@ export interface WithdrawalPolicyLimits {
   dailyCountLimit: number;
 }
 
+/** O que a conta ja pediu de saque hoje -- ver `readWithdrawalDailyUsage`. */
+export interface WithdrawalDailyUsage {
+  requestedAmountInCents: number;
+  requestedCount: number;
+}
+
+/** O dia da conta diante da regra: quanto ja pediu e quanto ainda cabe. */
+export interface WithdrawalDailyAllowance extends WithdrawalDailyUsage {
+  remainingAmountInCents: number;
+  remainingCount: number;
+}
+
 export interface WithdrawalPolicyValidationInput {
   amountInCents: number;
   dailyAmountAlreadyRequested: number;
@@ -25,6 +37,30 @@ export class WithdrawalPolicy {
   };
 
   constructor(private readonly limits = WithdrawalPolicy.defaults) {}
+
+  /**
+   * A regra como as telas a leem. Elas avisam antes com estes numeros, e quem
+   * decide continua sendo `validate`: nenhuma tela guarda copia da regra.
+   */
+  get rules(): WithdrawalPolicyLimits {
+    return { ...this.limits };
+  }
+
+  /**
+   * Quanto ainda cabe hoje, com a mesma conta que `validate` faz ao recusar:
+   * um saque que cabe aqui nao e recusado por limite diario, e um que nao cabe
+   * e.
+   */
+  dailyAllowance(usage: WithdrawalDailyUsage): WithdrawalDailyAllowance {
+    return {
+      ...usage,
+      remainingAmountInCents: Math.max(
+        this.limits.dailyAmountLimitInCents - usage.requestedAmountInCents,
+        0,
+      ),
+      remainingCount: Math.max(this.limits.dailyCountLimit - usage.requestedCount, 0),
+    };
+  }
 
   calculate(amountInCents: number): {
     feeInCents: number;
