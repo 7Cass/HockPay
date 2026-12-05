@@ -82,15 +82,34 @@ function formatValue(key: string, value: unknown): string {
 
   switch (key) {
     case 'liveStatus':
-      return LIVE_STATUS_LABEL[value as StoreLiveStatus] ?? String(value);
+      return LIVE_STATUS_LABEL[value as StoreLiveStatus] ?? asText(value);
     case 'feePercent':
-      return `${value}%`;
+      return `${asText(value)}%`;
     case 'feeFixed':
       return formatCents(value);
     case 'settlementDays':
-      return `${value} ${value === 1 ? 'dia' : 'dias'}`;
+      return `${asText(value)} ${value === 1 ? 'dia' : 'dias'}`;
     default:
-      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+      return asText(value);
+  }
+}
+
+/**
+ * O valor como texto. Objeto e array viram JSON: um campo conhecido que chega
+ * num formato inesperado aparece como veio, e não como `[object Object]`. O
+ * `before`/`after` da trilha vem de JSON, então símbolo e função não chegam
+ * aqui; se chegassem, `JSON.stringify` devolveria `undefined`.
+ */
+function asText(value: unknown): string {
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+      return String(value);
+    default:
+      return JSON.stringify(value) ?? '—';
   }
 }
 

@@ -58,6 +58,23 @@ describe('audit vocabulary', () => {
     ]);
   });
 
+  it('shows a known field in an unexpected shape as JSON, never as [object Object]', () => {
+    expect(
+      readableChanges(
+        { feePercent: 1.5, liveStatus: 'PENDING', settlementDays: 30 },
+        {
+          feePercent: { value: 2.9 },
+          liveStatus: { status: 'APPROVED' },
+          settlementDays: { days: 2 },
+        },
+      ),
+    ).toEqual([
+      { field: 'Taxa variável', before: '1.5%', after: '{"value":2.9}%' },
+      { field: 'Habilitação LIVE', before: 'Pendente', after: '{"status":"APPROVED"}' },
+      { field: 'Prazo de liquidação', before: '30 dias', after: '{"days":2} dias' },
+    ]);
+  });
+
   it('says one day in the singular, because the trail is read by people', () => {
     expect(readableChanges({ settlementDays: 30 }, { settlementDays: 1 })[0].after).toBe('1 dia');
   });
