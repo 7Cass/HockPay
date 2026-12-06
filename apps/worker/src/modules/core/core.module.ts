@@ -40,6 +40,7 @@ import {
   ClaimProcessableWithdrawalsUseCase,
   MarkWithdrawalProcessingUseCase,
   RecordWithdrawalProcessingErrorUseCase,
+  RiskSweepUseCase,
   getWebhookUrlPolicyOptionsForNodeEnv,
   IWebhookCircuitBreakerPort,
 } from '@hockpay/core';
@@ -229,6 +230,12 @@ function webhookDeliveryTimeoutMs(): number {
       inject: ['IUnitOfWork'],
     },
     {
+      // Risk engine (docs/adr/0011): flags only, never acts on the store.
+      provide: RiskSweepUseCase,
+      useFactory: (unitOfWork: IUnitOfWork) => new RiskSweepUseCase(unitOfWork),
+      inject: ['IUnitOfWork'],
+    },
+    {
       provide: ProcessAlertDeliveryUseCase,
       useFactory: (
         outboxRepository: IOutboxRepository,
@@ -284,6 +291,7 @@ function webhookDeliveryTimeoutMs(): number {
     CompleteWithdrawalUseCase,
     FailWithdrawalUseCase,
     RecordWithdrawalProcessingErrorUseCase,
+    RiskSweepUseCase,
     CleanupLogsUseCase,
   ],
 })

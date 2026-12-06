@@ -36,6 +36,7 @@ Worker NestJS separado para processamento assíncrono e tarefas agendadas.
 | `WithdrawalProcessingJob`   | `WORKER_CRON_WITHDRAWAL_PROCESSING`    | `*/15 * * * * *` | processa saques pendentes com sucesso automático e retry técnico |
 | `CleanupLogsJob`            | `WORKER_CRON_CLEANUP_LOGS`             | `0 3 * * *`      | remove logs antigos e eventos processados                        |
 | `CleanupIdempotencyKeysJob` | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS` | `0 4 * * *`      | remove chaves expiradas                                          |
+| `RiskSweepJob`              | `WORKER_CRON_RISK_SWEEP`               | `*/5 * * * *`    | motor de risco: levanta Suspeitas de volume das lojas LIVE       |
 
 Os agendamentos aceitam expressoes cron de 5 campos ou 6 campos. Use 6 campos para testes com segundos, por exemplo:
 
@@ -43,6 +44,7 @@ Os agendamentos aceitam expressoes cron de 5 campos ou 6 campos. Use 6 campos pa
 WORKER_CRON_SETTLEMENT=*/30 * * * * *
 WORKER_CRON_PAYMENT_EXPIRATION=*/10 * * * * *
 WORKER_CRON_WITHDRAWAL_PROCESSING=*/15 * * * * *
+WORKER_CRON_RISK_SWEEP=*/30 * * * * *
 ```
 
 ## Fluxo Atual de Webhooks
@@ -85,20 +87,21 @@ Headers relevantes atualmente enviados ao merchant:
 
 ## Variáveis de Ambiente Relevantes
 
-| Variável | Uso | Default local |
-| --- | --- | --- |
-| `PORT` | Porta do processo Nest | `3001` |
-| `DATABASE_URL` | PostgreSQL compartilhado com a API | obrigatório |
-| `REDIS_HOST` / `REDIS_PORT` | Redis de BullMQ, locks distribuídos e jobs | `localhost` / `6379` |
-| `ENCRYPTION_KEY` | Descriptografia de segredos de webhook, precisa ser a mesma da API | obrigatório |
-| `WORKER_CRON_OUTBOX_DISPATCHER` | Agendamento do dispatcher de outbox | `*/10 * * * * *` |
-| `WORKER_CRON_PAYMENT_EXPIRATION` | Agendamento de expiração de pagamentos | `* * * * *` |
-| `WORKER_CRON_SETTLEMENT` | Agendamento de settlement simulado | `0 0 * * *` |
-| `WORKER_CRON_WITHDRAWAL_PROCESSING` | Agendamento de processamento de saques | `*/15 * * * * *` |
-| `WORKER_CRON_CLEANUP_LOGS` | Agendamento de limpeza de logs | `0 3 * * *` |
-| `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS` | Agendamento de limpeza de chaves idempotentes | `0 4 * * *` |
-| `WORKER_CRON_LOCK_TTL_MS` | TTL do lock distribuído dos cron jobs | `300000` |
-| `WITHDRAWAL_SIMULATOR_FORCE_FAILURE` | Quando `true`, força falha técnica do processador de saques para testar retry/falha final | `false` |
+| Variável                               | Uso                                                                                       | Default local        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------- |
+| `PORT`                                 | Porta do processo Nest                                                                    | `3001`               |
+| `DATABASE_URL`                         | PostgreSQL compartilhado com a API                                                        | obrigatório          |
+| `REDIS_HOST` / `REDIS_PORT`            | Redis de BullMQ, locks distribuídos e jobs                                                | `localhost` / `6379` |
+| `ENCRYPTION_KEY`                       | Descriptografia de segredos de webhook, precisa ser a mesma da API                        | obrigatório          |
+| `WORKER_CRON_OUTBOX_DISPATCHER`        | Agendamento do dispatcher de outbox                                                       | `*/10 * * * * *`     |
+| `WORKER_CRON_PAYMENT_EXPIRATION`       | Agendamento de expiração de pagamentos                                                    | `* * * * *`          |
+| `WORKER_CRON_SETTLEMENT`               | Agendamento de settlement simulado                                                        | `0 0 * * *`          |
+| `WORKER_CRON_WITHDRAWAL_PROCESSING`    | Agendamento de processamento de saques                                                    | `*/15 * * * * *`     |
+| `WORKER_CRON_CLEANUP_LOGS`             | Agendamento de limpeza de logs                                                            | `0 3 * * *`          |
+| `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS` | Agendamento de limpeza de chaves idempotentes                                             | `0 4 * * *`          |
+| `WORKER_CRON_RISK_SWEEP`               | Agendamento da varredura do motor de risco (em dev, `*/30 * * * * *`)                     | `*/5 * * * *`        |
+| `WORKER_CRON_LOCK_TTL_MS`              | TTL do lock distribuído dos cron jobs                                                     | `300000`             |
+| `WITHDRAWAL_SIMULATOR_FORCE_FAILURE`   | Quando `true`, força falha técnica do processador de saques para testar retry/falha final | `false`              |
 
 O worker não lê `REDIS_URL`. Configure `REDIS_HOST` e `REDIS_PORT` para o mesmo Redis usado pela API em BullMQ/throttling. `DATABASE_URL` e `ENCRYPTION_KEY` também precisam ser compartilhados com a API para ler outbox, logs e segredos criptografados corretamente.
 
