@@ -175,6 +175,10 @@ function smokeEnv(ports = smokePorts()) {
       process.env.WORKER_CRON_OUTBOX_DISPATCHER ?? "* * * * * *",
     WORKER_CRON_WITHDRAWAL_PROCESSING:
       process.env.WORKER_CRON_WITHDRAWAL_PROCESSING ?? "0 0 0 1 1 *",
+    // O smoke da mesa executa a receita da Suspeita de volume e espera a
+    // varredura. De segundo em segundo, a espera e curta; no default de
+    // producao (5 min) ela nao caberia no job de CI.
+    WORKER_CRON_RISK_SWEEP: process.env.WORKER_CRON_RISK_SWEEP ?? "* * * * * *",
   };
 }
 
@@ -505,20 +509,20 @@ async function main() {
   const ports = smokePorts();
   const env = smokeEnv(ports);
   const suites = selectedSuites();
-  // A mesa so precisa da API: o webhook de teste que ela le e entregue pela
-  // propria API, e o saldo sai por /dev/simulate, sem cron do worker. O
-  // seletor de ambiente tambem: os saques ficam PENDING de proposito, e o que
-  // ele prova e a reserva em cada ledger, nao o processamento.
+  // O seletor de ambiente so precisa da API: os saques ficam PENDING de
+  // proposito, e o que ele prova e a reserva em cada ledger, nao o
+  // processamento.
   const apiOnlySuites = new Set([
     "idempotency",
     "idempotency-redis-unavailable",
     "db-concurrency",
-    "operator",
     "environment",
   ]);
-  // Precisam de worker (entrega de webhook), mas nao do checkout. Subir um Next
-  // dev server so para nao usa-lo custa dezenas de segundos em todo PR.
-  const workerSuites = new Set(["webhook-isolation"]);
+  // Precisam de worker, mas nao do checkout. Subir um Next dev server so para
+  // nao usa-lo custa dezenas de segundos em todo PR. O isolamento precisa da
+  // entrega de webhook; a mesa, da varredura do motor de risco, que levanta a
+  // Suspeita de volume que o smoke dela espera ver na lista.
+  const workerSuites = new Set(["webhook-isolation", "operator"]);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
   const withoutCheckout =
     !apiOnly &&

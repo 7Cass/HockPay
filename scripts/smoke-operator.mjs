@@ -259,6 +259,7 @@ async function scenarioAuthBoundary(ctx) {
     ['GET', '/operator/me'],
     ['GET', '/operator/stores'],
     ['GET', '/operator/audit-logs'],
+    ['GET', '/operator/suspicions'],
     ['GET', `/operator/stores/${storeId}`],
     ['GET', `/operator/stores/${storeId}/payments?environment=TEST`],
     ['POST', `/operator/stores/${storeId}/live-status`, { decision: 'approve', reason: 'x' }],
@@ -1096,6 +1097,185 @@ async function scenarioLogout(ctx) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// 8. Motor de risco: a receita da Suspeita de volume
+// ---------------------------------------------------------------------------
+
+/** Quanto o smoke espera a varredura do worker, que na stack roda a cada segundo. */
+const RISK_SWEEP_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_RISK_SWEEP_WAIT_MS ?? 30000);
+
+function sleep(ms) {
+  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+}
+
+/**
+ * A receita documentada: cria e confirma 5 Pix de R$ 1.000 pela API key, 10
+ * chamadas. Em LIVE quem confirma e o proprio lojista, por /dev/simulate.
+ */
+async function fivePixOfOneThousand(apiKey, label) {
+  const ids = [];
+  for (let index = 1; index <= 5; index += 1) {
+    const created = await charge(apiKey, `${label}-${index}`, 100000);
+    check(created.status === 201, `${label} charge ${index} answered ${describe(created)}.`);
+    const paymentId = created.body.payment.id;
+    const confirmed = await new Client(`confirm ${label}`).request(
+      `/dev/simulate/${paymentId}/confirm`,
+      { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` } },
+    );
+    check(
+      confirmed.status >= 200 && confirmed.status < 300,
+      `${label} confirm ${index} answered ${describe(confirmed)}.`,
+    );
+    ids.push(paymentId);
+  }
+  return ids;
+}
+
+async function openSuspicionsOf(desk, storeId) {
+  const walk = await collectPages(desk, '/operator/suspicions', {}, 100);
+  checkWalk('Open Suspicions', walk, 100);
+  return { walk, mine: walk.items.filter((item) => item.store?.id === storeId) };
+}
+
+async function scenarioRisk() {
+  step('8. Risk: a desk of its own and two stores approved for LIVE');
+  // Operador proprio: a trilha do operador A e contada linha a linha acima.
+  const operator = await createOperator('risk');
+  await operator.client.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  const { id: operatorId } = await operator.client.ok('/operator/me');
+  const desk = operator.client;
+
+  const owner = await createMerchant('risk');
+  const approve = async (storeId) => {
+    await owner.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
+    await desk.ok(`/operator/stores/${storeId}/live-status`, {
+      method: 'POST',
+      body: { decision: 'approve', reason: `smoke risk approve ${runId}` },
+    });
+  };
+  // A loja que so movimenta TEST tambem esta aprovada: o que o smoke prova e
+  // que o motor soma so LIVE, e nao apenas que pula loja sem LIVE.
+  const testStoreId = await createStore(owner, 'risk-test');
+  const testStoreKey = await createApiKey(owner, 'TEST');
+  await approve(testStoreId);
+  const liveStoreId = await createStore(owner, 'risk-live');
+  const liveStoreKey = await createApiKey(owner, 'LIVE');
+  await approve(liveStoreId);
+
+  step('8. Risk: the TEST store confirms 5 Pix of R$ 1.000 in TEST');
+  await fivePixOfOneThousand(testStoreKey, `risk-test-${runId}`);
+
+  step('8. Risk: the LIVE store confirms 5 Pix of R$ 1.000 in LIVE (the documented recipe)');
+  const livePaymentIds = await fivePixOfOneThousand(liveStoreKey, `risk-live-${runId}`);
+  const recipeDoneAt = Date.now();
+
+  step('8. Risk: the sweep raises a volume Suspicion against the floor');
+  let found;
+  let polls = 0;
+  for (const deadline = Date.now() + RISK_SWEEP_WAIT_MS; Date.now() < deadline;) {
+    polls += 1;
+    found = await openSuspicionsOf(desk, liveStoreId);
+    if (found.mine.length > 0) break;
+    await sleep(500);
+  }
+  check(
+    found?.mine.length === 1,
+    `After ${RISK_SWEEP_WAIT_MS}ms (${polls} polls) the store has ${found?.mine.length ?? 0} open Suspicion(s); expected 1. Is the worker up with WORKER_CRON_RISK_SWEEP?`,
+  );
+  const [suspicion] = found.mine;
+  const { evidence } = suspicion;
+  check(
+    suspicion.type === 'VOLUME' &&
+      suspicion.status === 'OPEN' &&
+      suspicion.storeId === liveStoreId &&
+      suspicion.store.name === `Operator risk-live ${runId}` &&
+      suspicion.resolvedBy === null &&
+      suspicion.reason === null,
+    `The Suspicion is ${JSON.stringify({ ...suspicion, evidence: undefined })}.`,
+  );
+  // Loja sem historico: media 0, e o piso de R$ 5.000 vence. A soma e a dos 5
+  // Pix, contados pelo paidAt.
+  check(
+    evidence.measure === 500000 &&
+      evidence.storeAverage === 0 &&
+      evidence.floor === 500000 &&
+      evidence.threshold === 500000 &&
+      evidence.reference === 'FLOOR',
+    `The evidence is ${JSON.stringify(evidence)}; expected 500000 against the FLOOR of 500000.`,
+  );
+  check(
+    JSON.stringify([...evidence.paymentIds].sort()) === JSON.stringify([...livePaymentIds].sort()),
+    `The evidence holds ${JSON.stringify(evidence.paymentIds)}; expected the 5 LIVE payments ${JSON.stringify(livePaymentIds)}.`,
+  );
+  const windowStart = Date.parse(evidence.windowStart);
+  const windowEnd = Date.parse(evidence.windowEnd);
+  check(
+    windowEnd - windowStart === 60 * 60 * 1000 &&
+      windowEnd >= recipeDoneAt - 1000 &&
+      Date.parse(suspicion.createdAt) === windowEnd,
+    `The window is ${evidence.windowStart} to ${evidence.windowEnd}, raised at ${suspicion.createdAt}; expected one hour ending at the sweep, after the recipe.`,
+  );
+  const raisedAt = found.walk.items.map((item) => Date.parse(item.createdAt));
+  check(
+    raisedAt.every((value, index) => index === 0 || raisedAt[index - 1] <= value),
+    'The open Suspicions are not listed oldest first.',
+  );
+
+  step('8. Risk: the TEST volume of an approved store raises nothing');
+  check(
+    !found.walk.items.some((item) => item.store?.id === testStoreId),
+    'A store that only moved TEST has an open Suspicion.',
+  );
+
+  step('8. Risk: sweeps keep running, and the store still has one open Suspicion');
+  await sleep(2500);
+  const later = await openSuspicionsOf(desk, liveStoreId);
+  check(
+    later.mine.length === 1 && later.mine[0].id === suspicion.id,
+    `After more sweeps the store has ${JSON.stringify(later.mine.map((item) => item.id))}; expected only ${suspicion.id}.`,
+  );
+  check(
+    !later.walk.items.some((item) => item.store?.id === testStoreId),
+    'After more sweeps the TEST-only store has an open Suspicion.',
+  );
+
+  step('8. Risk: the engine writes nothing on the trail, and reading the list neither');
+  const trail = await collectPages(desk, '/operator/audit-logs', { operatorId }, 100);
+  const actions = trail.items.map((line) => [line.action, line.targetId]);
+  const expected = [
+    ['store.live_approved', liveStoreId],
+    ['store.live_approved', testStoreId],
+    ['operator.login', operatorId],
+  ];
+  check(
+    JSON.stringify(actions) === JSON.stringify(expected),
+    `The risk desk trail is ${JSON.stringify(actions)}; expected ${JSON.stringify(expected)} (no store.investigated from listing).`,
+  );
+  const everyone = await collectPages(desk, '/operator/audit-logs', {}, 100);
+  const aboutTheStore = everyone.items
+    .filter((line) => line.targetId === liveStoreId)
+    .map((line) => line.action);
+  check(
+    JSON.stringify(aboutTheStore) === JSON.stringify(['store.live_approved']),
+    `The trail about the LIVE store is ${JSON.stringify(aboutTheStore)}; the engine must not write there.`,
+  );
+
+  step('8. Risk: the list is a desk route, a merchant does not read it');
+  for (const headers of [
+    { Cookie: `hockpay_at=${owner.client.cookies.get('hockpay_at')}` },
+    { Authorization: `Bearer ${liveStoreKey}` },
+  ]) {
+    const refused = await new Client('outsider').request('/operator/suspicions', { headers });
+    check(
+      refused.status === 401,
+      `/operator/suspicions with ${Object.keys(headers)[0]} answered ${describe(refused)}.`,
+    );
+  }
+}
+
 async function run() {
   const startedAt = Date.now();
   step(`Using API ${API_URL}`);
@@ -1116,6 +1296,7 @@ async function run() {
   await scenarioTrail(ctx);
   await scenarioPagination(ctx);
   await scenarioLogout(ctx);
+  await scenarioRisk();
 
   step(`Smoke flow completed: ${assertions} assertions in ${Date.now() - startedAt}ms`);
 }
