@@ -8,6 +8,11 @@ import {
   SuspicionType,
 } from '@hockpay/core';
 import { Prisma, PrismaClient, Suspicion as PrismaSuspicion } from '@hockpay/database';
+import {
+  toDomainSuspicionReference,
+  toDomainSuspicionStatus,
+  toDomainSuspicionType,
+} from './prisma-mapping';
 
 /**
  * Suspicions of the risk engine.
@@ -120,14 +125,14 @@ export class SuspicionRepository implements ISuspicionRepository {
     return DomainSuspicion.reconstitute({
       id: row.id,
       storeId: row.storeId,
-      type: row.type,
-      status: row.status,
+      type: toDomainSuspicionType(row.type),
+      status: toDomainSuspicionStatus(row.status),
       evidence: {
         measure: Number(row.measure),
         storeAverage: Number(row.storeAverage),
         floor: Number(row.floor),
         threshold: Number(row.threshold),
-        reference: row.reference,
+        reference: toDomainSuspicionReference(row.reference),
         windowStart: row.windowStart,
         windowEnd: row.windowEnd,
         paymentIds: row.paymentIds,

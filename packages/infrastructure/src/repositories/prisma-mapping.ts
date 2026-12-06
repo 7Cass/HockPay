@@ -27,6 +27,9 @@ import {
   RefundStatus,
   SessionStatus,
   StoreLiveStatus,
+  SuspicionReference,
+  SuspicionStatus,
+  SuspicionType,
   TransactionType,
   WebhookDeliveryStatus,
   WithdrawalStatus,
@@ -80,6 +83,14 @@ export const toDomainIdempotencyKeyStatus = enumFromPrisma<
   $Enums.IdempotencyKeyStatus
 >(true);
 export const toDomainOutboxStatus = enumFromPrisma<OutboxEventStatus, $Enums.OutboxStatus>(true);
+export const toDomainSuspicionType = enumFromPrisma<SuspicionType, $Enums.SuspicionType>(true);
+export const toDomainSuspicionStatus = enumFromPrisma<SuspicionStatus, $Enums.SuspicionStatus>(
+  true,
+);
+export const toDomainSuspicionReference = enumFromPrisma<
+  SuspicionReference,
+  $Enums.SuspicionReference
+>(true);
 
 /**
  * Valor do dominio -> coluna `Json` do Prisma.
