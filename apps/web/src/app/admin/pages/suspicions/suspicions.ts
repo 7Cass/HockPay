@@ -12,7 +12,9 @@ import { formatCents } from '../../domain/money';
 import {
   type OperatorSuspicion,
   SUSPICION_REFERENCE_LABEL,
+  SUSPICION_STATUS_LABEL,
   type SuspicionVerdict,
+  VERDICT_STATUS,
 } from '../../domain/suspicion';
 import {
   AdmButton,
@@ -178,7 +180,7 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
         this.isDeciding.set(false);
         this.pending.set(null);
         this.toast.ok(
-          `${pending.suspicion.store.name}: Suspeita ${pending.spec.verdict === 'confirmed' ? 'confirmada' : 'descartada'}.`,
+          `${pending.suspicion.store.name}: Suspeita ${SUSPICION_STATUS_LABEL[VERDICT_STATUS[pending.spec.verdict]].toLowerCase()}.`,
           'A linha já está na trilha, com o motivo.',
         );
       },
