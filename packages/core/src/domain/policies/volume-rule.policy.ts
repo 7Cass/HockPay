@@ -55,7 +55,7 @@ export function volumeHistoryRange(window: VolumeWindow): { from: Date; to: Date
   };
 }
 
-export interface VolumeVerdict {
+export interface VolumeEvaluation {
   fires: boolean;
   measure: number;
   storeAverage: number;
@@ -65,13 +65,21 @@ export interface VolumeVerdict {
 }
 
 /**
- * Apply the rule. Amounts are integer cents; the average is rounded down so
- * that `threshold = max(k x storeAverage, floor)` holds on the numbers the
- * desk reads. The reference is the term that won; on a tie, the floor.
+ * Apply the rule: fire when `measure >= max(k x historyTotal / 720, floor)`.
+ *
+ * Amounts are integer cents (docs/adr/0010) and the comparison stays exact in
+ * integers: the average term is `ceil(k x historyTotal / 720)`, the smallest
+ * whole cent at or above `k x` the unrounded average, so "measure >= stored
+ * threshold" is the rule itself, with no rounding in the store's favour.
+ *
+ * `storeAverage` is what the desk reads, rounded down to the cent; it is not
+ * what the threshold is computed from, so `k x storeAverage` may sit a few
+ * cents under a `STORE_AVERAGE` threshold. The reference is the term that
+ * won; on a tie, the floor.
  */
-export function evaluateVolume(input: { measure: number; historyTotal: number }): VolumeVerdict {
+export function evaluateVolume(input: { measure: number; historyTotal: number }): VolumeEvaluation {
   const storeAverage = Math.floor(input.historyTotal / VOLUME_HISTORY_HOURS);
-  const averageTerm = VOLUME_AVERAGE_MULTIPLIER * storeAverage;
+  const averageTerm = ceilDiv(VOLUME_AVERAGE_MULTIPLIER * input.historyTotal, VOLUME_HISTORY_HOURS);
   const reference =
     averageTerm > VOLUME_FLOOR_CENTS
       ? SUSPICION_REFERENCE.STORE_AVERAGE
@@ -86,4 +94,9 @@ export function evaluateVolume(input: { measure: number; historyTotal: number })
     threshold,
     reference,
   };
+}
+
+/** `ceil(numerator / denominator)` for non-negative integers, without floats. */
+function ceilDiv(numerator: number, denominator: number): number {
+  return Math.floor((numerator + denominator - 1) / denominator);
 }

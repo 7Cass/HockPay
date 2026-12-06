@@ -49,10 +49,13 @@ export type SuspicionReference = (typeof SUSPICION_REFERENCE)[keyof typeof SUSPI
 export interface VolumeEvidence {
   /** Sum of the LIVE `amount` paid inside the window. */
   measure: number;
-  /** Hourly average of the store over the 30 days before the window. */
+  /** Hourly average of the store over the 30 days before the window, rounded down. */
   storeAverage: number;
   floor: number;
-  /** `max(k x storeAverage, floor)`. */
+  /**
+   * `max(ceil(k x history / 720), floor)`: from the unrounded average, so it
+   * can be a few cents above `k x storeAverage` (volume-rule.policy.ts).
+   */
   threshold: number;
   reference: SuspicionReference;
   windowStart: Date;

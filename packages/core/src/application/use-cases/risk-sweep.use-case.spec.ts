@@ -224,6 +224,52 @@ describe('RiskSweepUseCase', () => {
     expect(raised()).toHaveLength(0);
   });
 
+  /**
+   * 719 cents more of history: the hourly average is 200.000,99 cents, so
+   * 5 x it is 1.000.004,99. The rule compares against that, not against the
+   * average rounded down.
+   */
+  function busyHistoryPlusChange(storeId: string): PaidPayment[] {
+    return [
+      ...busyHistory(storeId),
+      {
+        id: `${storeId}-history-change`,
+        storeId,
+        environment: Environment.LIVE,
+        amount: 719,
+        paidAt: new Date(NOW.getTime() - 2 * DAY),
+      },
+    ];
+  }
+
+  it('raises nothing under k x the unrounded average, even at k x the average rounded down', async () => {
+    const { unitOfWork, raised } = makeHarness({
+      stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+      payments: [...busyHistoryPlusChange('store-1'), ...hourOf('store-1', [600_000, 400_004])],
+    });
+
+    await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+    expect(raised()).toHaveLength(0);
+  });
+
+  it('stores the threshold rounded up to the cent, so the measure that raised reaches it', async () => {
+    const { unitOfWork, raised } = makeHarness({
+      stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+      payments: [...busyHistoryPlusChange('store-1'), ...hourOf('store-1', [600_000, 400_005])],
+    });
+
+    await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+    expect(raised()).toHaveLength(1);
+    expect(raised()[0].evidence).toMatchObject({
+      measure: 1_000_005,
+      storeAverage: 200_000,
+      threshold: 1_000_005,
+      reference: 'STORE_AVERAGE',
+    });
+  });
+
   it.each([
     StoreLiveStatus.NOT_REQUESTED,
     StoreLiveStatus.PENDING,
