@@ -179,6 +179,12 @@ export class StoreRepository implements IStoreRepository {
     });
   }
 
+  async findByIds(ids: string[]): Promise<DomainStore[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.store.findMany({ where: { id: { in: ids } } });
+    return rows.map((row) => this.toDomain(row));
+  }
+
   async listActive(): Promise<DomainStore[]> {
     const rows = await this.prisma.store.findMany({
       where: {

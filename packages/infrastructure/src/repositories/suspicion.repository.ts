@@ -1,0 +1,95 @@
+import {
+  ISuspicionRepository,
+  SUSPICION_STATUS,
+  Suspicion as DomainSuspicion,
+  SuspicionPage,
+  SuspicionType,
+} from '@hockpay/core';
+import { Prisma, PrismaClient, Suspicion as PrismaSuspicion } from '@hockpay/database';
+
+/**
+ * Suspicions of the risk engine.
+ *
+ * Amounts are `BigInt` columns, because the sum of many payments outgrows the
+ * int4 of one, and come back as `number` cents (docs/adr/0010). At most one
+ * OPEN per store and type is enforced by the partial unique index
+ * `suspicions_one_open_per_store_type_idx`, not here.
+ */
+export class SuspicionRepository implements ISuspicionRepository {
+  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
+
+  async create(suspicion: DomainSuspicion): Promise<void> {
+    const { evidence } = suspicion;
+    await this.prisma.suspicion.create({
+      data: {
+        id: suspicion.id,
+        storeId: suspicion.storeId,
+        type: suspicion.type,
+        status: suspicion.status,
+        measure: BigInt(evidence.measure),
+        storeAverage: BigInt(evidence.storeAverage),
+        floor: BigInt(evidence.floor),
+        threshold: BigInt(evidence.threshold),
+        reference: evidence.reference,
+        windowStart: evidence.windowStart,
+        windowEnd: evidence.windowEnd,
+        paymentIds: [...evidence.paymentIds],
+        createdAt: suspicion.createdAt,
+      },
+    });
+  }
+
+  async findOpen(storeId: string, type: SuspicionType): Promise<DomainSuspicion | null> {
+    const row = await this.prisma.suspicion.findFirst({
+      where: { storeId, type, status: SUSPICION_STATUS.OPEN },
+    });
+    return row ? this.toDomain(row) : null;
+  }
+
+  async findLatest(storeId: string, type: SuspicionType): Promise<DomainSuspicion | null> {
+    const row = await this.prisma.suspicion.findFirst({
+      where: { storeId, type },
+      orderBy: [{ windowEnd: 'desc' }, { id: 'desc' }],
+    });
+    return row ? this.toDomain(row) : null;
+  }
+
+  async listOpen(page: SuspicionPage): Promise<DomainSuspicion[]> {
+    const rows = await this.prisma.suspicion.findMany({
+      where: { status: SUSPICION_STATUS.OPEN },
+      // O id desempata, como na trilha: sem ele a paginacao por offset repete
+      // ou pula um item quando duas nascem no mesmo milissegundo.
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: page.limit,
+      skip: page.offset,
+    });
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  async countOpen(): Promise<number> {
+    return this.prisma.suspicion.count({ where: { status: SUSPICION_STATUS.OPEN } });
+  }
+
+  private toDomain(row: PrismaSuspicion): DomainSuspicion {
+    return DomainSuspicion.reconstitute({
+      id: row.id,
+      storeId: row.storeId,
+      type: row.type,
+      status: row.status,
+      evidence: {
+        measure: Number(row.measure),
+        storeAverage: Number(row.storeAverage),
+        floor: Number(row.floor),
+        threshold: Number(row.threshold),
+        reference: row.reference,
+        windowStart: row.windowStart,
+        windowEnd: row.windowEnd,
+        paymentIds: row.paymentIds,
+      },
+      reason: row.reason ?? undefined,
+      resolvedBy: row.resolvedById ?? undefined,
+      resolvedAt: row.resolvedAt ?? undefined,
+      createdAt: row.createdAt,
+    });
+  }
+}

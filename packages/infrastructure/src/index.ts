@@ -9,6 +9,7 @@ export * from './repositories/refresh-token.repository';
 export * from './repositories/operator.repository';
 export * from './repositories/operator-refresh-token.repository';
 export * from './repositories/operator-audit-log.repository';
+export * from './repositories/suspicion.repository';
 export * from './repositories/account.repository';
 export * from './repositories/transaction.repository';
 export * from './repositories/dashboard-overview.repository';

@@ -81,6 +81,22 @@ enum StoreLiveStatus {
   SUSPENDED
 }
 
+// Antifraude (docs/adr/0011). Conjuntos fechados, espelhados no dominio.
+enum SuspicionType {
+  VOLUME
+}
+
+enum SuspicionStatus {
+  OPEN
+  CONFIRMED
+  DISMISSED
+}
+
+enum SuspicionReference {
+  STORE_AVERAGE
+  FLOOR
+}
+
 enum PixKeyType {
   CPF
   CNPJ
@@ -197,6 +213,7 @@ model Store {
   idempotencyKeys    IdempotencyKey[]
   receipts           Receipt[]
   receiptCounters    ReceiptCounter[]
+  suspicions         Suspicion[]
 
   @@map("stores")
 }
@@ -417,6 +434,8 @@ model Payment {
   @@index([storeId, createdAt(sort: Desc)])
   @@index([pixChargeId])
   @@index([expiresAt])
+  // A varredura do motor de risco soma o LIVE de uma loja por paidAt.
+  @@index([storeId, environment, paidAt])
   // Prisma cannot express the partial unique index created in
   // 20260523093000_unique_paid_payment_per_pix_charge:
   // payments_one_paid_per_pix_charge_idx ON pix_charge_id
@@ -853,8 +872,9 @@ model Operator {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  refreshTokens OperatorRefreshToken[]
-  auditLogs     OperatorAuditLog[]
+  refreshTokens      OperatorRefreshToken[]
+  auditLogs          OperatorAuditLog[]
+  resolvedSuspicions Suspicion[]
 
   @@map("operators")
 }
@@ -893,4 +913,44 @@ model OperatorAuditLog {
   @@index([operatorId])
   @@index([targetType, targetId])
   @@map("operator_audit_logs")
+}
+
+// O que o motor de risco levanta sobre uma loja (docs/adr/0011). A evidencia e
+// congelada na criacao: valores em centavos (BigInt porque a soma de varios
+// pagamentos passa do int4 de um so) e os ids dos pagamentos, sem FK, porque e
+// uma foto e nao um vinculo. O veredito e o proprio status; motivo, operador e
+// instante ficam nulos ate a resolucao. Sem retencao (docs/adr/0002).
+model Suspicion {
+  id           String             @id @default(uuid())
+  storeId      String             @map("store_id")
+  type         SuspicionType
+  status       SuspicionStatus    @default(OPEN)
+  measure      BigInt
+  storeAverage BigInt             @map("store_average")
+  floor        BigInt
+  threshold    BigInt
+  reference    SuspicionReference
+  windowStart  DateTime           @map("window_start")
+  windowEnd    DateTime           @map("window_end")
+  paymentIds   String[]           @map("payment_ids")
+  reason       String?
+  resolvedById String?            @map("resolved_by_id")
+  resolvedAt   DateTime?          @map("resolved_at")
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  store      Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  resolvedBy Operator? @relation(fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  // Lista de abertas, mais antiga primeiro.
+  @@index([status, createdAt])
+  // Suspeitas de uma loja, mais recente primeiro.
+  @@index([storeId, createdAt(sort: Desc)])
+  // A ultima de uma loja e tipo, para o corte da janela.
+  @@index([storeId, type, windowEnd(sort: Desc)])
+  // Prisma cannot express the partial unique index created in
+  // 20261206120000_suspicions: suspicions_one_open_per_store_type_idx ON
+  // (store_id, type) WHERE status = 'OPEN'. No maximo uma aberta por loja e
+  // tipo, por baixo da trava do cron. Do not db push this model without
+  // re-applying that SQL.
+  @@map("suspicions")
 }

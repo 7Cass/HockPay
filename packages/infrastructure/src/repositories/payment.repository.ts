@@ -7,6 +7,8 @@ import {
   PaymentStatus,
   Environment,
   LineItemObject,
+  LiveVolume,
+  PaidAtRange,
   SettlementCursor,
 } from '@hockpay/core';
 import { PrismaClient, Prisma } from '@hockpay/database';
@@ -346,6 +348,42 @@ export class PaymentRepository implements IPaymentRepository {
       select: { id: true, storeId: true },
       take,
     });
+  }
+
+  /**
+   * Pelo ORM, e nao por SQL cru: o Prisma grava e compara `paid_at` em UTC, e
+   * SQL cru com `Date` dependeria do timezone da sessao (ver utc-timestamp.ts).
+   * Ordena por (paidAt, id) para a evidencia sair estavel.
+   */
+  async liveVolumeBetween(storeId: string, range: PaidAtRange): Promise<LiveVolume> {
+    const rows = await this.prisma.payment.findMany({
+      where: this.livePaidWhere(storeId, range),
+      select: { id: true, amount: true },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+    });
+
+    return {
+      total: rows.reduce((sum, row) => sum + row.amount, 0),
+      paymentIds: rows.map((row) => row.id),
+    };
+  }
+
+  async liveTotalBetween(storeId: string, range: PaidAtRange): Promise<number> {
+    const result = await this.prisma.payment.aggregate({
+      where: this.livePaidWhere(storeId, range),
+      _sum: { amount: true },
+    });
+
+    return result._sum.amount ?? 0;
+  }
+
+  /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
+  private livePaidWhere(storeId: string, range: PaidAtRange): Prisma.PaymentWhereInput {
+    return {
+      storeId,
+      environment: Environment.LIVE,
+      paidAt: { gte: range.from, lt: range.to },
+    };
   }
 
   private includePixCharge() {
