@@ -76,6 +76,7 @@ export * from './domain/errors/invalid-commercial-terms.error';
 export * from './domain/errors/operator-decision-reason-required.error';
 export * from './domain/errors/invalid-suspicion-transition.error';
 export * from './domain/errors/suspicion-not-found.error';
+export * from './domain/errors/suspicion-already-open.error';
 export * from './domain/errors/no-current-store.error';
 export * from './domain/errors/slug-already-exists.error';
 export * from './domain/errors/invalid-slug-format.error';

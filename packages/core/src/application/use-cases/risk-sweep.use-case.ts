@@ -4,6 +4,7 @@ import {
   volumeHistoryRange,
   volumeWindow,
 } from '../../domain/policies/volume-rule.policy';
+import { SuspicionAlreadyOpenError } from '../../domain/errors/suspicion-already-open.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 
@@ -48,6 +49,9 @@ export class RiskSweepUseCase {
         const suspicion = await this.sweepVolume(store.id, now);
         if (suspicion) raised.push(suspicion.toObject());
       } catch (error) {
+        // Another sweep raised it between our `findOpen` and the write: the
+        // Suspicion is open, which is what this sweep wanted. Not a failure.
+        if (error instanceof SuspicionAlreadyOpenError) continue;
         failures.push({
           storeId: store.id,
           error: error instanceof Error ? error.message : String(error),
@@ -75,19 +79,19 @@ export class RiskSweepUseCase {
         volumeHistoryRange(window),
       );
 
-      const verdict = evaluateVolume({ measure: volume.total, historyTotal });
-      if (!verdict.fires) return null;
+      const evaluation = evaluateVolume({ measure: volume.total, historyTotal });
+      if (!evaluation.fires) return null;
 
       const suspicion = Suspicion.raise({
         storeId,
         type: SUSPICION_TYPE.VOLUME,
         raisedAt: now,
         evidence: {
-          measure: verdict.measure,
-          storeAverage: verdict.storeAverage,
-          floor: verdict.floor,
-          threshold: verdict.threshold,
-          reference: verdict.reference,
+          measure: evaluation.measure,
+          storeAverage: evaluation.storeAverage,
+          floor: evaluation.floor,
+          threshold: evaluation.threshold,
+          reference: evaluation.reference,
           windowStart: window.start,
           windowEnd: window.end,
           paymentIds: volume.paymentIds,

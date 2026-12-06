@@ -2,6 +2,7 @@ import {
   ISuspicionRepository,
   SUSPICION_STATUS,
   Suspicion as DomainSuspicion,
+  SuspicionAlreadyOpenError,
   StoreSuspicionPage,
   SuspicionPage,
   SuspicionType,
@@ -14,30 +15,38 @@ import { Prisma, PrismaClient, Suspicion as PrismaSuspicion } from '@hockpay/dat
  * Amounts are `BigInt` columns, because the sum of many payments outgrows the
  * int4 of one, and come back as `number` cents (docs/adr/0010). At most one
  * OPEN per store and type is enforced by the partial unique index
- * `suspicions_one_open_per_store_type_idx`, not here.
+ * `suspicions_one_open_per_store_type_idx`, not here; `create` turns its
+ * violation into `SuspicionAlreadyOpenError`, so core never sees Prisma.
  */
 export class SuspicionRepository implements ISuspicionRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
 
   async create(suspicion: DomainSuspicion): Promise<void> {
     const { evidence } = suspicion;
-    await this.prisma.suspicion.create({
-      data: {
-        id: suspicion.id,
-        storeId: suspicion.storeId,
-        type: suspicion.type,
-        status: suspicion.status,
-        measure: BigInt(evidence.measure),
-        storeAverage: BigInt(evidence.storeAverage),
-        floor: BigInt(evidence.floor),
-        threshold: BigInt(evidence.threshold),
-        reference: evidence.reference,
-        windowStart: evidence.windowStart,
-        windowEnd: evidence.windowEnd,
-        paymentIds: [...evidence.paymentIds],
-        createdAt: suspicion.createdAt,
-      },
-    });
+    try {
+      await this.prisma.suspicion.create({
+        data: {
+          id: suspicion.id,
+          storeId: suspicion.storeId,
+          type: suspicion.type,
+          status: suspicion.status,
+          measure: BigInt(evidence.measure),
+          storeAverage: BigInt(evidence.storeAverage),
+          floor: BigInt(evidence.floor),
+          threshold: BigInt(evidence.threshold),
+          reference: evidence.reference,
+          windowStart: evidence.windowStart,
+          windowEnd: evidence.windowEnd,
+          paymentIds: [...evidence.paymentIds],
+          createdAt: suspicion.createdAt,
+        },
+      });
+    } catch (error) {
+      if (isOneOpenViolation(error)) {
+        throw new SuspicionAlreadyOpenError(suspicion.storeId, suspicion.type);
+      }
+      throw error;
+    }
   }
 
   async findById(id: string): Promise<DomainSuspicion | null> {
@@ -129,4 +138,20 @@ export class SuspicionRepository implements ISuspicionRepository {
       createdAt: row.createdAt,
     });
   }
+}
+
+/**
+ * A unique violation on `suspicions` is the partial one-open index: the only
+ * other unique index is the primary key, a fresh uuid from the domain.
+ * Postgres reports it by columns (`store_id, type`) or by the index name,
+ * depending on what the engine parsed, so the test rules out the key instead
+ * of matching one spelling.
+ */
+function isOneOpenViolation(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = error.meta?.target;
+  const names = (Array.isArray(target) ? target : [target]).map(String);
+  return !names.some((name) => name === 'id' || name === 'suspicions_pkey');
 }

@@ -4,6 +4,7 @@ import { Store } from '../../domain/entities/store.entity';
 import { Suspicion } from '../../domain/entities/suspicion.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { SuspicionAlreadyOpenError } from '../../domain/errors/suspicion-already-open.error';
 
 const NOW = new Date('2026-12-06T15:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -62,12 +63,15 @@ function makeHarness({
   payments = [],
   suspicions = [],
   failCreateFor,
+  openedConcurrentlyFor,
 }: {
   stores: Store[];
   payments?: PaidPayment[];
   suspicions?: Suspicion[];
-  /** A store whose write fails, as a unique violation from a concurrent sweep would. */
+  /** A store whose write fails for a reason the sweep does not know. */
   failCreateFor?: string;
+  /** A store another sweep raised for between `findOpen` and the write. */
+  openedConcurrentlyFor?: string;
 }) {
   const saved: Suspicion[] = [...suspicions];
   const trail: unknown[] = [];
@@ -99,7 +103,10 @@ function makeHarness({
     suspicionRepository: {
       create: async (suspicion: Suspicion) => {
         if (suspicion.storeId === failCreateFor) {
-          throw new Error('unique violation: suspicions_one_open_per_store_type_idx');
+          throw new Error('connection reset');
+        }
+        if (suspicion.storeId === openedConcurrentlyFor) {
+          throw new SuspicionAlreadyOpenError(suspicion.storeId, suspicion.type);
         }
         saved.push(suspicion);
       },
@@ -346,8 +353,25 @@ describe('RiskSweepUseCase', () => {
 
     expect(raised().map((suspicion) => suspicion.storeId)).toEqual(['store-2']);
     expect(result.failures).toEqual([
-      { storeId: 'store-1', error: expect.stringContaining('unique violation') },
+      { storeId: 'store-1', error: expect.stringContaining('connection reset') },
     ]);
+  });
+
+  it('skips, without a failure, a store another sweep raised for at the same time', async () => {
+    const { unitOfWork, raised } = makeHarness({
+      stores: [
+        storeAt('store-1', StoreLiveStatus.APPROVED),
+        storeAt('store-2', StoreLiveStatus.APPROVED),
+      ],
+      payments: [...recipe('store-1'), ...recipe('store-2')],
+      openedConcurrentlyFor: 'store-1',
+    });
+
+    const result = await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+    expect(result.failures).toEqual([]);
+    expect(result.raised.map((suspicion) => suspicion.storeId)).toEqual(['store-2']);
+    expect(raised().map((suspicion) => suspicion.storeId)).toEqual(['store-2']);
   });
 
   it('raises nothing for a store with no history one cent short of the floor', async () => {

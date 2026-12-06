@@ -52,6 +52,8 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   TRANSACTION_CONFLICT: 409,
   SLUG_ALREADY_EXISTS: 409,
   INVALID_SUSPICION_TRANSITION: 409,
+  // Only the risk sweep meets it, and skips it; mapped so it never reads as a 500.
+  SUSPICION_ALREADY_OPEN: 409,
 
   // Not Found Errors (404 Not Found)
   MERCHANT_NOT_FOUND: 404,
@@ -171,6 +173,7 @@ export const ERROR_CATEGORIES = {
     'SLUG_ALREADY_EXISTS',
     'PAYMENT_LINK_CANNOT_BE_CANCELLED',
     'INVALID_SUSPICION_TRANSITION',
+    'SUSPICION_ALREADY_OPEN',
   ],
 
   /** Requested resource does not exist */
