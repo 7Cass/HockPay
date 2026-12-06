@@ -354,22 +354,23 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
   -d '{"email":"operador@hockpay.local","password":"SENHA"}'
 ```
 
-| Rota                                                             | O que faz                                                                                                                            |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /operator/me`                                               | Quem esta logado.                                                                                                                    |
-| `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                                                               |
-| `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                                                              |
-| `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                                                                        |
-| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                                                               |
-| `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                                                           |
-| `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                                                                     |
-| `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                                                           |
-| `GET /operator/stores/:id/bank-accounts`                         | Destinos Pix da loja (sem ambiente).                                                                                                 |
-| `GET /operator/stores/:id/webhooks`, `/webhooks/logs`            | Configuracao (sem secret) e entregas.                                                                                                |
-| `POST /operator/stores/:id/withdrawals`                          | Saque pela loja: `{"bankAccountId","amount","environment","reason"}` e `Idempotency-Key`.                                            |
-| `POST /operator/stores/:id/refunds`                              | Estorno pela loja: `{"paymentId","amount","environment","reason"}` e `Idempotency-Key`.                                              |
-| `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                                                                  |
-| `GET /operator/suspicions?limit=&offset=`                        | Suspeitas abertas do motor de risco, mais antiga primeiro, com `total`. Sem `environment`: Suspeita so existe em LIVE. Leitura pura. |
+| Rota                                                             | O que faz                                                                                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /operator/me`                                               | Quem esta logado.                                                                                                                             |
+| `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                                                                        |
+| `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                                                                       |
+| `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                                                                                 |
+| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                                                                        |
+| `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                                                                    |
+| `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                                                                              |
+| `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                                                                    |
+| `GET /operator/stores/:id/bank-accounts`                         | Destinos Pix da loja (sem ambiente).                                                                                                          |
+| `GET /operator/stores/:id/webhooks`, `/webhooks/logs`            | Configuracao (sem secret) e entregas.                                                                                                         |
+| `GET /operator/stores/:id/suspicions?limit=&offset=`             | Suspeitas da loja, abertas e resolvidas, mais recente primeiro, com `total`. Sem `environment`. Leitura pura: nao grava `store.investigated`. |
+| `POST /operator/stores/:id/withdrawals`                          | Saque pela loja: `{"bankAccountId","amount","environment","reason"}` e `Idempotency-Key`.                                                     |
+| `POST /operator/stores/:id/refunds`                              | Estorno pela loja: `{"paymentId","amount","environment","reason"}` e `Idempotency-Key`.                                                       |
+| `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                                                                           |
+| `GET /operator/suspicions?limit=&offset=`                        | Suspeitas abertas do motor de risco, mais antiga primeiro, com `total`. Sem `environment`: Suspeita so existe em LIVE. Leitura pura.          |
 
 Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
 
@@ -399,7 +400,7 @@ done
 curl -b /tmp/hockpay-op.cookies http://localhost:3000/api/v1/operator/suspicions
 ```
 
-A Suspeita traz a evidencia congelada: medida `500000`, media da loja `0`, piso e limiar `500000`, referencia `FLOOR`, a janela de uma hora e os 5 ids. Enquanto ela estiver aberta, a loja nao levanta outra; a proxima deteccao so conta pagamentos posteriores a essa janela. O mesmo volume em TEST nao levanta nada. `pnpm smoke:operator` executa esta receita na CI.
+A Suspeita traz a evidencia congelada: medida `500000`, media da loja `0`, piso e limiar `500000`, referencia `FLOOR`, a janela de uma hora e os 5 ids. O link "investigar" leva ao detalhe da loja, que mostra a mesma Suspeita na secao **Suspeitas** (`GET /operator/stores/:id/suspicions`). Enquanto ela estiver aberta, a loja nao levanta outra; a proxima deteccao so conta pagamentos posteriores a essa janela. O mesmo volume em TEST nao levanta nada. `pnpm smoke:operator` executa esta receita na CI.
 
 ## CI
 

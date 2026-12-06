@@ -105,7 +105,9 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    cujo valor LIVE pago na ultima hora passou de cinco vezes a propria media, ou
    de R$ 5.000 para quem nao tem historico. Cada Suspeita traz a evidencia como
    estava quando foi levantada. O motor so sinaliza: quem age e o operador, pelos
-   poderes que ja existem.
+   poderes que ja existem. Cada item leva a investigar a loja, e o detalhe da loja
+   mostra todas as Suspeitas dela, abertas e resolvidas, da mais recente para a
+   mais antiga: o historico de risco a mao antes de qualquer decisao.
 
 **A mesa nao le segredo.** Secret de webhook e chave de API sao invisiveis
 inclusive para o operador -- nao filtrados na tela, ausentes da resposta. Um
