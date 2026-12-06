@@ -371,6 +371,7 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `POST /operator/stores/:id/refunds`                              | Estorno pela loja: `{"paymentId","amount","environment","reason"}` e `Idempotency-Key`.                                                       |
 | `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                                                                           |
 | `GET /operator/suspicions?limit=&offset=`                        | Suspeitas abertas do motor de risco, mais antiga primeiro, com `total`. Sem `environment`: Suspeita so existe em LIVE. Leitura pura.          |
+| `POST /operator/suspicions/:id/decision`                         | `{"verdict":"confirmed"\|"dismissed","reason":"..."}`. So veredito, definitivo: a segunda decisao e 409. Sem `environment`.                   |
 
 Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
 
@@ -400,7 +401,18 @@ done
 curl -b /tmp/hockpay-op.cookies http://localhost:3000/api/v1/operator/suspicions
 ```
 
-A Suspeita traz a evidencia congelada: medida `500000`, media da loja `0`, piso e limiar `500000`, referencia `FLOOR`, a janela de uma hora e os 5 ids. O link "investigar" leva ao detalhe da loja, que mostra a mesma Suspeita na secao **Suspeitas** (`GET /operator/stores/:id/suspicions`). Enquanto ela estiver aberta, a loja nao levanta outra; a proxima deteccao so conta pagamentos posteriores a essa janela. O mesmo volume em TEST nao levanta nada. `pnpm smoke:operator` executa esta receita na CI.
+A Suspeita traz a evidencia congelada: medida `500000`, media da loja `0`, piso e limiar `500000`, referencia `FLOOR`, a janela de uma hora e os 5 ids. Enquanto ela estiver aberta, a loja nao levanta outra; a proxima deteccao so conta pagamentos posteriores a essa janela. O mesmo volume em TEST nao levanta nada.
+
+4. Na mesa, **Confirmar** ou **Descartar** a Suspeita, com motivo, ou:
+
+```bash
+curl -b /tmp/hockpay-op.cookies -X POST \
+  http://localhost:3000/api/v1/operator/suspicions/$SUSPICION_ID/decision \
+  -H "Content-Type: application/json" \
+  -d '{"verdict":"confirmed","reason":"pico sem historico"}'
+```
+
+A trilha ganha `store.suspicion_confirmed` com a loja como alvo. Confirmar nao suspende a loja: se for o caso, suspenda pela Fila, com o proprio motivo. A resolvida sai da lista de abertas e continua no detalhe da loja (link "investigar"), na secao **Suspeitas**, com veredito, motivo, operador e data (`GET /operator/stores/:id/suspicions`). `pnpm smoke:operator` executa esta receita na CI.
 
 ## CI
 

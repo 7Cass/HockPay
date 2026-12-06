@@ -9,6 +9,20 @@ describe('audit vocabulary', () => {
     expect(actionTone('store.investigated')).toBe('neutral');
   });
 
+  it('names the verdicts on a Suspicion, and reads the line in desk words', () => {
+    expect(actionLabel('store.suspicion_confirmed')).toBe('Confirmou Suspeita');
+    expect(actionTone('store.suspicion_confirmed')).toBe('bad');
+    expect(actionLabel('store.suspicion_dismissed')).toBe('Descartou Suspeita');
+    expect(actionTone('store.suspicion_dismissed')).toBe('neutral');
+    expect(
+      readableChanges(null, { suspicionId: 'suspicion-1', type: 'VOLUME', verdict: 'CONFIRMED' }),
+    ).toEqual([
+      { field: 'Suspeita', before: '—', after: 'suspicion-1' },
+      { field: 'Tipo', before: '—', after: 'Volume' },
+      { field: 'Veredito', before: '—', after: 'Confirmada' },
+    ]);
+  });
+
   it('echoes an action it does not know instead of blanking the row', () => {
     expect(actionLabel('store.something_new')).toBe('store.something_new');
     expect(actionTone('store.something_new')).toBe('neutral');

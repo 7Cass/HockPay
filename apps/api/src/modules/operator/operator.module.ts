@@ -19,6 +19,7 @@ import {
   GetOperatorUseCase,
   ListOperatorAuditLogsUseCase,
   ListOpenSuspicionsUseCase,
+  ResolveSuspicionUseCase,
   OperatorLoginUseCase,
   OperatorLogoutUseCase,
   OperatorCreateRefundUseCase,
@@ -101,8 +102,9 @@ import {
     // The store's own Suspicions, a sub-read of the detail.
     provideUseCase(ListStoreSuspicionsUseCase, ['IUnitOfWork']),
     // What the risk engine raised. The engine itself runs in the worker; the
-    // desk only reads (and, later, resolves) its Suspicions.
+    // desk reads and resolves its Suspicions.
     provideUseCase(ListOpenSuspicionsUseCase, ['IUnitOfWork']),
+    provideUseCase(ResolveSuspicionUseCase, ['IUnitOfWork']),
 
     // Moving money for a store. The desk does not own a ledger path: these are
     // the merchant's own use cases, wrapped by an operator use case that adds

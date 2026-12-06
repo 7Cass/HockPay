@@ -16,3 +16,7 @@
 .suspicions-table td.adm-col-num {
   white-space: nowrap;
 }
+
+.col-actions {
+  width: 1%;
+}

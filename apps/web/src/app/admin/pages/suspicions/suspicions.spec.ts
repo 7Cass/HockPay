@@ -80,6 +80,36 @@ describe('OperatorSuspicionsPage', () => {
     );
   }
 
+  /** O painel do veredito vive num <dialog>, fora da tabela, como na Fila. */
+  function sheet() {
+    return el.querySelector('adm-sheet');
+  }
+
+  function confirmButton() {
+    return sheet()!.querySelector<HTMLButtonElement>(
+      '.sheet-foot [data-variant="primary"], .sheet-foot [data-variant="danger"]',
+    )!;
+  }
+
+  function actions(row: Element) {
+    return Array.from(row.querySelectorAll<HTMLButtonElement>('[data-col="actions"] button'));
+  }
+
+  async function decide(label: string, reason: string) {
+    actions(el.querySelector('tbody tr')!)
+      .find((button) => button.textContent?.trim() === label)!
+      .click();
+    await settle();
+
+    const textarea = sheet()!.querySelector<HTMLTextAreaElement>('#suspicion-reason')!;
+    textarea.value = reason;
+    textarea.dispatchEvent(new Event('input'));
+    await settle();
+
+    confirmButton().click();
+    return httpMock.expectOne(`${API}/operator/suspicions/suspicion-1/decision`);
+  }
+
   afterEach(() => httpMock.verify());
 
   it('reads the open Suspicions without an environment', async () => {
@@ -179,5 +209,78 @@ describe('OperatorSuspicionsPage', () => {
     await settle();
 
     expect(el.querySelectorAll<HTMLButtonElement>('adm-pagination button')[1].disabled).toBe(true);
+  });
+
+  it('offers to confirm or dismiss each open Suspicion', async () => {
+    await open();
+
+    expect(actions(el.querySelector('tbody tr')!).map((b) => b.textContent?.trim())).toEqual([
+      'Confirmar',
+      'Descartar',
+    ]);
+  });
+
+  it('refuses to send a verdict without a reason', async () => {
+    await open();
+
+    actions(el.querySelector('tbody tr')!)[0].click();
+    await settle();
+
+    expect(sheet()!.querySelector('#suspicion-reason')).toBeTruthy();
+
+    confirmButton().click();
+    await settle();
+
+    httpMock.expectNone((req) => req.url.includes('/decision'));
+  });
+
+  it('confirms with the reason, and the resolved Suspicion leaves the list', async () => {
+    await open('/operator/suspicions', [suspicion(), suspicion({ id: 'suspicion-2' })]);
+
+    const request = await decide('Confirmar', 'Pico sem histórico.');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ verdict: 'confirmed', reason: 'Pico sem histórico.' });
+
+    request.flush({ suspicion: { ...suspicion(), status: 'CONFIRMED' } });
+    await settle();
+
+    expect(el.querySelector('adm-sheet')).toBeNull();
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(el.querySelector('adm-pagination .count')?.textContent?.trim()).toBe(
+      '1–1 de 1 · página 1 de 1',
+    );
+  });
+
+  it('dismisses with the reason', async () => {
+    await open();
+
+    const request = await decide('Descartar', 'Campanha combinada com a mesa.');
+    expect(request.request.body).toEqual({
+      verdict: 'dismissed',
+      reason: 'Campanha combinada com a mesa.',
+    });
+
+    request.flush({ suspicion: { ...suspicion(), status: 'DISMISSED' } });
+    await settle();
+
+    expect(el.querySelector('adm-page-state')?.textContent).toContain('Nenhuma Suspeita aberta');
+  });
+
+  it('reloads the list when another operator decided first', async () => {
+    await open();
+
+    const request = await decide('Confirmar', 'Pico sem histórico.');
+    request.flush(
+      { error: { code: 'INVALID_SUSPICION_TRANSITION', message: 'already resolved' } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+
+    const reload = httpMock.expectOne((req) => req.url === `${API}/operator/suspicions`);
+    reload.flush({ data: [], total: 0, limit: 50, offset: 0 });
+    await settle();
+
+    expect(el.querySelector('adm-sheet')).toBeNull();
+    expect(el.querySelector('adm-page-state')?.textContent).toContain('Nenhuma Suspeita aberta');
   });
 });

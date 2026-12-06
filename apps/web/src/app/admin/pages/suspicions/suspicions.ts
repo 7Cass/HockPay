@@ -1,26 +1,60 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRefreshCcw, lucideShieldAlert } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
 
-import { OperatorSuspicionService } from '../../services/operator-suspicion.service';
+import { apiErrorMessage } from '../../domain/api-contracts';
+import {
+  type OperatorSuspicion,
+  OperatorSuspicionService,
+  type SuspicionVerdict,
+} from '../../services/operator-suspicion.service';
 import { formatCents } from '../../domain/money';
 import { SUSPICION_REFERENCE_LABEL } from '../../domain/suspicion';
 import {
   AdmButton,
   AdmChip,
   AdmCopy,
+  AdmField,
   AdmPageHeader,
   AdmPageState,
   AdmPagination,
   AdmPanel,
+  AdmSheet,
   AdmSkeletonRows,
   AdmTable,
+  AdmToastService,
 } from '../../ui';
 
 const LIMIT = 50;
+
+interface VerdictSpec {
+  verdict: SuspicionVerdict;
+  label: string;
+  consequence: string;
+}
+
+/**
+ * Os dois vereditos. A consequência diz o que confirmar NÃO faz: suspender a
+ * loja ou mover dinheiro é outro ato, com o próprio motivo e a própria linha.
+ */
+const VERDICTS: readonly VerdictSpec[] = [
+  {
+    verdict: 'confirmed',
+    label: 'Confirmar',
+    consequence:
+      'Registra que a Suspeita procede. Só o veredito: a loja não é suspensa e nenhum dinheiro se move — para isso, use os poderes da loja depois. Não dá para desfazer.',
+  },
+  {
+    verdict: 'dismissed',
+    label: 'Descartar',
+    consequence:
+      'Registra que a Suspeita não procede. Não dá para reabrir: se mudar de ideia, aja sobre a loja com um motivo que cite esta Suspeita.',
+  },
+];
 
 /**
  * As Suspeitas abertas que o motor de risco levantou.
@@ -30,6 +64,9 @@ const LIMIT = 50;
  * o motor a congelou — medida, média da loja, piso, limiar e qual referência
  * venceu — e só conta os pagamentos: vê-los é investigar a loja, que é outra
  * porta e grava a própria linha na trilha. Ler esta lista não grava nada.
+ *
+ * Cada Suspeita se confirma ou se descarta pelo mesmo painel da Fila, com
+ * motivo obrigatório (exigido de novo no use case). A resolvida sai da lista.
  */
 @Component({
   selector: 'app-operator-suspicions',
@@ -41,10 +78,12 @@ const LIMIT = 50;
     AdmButton,
     AdmChip,
     AdmCopy,
+    AdmField,
     AdmPageHeader,
     AdmPageState,
     AdmPagination,
     AdmPanel,
+    AdmSheet,
     AdmSkeletonRows,
     AdmTable,
   ],
@@ -56,10 +95,19 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   protected readonly suspicions = inject(OperatorSuspicionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AdmToastService);
   private routeSub?: Subscription;
 
   protected readonly money = formatCents;
   protected readonly referenceLabel = SUSPICION_REFERENCE_LABEL;
+  protected readonly verdicts = VERDICTS;
+
+  /** A Suspeita e o veredito que o painel está pedindo motivo para. */
+  protected readonly pending = signal<{ suspicion: OperatorSuspicion; spec: VerdictSpec } | null>(
+    null,
+  );
+  protected readonly reason = signal('');
+  protected readonly isDeciding = signal(false);
 
   protected readonly offset = signal(0);
   protected readonly page = computed(() => Math.floor(this.offset() / LIMIT) + 1);
@@ -95,6 +143,54 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
       relativeTo: this.route,
       queryParams: { offset: offset > 0 ? offset : null },
       queryParamsHandling: 'merge',
+    });
+  }
+
+  protected ask(suspicion: OperatorSuspicion, spec: VerdictSpec): void {
+    this.reason.set('');
+    this.pending.set({ suspicion, spec });
+  }
+
+  protected closeSheet(): void {
+    if (this.isDeciding()) return;
+    this.pending.set(null);
+  }
+
+  protected setReason(event: Event): void {
+    this.reason.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  protected confirm(): void {
+    const pending = this.pending();
+    const reason = this.reason().trim();
+
+    if (!pending || this.isDeciding()) return;
+
+    if (!reason) {
+      this.toast.bad('O motivo é obrigatório — ele é a trilha.');
+      return;
+    }
+
+    this.isDeciding.set(true);
+
+    this.suspicions.decide(pending.suspicion.id, pending.spec.verdict, reason).subscribe({
+      next: () => {
+        this.isDeciding.set(false);
+        this.pending.set(null);
+        this.toast.ok(
+          `${pending.suspicion.store.name}: Suspeita ${pending.spec.verdict === 'confirmed' ? 'confirmada' : 'descartada'}.`,
+          'A linha já está na trilha, com o motivo.',
+        );
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isDeciding.set(false);
+        this.toast.bad(apiErrorMessage(err) || 'Não foi possível registrar o veredito.');
+        if (err.status === 409) {
+          // Outro operador decidiu antes: a linha da tela está velha.
+          this.pending.set(null);
+          this.load();
+        }
+      },
     });
   }
 

@@ -11,6 +11,15 @@ import { Suspicion, SuspicionType } from '../entities/suspicion.entity';
 export interface ISuspicionRepository {
   create(suspicion: Suspicion): Promise<void>;
 
+  findById(id: string): Promise<Suspicion | null>;
+
+  /**
+   * Write the resolution of a Suspicion, only if it is still OPEN. Returns
+   * false when another decision got there first: two operators deciding at
+   * once must not produce two verdicts.
+   */
+  resolve(suspicion: Suspicion): Promise<boolean>;
+
   /** The OPEN Suspicion of a store and type, if there is one. */
   findOpen(storeId: string, type: SuspicionType): Promise<Suspicion | null>;
 

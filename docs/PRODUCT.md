@@ -105,9 +105,11 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    cujo valor LIVE pago na ultima hora passou de cinco vezes a propria media, ou
    de R$ 5.000 para quem nao tem historico. Cada Suspeita traz a evidencia como
    estava quando foi levantada. O motor so sinaliza: quem age e o operador, pelos
-   poderes que ja existem. Cada item leva a investigar a loja, e o detalhe da loja
-   mostra todas as Suspeitas dela, abertas e resolvidas, da mais recente para a
-   mais antiga: o historico de risco a mao antes de qualquer decisao.
+   poderes que ja existem. O operador confirma ou descarta cada Suspeita, com
+   motivo, e o veredito entra na trilha; confirmar nao suspende a loja. Cada item
+   leva a investigar a loja, e o detalhe da loja mostra todas as Suspeitas dela,
+   abertas e resolvidas, da mais recente para a mais antiga: o historico de risco
+   a mao antes de qualquer decisao.
 
 **A mesa nao le segredo.** Secret de webhook e chave de API sao invisiveis
 inclusive para o operador -- nao filtrados na tela, ausentes da resposta. Um
@@ -144,7 +146,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Alerts | Pronto para configuracao operacional basica. |
 | Products/catalog | Pronto como catalogo opcional para checkout sessions. |
 | Settings | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista. |
-| Mesa de operador | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, Suspeitas de volume (so leitura, por ora) e trilha. Sem papeis. |
+| Mesa de operador | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, Suspeitas de volume (com o historico no detalhe da loja) e trilha. Sem papeis. |
 | Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao. |
 | Marketplace/split/multi-seller | Fora do produto atual. |
 

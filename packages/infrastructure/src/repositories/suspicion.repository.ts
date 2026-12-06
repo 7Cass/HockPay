@@ -40,6 +40,26 @@ export class SuspicionRepository implements ISuspicionRepository {
     });
   }
 
+  async findById(id: string): Promise<DomainSuspicion | null> {
+    const row = await this.prisma.suspicion.findUnique({ where: { id } });
+    return row ? this.toDomain(row) : null;
+  }
+
+  async resolve(suspicion: DomainSuspicion): Promise<boolean> {
+    // Condicional a OPEN: entre a leitura e esta escrita outro operador pode
+    // ter decidido. count 0 e a segunda decisao, e o use case a recusa.
+    const { count } = await this.prisma.suspicion.updateMany({
+      where: { id: suspicion.id, status: SUSPICION_STATUS.OPEN },
+      data: {
+        status: suspicion.status,
+        reason: suspicion.reason,
+        resolvedById: suspicion.resolvedBy,
+        resolvedAt: suspicion.resolvedAt,
+      },
+    });
+    return count === 1;
+  }
+
   async findOpen(storeId: string, type: SuspicionType): Promise<DomainSuspicion | null> {
     const row = await this.prisma.suspicion.findFirst({
       where: { storeId, type, status: SUSPICION_STATUS.OPEN },
