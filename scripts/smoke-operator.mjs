@@ -263,6 +263,11 @@ async function scenarioAuthBoundary(ctx) {
     ['GET', `/operator/stores/${storeId}`],
     ['GET', `/operator/stores/${storeId}/payments?environment=TEST`],
     ['POST', `/operator/stores/${storeId}/live-status`, { decision: 'approve', reason: 'x' }],
+    [
+      'POST',
+      '/operator/suspicions/00000000-0000-0000-0000-000000000000/decision',
+      { verdict: 'confirmed', reason: 'x' },
+    ],
   ];
   const outsiders = [
     ['merchant session cookie', { Cookie: `hockpay_at=${merchantToken}` }],
@@ -1261,6 +1266,102 @@ async function scenarioRisk() {
   check(
     JSON.stringify(aboutTheStore) === JSON.stringify(['store.live_approved']),
     `The trail about the LIVE store is ${JSON.stringify(aboutTheStore)}; the engine must not write there.`,
+  );
+
+  step('8. Risk: confirming without a reason is refused, and the Suspicion stays open');
+  const decision = `/operator/suspicions/${suspicion.id}/decision`;
+  const withoutReason = await desk.request(decision, {
+    method: 'POST',
+    body: { verdict: 'confirmed' },
+  });
+  check(
+    withoutReason.status === 422 &&
+      withoutReason.body?.error?.code === 'OPERATOR_DECISION_REASON_REQUIRED',
+    `Confirming without a reason answered ${describe(withoutReason)}; expected 422 OPERATOR_DECISION_REASON_REQUIRED.`,
+  );
+  const blankReason = await desk.request(decision, {
+    method: 'POST',
+    body: { verdict: 'confirmed', reason: '   ' },
+  });
+  check(
+    blankReason.status === 422,
+    `Confirming with a blank reason answered ${describe(blankReason)}; expected 422.`,
+  );
+  const unknownVerdict = await desk.request(decision, {
+    method: 'POST',
+    body: { verdict: 'procede', reason: 'smoke' },
+  });
+  check(
+    unknownVerdict.status === 400 &&
+      String(unknownVerdict.body?.error?.message).includes('confirmed, dismissed'),
+    `An unknown verdict answered ${describe(unknownVerdict)}; expected 400 naming confirmed and dismissed.`,
+  );
+  const stillOpen = await openSuspicionsOf(desk, liveStoreId);
+  check(
+    stillOpen.mine.length === 1 && stillOpen.mine[0].id === suspicion.id,
+    `After the refused decisions the store has ${JSON.stringify(stillOpen.mine.map((item) => item.id))} open; expected ${suspicion.id}.`,
+  );
+
+  step('8. Risk: confirming with a reason is accepted, and the Suspicion leaves the open list');
+  const confirmReason = `smoke risk confirm ${runId}`;
+  const confirmed = await desk.ok(decision, {
+    method: 'POST',
+    body: { verdict: 'confirmed', reason: confirmReason },
+  });
+  check(
+    confirmed.suspicion?.id === suspicion.id &&
+      confirmed.suspicion.status === 'CONFIRMED' &&
+      confirmed.suspicion.reason === confirmReason &&
+      confirmed.suspicion.resolvedBy === operatorId &&
+      confirmed.suspicion.resolvedAt !== null,
+    `The decision answered ${JSON.stringify(confirmed)}.`,
+  );
+  const afterDecision = await openSuspicionsOf(desk, liveStoreId);
+  check(
+    afterDecision.mine.length === 0,
+    `After confirming, the store still has ${afterDecision.mine.length} open Suspicion(s).`,
+  );
+
+  step('8. Risk: a second decision is refused with 409');
+  for (const verdict of ['confirmed', 'dismissed']) {
+    const again = await desk.request(decision, {
+      method: 'POST',
+      body: { verdict, reason: `smoke risk again ${runId}` },
+    });
+    check(
+      again.status === 409 && again.body?.error?.code === 'INVALID_SUSPICION_TRANSITION',
+      `Deciding ${verdict} again answered ${describe(again)}; expected 409.`,
+    );
+  }
+
+  step('8. Risk: the trail has store.suspicion_confirmed, with the store as target');
+  const decided = await collectPages(desk, '/operator/audit-logs', { operatorId }, 100);
+  const confirmations = decided.items.filter((line) => line.action === 'store.suspicion_confirmed');
+  check(
+    confirmations.length === 1,
+    `The risk desk trail has ${confirmations.length} store.suspicion_confirmed line(s); expected 1 (refusals write nothing).`,
+  );
+  const [line] = confirmations;
+  check(
+    line.targetType === 'store' &&
+      line.targetId === liveStoreId &&
+      line.after?.suspicionId === suspicion.id &&
+      line.after?.type === 'VOLUME' &&
+      line.after?.verdict === 'CONFIRMED' &&
+      line.reason === confirmReason &&
+      typeof line.requestId === 'string',
+    `The confirmation line is ${JSON.stringify(line)}.`,
+  );
+  check(
+    decided.items.length === expected.length + 1,
+    `The risk desk trail has ${decided.items.length} lines; expected ${expected.length + 1}.`,
+  );
+
+  step('8. Risk: confirming is only a verdict, the store stays approved for LIVE');
+  const { store: stillApproved } = await desk.ok(`/operator/stores/${liveStoreId}`);
+  check(
+    stillApproved.liveStatus === 'APPROVED',
+    `After confirming, the store is ${stillApproved.liveStatus}; expected APPROVED.`,
   );
 
   step('8. Risk: the list is a desk route, a merchant does not read it');
