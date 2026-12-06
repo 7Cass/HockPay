@@ -25,9 +25,19 @@ export interface ISuspicionRepository {
 
   /** How many Suspicions are OPEN, ignoring the page. */
   countOpen(): Promise<number>;
+
+  /** A page of one store's Suspicions, in any state, newest first. */
+  listByStore(page: StoreSuspicionPage): Promise<Suspicion[]>;
+
+  /** How many Suspicions the store has, in any state, ignoring the page. */
+  countByStore(storeId: string): Promise<number>;
 }
 
 export interface SuspicionPage {
   limit: number;
   offset: number;
+}
+
+export interface StoreSuspicionPage extends SuspicionPage {
+  storeId: string;
 }

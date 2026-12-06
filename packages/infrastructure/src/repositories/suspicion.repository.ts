@@ -2,6 +2,7 @@ import {
   ISuspicionRepository,
   SUSPICION_STATUS,
   Suspicion as DomainSuspicion,
+  StoreSuspicionPage,
   SuspicionPage,
   SuspicionType,
 } from '@hockpay/core';
@@ -68,6 +69,22 @@ export class SuspicionRepository implements ISuspicionRepository {
 
   async countOpen(): Promise<number> {
     return this.prisma.suspicion.count({ where: { status: SUSPICION_STATUS.OPEN } });
+  }
+
+  async listByStore(page: StoreSuspicionPage): Promise<DomainSuspicion[]> {
+    const rows = await this.prisma.suspicion.findMany({
+      where: { storeId: page.storeId },
+      // Mais recente primeiro, no indice (store_id, created_at desc); o id
+      // desempata pelo mesmo motivo da lista de abertas.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: page.limit,
+      skip: page.offset,
+    });
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  async countByStore(storeId: string): Promise<number> {
+    return this.prisma.suspicion.count({ where: { storeId } });
   }
 
   private toDomain(row: PrismaSuspicion): DomainSuspicion {

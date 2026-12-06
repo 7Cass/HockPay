@@ -198,6 +198,7 @@ export * from './application/use-cases/operator-logout.use-case';
 export * from './application/use-cases/get-operator.use-case';
 export * from './application/use-cases/list-operator-audit-logs.use-case';
 export * from './application/use-cases/list-open-suspicions.use-case';
+export * from './application/use-cases/list-store-suspicions.use-case';
 export * from './application/use-cases/risk-sweep.use-case';
 export * from './application/use-cases/list-stores-for-operator.use-case';
 export * from './application/use-cases/decide-live-enablement.use-case';
