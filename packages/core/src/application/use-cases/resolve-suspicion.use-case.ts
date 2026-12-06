@@ -21,7 +21,8 @@ export interface IResolveSuspicionInput {
   operatorId: string;
   suspicionId: string;
   verdict: SuspicionDecision;
-  reason: string;
+  /** Required, but checked here, not at the edge: absent and blank get the same error. */
+  reason?: string;
   requestId?: string;
 }
 

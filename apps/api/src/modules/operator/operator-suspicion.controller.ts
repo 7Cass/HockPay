@@ -77,7 +77,7 @@ export class OperatorSuspicionController {
       operatorId: operator.operatorId,
       suspicionId: id,
       verdict: dto.verdict,
-      reason: dto.reason as string,
+      reason: dto.reason,
       requestId: getRequestId(req),
     });
   }

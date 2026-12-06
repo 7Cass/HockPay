@@ -150,7 +150,7 @@ describe('ResolveSuspicionUseCase', () => {
     ]);
   });
 
-  it.each(['', '   ', undefined as unknown as string])(
+  it.each(['', '   ', undefined])(
     'refuses a decision without a reason (%p) and writes nothing',
     async (reason) => {
       const { unitOfWork, db } = makeHarness(suspicionAt('OPEN'));
