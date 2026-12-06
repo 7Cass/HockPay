@@ -26,6 +26,7 @@ import {
 } from '../../ui';
 import { apiErrorMessage } from '../../domain/api-contracts';
 import { OperatorInvestigation } from './investigation/investigation';
+import { OperatorStoreSuspicions } from './suspicions/store-suspicions';
 import { LIVE_STATUS_LABEL, LIVE_STATUS_TONE } from '../../domain/live-status';
 
 interface TermsDraft {
@@ -62,6 +63,7 @@ interface TermsDraft {
     AdmPanel,
     AdmTable,
     OperatorInvestigation,
+    OperatorStoreSuspicions,
   ],
   providers: [provideIcons({ lucideRefreshCcw })],
   templateUrl: './store-detail.html',

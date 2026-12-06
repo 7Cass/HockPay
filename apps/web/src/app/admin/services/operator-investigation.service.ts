@@ -11,6 +11,22 @@ import type {
   WebhookLog,
   WithdrawalPolicy,
 } from '../domain/api-contracts';
+import type { OperatorSuspicion } from './operator-suspicion.service';
+
+/**
+ * Uma Suspeita da loja, como `GET /operator/stores/:id/suspicions` a devolve:
+ * a mesma da lista de abertas, sem a loja ao lado (a loja é esta). Resolvida,
+ * traz motivo, operador (`resolvedBy`) e data; o veredito é o `status`.
+ */
+export type StoreSuspicion = Omit<OperatorSuspicion, 'store'>;
+
+export interface StoreSuspicionsPage {
+  data: StoreSuspicion[];
+  /** Todas as Suspeitas da loja, as páginas somadas. */
+  total: number;
+  limit: number;
+  offset: number;
+}
 
 /** O ambiente que a mesa está investigando. Obrigatório, e sem default. */
 export type OperatorEnvironment = 'TEST' | 'LIVE';
@@ -111,6 +127,7 @@ export class OperatorInvestigationService {
   readonly transactions = new Section<{ data: TransactionObject[]; meta: PageMeta }>();
   readonly webhooks = new Section<{ webhooks: WebhookConfig[] }>();
   readonly webhookLogs = new Section<{ logs: WebhookLog[]; total: number; page: number }>();
+  readonly suspicions = new Section<StoreSuspicionsPage>();
 
   loadPayments(
     storeId: string,
@@ -188,6 +205,20 @@ export class OperatorInvestigationService {
     );
   }
 
+  /**
+   * As Suspeitas da loja, da mais recente para a mais antiga, abertas e
+   * resolvidas. Sem ambiente: Suspeita só existe em LIVE. Ler não grava nada na
+   * trilha — a linha de investigação é a do detalhe da loja.
+   */
+  loadSuspicions(storeId: string, query: { limit: number; offset: number }): void {
+    this.suspicions.load(
+      this.api.get<StoreSuspicionsPage>(`/operator/stores/${storeId}/suspicions`, {
+        params: toHttpParams({ limit: query.limit, offset: query.offset }),
+      }),
+      storeId,
+    );
+  }
+
   /** A linha do tempo de um pagamento. Carregada sob demanda, sem estado. */
   paymentTimeline(
     storeId: string,
@@ -207,5 +238,6 @@ export class OperatorInvestigationService {
     this.transactions.reset();
     this.webhooks.reset();
     this.webhookLogs.reset();
+    this.suspicions.reset();
   }
 }

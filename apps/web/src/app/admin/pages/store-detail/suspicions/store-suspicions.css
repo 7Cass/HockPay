@@ -1,0 +1,20 @@
+:host {
+  display: block;
+}
+
+/* Os valores são a leitura da linha, como na página de Suspeitas: sem quebrar
+   no meio de "R$ 5.000,00". */
+.store-suspicions-table td.adm-col-num {
+  white-space: nowrap;
+}
+
+.waiting {
+  font-size: 12px;
+  color: var(--adm-text-3);
+}
+
+/* O motivo é texto livre do operador: quebra, em vez de esticar a tabela. */
+.decision .reason {
+  white-space: normal;
+  min-width: 14rem;
+}

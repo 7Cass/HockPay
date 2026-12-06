@@ -126,6 +126,14 @@ describe('OperatorSuspicionsPage', () => {
     expect(cell(row, 'payments')).toBe('2');
   });
 
+  it('leads from each Suspicion to the store detail, the door that records the investigation', async () => {
+    await open();
+
+    const link = el.querySelector<HTMLAnchorElement>('tbody tr [data-col="store"] a')!;
+    expect(link.textContent?.trim()).toBe('investigar');
+    expect(link.getAttribute('href')).toBe('/operator/stores/store-1');
+  });
+
   it('counts the payments of the evidence and never lists them', async () => {
     await open();
 

@@ -61,6 +61,11 @@
                     <span class="adm-cell-sub adm-mono">{{ suspicion.store.slug }}</span>
                   </span>
                   <adm-copy [value]="suspicion.store.id" label="Copiar id da loja" />
+                  <a
+                    class="adm-link investigate"
+                    [routerLink]="['/operator/stores', suspicion.store.id]"
+                    >investigar</a
+                  >
                 </span>
               </td>
 

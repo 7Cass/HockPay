@@ -1,0 +1,131 @@
+<adm-panel heading="Suspeitas" note="só LIVE · da mais recente" data-testid="store-suspicions">
+  <ng-container panelActions>
+    <button
+      admButton
+      type="button"
+      variant="quiet"
+      size="sm"
+      iconOnly
+      (click)="reload()"
+      title="Recarregar as Suspeitas"
+      aria-label="Recarregar as Suspeitas"
+    >
+      <ng-icon name="lucideRefreshCcw" size="13px" strokeWidth="1.8" />
+    </button>
+  </ng-container>
+
+  @if (reads.suspicions.error(); as message) {
+    <adm-page-state variant="error" frame="bare" [message]="message">
+      <button pageStateAction admButton type="button" variant="quiet" size="sm" (click)="reload()">
+        Tentar de novo
+      </button>
+    </adm-page-state>
+  } @else if (reads.suspicions.isLoading() && !page()) {
+    <adm-page-state variant="loading" frame="bare" message="Lendo as Suspeitas…" />
+  } @else if (page(); as result) {
+    @if (result.data.length === 0) {
+      <adm-page-state
+        variant="empty"
+        frame="bare"
+        icon="lucideShieldAlert"
+        heading="Nenhuma Suspeita"
+        message="O motor de risco nunca levantou uma Suspeita sobre o movimento LIVE desta loja."
+      />
+    } @else {
+      <adm-table [sticky]="false">
+        <table class="store-suspicions-table">
+          <thead>
+            <tr>
+              <th>Situação</th>
+              <th>Levantada</th>
+              <th>Janela</th>
+              <th class="adm-col-num">Medida</th>
+              <th class="adm-col-num">Média/h da loja</th>
+              <th class="adm-col-num">Piso</th>
+              <th class="adm-col-num">Limiar</th>
+              <th>Referência</th>
+              <th class="adm-col-num">Pagamentos</th>
+              <th>Decisão</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (suspicion of result.data; track suspicion.id) {
+              <tr>
+                <td data-col="status">
+                  <adm-chip [tone]="statusTone[suspicion.status]">{{
+                    statusLabel[suspicion.status]
+                  }}</adm-chip>
+                </td>
+
+                <td data-col="raised">
+                  <span class="adm-cell">
+                    <span class="adm-cell-title adm-num">{{
+                      suspicion.createdAt | date: 'dd/MM/yy'
+                    }}</span>
+                    <span class="adm-cell-sub adm-mono">{{
+                      suspicion.createdAt | date: 'HH:mm'
+                    }}</span>
+                  </span>
+                </td>
+
+                <td data-col="window">
+                  <span class="adm-num"
+                    >{{ suspicion.evidence.windowStart | date: 'HH:mm' }} –
+                    {{ suspicion.evidence.windowEnd | date: 'HH:mm' }}</span
+                  >
+                </td>
+
+                <td class="adm-col-num adm-num" data-col="measure">
+                  {{ money(suspicion.evidence.measure) }}
+                </td>
+                <td class="adm-col-num adm-num" data-col="average">
+                  {{ money(suspicion.evidence.storeAverage) }}
+                </td>
+                <td class="adm-col-num adm-num" data-col="floor">
+                  {{ money(suspicion.evidence.floor) }}
+                </td>
+                <td class="adm-col-num adm-num" data-col="threshold">
+                  {{ money(suspicion.evidence.threshold) }}
+                </td>
+
+                <td data-col="reference">
+                  <adm-chip
+                    [tone]="suspicion.evidence.reference === 'FLOOR' ? 'neutral' : 'warn'"
+                    [dot]="false"
+                    >{{ referenceLabel[suspicion.evidence.reference] }}</adm-chip
+                  >
+                </td>
+
+                <td class="adm-col-num adm-num" data-col="payments">
+                  {{ suspicion.evidence.paymentIds.length }}
+                </td>
+
+                <td data-col="decision">
+                  @if (suspicion.status === 'OPEN') {
+                    <span class="waiting">aguarda decisão</span>
+                  } @else {
+                    <span class="adm-cell decision">
+                      <span class="adm-cell-title reason">{{ suspicion.reason }}</span>
+                      <span class="adm-cell-sub"
+                        >operador <span class="adm-mono">{{ suspicion.resolvedBy }}</span> ·
+                        {{ suspicion.resolvedAt | date: 'dd/MM/yy HH:mm' }}</span
+                      >
+                    </span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </adm-table>
+
+      <adm-pagination
+        [label]="range()"
+        [canPrev]="offset() > 0"
+        [canNext]="hasMore()"
+        (previous)="goToOffset(offset() - limit)"
+        (next)="goToOffset(offset() + limit)"
+      />
+    }
+  }
+</adm-panel>

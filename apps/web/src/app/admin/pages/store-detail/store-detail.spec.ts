@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { AdminStore } from '../../services/operator-store.service';
+import type { StoreSuspicion } from '../../services/operator-investigation.service';
 import { OperatorStoreDetail } from './store-detail';
 
 const API = 'http://localhost:3000/api/v1';
@@ -27,12 +28,40 @@ function store(overrides: Partial<AdminStore> = {}): AdminStore {
   };
 }
 
+function suspicion(overrides: Partial<StoreSuspicion> = {}): StoreSuspicion {
+  return {
+    id: 'suspicion-1',
+    storeId: 'store-1',
+    type: 'VOLUME',
+    status: 'OPEN',
+    evidence: {
+      measure: 500000,
+      storeAverage: 0,
+      floor: 500000,
+      threshold: 500000,
+      reference: 'FLOOR',
+      windowStart: '2026-12-06T14:00:00.000Z',
+      windowEnd: '2026-12-06T15:00:00.000Z',
+      paymentIds: ['pay-a1', 'pay-a2', 'pay-a3', 'pay-a4', 'pay-a5'],
+    },
+    reason: null,
+    resolvedBy: null,
+    resolvedAt: null,
+    createdAt: '2026-12-06T15:00:00.000Z',
+    ...overrides,
+  };
+}
+
 describe('OperatorStoreDetail', () => {
   let httpMock: HttpTestingController;
   let harness: RouterTestingHarness;
   let el: HTMLElement;
 
-  async function open(overrides: Partial<AdminStore> = {}) {
+  async function open(
+    overrides: Partial<AdminStore> = {},
+    suspicions: StoreSuspicion[] = [],
+    total = suspicions.length,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'operator/stores/:id', component: OperatorStoreDetail }]),
@@ -51,13 +80,37 @@ describe('OperatorStoreDetail', () => {
     el = harness.routeNativeElement as HTMLElement;
     await settle();
 
-    // A investigação monta junto e já lê os pagamentos do ambiente TEST.
+    // As Suspeitas da loja e a investigação montam junto com a loja.
+    flushSuspicions(suspicions, total);
     httpMock
       .expectOne((req) => req.url === `${API}/operator/stores/store-1/payments`)
       .flush({ payments: [], total: 0, page: 1, limit: 20, totalPages: 1 });
     await settle();
 
     return request;
+  }
+
+  function flushSuspicions(data: StoreSuspicion[], total: number) {
+    const request = httpMock.expectOne(
+      (req) => req.url === `${API}/operator/stores/store-1/suspicions`,
+    );
+    request.flush({
+      data,
+      total,
+      limit: 10,
+      offset: Number(request.request.params.get('offset') ?? 0),
+    });
+    return request;
+  }
+
+  function suspicionRows(): Element[] {
+    return Array.from(el.querySelectorAll('[data-testid="store-suspicions"] tbody tr'));
+  }
+
+  function cell(row: Element, name: string): string {
+    return (
+      row.querySelector(`[data-col="${name}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+    );
   }
 
   async function settle() {
@@ -191,5 +244,100 @@ describe('OperatorStoreDetail', () => {
     expect(field('fee-percent').value).toBe('1.5');
     expect(el.querySelector<HTMLTextAreaElement>('#terms-reason')!.value).toBe('');
     expect(el.querySelector('[data-testid="terms-diff"]')).toBeNull();
+  });
+
+  describe("the store's Suspicions", () => {
+    it('reads them without an environment, and shows the evidence the engine froze', async () => {
+      await open({}, [suspicion()]);
+
+      const [row] = suspicionRows();
+      expect(cell(row, 'status')).toBe('Aberta');
+      expect(cell(row, 'measure')).toBe('R$ 5.000,00');
+      expect(cell(row, 'average')).toBe('R$ 0,00');
+      expect(cell(row, 'floor')).toBe('R$ 5.000,00');
+      expect(cell(row, 'threshold')).toBe('R$ 5.000,00');
+      expect(cell(row, 'reference')).toBe('Piso');
+      expect(cell(row, 'payments')).toBe('5');
+      expect(cell(row, 'window')).toMatch(/\d{2}:\d{2}\s*–\s*\d{2}:\d{2}/);
+      expect(cell(row, 'raised')).toMatch(/06\/12\/26/);
+    });
+
+    it('keeps the order the API gives, newest first, open and resolved together', async () => {
+      await open({}, [
+        suspicion({ id: 's-new' }),
+        suspicion({
+          id: 's-old',
+          status: 'DISMISSED',
+          reason: 'Black Friday, pico esperado.',
+          resolvedBy: 'operator-7',
+          resolvedAt: '2026-12-01T16:00:00.000Z',
+          createdAt: '2026-12-01T15:00:00.000Z',
+        }),
+      ]);
+
+      expect(suspicionRows().map((row) => cell(row, 'status'))).toEqual(['Aberta', 'Descartada']);
+    });
+
+    it('shows the verdict, the reason, the operator and the date of a resolved one', async () => {
+      await open({}, [
+        suspicion({
+          status: 'CONFIRMED',
+          reason: 'Pico sem lastro no histórico.',
+          resolvedBy: 'operator-7',
+          resolvedAt: '2026-12-06T18:30:00.000Z',
+        }),
+      ]);
+
+      const [row] = suspicionRows();
+      expect(cell(row, 'status')).toBe('Confirmada');
+      const decision = cell(row, 'decision');
+      expect(decision).toContain('Pico sem lastro no histórico.');
+      expect(decision).toContain('operator-7');
+      expect(decision).toMatch(/06\/12\/26/);
+    });
+
+    it('says an open one still waits for a decision', async () => {
+      await open({}, [suspicion()]);
+
+      expect(cell(suspicionRows()[0], 'decision')).toBe('aguarda decisão');
+    });
+
+    it('counts the payments of the evidence and never lists them', async () => {
+      await open({}, [suspicion()]);
+
+      expect(el.textContent).not.toContain('pay-a1');
+    });
+
+    it('says so when the store has none', async () => {
+      await open();
+
+      expect(suspicionRows()).toHaveLength(0);
+      expect(el.querySelector('[data-testid="store-suspicions"]')?.textContent).toContain(
+        'Nenhuma Suspeita',
+      );
+    });
+
+    it('walks the pages by offset, with the total beside the page', async () => {
+      await open(
+        {},
+        Array.from({ length: 10 }, (_, i) => suspicion({ id: `s${i}` })),
+        11,
+      );
+
+      const pagination = el.querySelector('[data-testid="store-suspicions"] adm-pagination')!;
+      expect(pagination.querySelector('.count')?.textContent?.trim()).toBe(
+        '1–10 de 11 · página 1 de 2',
+      );
+
+      pagination.querySelectorAll<HTMLButtonElement>('button')[1].click();
+      await settle();
+
+      const request = flushSuspicions([suspicion({ id: 's10' })], 11);
+      expect(request.request.params.get('offset')).toBe('10');
+      expect(request.request.params.has('environment')).toBe(false);
+      await settle();
+
+      expect(suspicionRows()).toHaveLength(1);
+    });
   });
 });

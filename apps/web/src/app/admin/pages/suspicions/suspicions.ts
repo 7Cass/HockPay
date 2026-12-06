@@ -1,15 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRefreshCcw, lucideShieldAlert } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
 
-import {
-  OperatorSuspicionService,
-  type SuspicionReference,
-} from '../../services/operator-suspicion.service';
+import { OperatorSuspicionService } from '../../services/operator-suspicion.service';
 import { formatCents } from '../../domain/money';
+import { SUSPICION_REFERENCE_LABEL } from '../../domain/suspicion';
 import {
   AdmButton,
   AdmChip,
@@ -23,11 +21,6 @@ import {
 } from '../../ui';
 
 const LIMIT = 50;
-
-const REFERENCE_LABEL: Record<SuspicionReference, string> = {
-  STORE_AVERAGE: 'Média da loja',
-  FLOOR: 'Piso',
-};
 
 /**
  * As Suspeitas abertas que o motor de risco levantou.
@@ -44,6 +37,7 @@ const REFERENCE_LABEL: Record<SuspicionReference, string> = {
   imports: [
     DatePipe,
     NgIcon,
+    RouterLink,
     AdmButton,
     AdmChip,
     AdmCopy,
@@ -65,7 +59,7 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   private routeSub?: Subscription;
 
   protected readonly money = formatCents;
-  protected readonly referenceLabel = REFERENCE_LABEL;
+  protected readonly referenceLabel = SUSPICION_REFERENCE_LABEL;
 
   protected readonly offset = signal(0);
   protected readonly page = computed(() => Math.floor(this.offset() / LIMIT) + 1);
