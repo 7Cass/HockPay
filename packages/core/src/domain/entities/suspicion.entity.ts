@@ -125,9 +125,7 @@ export class Suspicion {
    * verdict has no effect on the store (docs/adr/0011).
    */
   resolve(verdict: SuspicionVerdict, resolution: SuspicionResolution): void {
-    const allowed =
-      verdict === SUSPICION_STATUS.CONFIRMED || verdict === SUSPICION_STATUS.DISMISSED;
-    if (this._status !== SUSPICION_STATUS.OPEN || !allowed) {
+    if (this._status !== SUSPICION_STATUS.OPEN) {
       throw new InvalidSuspicionTransitionError(this._id, this._status, verdict);
     }
     this._status = verdict;
