@@ -1,3 +1,5 @@
+import { InvalidSuspicionTransitionError } from '../errors/invalid-suspicion-transition.error';
+
 /**
  * Kinds of Suspicion the risk engine raises.
  *
@@ -22,6 +24,10 @@ export const SUSPICION_STATUS = {
 } as const;
 
 export type SuspicionStatus = (typeof SUSPICION_STATUS)[keyof typeof SUSPICION_STATUS];
+
+/** The two ways out of OPEN. Resolving is final: there is no way back. */
+export type SuspicionVerdict =
+  typeof SUSPICION_STATUS.CONFIRMED | typeof SUSPICION_STATUS.DISMISSED;
 
 /**
  * Which term of the volume threshold won: the store's own hourly average
@@ -62,19 +68,19 @@ export interface VolumeEvidence {
  * not an operator and never writes on the desk's trail (docs/adr/0002); what
  * reaches the trail is the operator's decision about the Suspicion.
  *
- * The evidence has no setter. The resolution (verdict, reason, operator and
- * instant) is read back from persistence; the transition that writes it is
- * the only change a Suspicion ever goes through.
+ * The evidence has no setter. `resolve` is the only change a Suspicion ever
+ * goes through: OPEN -> CONFIRMED | DISMISSED, once, with the reason, the
+ * operator and the instant. Any other move is a domain error.
  */
 export class Suspicion {
   private readonly _id: string;
   private readonly _storeId: string;
   private readonly _type: SuspicionType;
-  private readonly _status: SuspicionStatus;
+  private _status: SuspicionStatus;
   private readonly _evidence: Readonly<VolumeEvidence>;
-  private readonly _reason?: string;
-  private readonly _resolvedBy?: string;
-  private readonly _resolvedAt?: Date;
+  private _reason?: string;
+  private _resolvedBy?: string;
+  private _resolvedAt?: Date;
   private readonly _createdAt: Date;
 
   private constructor(props: SuspicionProps) {
@@ -108,6 +114,23 @@ export class Suspicion {
 
   static reconstitute(props: SuspicionProps): Suspicion {
     return new Suspicion(props);
+  }
+
+  /**
+   * The operator's verdict. Only an OPEN Suspicion moves, and only to
+   * CONFIRMED or DISMISSED; a resolved one refuses a second decision. The
+   * verdict has no effect on the store (docs/adr/0011).
+   */
+  resolve(verdict: SuspicionVerdict, resolution: SuspicionResolution): void {
+    const allowed =
+      verdict === SUSPICION_STATUS.CONFIRMED || verdict === SUSPICION_STATUS.DISMISSED;
+    if (this._status !== SUSPICION_STATUS.OPEN || !allowed) {
+      throw new InvalidSuspicionTransitionError(this._id, this._status, verdict);
+    }
+    this._status = verdict;
+    this._reason = resolution.reason;
+    this._resolvedBy = resolution.resolvedBy;
+    this._resolvedAt = resolution.resolvedAt ?? new Date();
   }
 
   get id(): string {
@@ -159,6 +182,14 @@ export class Suspicion {
       createdAt: this._createdAt,
     };
   }
+}
+
+export interface SuspicionResolution {
+  reason: string;
+  /** Operator who decided. */
+  resolvedBy: string;
+  /** Defaults to now. */
+  resolvedAt?: Date;
 }
 
 export interface RaiseSuspicionProps {

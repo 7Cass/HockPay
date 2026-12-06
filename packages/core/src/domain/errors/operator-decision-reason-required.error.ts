@@ -10,7 +10,7 @@ import { DomainError } from './domain-error';
 export class OperatorDecisionReasonRequiredError extends DomainError {
   constructor(action: string) {
     super(
-      `A reason is required to ${action} a store for LIVE`,
+      `A reason is required for the operator decision: ${action}`,
       'OPERATOR_DECISION_REASON_REQUIRED',
     );
   }
