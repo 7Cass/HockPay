@@ -3,14 +3,9 @@ import { finalize, map, Observable, tap } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type { OperatorSuspicion, StoreSuspicion, SuspicionVerdict } from '../domain/suspicion';
+import type { OffsetPage } from '../domain/pagination';
 
-interface ListSuspicionsResponse {
-  data: OperatorSuspicion[];
-  /** Abertas, todas as páginas somadas. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+type ListSuspicionsResponse = OffsetPage<OperatorSuspicion>;
 
 /**
  * As Suspeitas abertas que o motor de risco levantou.

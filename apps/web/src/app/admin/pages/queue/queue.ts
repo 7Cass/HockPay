@@ -31,6 +31,7 @@ import {
   type LiveEnablementDecision,
   decisionsFor,
 } from '../../domain/live-status';
+import { pageRange } from '../../domain/pagination';
 
 const LIMIT = 20;
 
@@ -112,21 +113,15 @@ export class OperatorQueue implements OnInit, OnDestroy {
   protected readonly reason = signal('');
   protected readonly isDeciding = signal(false);
 
-  protected readonly page = computed(() => Math.floor(this.offset() / LIMIT) + 1);
-  protected readonly pageCount = computed(() => Math.max(Math.ceil(this.queue.total() / LIMIT), 1));
-
-  /**
-   * A faixa que esta página cobre, de quantas, e em que página se está —
-   * "21–40 de 45 · página 2 de 3". A faixa responde onde se está; o total e
-   * o "de N" respondem quanto falta.
-   */
-  protected readonly range = computed(() => {
-    const count = this.queue.stores().length;
-    if (count === 0) return '';
-    const first = this.offset() + 1;
-    const total = this.queue.total().toLocaleString('pt-BR');
-    return `${first}–${this.offset() + count} de ${total} · página ${this.page()} de ${this.pageCount()}`;
-  });
+  /** "21–40 de 45 · página 2 de 3"; veja `pageRange`. */
+  protected readonly range = computed(() =>
+    pageRange({
+      offset: this.offset(),
+      count: this.queue.stores().length,
+      total: this.queue.total(),
+      limit: LIMIT,
+    }),
+  );
 
   ngOnInit(): void {
     this.routeSub = this.route.queryParamMap.subscribe((params) => {

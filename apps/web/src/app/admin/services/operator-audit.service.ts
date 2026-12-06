@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
+import type { OffsetPage } from '../domain/pagination';
 
 export type OperatorAuditAction =
   | 'operator.login'
@@ -36,13 +37,7 @@ export interface ListAuditLogsQuery {
   operatorId?: string;
 }
 
-interface ListAuditLogsResponse {
-  data: OperatorAuditLog[];
-  /** Linhas no filtro, todas as páginas somadas. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+type ListAuditLogsResponse = OffsetPage<OperatorAuditLog>;
 
 /**
  * A trilha da mesa.

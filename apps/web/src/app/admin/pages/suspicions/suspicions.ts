@@ -30,6 +30,7 @@ import {
   AdmTable,
   AdmToastService,
 } from '../../ui';
+import { pageRange } from '../../domain/pagination';
 
 const LIMIT = 50;
 
@@ -112,18 +113,14 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   protected readonly isDeciding = signal(false);
 
   protected readonly offset = signal(0);
-  protected readonly page = computed(() => Math.floor(this.offset() / LIMIT) + 1);
-  protected readonly pageCount = computed(() =>
-    Math.max(Math.ceil(this.suspicions.total() / LIMIT), 1),
+  protected readonly range = computed(() =>
+    pageRange({
+      offset: this.offset(),
+      count: this.suspicions.suspicions().length,
+      total: this.suspicions.total(),
+      limit: LIMIT,
+    }),
   );
-
-  /** A faixa de itens nesta página, de quantos, e a página; veja `queue.ts`. */
-  protected readonly range = computed(() => {
-    const count = this.suspicions.suspicions().length;
-    if (count === 0) return '';
-    const total = this.suspicions.total().toLocaleString('pt-BR');
-    return `${this.offset() + 1}–${this.offset() + count} de ${total} · página ${this.page()} de ${this.pageCount()}`;
-  });
 
   ngOnInit(): void {
     this.routeSub = this.route.queryParamMap.subscribe((params) => {

@@ -12,14 +12,9 @@ import type {
   WithdrawalPolicy,
 } from '../domain/api-contracts';
 import type { StoreSuspicion } from '../domain/suspicion';
+import type { OffsetPage } from '../domain/pagination';
 
-export interface StoreSuspicionsPage {
-  data: StoreSuspicion[];
-  /** Todas as Suspeitas da loja, as páginas somadas. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+export type StoreSuspicionsPage = OffsetPage<StoreSuspicion>;
 
 /** O ambiente que a mesa está investigando. Obrigatório, e sem default. */
 export type OperatorEnvironment = 'TEST' | 'LIVE';

@@ -11,6 +11,7 @@ import {
   SUSPICION_STATUS_TONE,
 } from '../../../domain/suspicion';
 import { AdmButton, AdmChip, AdmPageState, AdmPagination, AdmPanel, AdmTable } from '../../../ui';
+import { pageRange } from '../../../domain/pagination';
 
 const LIMIT = 10;
 
@@ -59,14 +60,15 @@ export class OperatorStoreSuspicions {
     return !!page && page.offset + page.data.length < page.total;
   });
 
-  /** A faixa de itens nesta página, de quantos, e a página; veja `queue.ts`. */
   protected readonly range = computed(() => {
     const page = this.page();
-    if (!page || page.data.length === 0) return '';
-    const current = Math.floor(page.offset / LIMIT) + 1;
-    const pages = Math.max(Math.ceil(page.total / LIMIT), 1);
-    const total = page.total.toLocaleString('pt-BR');
-    return `${page.offset + 1}–${page.offset + page.data.length} de ${total} · página ${current} de ${pages}`;
+    if (!page) return '';
+    return pageRange({
+      offset: page.offset,
+      count: page.data.length,
+      total: page.total,
+      limit: LIMIT,
+    });
   });
 
   protected reload(): void {

@@ -3,6 +3,7 @@ import { finalize, map, Observable, tap, type Subscription } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type { AdminStore, AdminStoreListItem, StoreLiveStatus } from '../domain/store';
+import type { OffsetPage } from '../domain/pagination';
 
 export type LiveEnablementDecision = 'approve' | 'reject' | 'suspend';
 
@@ -35,13 +36,7 @@ export interface ListOperatorStoresQuery {
   offset?: number;
 }
 
-interface ListOperatorStoresResponse {
-  data: AdminStoreListItem[];
-  /** Lojas no filtro, todas as páginas somadas. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+type ListOperatorStoresResponse = OffsetPage<AdminStoreListItem>;
 
 /**
  * A fila da mesa e as decisões que ela toma sobre uma loja.
