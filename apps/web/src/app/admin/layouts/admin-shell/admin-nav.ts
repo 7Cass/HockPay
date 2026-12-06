@@ -1,4 +1,4 @@
-import { lucideInbox, lucideScrollText } from '@ng-icons/lucide';
+import { lucideInbox, lucideScrollText, lucideShieldAlert } from '@ng-icons/lucide';
 
 /** Um destino do admin. */
 export interface AdminNavItem {
@@ -18,8 +18,9 @@ export interface AdminNavItem {
 }
 
 /**
- * A navegação do admin, na ordem em que ela trabalha: primeiro a fila que pede
- * decisão, depois o rastro do que já foi decidido.
+ * A navegação do admin, na ordem em que ela trabalha: primeiro o que pede
+ * decisão (a Fila de LIVE e, separadas dela, as Suspeitas que o motor de risco
+ * levantou), depois o rastro do que já foi decidido.
  *
  * A investigação de uma loja não está aqui de propósito — ela não é um destino,
  * é onde a fila leva.
@@ -34,6 +35,13 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     hint: 'quem pede decisão',
   },
   {
+    label: 'Suspeitas',
+    icon: 'lucideShieldAlert',
+    route: '/operator/suspicions',
+    key: 's',
+    hint: 'o que o motor de risco levantou',
+  },
+  {
     label: 'Trilha',
     icon: 'lucideScrollText',
     route: '/operator/audit-logs',
@@ -42,4 +50,4 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   },
 ];
 
-export const ADMIN_NAV_ICONS = { lucideInbox, lucideScrollText };
+export const ADMIN_NAV_ICONS = { lucideInbox, lucideScrollText, lucideShieldAlert };

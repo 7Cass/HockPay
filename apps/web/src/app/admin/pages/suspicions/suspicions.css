@@ -1,0 +1,18 @@
+:host {
+  display: contents;
+}
+
+/* A loja e o botão de copiar o id andam juntos, como na Fila: o id é o que o
+   operador cola no chamado. */
+.store {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* Os valores são a leitura da linha: colunas estreitas, alinhadas à direita,
+   sem quebrar no meio de "R$ 5.000,00". */
+.suspicions-table td.adm-col-num {
+  white-space: nowrap;
+}

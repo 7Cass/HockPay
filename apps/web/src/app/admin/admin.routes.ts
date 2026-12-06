@@ -32,6 +32,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./pages/queue/queue').then((m) => m.OperatorQueue),
       },
       {
+        path: 'suspicions',
+        loadComponent: () =>
+          import('./pages/suspicions/suspicions').then((m) => m.OperatorSuspicionsPage),
+      },
+      {
         path: 'audit-logs',
         loadComponent: () =>
           import('./pages/audit-log/audit-log').then((m) => m.OperatorAuditLogPage),
