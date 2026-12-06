@@ -262,6 +262,7 @@ async function scenarioAuthBoundary(ctx) {
     ['GET', '/operator/suspicions'],
     ['GET', `/operator/stores/${storeId}`],
     ['GET', `/operator/stores/${storeId}/payments?environment=TEST`],
+    ['GET', `/operator/stores/${storeId}/suspicions`],
     ['POST', `/operator/stores/${storeId}/live-status`, { decision: 'approve', reason: 'x' }],
   ];
   const outsiders = [
@@ -630,9 +631,14 @@ async function scenarioInvestigation(ctx) {
 
   const logs = await desk.ok(`${base}/webhooks/logs`);
   for (const environment of ['TEST', 'LIVE']) {
-    const log = logs.logs.find((item) => item.configId === hooks[environment].id);
+    // Com o worker de pe (desde a varredura de risco), entregas de payment.*
+    // podem chegar antes do webhook.test na lista mais nova primeiro: procure o
+    // teste pelo tipo, nao pela primeira linha do config.
+    const log = logs.logs.find(
+      (item) => item.configId === hooks[environment].id && item.eventType === 'webhook.test',
+    );
     check(
-      log?.environment === environment && log.eventType === 'webhook.test',
+      log?.environment === environment,
       `Delivery log of the ${environment} webhook came back as ${JSON.stringify(log?.environment)}.`,
     );
   }
@@ -1242,6 +1248,25 @@ async function scenarioRisk() {
     'After more sweeps the TEST-only store has an open Suspicion.',
   );
 
+  step("8. Risk: the store's own list shows the Suspicion, and the TEST store's is empty");
+  // Le antes da trilha de proposito: o passo seguinte prova que esta leitura,
+  // como a lista de abertas, nao grava store.investigated.
+  const ofStore = await collectPages(desk, `/operator/stores/${liveStoreId}/suspicions`, {}, 100);
+  checkWalk("The LIVE store's Suspicions", ofStore, 100);
+  check(
+    ofStore.items.length === 1 &&
+      ofStore.items[0].id === suspicion.id &&
+      ofStore.items[0].status === 'OPEN' &&
+      ofStore.items[0].evidence.paymentIds.length === 5 &&
+      ofStore.items[0].evidence.measure === 500000,
+    `The LIVE store lists ${JSON.stringify(ofStore.items.map((item) => [item.id, item.status]))}; expected only ${suspicion.id}, OPEN, with its evidence.`,
+  );
+  const ofTestStore = await desk.ok(`/operator/stores/${testStoreId}/suspicions`);
+  check(
+    ofTestStore.total === 0 && ofTestStore.data.length === 0,
+    `The TEST-only store lists ${ofTestStore.total} Suspicion(s); expected 0.`,
+  );
+
   step('8. Risk: the engine writes nothing on the trail, and reading the list neither');
   const trail = await collectPages(desk, '/operator/audit-logs', { operatorId }, 100);
   const actions = trail.items.map((line) => [line.action, line.targetId]);
@@ -1272,6 +1297,14 @@ async function scenarioRisk() {
     check(
       refused.status === 401,
       `/operator/suspicions with ${Object.keys(headers)[0]} answered ${describe(refused)}.`,
+    );
+    const ownStore = await new Client('outsider').request(
+      `/operator/stores/${liveStoreId}/suspicions`,
+      { headers },
+    );
+    check(
+      ownStore.status === 401,
+      `/operator/stores/:id/suspicions of the merchant's own store with ${Object.keys(headers)[0]} answered ${describe(ownStore)}.`,
     );
   }
 }
