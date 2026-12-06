@@ -138,6 +138,21 @@ describe('Operator surface boundary (e2e)', () => {
 
       expect(mocks.listOpenSuspicionsUseCase.execute).not.toHaveBeenCalled();
     });
+
+    it("rejects a merchant session and an API key on a store's Suspicions", async () => {
+      for (const headers of [
+        { Cookie: MERCHANT_COOKIE },
+        { Authorization: 'Bearer hk_test_secret' },
+        { Authorization: 'Bearer hk_live_secret' },
+      ]) {
+        await request(app.getHttpServer())
+          .get('/api/v1/operator/stores/store-1/suspicions')
+          .set(headers)
+          .expect(401);
+      }
+
+      expect(mocks.listStoreSuspicionsUseCase.execute).not.toHaveBeenCalled();
+    });
   });
 
   describe('an operator session opens only the operator door', () => {
@@ -239,6 +254,46 @@ describe('Operator surface boundary (e2e)', () => {
           .expect(400);
 
         expect(mocks.listOpenSuspicionsUseCase.execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it("reads a store's Suspicions as a pure sub-read, with the total and no environment", async () => {
+      mocks.listStoreSuspicionsUseCase.execute.mockResolvedValue({
+        data: [],
+        total: 4,
+        limit: 2,
+        offset: 2,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/operator/stores/store-1/suspicions?limit=2&offset=2')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(200);
+
+      expect(mocks.listStoreSuspicionsUseCase.execute).toHaveBeenCalledWith({
+        storeId: 'store-1',
+        limit: 2,
+        offset: 2,
+      });
+      expect(response.body).toEqual({
+        data: [],
+        total: 4,
+        limit: 2,
+        offset: 2,
+      });
+      // Opening the store is the investigation; its Suspicions are not.
+      expect(mocks.getStoreForOperatorUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it.each(['limit=abc', 'limit=0', 'limit=101', 'offset=-1'])(
+      "answers 400 to a malformed page of a store's Suspicions (%s)",
+      async (query) => {
+        await request(app.getHttpServer())
+          .get(`/api/v1/operator/stores/store-1/suspicions?${query}`)
+          .set('Cookie', OPERATOR_COOKIE)
+          .expect(400);
+
+        expect(mocks.listStoreSuspicionsUseCase.execute).not.toHaveBeenCalled();
       },
     );
 

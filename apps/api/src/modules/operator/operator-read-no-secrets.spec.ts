@@ -258,6 +258,36 @@ function plantedUseCases(): Record<
         offset: 0,
       }),
     },
+    listStoreSuspicionsUseCase: {
+      // A resolved one: the operator who decided travels as an id, nothing more.
+      execute: async () => ({
+        data: [
+          {
+            id: 'suspicion-0',
+            storeId: 'store-1',
+            type: 'VOLUME',
+            status: 'DISMISSED',
+            evidence: {
+              measure: 600000,
+              storeAverage: 20000,
+              floor: 500000,
+              threshold: 500000,
+              reference: 'FLOOR',
+              windowStart: new Date('2026-12-01T14:00:00.000Z'),
+              windowEnd: new Date('2026-12-01T15:00:00.000Z'),
+              paymentIds: ['pay-6', 'pay-7'],
+            },
+            reason: 'Black Friday, pico esperado.',
+            resolvedBy: 'operator-1',
+            resolvedAt: new Date('2026-12-01T16:00:00.000Z'),
+            createdAt: new Date('2026-12-01T15:00:00.000Z'),
+          },
+        ],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      }),
+    },
   };
 }
 

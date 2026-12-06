@@ -12,6 +12,7 @@ import {
   ListBankAccountsUseCase,
   ListPaymentsUseCase,
   ListStoresForOperatorUseCase,
+  ListStoreSuspicionsUseCase,
   ListTransactionsUseCase,
   ListWebhookConfigsUseCase,
   ListWebhookLogsUseCase,
@@ -97,6 +98,8 @@ import {
     provideUseCase(DecideLiveEnablementUseCase, ['IUnitOfWork']),
     provideUseCase(UpdateCommercialTermsUseCase, ['IUnitOfWork']),
     provideUseCase(GetStoreForOperatorUseCase, ['IUnitOfWork']),
+    // The store's own Suspicions, a sub-read of the detail.
+    provideUseCase(ListStoreSuspicionsUseCase, ['IUnitOfWork']),
     // What the risk engine raised. The engine itself runs in the worker; the
     // desk only reads (and, later, resolves) its Suspicions.
     provideUseCase(ListOpenSuspicionsUseCase, ['IUnitOfWork']),

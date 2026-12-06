@@ -6,7 +6,9 @@ import {
   GetStoreForOperatorUseCase,
   GetWithdrawalPolicyUseCase,
   ListBankAccountsUseCase,
+  IListStoreSuspicionsOutput,
   ListPaymentsUseCase,
+  ListStoreSuspicionsUseCase,
   ListTransactionsUseCase,
   ListWebhookConfigsUseCase,
   ListWebhookLogsUseCase,
@@ -22,6 +24,7 @@ import {
   OperatorListTransactionsQueryDto,
   OperatorListWebhookLogsQueryDto,
 } from './dtos/operator-store-read.dto';
+import { OperatorOffsetPageQueryDto } from './dtos/operator-offset-page-query.dto';
 import { BankAccountResponseDto } from '../bank-account/dtos/bank-account-response.dto';
 import { getRequestId } from '../../common/request-id';
 
@@ -34,7 +37,9 @@ import { getRequestId } from '../../common/request-id';
  * 1. **There is no operator read use case.** Every route below reuses the one
  *    the merchant surface already calls, with the store id coming from the path
  *    instead of the session. A parallel read path, with its own notion of what
- *    to return, would be a second place where a leak can be born.
+ *    to return, would be a second place where a leak can be born. The one
+ *    exception proves the rule: the store's Suspicions have no merchant read
+ *    to reuse, because the merchant never sees them (docs/adr/0011).
  * 2. **Credentials do not come out of here.** There is no route for API keys --
  *    it is not filtered, it does not exist -- and webhook configs are
  *    serialized through `toPublicObject()`, which keeps the identifying prefix
@@ -54,6 +59,7 @@ export class OperatorStoreReadController {
     private readonly listWebhookConfigsUseCase: ListWebhookConfigsUseCase,
     private readonly listWebhookLogsUseCase: ListWebhookLogsUseCase,
     private readonly getWithdrawalPolicyUseCase: GetWithdrawalPolicyUseCase,
+    private readonly listStoreSuspicionsUseCase: ListStoreSuspicionsUseCase,
   ) {}
 
   /**
@@ -177,6 +183,27 @@ export class OperatorStoreReadController {
     return {
       bankAccounts: BankAccountResponseDto.fromUsageList(bankAccounts),
     };
+  }
+
+  /**
+   * GET /operator/stores/:id/suspicions
+   *
+   * The store's risk history: every Suspicion the engine raised about it, open
+   * and resolved, newest first, with the total beside the page. No
+   * `environment`, like `GET /operator/suspicions`: a Suspicion only exists in
+   * LIVE. A pure sub-read; the evidence carries payment ids, and seeing the
+   * payments is investigating, through the reads above.
+   */
+  @Get(':id/suspicions')
+  async listSuspicions(
+    @Param('id') id: string,
+    @Query() query: OperatorOffsetPageQueryDto,
+  ): Promise<IListStoreSuspicionsOutput> {
+    return this.listStoreSuspicionsUseCase.execute({
+      storeId: id,
+      limit: query.limit,
+      offset: query.offset,
+    });
   }
 
   /**
