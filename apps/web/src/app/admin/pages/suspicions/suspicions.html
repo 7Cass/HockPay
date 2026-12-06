@@ -49,6 +49,7 @@
             <th class="adm-col-num">Limiar</th>
             <th>Referência</th>
             <th class="adm-col-num">Pagamentos</th>
+            <th class="adm-col-end col-actions">Veredito</th>
           </tr>
         </thead>
         <tbody>
@@ -106,6 +107,23 @@
               <td class="adm-col-num adm-num" data-col="payments">
                 {{ suspicion.evidence.paymentIds.length }}
               </td>
+
+              <td class="adm-col-end col-actions" data-col="actions">
+                <span class="adm-cell-actions">
+                  @for (spec of verdicts; track spec.verdict) {
+                    <button
+                      admButton
+                      type="button"
+                      size="sm"
+                      variant="quiet"
+                      [title]="spec.consequence"
+                      (click)="ask(suspicion, spec)"
+                    >
+                      {{ spec.label }}
+                    </button>
+                  }
+                </span>
+              </td>
             </tr>
           }
         </tbody>
@@ -120,4 +138,49 @@
       (next)="goToOffset(offset() + suspicions.limit())"
     />
   </adm-panel>
+}
+
+@if (pending(); as ask) {
+  <adm-sheet
+    [open]="true"
+    side="center"
+    [eyebrow]="ask.suspicion.store.name"
+    [heading]="ask.spec.label + ' Suspeita'"
+    [description]="ask.spec.consequence"
+    (closed)="closeSheet()"
+  >
+    <adm-field
+      label="Motivo"
+      for="suspicion-reason"
+      hint="Obrigatório. Vai para a trilha com o veredito e o id da Suspeita, tendo a loja como alvo."
+    >
+      <textarea
+        id="suspicion-reason"
+        rows="4"
+        maxlength="500"
+        placeholder="O que sustenta este veredito."
+        [value]="reason()"
+        (input)="setReason($event)"
+      ></textarea>
+    </adm-field>
+
+    <ng-container sheetActions>
+      <button admButton type="button" (click)="closeSheet()" [disabled]="isDeciding()">
+        Cancelar
+      </button>
+      <button
+        admButton
+        type="button"
+        [variant]="ask.spec.verdict === 'confirmed' ? 'danger' : 'primary'"
+        [loading]="isDeciding()"
+        (click)="confirm()"
+      >
+        @if (isDeciding()) {
+          Registrando…
+        } @else {
+          {{ ask.spec.label }}
+        }
+      </button>
+    </ng-container>
+  </adm-sheet>
 }

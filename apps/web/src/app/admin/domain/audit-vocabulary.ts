@@ -23,6 +23,8 @@ const ACTIONS: Readonly<Record<string, ActionSpec>> = {
   'store.live_suspended': { label: 'Suspendeu LIVE', tone: 'bad' },
   'store.commercial_terms_changed': { label: 'Mudou condição comercial', tone: 'warn' },
   'store.investigated': { label: 'Abriu para investigar', tone: 'neutral' },
+  'store.suspicion_confirmed': { label: 'Confirmou Suspeita', tone: 'bad' },
+  'store.suspicion_dismissed': { label: 'Descartou Suspeita', tone: 'neutral' },
 };
 
 export function actionLabel(action: string): string {
@@ -45,6 +47,18 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   feePercent: 'Taxa variável',
   feeFixed: 'Taxa fixa',
   settlementDays: 'Prazo de liquidação',
+  suspicionId: 'Suspeita',
+  type: 'Tipo',
+  verdict: 'Veredito',
+};
+
+const SUSPICION_TYPE_LABEL: Readonly<Record<string, string>> = {
+  VOLUME: 'Volume',
+};
+
+const VERDICT_LABEL: Readonly<Record<string, string>> = {
+  CONFIRMED: 'Confirmada',
+  DISMISSED: 'Descartada',
 };
 
 /**
@@ -89,6 +103,10 @@ function formatValue(key: string, value: unknown): string {
       return formatCents(value);
     case 'settlementDays':
       return `${asText(value)} ${value === 1 ? 'dia' : 'dias'}`;
+    case 'type':
+      return SUSPICION_TYPE_LABEL[value as string] ?? asText(value);
+    case 'verdict':
+      return VERDICT_LABEL[value as string] ?? asText(value);
     default:
       return asText(value);
   }

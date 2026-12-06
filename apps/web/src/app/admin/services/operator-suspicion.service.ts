@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { finalize } from 'rxjs';
+import { finalize, map, Observable, tap } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 
@@ -33,6 +33,9 @@ export interface OperatorSuspicion {
   store: { id: string; name: string; slug: string };
 }
 
+/** Os dois vereditos, como a API os aceita. Decidir é definitivo. */
+export type SuspicionVerdict = 'confirmed' | 'dismissed';
+
 interface ListSuspicionsResponse {
   data: OperatorSuspicion[];
   /** Abertas, todas as páginas somadas. */
@@ -46,6 +49,7 @@ interface ListSuspicionsResponse {
  *
  * Vêm da mais antiga para a mais nova, e não pedem ambiente: Suspeita só existe
  * em LIVE. Ler a lista não grava nada na trilha; investigar é abrir a loja.
+ * Confirmar ou descartar grava a linha na trilha e tira a Suspeita da lista.
  */
 @Injectable({
   providedIn: 'root',
@@ -93,5 +97,30 @@ export class OperatorSuspicionService {
           );
         },
       });
+  }
+
+  /**
+   * Confirma ou descarta uma Suspeita aberta. Só veredito: não suspende a loja
+   * nem mexe em dinheiro. O motivo é exigido de novo no use case; uma segunda
+   * decisão volta 409.
+   */
+  decide(
+    suspicionId: string,
+    verdict: SuspicionVerdict,
+    reason: string,
+  ): Observable<Omit<OperatorSuspicion, 'store'>> {
+    return this.api
+      .post<{ suspicion: Omit<OperatorSuspicion, 'store'> }>(
+        `/operator/suspicions/${suspicionId}/decision`,
+        { verdict, reason },
+      )
+      .pipe(
+        map((response) => response.suspicion),
+        tap(() => {
+          // A resolvida sai da lista de abertas sem recarregar a página.
+          this.suspicionsState.update((items) => items.filter((item) => item.id !== suspicionId));
+          this.totalState.update((total) => Math.max(total - 1, 0));
+        }),
+      );
   }
 }

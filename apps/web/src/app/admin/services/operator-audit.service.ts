@@ -10,7 +10,9 @@ export type OperatorAuditAction =
   | 'store.live_rejected'
   | 'store.live_suspended'
   | 'store.commercial_terms_changed'
-  | 'store.investigated';
+  | 'store.investigated'
+  | 'store.suspicion_confirmed'
+  | 'store.suspicion_dismissed';
 
 /** Uma linha da trilha, como a API a devolve. */
 export interface OperatorAuditLog {
