@@ -5,12 +5,11 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Esperando decisao
 
-- **Antifraude e fila de revisao** (o ultimo poder da mesa que falta). Precisa de PRD do
-  zero. O motor volta como modulo no monolito, nao servico, e entra depois da fila:
-  alerta sem consumidor e capacidade fantasma.
+- **Antifraude** (o ultimo poder da mesa que falta). PRD na issue #41, em triagem; a
+  forma esta em `docs/adr/0011` e o vocabulario em `GLOSSARY.md`. Falta fixar os
+  limiares e a cadencia da varredura.
 - **Editar cliente no dashboard.** `PATCH /customers/:externalId` existe na API e nao
   tem tela. Em estudo: e decisao de produto, nao acabamento.
-- **Retencao da trilha da mesa.** Hoje cresce para sempre (ver `docs/adr/0002`).
 
 ## Achados sem dono
 
