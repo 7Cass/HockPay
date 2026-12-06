@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
+  InvalidSuspicionTransitionError,
+  OperatorDecisionReasonRequiredError,
   RefreshTokenNotFoundError,
   RefreshTokenRevokedError,
 } from '@hockpay/core';
@@ -138,6 +140,22 @@ describe('Operator surface boundary (e2e)', () => {
 
       expect(mocks.listOpenSuspicionsUseCase.execute).not.toHaveBeenCalled();
     });
+
+    it('rejects a merchant session and an API key on the Suspicion decision', async () => {
+      for (const headers of [
+        { Cookie: MERCHANT_COOKIE },
+        { Authorization: 'Bearer hk_test_secret' },
+        { Authorization: 'Bearer hk_live_secret' },
+      ]) {
+        await request(app.getHttpServer())
+          .post('/api/v1/operator/suspicions/suspicion-1/decision')
+          .set(headers)
+          .send({ verdict: 'confirmed', reason: 'nao deveria passar' })
+          .expect(401);
+      }
+
+      expect(mocks.resolveSuspicionUseCase.execute).not.toHaveBeenCalled();
+    });
   });
 
   describe('an operator session opens only the operator door', () => {
@@ -241,6 +259,75 @@ describe('Operator surface boundary (e2e)', () => {
         expect(mocks.listOpenSuspicionsUseCase.execute).not.toHaveBeenCalled();
       },
     );
+
+    it('decides a Suspicion, carrying operator and request id and no environment', async () => {
+      mocks.resolveSuspicionUseCase.execute.mockResolvedValue({
+        suspicion: { id: 'suspicion-1', status: 'CONFIRMED' },
+      });
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/suspicions/suspicion-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .set('x-request-id', 'req-suspicion-1')
+        .send({ verdict: 'confirmed', reason: 'pico sem historico' })
+        .expect(200);
+
+      expect(response.body.suspicion.status).toBe('CONFIRMED');
+      expect(mocks.resolveSuspicionUseCase.execute).toHaveBeenCalledWith({
+        operatorId: 'operator-1',
+        suspicionId: 'suspicion-1',
+        verdict: 'confirmed',
+        reason: 'pico sem historico',
+        requestId: 'req-suspicion-1',
+      });
+    });
+
+    it('names the accepted verdicts when the verdict is unknown', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/suspicions/suspicion-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send({ verdict: 'procede', reason: 'pico sem historico' })
+        .expect(400);
+
+      expect(response.body.error.message).toContain(
+        'verdict must be one of the following values: confirmed, dismissed',
+      );
+      expect(mocks.resolveSuspicionUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('lets a missing reason reach the use case, where the rule lives', async () => {
+      mocks.resolveSuspicionUseCase.execute.mockRejectedValue(
+        new OperatorDecisionReasonRequiredError('suspicion confirmed'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/suspicions/suspicion-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send({ verdict: 'confirmed' })
+        .expect(422);
+
+      expect(response.body.error.code).toBe(
+        'OPERATOR_DECISION_REASON_REQUIRED',
+      );
+    });
+
+    it('answers 409 to a second decision on a resolved Suspicion', async () => {
+      mocks.resolveSuspicionUseCase.execute.mockRejectedValue(
+        new InvalidSuspicionTransitionError(
+          'suspicion-1',
+          'CONFIRMED',
+          'CONFIRMED',
+        ),
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/suspicions/suspicion-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send({ verdict: 'confirmed', reason: 'de novo' })
+        .expect(409);
+
+      expect(response.body.error.code).toBe('INVALID_SUSPICION_TRANSITION');
+    });
 
     it('reads the enablement queue, with the total of the filter beside the page', async () => {
       mocks.listStoresForOperatorUseCase.execute.mockResolvedValue({

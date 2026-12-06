@@ -51,6 +51,7 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   IDEMPOTENCY_KEY_CONFLICT: 409,
   TRANSACTION_CONFLICT: 409,
   SLUG_ALREADY_EXISTS: 409,
+  INVALID_SUSPICION_TRANSITION: 409,
 
   // Not Found Errors (404 Not Found)
   MERCHANT_NOT_FOUND: 404,
@@ -70,6 +71,7 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   CUSTOMER_NOT_FOUND: 404,
   RECEIPT_NOT_FOUND: 404,
   WEBHOOK_LOG_NOT_FOUND: 404,
+  SUSPICION_NOT_FOUND: 404,
 
   // Business rule errors (422 Unprocessable Entity)
   BANK_ACCOUNT_NOT_VERIFIED: 422,
@@ -168,6 +170,7 @@ export const ERROR_CATEGORIES = {
     'TRANSACTION_CONFLICT',
     'SLUG_ALREADY_EXISTS',
     'PAYMENT_LINK_CANNOT_BE_CANCELLED',
+    'INVALID_SUSPICION_TRANSITION',
   ],
 
   /** Requested resource does not exist */
@@ -188,6 +191,7 @@ export const ERROR_CATEGORIES = {
     'CUSTOMER_NOT_FOUND',
     'RECEIPT_NOT_FOUND',
     'WEBHOOK_LOG_NOT_FOUND',
+    'SUSPICION_NOT_FOUND',
   ],
 
   /** Authentication and identity verification failures */

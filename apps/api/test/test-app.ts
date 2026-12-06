@@ -42,6 +42,7 @@ import {
   GetOperatorUseCase,
   ListOperatorAuditLogsUseCase,
   ListOpenSuspicionsUseCase,
+  ResolveSuspicionUseCase,
   OperatorLoginUseCase,
   OperatorLogoutUseCase,
   OperatorRefreshTokenUseCase,
@@ -119,6 +120,7 @@ export type ApiE2eMocks = {
   getOperatorUseCase: { execute: jest.Mock };
   listOperatorAuditLogsUseCase: { execute: jest.Mock };
   listOpenSuspicionsUseCase: { execute: jest.Mock };
+  resolveSuspicionUseCase: { execute: jest.Mock };
   idempotencyCacheService: {
     get: jest.Mock;
     set: jest.Mock;
@@ -244,6 +246,7 @@ export async function createApiE2eTestApp(): Promise<{
     getOperatorUseCase: { execute: jest.fn() },
     listOperatorAuditLogsUseCase: { execute: jest.fn() },
     listOpenSuspicionsUseCase: { execute: jest.fn() },
+    resolveSuspicionUseCase: { execute: jest.fn() },
     idempotencyCacheService: {
       get: jest.fn().mockResolvedValue(null),
       set: jest.fn().mockResolvedValue(undefined),
@@ -330,6 +333,10 @@ export async function createApiE2eTestApp(): Promise<{
       {
         provide: ListOpenSuspicionsUseCase,
         useValue: mocks.listOpenSuspicionsUseCase,
+      },
+      {
+        provide: ResolveSuspicionUseCase,
+        useValue: mocks.resolveSuspicionUseCase,
       },
       {
         provide: ValidateApiKeyUseCase,
