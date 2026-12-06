@@ -7,13 +7,13 @@ import { lucideRefreshCcw, lucideShieldAlert } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
 
 import { apiErrorMessage } from '../../domain/api-contracts';
+import { OperatorSuspicionService } from '../../services/operator-suspicion.service';
+import { formatCents } from '../../domain/money';
 import {
   type OperatorSuspicion,
-  OperatorSuspicionService,
+  SUSPICION_REFERENCE_LABEL,
   type SuspicionVerdict,
-} from '../../services/operator-suspicion.service';
-import { formatCents } from '../../domain/money';
-import { SUSPICION_REFERENCE_LABEL } from '../../domain/suspicion';
+} from '../../domain/suspicion';
 import {
   AdmButton,
   AdmChip,

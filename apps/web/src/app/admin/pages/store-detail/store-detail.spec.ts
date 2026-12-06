@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { AdminStore } from '../../services/operator-store.service';
-import type { StoreSuspicion } from '../../services/operator-investigation.service';
+import type { StoreSuspicion } from '../../domain/suspicion';
 import { OperatorStoreDetail } from './store-detail';
 
 const API = 'http://localhost:3000/api/v1';

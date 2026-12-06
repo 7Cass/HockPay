@@ -11,14 +11,7 @@ import type {
   WebhookLog,
   WithdrawalPolicy,
 } from '../domain/api-contracts';
-import type { OperatorSuspicion } from './operator-suspicion.service';
-
-/**
- * Uma Suspeita da loja, como `GET /operator/stores/:id/suspicions` a devolve:
- * a mesma da lista de abertas, sem a loja ao lado (a loja é esta). Resolvida,
- * traz motivo, operador (`resolvedBy`) e data; o veredito é o `status`.
- */
-export type StoreSuspicion = Omit<OperatorSuspicion, 'store'>;
+import type { StoreSuspicion } from '../domain/suspicion';
 
 export interface StoreSuspicionsPage {
   data: StoreSuspicion[];

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { OperatorSuspicion } from '../../services/operator-suspicion.service';
+import type { OperatorSuspicion } from '../../domain/suspicion';
 import { OperatorSuspicionsPage } from './suspicions';
 
 const API = 'http://localhost:3000/api/v1';

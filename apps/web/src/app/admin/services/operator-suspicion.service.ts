@@ -2,39 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize, map, Observable, tap } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
-
-export type SuspicionReference = 'STORE_AVERAGE' | 'FLOOR';
-
-/** O que o motor viu quando levantou a Suspeita, congelado. Centavos. */
-export interface VolumeEvidence {
-  measure: number;
-  storeAverage: number;
-  floor: number;
-  threshold: number;
-  reference: SuspicionReference;
-  windowStart: string;
-  windowEnd: string;
-  /** A tela só conta; ver os pagamentos é investigar a loja. */
-  paymentIds: string[];
-}
-
-/** Uma Suspeita, como `GET /operator/suspicions` a devolve. */
-export interface OperatorSuspicion {
-  id: string;
-  storeId: string;
-  type: 'VOLUME' | (string & {});
-  status: 'OPEN' | 'CONFIRMED' | 'DISMISSED';
-  evidence: VolumeEvidence;
-  reason: string | null;
-  resolvedBy: string | null;
-  resolvedAt: string | null;
-  /** Quando o motor a levantou. */
-  createdAt: string;
-  store: { id: string; name: string; slug: string };
-}
-
-/** Os dois vereditos, como a API os aceita. Decidir é definitivo. */
-export type SuspicionVerdict = 'confirmed' | 'dismissed';
+import type { OperatorSuspicion, StoreSuspicion, SuspicionVerdict } from '../domain/suspicion';
 
 interface ListSuspicionsResponse {
   data: OperatorSuspicion[];
@@ -108,12 +76,12 @@ export class OperatorSuspicionService {
     suspicionId: string,
     verdict: SuspicionVerdict,
     reason: string,
-  ): Observable<Omit<OperatorSuspicion, 'store'>> {
+  ): Observable<StoreSuspicion> {
     return this.api
-      .post<{ suspicion: Omit<OperatorSuspicion, 'store'> }>(
-        `/operator/suspicions/${suspicionId}/decision`,
-        { verdict, reason },
-      )
+      .post<{ suspicion: StoreSuspicion }>(`/operator/suspicions/${suspicionId}/decision`, {
+        verdict,
+        reason,
+      })
       .pipe(
         map((response) => response.suspicion),
         tap(() => {
