@@ -1,8 +1,6 @@
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
+import { OffsetPage, clampOffsetPage } from '../services/offset-page';
 
 export interface IListStoresForOperatorInput {
   liveStatus?: StoreLiveStatus;
@@ -29,13 +27,7 @@ export interface OperatorStoreListItem {
   createdAt: Date;
 }
 
-export interface IListStoresForOperatorOutput {
-  data: OperatorStoreListItem[];
-  /** Lojas no filtro, todas as paginas somadas. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+export type IListStoresForOperatorOutput = OffsetPage<OperatorStoreListItem>;
 
 /**
  * Use Case: the LIVE enablement queue.
@@ -44,8 +36,7 @@ export class ListStoresForOperatorUseCase {
   constructor(private readonly unitOfWork: IUnitOfWork) {}
 
   async execute(input: IListStoresForOperatorInput = {}): Promise<IListStoresForOperatorOutput> {
-    const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
-    const offset = Math.max(input.offset ?? 0, 0);
+    const { limit, offset } = clampOffsetPage(input);
 
     const [stores, total] = await this.unitOfWork.execute((repos) =>
       Promise.all([

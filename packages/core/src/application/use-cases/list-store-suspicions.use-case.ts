@@ -1,8 +1,6 @@
 import { SuspicionObject } from '../../domain/entities/suspicion.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
+import { OffsetPage, clampOffsetPage } from '../services/offset-page';
 
 export interface IListStoreSuspicionsInput {
   storeId: string;
@@ -10,14 +8,7 @@ export interface IListStoreSuspicionsInput {
   offset?: number;
 }
 
-export interface IListStoreSuspicionsOutput {
-  /** Open and resolved; a resolved one carries its reason, operator and instant. */
-  data: SuspicionObject[];
-  /** The store's Suspicions, all pages together. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+export type IListStoreSuspicionsOutput = OffsetPage<SuspicionObject>;
 
 /**
  * Use Case: the Suspicions of one store, newest first, open and resolved.
@@ -32,8 +23,7 @@ export class ListStoreSuspicionsUseCase {
   constructor(private readonly unitOfWork: IUnitOfWork) {}
 
   async execute(input: IListStoreSuspicionsInput): Promise<IListStoreSuspicionsOutput> {
-    const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
-    const offset = Math.max(input.offset ?? 0, 0);
+    const { limit, offset } = clampOffsetPage(input);
 
     const [suspicions, total] = await this.unitOfWork.execute((repos) =>
       Promise.all([

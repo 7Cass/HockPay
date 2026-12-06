@@ -186,6 +186,7 @@ export * from './application/ports/encryption.port';
 
 // Application - Services
 export * from './application/services/fee-policy.service';
+export * from './application/services/offset-page';
 export * from './application/services/pix-merchant-city';
 export * from './application/services/line-item-resolver.service';
 export * from './application/services/payment-attempt-context.service';

@@ -1,8 +1,6 @@
 import { OperatorAuditLogObject } from '../../domain/entities/operator-audit-log.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
-
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
+import { OffsetPage, clampOffsetPage } from '../services/offset-page';
 
 export interface IListOperatorAuditLogsInput {
   limit?: number;
@@ -10,13 +8,7 @@ export interface IListOperatorAuditLogsInput {
   operatorId?: string;
 }
 
-export interface IListOperatorAuditLogsOutput {
-  data: OperatorAuditLogObject[];
-  /** Linhas no filtro, todas as paginas somadas. */
-  total: number;
-  limit: number;
-  offset: number;
-}
+export type IListOperatorAuditLogsOutput = OffsetPage<OperatorAuditLogObject>;
 
 /**
  * Use Case: List Operator Audit Logs
@@ -28,8 +20,7 @@ export class ListOperatorAuditLogsUseCase {
   constructor(private readonly unitOfWork: IUnitOfWork) {}
 
   async execute(input: IListOperatorAuditLogsInput = {}): Promise<IListOperatorAuditLogsOutput> {
-    const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
-    const offset = Math.max(input.offset ?? 0, 0);
+    const { limit, offset } = clampOffsetPage(input);
 
     const [logs, total] = await this.unitOfWork.execute((repos) =>
       Promise.all([
