@@ -124,6 +124,20 @@ describe('Operator surface boundary (e2e)', () => {
       expect(mocks.operatorListPaymentsUseCase.execute).not.toHaveBeenCalled();
       expect(mocks.operatorGetAccountUseCase.execute).not.toHaveBeenCalled();
     });
+    it('rejects a merchant session and an API key on the Suspicions list', async () => {
+      for (const headers of [
+        { Cookie: MERCHANT_COOKIE },
+        { Authorization: 'Bearer hk_test_secret' },
+        { Authorization: 'Bearer hk_live_secret' },
+      ]) {
+        await request(app.getHttpServer())
+          .get('/api/v1/operator/suspicions')
+          .set(headers)
+          .expect(401);
+      }
+
+      expect(mocks.listOpenSuspicionsUseCase.execute).not.toHaveBeenCalled();
+    });
   });
 
   describe('an operator session opens only the operator door', () => {
@@ -188,6 +202,43 @@ describe('Operator surface boundary (e2e)', () => {
         expect(
           mocks.listOperatorAuditLogsUseCase.execute,
         ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reads the open Suspicions, with the total beside the page and no environment', async () => {
+      mocks.listOpenSuspicionsUseCase.execute.mockResolvedValue({
+        data: [],
+        total: 3,
+        limit: 20,
+        offset: 20,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/operator/suspicions?limit=20&offset=20')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(200);
+
+      expect(mocks.listOpenSuspicionsUseCase.execute).toHaveBeenCalledWith({
+        limit: 20,
+        offset: 20,
+      });
+      expect(response.body).toEqual({
+        data: [],
+        total: 3,
+        limit: 20,
+        offset: 20,
+      });
+    });
+
+    it.each(['limit=abc', 'limit=0', 'limit=101', 'offset=-1'])(
+      'answers 400 to a malformed page of the Suspicions (%s), like the queue',
+      async (query) => {
+        await request(app.getHttpServer())
+          .get(`/api/v1/operator/suspicions?${query}`)
+          .set('Cookie', OPERATOR_COOKIE)
+          .expect(400);
+
+        expect(mocks.listOpenSuspicionsUseCase.execute).not.toHaveBeenCalled();
       },
     );
 

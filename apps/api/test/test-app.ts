@@ -41,6 +41,7 @@ import {
   RefreshTokenUseCase,
   GetOperatorUseCase,
   ListOperatorAuditLogsUseCase,
+  ListOpenSuspicionsUseCase,
   OperatorLoginUseCase,
   OperatorLogoutUseCase,
   OperatorRefreshTokenUseCase,
@@ -74,6 +75,7 @@ import { OperatorAuthController } from '../src/modules/operator/operator-auth.co
 import { OperatorController } from '../src/modules/operator/operator.controller';
 import { OperatorStoreController } from '../src/modules/operator/operator-store.controller';
 import { OperatorStoreReadController } from '../src/modules/operator/operator-store-read.controller';
+import { OperatorSuspicionController } from '../src/modules/operator/operator-suspicion.controller';
 import { OperatorAuthGuard } from '../src/modules/operator/guards/operator-auth.guard';
 import { IS_OPERATOR_ROUTE_KEY } from '../src/modules/operator/decorators/operator-route.decorator';
 import { OperatorJwtService } from '../src/infra/services/operator-jwt.service';
@@ -116,6 +118,7 @@ export type ApiE2eMocks = {
   operatorLogoutUseCase: { execute: jest.Mock };
   getOperatorUseCase: { execute: jest.Mock };
   listOperatorAuditLogsUseCase: { execute: jest.Mock };
+  listOpenSuspicionsUseCase: { execute: jest.Mock };
   idempotencyCacheService: {
     get: jest.Mock;
     set: jest.Mock;
@@ -240,6 +243,7 @@ export async function createApiE2eTestApp(): Promise<{
     operatorLogoutUseCase: { execute: jest.fn() },
     getOperatorUseCase: { execute: jest.fn() },
     listOperatorAuditLogsUseCase: { execute: jest.fn() },
+    listOpenSuspicionsUseCase: { execute: jest.fn() },
     idempotencyCacheService: {
       get: jest.fn().mockResolvedValue(null),
       set: jest.fn().mockResolvedValue(undefined),
@@ -260,6 +264,7 @@ export async function createApiE2eTestApp(): Promise<{
       OperatorController,
       OperatorStoreController,
       OperatorStoreReadController,
+      OperatorSuspicionController,
     ],
     providers: [
       {
@@ -321,6 +326,10 @@ export async function createApiE2eTestApp(): Promise<{
       {
         provide: ListOperatorAuditLogsUseCase,
         useValue: mocks.listOperatorAuditLogsUseCase,
+      },
+      {
+        provide: ListOpenSuspicionsUseCase,
+        useValue: mocks.listOpenSuspicionsUseCase,
       },
       {
         provide: ValidateApiKeyUseCase,

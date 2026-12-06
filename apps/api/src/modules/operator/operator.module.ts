@@ -17,6 +17,7 @@ import {
   ListWebhookLogsUseCase,
   GetOperatorUseCase,
   ListOperatorAuditLogsUseCase,
+  ListOpenSuspicionsUseCase,
   OperatorLoginUseCase,
   OperatorLogoutUseCase,
   OperatorCreateRefundUseCase,
@@ -30,6 +31,7 @@ import { OperatorController } from './operator.controller';
 import { OperatorStoreController } from './operator-store.controller';
 import { OperatorStoreReadController } from './operator-store-read.controller';
 import { OperatorStoreMoneyController } from './operator-store-money.controller';
+import { OperatorSuspicionController } from './operator-suspicion.controller';
 import { OperatorAuthGuard } from './guards/operator-auth.guard';
 import { PasswordHasherService } from 'src/infra/services/password-hasher.service';
 import { OperatorJwtService } from 'src/infra/services/operator-jwt.service';
@@ -59,7 +61,8 @@ import {
  * the ledger costs an idempotency key and a trail line that deciding about a
  * store does not.
  *
- * What the parent PRD still lists as absent: risk review.
+ * Since `2026-12-06` it also lists the Suspicions the risk engine raises
+ * (docs/adr/0011), in a controller of its own, apart from the LIVE queue.
  */
 @Module({
   imports: [ConfigModule],
@@ -69,6 +72,7 @@ import {
     OperatorStoreController,
     OperatorStoreReadController,
     OperatorStoreMoneyController,
+    OperatorSuspicionController,
   ],
   providers: [
     OperatorAuthGuard,
@@ -93,6 +97,9 @@ import {
     provideUseCase(DecideLiveEnablementUseCase, ['IUnitOfWork']),
     provideUseCase(UpdateCommercialTermsUseCase, ['IUnitOfWork']),
     provideUseCase(GetStoreForOperatorUseCase, ['IUnitOfWork']),
+    // What the risk engine raised. The engine itself runs in the worker; the
+    // desk only reads (and, later, resolves) its Suspicions.
+    provideUseCase(ListOpenSuspicionsUseCase, ['IUnitOfWork']),
 
     // Moving money for a store. The desk does not own a ledger path: these are
     // the merchant's own use cases, wrapped by an operator use case that adds

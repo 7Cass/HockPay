@@ -223,6 +223,41 @@ function plantedUseCases(): Record<
     listWebhookLogsUseCase: {
       execute: async () => ({ logs, total: 1, page: 1, limit: 50 }),
     },
+    listOpenSuspicionsUseCase: {
+      // The evidence carries payment ids, not anything the store signs with.
+      execute: async () => ({
+        data: [
+          {
+            id: 'suspicion-1',
+            storeId: 'store-1',
+            type: 'VOLUME',
+            status: 'OPEN',
+            evidence: {
+              measure: 500000,
+              storeAverage: 0,
+              floor: 500000,
+              threshold: 500000,
+              reference: 'FLOOR',
+              windowStart: new Date('2026-12-06T14:00:00.000Z'),
+              windowEnd: new Date('2026-12-06T15:00:00.000Z'),
+              paymentIds: ['pay-1', 'pay-2', 'pay-3', 'pay-4', 'pay-5'],
+            },
+            reason: null,
+            resolvedBy: null,
+            resolvedAt: null,
+            createdAt: new Date('2026-12-06T15:00:00.000Z'),
+            store: {
+              id: 'store-1',
+              name: 'Ateliê Corvo',
+              slug: 'atelie-corvo',
+            },
+          },
+        ],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      }),
+    },
   };
 }
 
