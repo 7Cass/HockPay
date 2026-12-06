@@ -68,6 +68,11 @@ onde o dinheiro sai. Uma sem a outra seria porta trancada sem chave.
 A mesa move esse dinheiro com motivo obrigatorio e trilha, e ainda sem tela: o
 operador faz por API enquanto a superficie nao existe.
 
+O integrador ve um gateway reagir a risco seguindo uma receita: com a loja
+aprovada, 5 Pix de R$ 1.000 confirmados em LIVE levantam uma **Suspeita de
+volume** na mesa (passo a passo em `docs/RUNBOOK.md`, "Provocar uma Suspeita de
+volume"). Nada disso aparece para o lojista, e nenhum pagamento e recusado.
+
 Loja sem habilitacao ve a opcao LIVE **desabilitada, e nao escondida**, com o
 estado atual e o caminho para pedir. Ver a porta fechada e como o lojista
 descobre que ela existe -- esconde-la ensinaria que producao e um lugar para
@@ -96,6 +101,11 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    a loja ja deixa `store.investigated` na trilha.
 5. A trilha e legivel na propria mesa. Toda decisao esta la, com quem decidiu, o
    motivo, o antes e o depois.
+6. A pagina **Suspeitas** lista o que o motor de risco levantou: lojas aprovadas
+   cujo valor LIVE pago na ultima hora passou de cinco vezes a propria media, ou
+   de R$ 5.000 para quem nao tem historico. Cada Suspeita traz a evidencia como
+   estava quando foi levantada. O motor so sinaliza: quem age e o operador, pelos
+   poderes que ja existem.
 
 **A mesa nao le segredo.** Secret de webhook e chave de API sao invisiveis
 inclusive para o operador -- nao filtrados na tela, ausentes da resposta. Um
@@ -132,7 +142,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Alerts | Pronto para configuracao operacional basica. |
 | Products/catalog | Pronto como catalogo opcional para checkout sessions. |
 | Settings | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista. |
-| Mesa de operador | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao e trilha. Sem papeis, sem antifraude. |
+| Mesa de operador | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, Suspeitas de volume (so leitura, por ora) e trilha. Sem papeis. |
 | Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao. |
 | Marketplace/split/multi-seller | Fora do produto atual. |
 

@@ -354,23 +354,52 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
   -d '{"email":"operador@hockpay.local","password":"SENHA"}'
 ```
 
-| Rota                                                             | O que faz                                                                                 |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `GET /operator/me`                                               | Quem esta logado.                                                                         |
-| `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                    |
-| `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                   |
-| `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                             |
-| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                    |
-| `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                |
-| `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                          |
-| `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                |
-| `GET /operator/stores/:id/bank-accounts`                         | Destinos Pix da loja (sem ambiente).                                                      |
-| `GET /operator/stores/:id/webhooks`, `/webhooks/logs`            | Configuracao (sem secret) e entregas.                                                     |
-| `POST /operator/stores/:id/withdrawals`                          | Saque pela loja: `{"bankAccountId","amount","environment","reason"}` e `Idempotency-Key`. |
-| `POST /operator/stores/:id/refunds`                              | Estorno pela loja: `{"paymentId","amount","environment","reason"}` e `Idempotency-Key`.   |
-| `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                       |
+| Rota                                                             | O que faz                                                                                                                            |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /operator/me`                                               | Quem esta logado.                                                                                                                    |
+| `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                                                               |
+| `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                                                              |
+| `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                                                                        |
+| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                                                               |
+| `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                                                           |
+| `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                                                                     |
+| `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                                                           |
+| `GET /operator/stores/:id/bank-accounts`                         | Destinos Pix da loja (sem ambiente).                                                                                                 |
+| `GET /operator/stores/:id/webhooks`, `/webhooks/logs`            | Configuracao (sem secret) e entregas.                                                                                                |
+| `POST /operator/stores/:id/withdrawals`                          | Saque pela loja: `{"bankAccountId","amount","environment","reason"}` e `Idempotency-Key`.                                            |
+| `POST /operator/stores/:id/refunds`                              | Estorno pela loja: `{"paymentId","amount","environment","reason"}` e `Idempotency-Key`.                                              |
+| `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                                                                  |
+| `GET /operator/suspicions?limit=&offset=`                        | Suspeitas abertas do motor de risco, mais antiga primeiro, com `total`. Sem `environment`: Suspeita so existe em LIVE. Leitura pura. |
 
 Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
+
+### Provocar uma Suspeita de volume
+
+O motor de risco (`docs/adr/0011`) varre o movimento LIVE das lojas aprovadas e levanta uma **Suspeita** quando o valor pago na ultima hora chega a `max(5 x media horaria da loja nos 30 dias anteriores, R$ 5.000)`. Loja sem historico tem media zero, entao o piso de R$ 5.000 vence: 5 Pix de R$ 1.000 bastam. A receita e o que um gateway faz com um pico de volume, vista do lado da mesa -- o lojista nao ve nada, e nenhum pagamento e recusado.
+
+1. A loja pede LIVE (`POST /stores/:id/live-request`, ou em Settings) e a mesa aprova (`POST /operator/stores/:id/live-status` com `{"decision":"approve","reason":"..."}`).
+2. Com uma key `hk_live_` da loja, crie e confirme 5 pagamentos de R$ 1.000 (10 chamadas, folgado no rate limit de 100 por minuto). Em LIVE quem confirma e o proprio lojista, pelo mesmo `/dev/simulate`:
+
+```bash
+for i in 1 2 3 4 5; do
+  PAYMENT_ID=$(curl -s -X POST http://localhost:3000/api/v1/payments \
+    -H "Authorization: Bearer hk_live_xxx" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: suspeita-volume-$i-$(date +%s)" \
+    -d "{\"amount\":100000,\"description\":\"Pico $i\",\"customer\":{\"name\":\"Pagador Pico\",\"email\":\"pagador@exemplo.dev\",\"document\":\"52998224725\"}}" \
+    | node -pe 'JSON.parse(require("fs").readFileSync(0)).payment.id')
+  curl -s -X POST "http://localhost:3000/api/v1/dev/simulate/$PAYMENT_ID/confirm" \
+    -H "Authorization: Bearer hk_live_xxx" > /dev/null
+done
+```
+
+3. Espere uma varredura (em dev `WORKER_CRON_RISK_SWEEP="*/30 * * * * *"`, entao ate 30 s; o default de producao e 5 min) e abra **Suspeitas** na mesa, ou:
+
+```bash
+curl -b /tmp/hockpay-op.cookies http://localhost:3000/api/v1/operator/suspicions
+```
+
+A Suspeita traz a evidencia congelada: medida `500000`, media da loja `0`, piso e limiar `500000`, referencia `FLOOR`, a janela de uma hora e os 5 ids. Enquanto ela estiver aberta, a loja nao levanta outra; a proxima deteccao so conta pagamentos posteriores a essa janela. O mesmo volume em TEST nao levanta nada. `pnpm smoke:operator` executa esta receita na CI.
 
 ## CI
 
