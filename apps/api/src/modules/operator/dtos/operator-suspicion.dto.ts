@@ -1,5 +1,5 @@
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { SUSPICION_DECISIONS, type SuspicionDecision } from '@hockpay/core';
+import { SUSPICION_VERDICTS, type SuspicionVerdict } from '@hockpay/core';
 
 /**
  * The desk's verdict on a Suspicion.
@@ -9,8 +9,8 @@ import { SUSPICION_DECISIONS, type SuspicionDecision } from '@hockpay/core';
  */
 export class ResolveSuspicionDto {
   // IsIn, como a decisao de LIVE: o 400 lista os vereditos aceitos.
-  @IsIn([...SUSPICION_DECISIONS])
-  verdict!: SuspicionDecision;
+  @IsIn([...SUSPICION_VERDICTS])
+  verdict!: SuspicionVerdict;
 
   @IsOptional()
   @IsString()

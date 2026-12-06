@@ -5,22 +5,25 @@ import {
 import {
   SUSPICION_STATUS,
   SuspicionObject,
-  SuspicionVerdict,
+  ResolvedSuspicionStatus,
 } from '../../domain/entities/suspicion.entity';
 import { InvalidSuspicionTransitionError } from '../../domain/errors/invalid-suspicion-transition.error';
 import { OperatorDecisionReasonRequiredError } from '../../domain/errors/operator-decision-reason-required.error';
 import { SuspicionNotFoundError } from '../../domain/errors/suspicion-not-found.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 
-/** The verdicts the desk can give, as the HTTP surface spells them. */
-export const SUSPICION_DECISIONS = ['confirmed', 'dismissed'] as const;
+/**
+ * The operator's verdicts, as the HTTP surface spells them. Each lands as a
+ * resolved status: `confirmed` -> CONFIRMED, `dismissed` -> DISMISSED.
+ */
+export const SUSPICION_VERDICTS = ['confirmed', 'dismissed'] as const;
 
-export type SuspicionDecision = (typeof SUSPICION_DECISIONS)[number];
+export type SuspicionVerdict = (typeof SUSPICION_VERDICTS)[number];
 
 export interface IResolveSuspicionInput {
   operatorId: string;
   suspicionId: string;
-  verdict: SuspicionDecision;
+  verdict: SuspicionVerdict;
   /** Required, but checked here, not at the edge: absent and blank get the same error. */
   reason?: string;
   requestId?: string;
@@ -30,7 +33,7 @@ export interface IResolveSuspicionOutput {
   suspicion: SuspicionObject;
 }
 
-const VERDICT: Record<SuspicionDecision, SuspicionVerdict> = {
+const RESOLVED_STATUS: Record<SuspicionVerdict, ResolvedSuspicionStatus> = {
   confirmed: SUSPICION_STATUS.CONFIRMED,
   dismissed: SUSPICION_STATUS.DISMISSED,
 };
@@ -64,7 +67,7 @@ export class ResolveSuspicionUseCase {
       throw new OperatorDecisionReasonRequiredError(`suspicion ${input.verdict}`);
     }
 
-    const verdict = VERDICT[input.verdict];
+    const status = RESOLVED_STATUS[input.verdict];
 
     return this.unitOfWork.execute(async (repos) => {
       const suspicion = await repos.suspicionRepository.findById(input.suspicionId);
@@ -73,21 +76,22 @@ export class ResolveSuspicionUseCase {
         throw new SuspicionNotFoundError(input.suspicionId);
       }
 
-      suspicion.resolve(verdict, { reason, resolvedBy: input.operatorId });
+      suspicion.resolve(status, { reason, resolvedBy: input.operatorId });
 
       const resolved = await repos.suspicionRepository.resolve(suspicion);
       if (!resolved) {
         // Another decision landed between the read and the write.
-        throw new InvalidSuspicionTransitionError(suspicion.id, SUSPICION_STATUS.OPEN, verdict);
+        throw new InvalidSuspicionTransitionError(suspicion.id, SUSPICION_STATUS.OPEN, status);
       }
 
       await repos.operatorAuditLogRepository.append(
         OperatorAuditLog.record({
           operatorId: input.operatorId,
-          action: AUDIT_ACTION[verdict],
+          action: AUDIT_ACTION[status],
           targetType: 'store',
           targetId: suspicion.storeId,
-          after: { suspicionId: suspicion.id, type: suspicion.type, verdict },
+          // The trail's `verdict` is written as the resolved status.
+          after: { suspicionId: suspicion.id, type: suspicion.type, verdict: status },
           reason,
           requestId: input.requestId,
         }),

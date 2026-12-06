@@ -25,8 +25,11 @@ export const SUSPICION_STATUS = {
 
 export type SuspicionStatus = (typeof SUSPICION_STATUS)[keyof typeof SUSPICION_STATUS];
 
-/** The two ways out of OPEN. Resolving is final: there is no way back. */
-export type SuspicionVerdict =
+/**
+ * The two statuses out of OPEN, where the operator's verdict lands. Resolving
+ * is final: there is no way back.
+ */
+export type ResolvedSuspicionStatus =
   typeof SUSPICION_STATUS.CONFIRMED | typeof SUSPICION_STATUS.DISMISSED;
 
 /**
@@ -120,15 +123,15 @@ export class Suspicion {
   }
 
   /**
-   * The operator's verdict. Only an OPEN Suspicion moves, and only to
+   * Land the operator's verdict. Only an OPEN Suspicion moves, and only to
    * CONFIRMED or DISMISSED; a resolved one refuses a second decision. The
    * verdict has no effect on the store (docs/adr/0011).
    */
-  resolve(verdict: SuspicionVerdict, resolution: SuspicionResolution): void {
+  resolve(status: ResolvedSuspicionStatus, resolution: SuspicionResolution): void {
     if (this._status !== SUSPICION_STATUS.OPEN) {
-      throw new InvalidSuspicionTransitionError(this._id, this._status, verdict);
+      throw new InvalidSuspicionTransitionError(this._id, this._status, status);
     }
-    this._status = verdict;
+    this._status = status;
     this._reason = resolution.reason;
     this._resolvedBy = resolution.resolvedBy;
     this._resolvedAt = resolution.resolvedAt ?? new Date();
