@@ -20,6 +20,12 @@ export interface IStoreRepository {
   findById(id: string): Promise<Store | null>;
 
   /**
+   * Find the stores with these ids, in no particular order. Ids with no store
+   * are skipped.
+   */
+  findByIds(ids: string[]): Promise<Store[]>;
+
+  /**
    * Find a store by ID and lock it for update.
    *
    * The desk's decision reads the state, changes it and writes the audit line

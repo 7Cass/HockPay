@@ -18,6 +18,7 @@ import { IRefreshTokenRepositoryPort } from '../../application/ports/refresh-tok
 import { IOperatorRepository } from './operator.repository.interface';
 import { IOperatorRefreshTokenRepository } from './operator-refresh-token.repository.interface';
 import { IOperatorAuditLogRepository } from './operator-audit-log.repository.interface';
+import { ISuspicionRepository } from './suspicion.repository.interface';
 
 /**
  * Interface containing transacted repositories.
@@ -47,6 +48,11 @@ export interface ITransactedRepositories {
    * be written inside the transaction that applies the change it describes.
    */
   operatorAuditLogRepository: IOperatorAuditLogRepository;
+  /**
+   * Here so that resolving a Suspicion and writing its trail line share one
+   * transaction.
+   */
+  suspicionRepository: ISuspicionRepository;
 }
 
 /**

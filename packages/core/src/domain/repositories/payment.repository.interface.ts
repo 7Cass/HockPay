@@ -128,4 +128,25 @@ export interface IPaymentRepository {
   ): Promise<SettlementCursor[]>;
 
   findPendingExpired(now: Date, take: number): Promise<Array<{ id: string; storeId: string }>>;
+
+  /**
+   * Sum of `amount` and the ids of the store's LIVE payments whose `paidAt`
+   * falls in `[from, to)`. Counts by `paidAt`, not by status: a payment
+   * released or refunded since then is still in the sum.
+   */
+  liveVolumeBetween(storeId: string, range: PaidAtRange): Promise<LiveVolume>;
+
+  /** Same filter as `liveVolumeBetween`, only the sum. */
+  liveTotalBetween(storeId: string, range: PaidAtRange): Promise<number>;
+}
+
+/** Half-open `[from, to)` range over `paidAt`. */
+export interface PaidAtRange {
+  from: Date;
+  to: Date;
+}
+
+export interface LiveVolume {
+  total: number;
+  paymentIds: string[];
 }

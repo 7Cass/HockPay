@@ -25,6 +25,10 @@ export * from './domain/entities/checkout-session.entity';
 export * from './domain/entities/receipt.entity';
 export * from './domain/entities/refund.entity';
 export * from './domain/entities/withdrawal.entity';
+export * from './domain/entities/suspicion.entity';
+
+// Domain - Policies
+export * from './domain/policies/volume-rule.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
@@ -158,6 +162,7 @@ export * from './domain/repositories/checkout-session.repository.interface';
 export * from './domain/repositories/receipt.repository.interface';
 export * from './domain/repositories/refund.repository.interface';
 export * from './domain/repositories/withdrawal.repository.interface';
+export * from './domain/repositories/suspicion.repository.interface';
 
 // Application - Ports
 export * from './application/ports/password-hasher.port';
@@ -192,6 +197,8 @@ export * from './application/use-cases/operator-refresh-token.use-case';
 export * from './application/use-cases/operator-logout.use-case';
 export * from './application/use-cases/get-operator.use-case';
 export * from './application/use-cases/list-operator-audit-logs.use-case';
+export * from './application/use-cases/list-open-suspicions.use-case';
+export * from './application/use-cases/risk-sweep.use-case';
 export * from './application/use-cases/list-stores-for-operator.use-case';
 export * from './application/use-cases/decide-live-enablement.use-case';
 export * from './application/use-cases/update-commercial-terms.use-case';
