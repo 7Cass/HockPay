@@ -5,9 +5,9 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Esperando decisao
 
-- **Antifraude** (o ultimo poder da mesa que falta). PRD na issue #41, em triagem; a
-  forma esta em `docs/adr/0011` e o vocabulario em `GLOSSARY.md`. Falta fixar os
-  limiares e a cadencia da varredura.
+- **Antifraude** (o ultimo poder da mesa que falta). Spec da primeira fatia (volume) na
+  issue #41, pronta; falta quebrar em tickets. Forma em `docs/adr/0011`, vocabulario
+  em `GLOSSARY.md`.
 - **Editar cliente no dashboard.** `PATCH /customers/:externalId` existe na API e nao
   tem tela. Em estudo: e decisao de produto, nao acabamento.
 
