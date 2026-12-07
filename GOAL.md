@@ -5,9 +5,6 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Esperando decisao
 
-- **Antifraude: valor atipico e transacoes rapidas.** A primeira fatia (volume, spec
-  #41) esta feita: motor, Suspeita e resolucao pela mesa. As regras dos dois tipos
-  estao decididas (`docs/adr/0012`, vocabulario em `GLOSSARY.md`), e falta virarem spec.
 - **Antifraude: taxa de falha espera cartao em LIVE.** Em LIVE so existe Pix
   (`CreatePaymentUseCase` recusa os outros metodos), e uma falha de Pix e o proprio
   lojista dizendo que o pagamento falhou. Nao ha emissor recusando nem teste de cartao,
