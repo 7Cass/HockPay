@@ -1109,7 +1109,7 @@ async function scenarioLogout(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Motor de risco: a receita da Suspeita de volume
+// 8. Motor de risco: as receitas de Volume e de Valor atipico
 // ---------------------------------------------------------------------------
 
 /** Quanto o smoke espera a varredura do worker, que na stack roda a cada segundo. */
@@ -1126,30 +1126,56 @@ function sleep(ms) {
 async function fivePixOfOneThousand(apiKey, label) {
   const ids = [];
   for (let index = 1; index <= 5; index += 1) {
-    const created = await charge(apiKey, `${label}-${index}`, 100000);
-    check(created.status === 201, `${label} charge ${index} answered ${describe(created)}.`);
-    const paymentId = created.body.payment.id;
-    const confirmed = await new Client(`confirm ${label}`).request(
-      `/dev/simulate/${paymentId}/confirm`,
-      { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` } },
-    );
-    check(
-      confirmed.status >= 200 && confirmed.status < 300,
-      `${label} confirm ${index} answered ${describe(confirmed)}.`,
-    );
-    ids.push(paymentId);
+    ids.push(await confirmedPix(apiKey, `${label}-${index}`, 100000));
   }
   return ids;
 }
 
+/** Cria e confirma um Pix pela API key: 2 chamadas. */
+async function confirmedPix(apiKey, label, amount) {
+  const created = await charge(apiKey, label, amount);
+  check(created.status === 201, `${label} charge answered ${describe(created)}.`);
+  const paymentId = created.body.payment.id;
+  const confirmed = await new Client(`confirm ${label}`).request(
+    `/dev/simulate/${paymentId}/confirm`,
+    { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` } },
+  );
+  check(
+    confirmed.status >= 200 && confirmed.status < 300,
+    `${label} confirm answered ${describe(confirmed)}.`,
+  );
+  return paymentId;
+}
+
+/** As abertas de uma loja, todos os tipos; `ofType` filtra um tipo. */
 async function openSuspicionsOf(desk, storeId) {
   const walk = await collectPages(desk, '/operator/suspicions', {}, 100);
   checkWalk('Open Suspicions', walk, 100);
-  return { walk, mine: walk.items.filter((item) => item.store?.id === storeId) };
+  const mine = walk.items.filter((item) => item.store?.id === storeId);
+  return { walk, mine, ofType: (type) => mine.filter((item) => item.type === type) };
+}
+
+/** Espera a varredura do worker levantar uma Suspeita do tipo na loja. */
+async function waitForOpen(desk, storeId, type) {
+  let found;
+  let polls = 0;
+  for (const deadline = Date.now() + RISK_SWEEP_WAIT_MS; Date.now() < deadline;) {
+    polls += 1;
+    found = await openSuspicionsOf(desk, storeId);
+    if (found.ofType(type).length > 0) break;
+    await sleep(500);
+  }
+  check(
+    found?.ofType(type).length === 1,
+    `After ${RISK_SWEEP_WAIT_MS}ms (${polls} polls) the store has ${found?.ofType(type).length ?? 0} open ${type} Suspicion(s); expected 1. Is the worker up with WORKER_CRON_RISK_SWEEP?`,
+  );
+  return found;
 }
 
 async function scenarioRisk() {
-  step('8. Risk: a desk of its own and two stores approved for LIVE');
+  step(
+    '8. Risk: a desk of its own and four stores approved for LIVE, one per recipe and environment',
+  );
   // Operador proprio: a trilha do operador A e contada linha a linha acima.
   const operator = await createOperator('risk');
   await operator.client.ok('/operator/auth/login', {
@@ -1175,6 +1201,14 @@ async function scenarioRisk() {
   const liveStoreId = await createStore(owner, 'risk-live');
   const liveStoreKey = await createApiKey(owner, 'LIVE');
   await approve(liveStoreId);
+  // Valor atipico: lojas proprias e sem historico, para a medida e o id
+  // sairem exatos e nenhuma receita contaminar a outra.
+  const atypicalTestStoreId = await createStore(owner, 'risk-atypical-test');
+  const atypicalTestKey = await createApiKey(owner, 'TEST');
+  await approve(atypicalTestStoreId);
+  const atypicalStoreId = await createStore(owner, 'risk-atypical-live');
+  const atypicalKey = await createApiKey(owner, 'LIVE');
+  await approve(atypicalStoreId);
 
   step('8. Risk: the TEST store confirms 5 Pix of R$ 1.000 in TEST');
   await fivePixOfOneThousand(testStoreKey, `risk-test-${runId}`);
@@ -1183,18 +1217,19 @@ async function scenarioRisk() {
   const livePaymentIds = await fivePixOfOneThousand(liveStoreKey, `risk-live-${runId}`);
   const recipeDoneAt = Date.now();
 
+  step('8. Risk: another TEST store confirms 1 Pix of R$ 3.000 in TEST');
+  await confirmedPix(atypicalTestKey, `risk-atypical-test-${runId}`, 300000);
+
+  step(
+    '8. Risk: another LIVE store confirms 1 Pix of R$ 3.000 in LIVE (the atypical amount recipe)',
+  );
+  const atypicalPaymentId = await confirmedPix(atypicalKey, `risk-atypical-live-${runId}`, 300000);
+
   step('8. Risk: the sweep raises a volume Suspicion against the floor');
-  let found;
-  let polls = 0;
-  for (const deadline = Date.now() + RISK_SWEEP_WAIT_MS; Date.now() < deadline;) {
-    polls += 1;
-    found = await openSuspicionsOf(desk, liveStoreId);
-    if (found.mine.length > 0) break;
-    await sleep(500);
-  }
+  const found = await waitForOpen(desk, liveStoreId, 'VOLUME');
   check(
-    found?.mine.length === 1,
-    `After ${RISK_SWEEP_WAIT_MS}ms (${polls} polls) the store has ${found?.mine.length ?? 0} open Suspicion(s); expected 1. Is the worker up with WORKER_CRON_RISK_SWEEP?`,
+    found.mine.length === 1,
+    `The volume store has ${JSON.stringify(found.mine.map((item) => item.type))} open; expected only VOLUME.`,
   );
   const [suspicion] = found.mine;
   const { evidence } = suspicion;
@@ -1241,19 +1276,56 @@ async function scenarioRisk() {
     'A store that only moved TEST has an open Suspicion.',
   );
 
-  step('8. Risk: sweeps keep running, and the store still has one open Suspicion');
+  step('8. Risk: the sweep raises an atypical amount Suspicion against the floor');
+  const foundAtypical = await waitForOpen(desk, atypicalStoreId, 'ATYPICAL_AMOUNT');
+  const [atypical] = foundAtypical.ofType('ATYPICAL_AMOUNT');
+  check(
+    atypical.status === 'OPEN' &&
+      atypical.storeId === atypicalStoreId &&
+      atypical.store.name === `Operator risk-atypical-live ${runId}`,
+    `The atypical amount Suspicion is ${JSON.stringify({ ...atypical, evidence: undefined })}.`,
+  );
+  // Loja sem historico: ticket medio 0, e o piso de R$ 3.000 vence. A medida
+  // e o maior pagamento da hora, e a evidencia e o unico pagamento dela.
+  check(
+    atypical.evidence.measure === 300000 &&
+      atypical.evidence.storeAverage === 0 &&
+      atypical.evidence.floor === 300000 &&
+      atypical.evidence.threshold === 300000 &&
+      atypical.evidence.reference === 'FLOOR' &&
+      JSON.stringify(atypical.evidence.paymentIds) === JSON.stringify([atypicalPaymentId]),
+    `The atypical evidence is ${JSON.stringify(atypical.evidence)}; expected 300000 against the FLOOR of 300000 with ${atypicalPaymentId}.`,
+  );
+  check(
+    Date.parse(atypical.evidence.windowEnd) - Date.parse(atypical.evidence.windowStart) ===
+      60 * 60 * 1000,
+    `The atypical window is ${atypical.evidence.windowStart} to ${atypical.evidence.windowEnd}; expected one hour.`,
+  );
+
+  step('8. Risk: sweeps keep running, and each recipe raised only its own type');
   await sleep(2500);
   const later = await openSuspicionsOf(desk, liveStoreId);
   check(
     later.mine.length === 1 && later.mine[0].id === suspicion.id,
-    `After more sweeps the store has ${JSON.stringify(later.mine.map((item) => item.id))}; expected only ${suspicion.id}.`,
+    `After more sweeps the volume store has ${JSON.stringify(later.mine.map((item) => [item.type, item.id]))}; expected only VOLUME ${suspicion.id} (5 Pix of R$ 1.000 are under the R$ 3.000 of the atypical amount).`,
   );
+  const laterAtypical = await openSuspicionsOf(desk, atypicalStoreId);
   check(
-    !later.walk.items.some((item) => item.store?.id === testStoreId),
-    'After more sweeps the TEST-only store has an open Suspicion.',
+    laterAtypical.mine.length === 1 && laterAtypical.mine[0].id === atypical.id,
+    `After more sweeps the atypical store has ${JSON.stringify(laterAtypical.mine.map((item) => [item.type, item.id]))}; expected only ATYPICAL_AMOUNT ${atypical.id} (R$ 3.000 is under the R$ 5.000 of volume).`,
   );
+  for (const [label, storeId] of [
+    ['volume', testStoreId],
+    ['atypical amount', atypicalTestStoreId],
+  ]) {
+    check(
+      !later.walk.items.some((item) => item.store?.id === storeId) &&
+        !laterAtypical.walk.items.some((item) => item.store?.id === storeId),
+      `After more sweeps the store that ran the ${label} recipe in TEST has an open Suspicion.`,
+    );
+  }
 
-  step("8. Risk: the store's own list shows the Suspicion, and the TEST store's is empty");
+  step("8. Risk: each store's own list shows its Suspicion, and the TEST stores' are empty");
   // Le antes da trilha de proposito: o passo seguinte prova que esta leitura,
   // como a lista de abertas, nao grava store.investigated.
   const ofStore = await collectPages(desk, `/operator/stores/${liveStoreId}/suspicions`, {}, 100);
@@ -1266,16 +1338,28 @@ async function scenarioRisk() {
       ofStore.items[0].evidence.measure === 500000,
     `The LIVE store lists ${JSON.stringify(ofStore.items.map((item) => [item.id, item.status]))}; expected only ${suspicion.id}, OPEN, with its evidence.`,
   );
-  const ofTestStore = await desk.ok(`/operator/stores/${testStoreId}/suspicions`);
+  const ofAtypicalStore = await desk.ok(`/operator/stores/${atypicalStoreId}/suspicions`);
   check(
-    ofTestStore.total === 0 && ofTestStore.data.length === 0,
-    `The TEST-only store lists ${ofTestStore.total} Suspicion(s); expected 0.`,
+    ofAtypicalStore.total === 1 &&
+      ofAtypicalStore.data[0]?.id === atypical.id &&
+      ofAtypicalStore.data[0].type === 'ATYPICAL_AMOUNT' &&
+      ofAtypicalStore.data[0].status === 'OPEN',
+    `The atypical store lists ${JSON.stringify(ofAtypicalStore.data.map((item) => [item.type, item.id, item.status]))}; expected only ${atypical.id}, ATYPICAL_AMOUNT, OPEN.`,
   );
+  for (const storeId of [testStoreId, atypicalTestStoreId]) {
+    const ofTestStore = await desk.ok(`/operator/stores/${storeId}/suspicions`);
+    check(
+      ofTestStore.total === 0 && ofTestStore.data.length === 0,
+      `The TEST-only store ${storeId} lists ${ofTestStore.total} Suspicion(s); expected 0.`,
+    );
+  }
 
   step('8. Risk: the engine writes nothing on the trail, and reading the list neither');
   const trail = await collectPages(desk, '/operator/audit-logs', { operatorId }, 100);
   const actions = trail.items.map((line) => [line.action, line.targetId]);
   const expected = [
+    ['store.live_approved', atypicalStoreId],
+    ['store.live_approved', atypicalTestStoreId],
     ['store.live_approved', liveStoreId],
     ['store.live_approved', testStoreId],
     ['operator.login', operatorId],
@@ -1402,6 +1486,60 @@ async function scenarioRisk() {
   check(
     stillApproved.liveStatus === 'APPROVED',
     `After confirming, the store is ${stillApproved.liveStatus}; expected APPROVED.`,
+  );
+
+  step('8. Risk: the atypical amount is decided by the same route, reason required');
+  const atypicalDecision = `/operator/suspicions/${atypical.id}/decision`;
+  const atypicalWithoutReason = await desk.request(atypicalDecision, {
+    method: 'POST',
+    body: { verdict: 'dismissed' },
+  });
+  check(
+    atypicalWithoutReason.status === 422 &&
+      atypicalWithoutReason.body?.error?.code === 'OPERATOR_DECISION_REASON_REQUIRED',
+    `Dismissing the atypical amount without a reason answered ${describe(atypicalWithoutReason)}; expected 422 OPERATOR_DECISION_REASON_REQUIRED.`,
+  );
+  const dismissReason = `smoke risk dismiss atypical ${runId}`;
+  const dismissed = await desk.ok(atypicalDecision, {
+    method: 'POST',
+    body: { verdict: 'dismissed', reason: dismissReason },
+  });
+  check(
+    dismissed.suspicion?.id === atypical.id &&
+      dismissed.suspicion.type === 'ATYPICAL_AMOUNT' &&
+      dismissed.suspicion.status === 'DISMISSED' &&
+      dismissed.suspicion.reason === dismissReason &&
+      dismissed.suspicion.resolvedBy === operatorId,
+    `The atypical decision answered ${JSON.stringify(dismissed)}.`,
+  );
+  const atypicalAgain = await desk.request(atypicalDecision, {
+    method: 'POST',
+    body: { verdict: 'confirmed', reason: `smoke risk atypical again ${runId}` },
+  });
+  check(
+    atypicalAgain.status === 409 &&
+      atypicalAgain.body?.error?.code === 'INVALID_SUSPICION_TRANSITION',
+    `Deciding the atypical amount again answered ${describe(atypicalAgain)}; expected 409.`,
+  );
+  const afterAtypical = await openSuspicionsOf(desk, atypicalStoreId);
+  check(
+    afterAtypical.mine.length === 0,
+    `After dismissing, the atypical store still has ${afterAtypical.mine.length} open Suspicion(s).`,
+  );
+
+  step('8. Risk: the trail has store.suspicion_dismissed with the type ATYPICAL_AMOUNT');
+  const dismissals = (
+    await collectPages(desk, '/operator/audit-logs', { operatorId }, 100)
+  ).items.filter((entry) => entry.action === 'store.suspicion_dismissed');
+  check(
+    dismissals.length === 1 &&
+      dismissals[0].targetType === 'store' &&
+      dismissals[0].targetId === atypicalStoreId &&
+      dismissals[0].after?.suspicionId === atypical.id &&
+      dismissals[0].after?.type === 'ATYPICAL_AMOUNT' &&
+      dismissals[0].after?.verdict === 'DISMISSED' &&
+      dismissals[0].reason === dismissReason,
+    `The dismissal lines are ${JSON.stringify(dismissals)}; expected one for ${atypical.id} with type ATYPICAL_AMOUNT.`,
   );
 
   step('8. Risk: the list is a desk route, a merchant does not read it');
