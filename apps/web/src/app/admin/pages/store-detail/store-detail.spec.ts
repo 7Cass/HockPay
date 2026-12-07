@@ -252,14 +252,62 @@ describe('OperatorStoreDetail', () => {
 
       const [row] = suspicionRows();
       expect(cell(row, 'status')).toBe('Aberta');
+      expect(cell(row, 'type')).toBe('Volume');
       expect(cell(row, 'measure')).toBe('R$ 5.000,00');
-      expect(cell(row, 'average')).toBe('R$ 0,00');
+      expect(cell(row, 'average')).toBe('R$ 0,00 por hora');
       expect(cell(row, 'floor')).toBe('R$ 5.000,00');
       expect(cell(row, 'threshold')).toBe('R$ 5.000,00');
       expect(cell(row, 'reference')).toBe('Piso');
       expect(cell(row, 'payments')).toBe('5');
       expect(cell(row, 'window')).toMatch(/\d{2}:\d{2}\s*–\s*\d{2}:\d{2}/);
       expect(cell(row, 'raised')).toMatch(/06\/12\/26/);
+    });
+
+    it('shows every type of the store with its name and its unit', async () => {
+      await open({}, [
+        suspicion({
+          id: 's-atypical',
+          type: 'ATYPICAL_AMOUNT',
+          evidence: {
+            ...suspicion().evidence,
+            measure: 300000,
+            storeAverage: 12345,
+            floor: 300000,
+            threshold: 300000,
+            paymentIds: ['pay-b1'],
+          },
+        }),
+        suspicion({ id: 's-volume' }),
+      ]);
+
+      const [atypical, volume] = suspicionRows();
+      expect(cell(atypical, 'type')).toBe('Valor atípico');
+      expect(cell(atypical, 'measure')).toBe('R$ 3.000,00');
+      expect(cell(atypical, 'average')).toBe('R$ 123,45 por pagamento');
+      expect(cell(atypical, 'threshold')).toBe('R$ 3.000,00');
+      expect(cell(atypical, 'payments')).toBe('1');
+      expect(cell(volume, 'type')).toBe('Volume');
+      expect(cell(volume, 'average')).toBe('R$ 0,00 por hora');
+    });
+
+    it('names the columns for any type, with the type beside them', async () => {
+      await open({}, [suspicion()]);
+
+      const headers = Array.from(
+        el.querySelectorAll('[data-testid="store-suspicions"] thead th'),
+      ).map((th) => th.textContent?.trim());
+      expect(headers).toEqual(
+        expect.arrayContaining([
+          'Tipo',
+          'Medida',
+          'Média da loja',
+          'Piso',
+          'Limiar',
+          'Referência',
+          'Pagamentos',
+        ]),
+      );
+      expect(headers).not.toContain('Média/h da loja');
     });
 
     it('keeps the order the API gives, newest first, open and resolved together', async () => {

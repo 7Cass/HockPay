@@ -125,8 +125,9 @@ describe('OperatorSuspicionsPage', () => {
     const row = el.querySelector('tbody tr')!;
     expect(cell(row, 'store')).toContain('Ateliê Corvo');
     expect(cell(row, 'store')).toContain('atelie-corvo');
+    expect(cell(row, 'type')).toBe('Volume');
     expect(cell(row, 'measure')).toBe('R$ 5.000,00');
-    expect(cell(row, 'average')).toBe('R$ 0,00');
+    expect(cell(row, 'average')).toBe('R$ 0,00 por hora');
     expect(cell(row, 'floor')).toBe('R$ 5.000,00');
     expect(cell(row, 'threshold')).toBe('R$ 5.000,00');
     expect(cell(row, 'reference')).toBe('Piso');
@@ -151,9 +152,53 @@ describe('OperatorSuspicionsPage', () => {
 
     const row = el.querySelector('tbody tr')!;
     expect(cell(row, 'reference')).toBe('Média da loja');
-    expect(cell(row, 'average')).toBe('R$ 2.000,00');
+    expect(cell(row, 'average')).toBe('R$ 2.000,00 por hora');
     expect(cell(row, 'threshold')).toBe('R$ 10.000,00');
     expect(cell(row, 'payments')).toBe('2');
+  });
+
+  it('shows an atypical amount by name, with the average ticket per payment', async () => {
+    await open('/operator/suspicions', [
+      suspicion({
+        type: 'ATYPICAL_AMOUNT',
+        evidence: {
+          ...suspicion().evidence,
+          measure: 800000,
+          storeAverage: 8000,
+          floor: 300000,
+          threshold: 300000,
+          reference: 'FLOOR',
+          paymentIds: ['pay-c1'],
+        },
+      }),
+    ]);
+
+    const row = el.querySelector('tbody tr')!;
+    expect(cell(row, 'type')).toBe('Valor atípico');
+    expect(cell(row, 'measure')).toBe('R$ 8.000,00');
+    expect(cell(row, 'average')).toBe('R$ 80,00 por pagamento');
+    expect(cell(row, 'floor')).toBe('R$ 3.000,00');
+    expect(cell(row, 'threshold')).toBe('R$ 3.000,00');
+    expect(cell(row, 'reference')).toBe('Piso');
+    expect(cell(row, 'payments')).toBe('1');
+  });
+
+  it('names the columns for any type, with the type beside them', async () => {
+    await open();
+
+    const headers = Array.from(el.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    expect(headers).toEqual(
+      expect.arrayContaining([
+        'Tipo',
+        'Medida',
+        'Média da loja',
+        'Piso',
+        'Limiar',
+        'Referência',
+        'Pagamentos',
+      ]),
+    );
+    expect(headers).not.toContain('Média/h da loja');
   });
 
   it('leads from each Suspicion to the store detail, the door that records the investigation', async () => {

@@ -32,7 +32,7 @@
     variant="empty"
     icon="lucideShieldAlert"
     heading="Nenhuma Suspeita aberta"
-    message="O motor varre o movimento LIVE das lojas aprovadas e levanta uma Suspeita quando o valor da última hora passa do limiar."
+    message="O motor varre o movimento LIVE das lojas aprovadas e levanta uma Suspeita quando a medida de um tipo de Suspeita passa do limiar dele."
   />
 } @else {
   <adm-panel flush>
@@ -41,10 +41,11 @@
         <thead>
           <tr>
             <th>Loja</th>
+            <th>Tipo</th>
             <th>Levantada</th>
             <th>Janela</th>
             <th class="adm-col-num">Medida</th>
-            <th class="adm-col-num">Média/h da loja</th>
+            <th class="adm-col-num">Média da loja</th>
             <th class="adm-col-num">Piso</th>
             <th class="adm-col-num">Limiar</th>
             <th>Referência</th>
@@ -70,6 +71,8 @@
                 </span>
               </td>
 
+              <td data-col="type">{{ typeView[suspicion.type].label }}</td>
+
               <td data-col="raised">
                 <span class="adm-cell">
                   <span class="adm-cell-title adm-num">{{
@@ -89,16 +92,16 @@
               </td>
 
               <td class="adm-col-num adm-num" data-col="measure">
-                {{ money(suspicion.evidence.measure) }}
+                {{ typeView[suspicion.type].amount(suspicion.evidence.measure) }}
               </td>
               <td class="adm-col-num adm-num" data-col="average">
-                {{ money(suspicion.evidence.storeAverage) }}
+                {{ typeView[suspicion.type].average(suspicion.evidence.storeAverage) }}
               </td>
               <td class="adm-col-num adm-num" data-col="floor">
-                {{ money(suspicion.evidence.floor) }}
+                {{ typeView[suspicion.type].amount(suspicion.evidence.floor) }}
               </td>
               <td class="adm-col-num adm-num" data-col="threshold">
-                {{ money(suspicion.evidence.threshold) }}
+                {{ typeView[suspicion.type].amount(suspicion.evidence.threshold) }}
               </td>
 
               <td data-col="reference">

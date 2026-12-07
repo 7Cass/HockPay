@@ -1,7 +1,12 @@
 import type { StoreLiveStatus } from './store';
 import type { Tone } from '../ui/tone';
 import { LIVE_STATUS_LABEL } from './live-status';
-import { SUSPICION_STATUS_LABEL, type SuspicionStatus } from './suspicion';
+import {
+  SUSPICION_STATUS_LABEL,
+  SUSPICION_TYPE_VIEW,
+  type SuspicionStatus,
+  type SuspicionType,
+} from './suspicion';
 
 /**
  * O vocabulário da trilha.
@@ -53,10 +58,6 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   verdict: 'Veredito',
 };
 
-const SUSPICION_TYPE_LABEL: Readonly<Record<string, string>> = {
-  VOLUME: 'Volume',
-};
-
 /**
  * Traduz um par before/after para linhas legíveis.
  *
@@ -100,7 +101,7 @@ function formatValue(key: string, value: unknown): string {
     case 'settlementDays':
       return `${asText(value)} ${value === 1 ? 'dia' : 'dias'}`;
     case 'type':
-      return SUSPICION_TYPE_LABEL[value as string] ?? asText(value);
+      return SUSPICION_TYPE_VIEW[value as SuspicionType]?.label ?? asText(value);
     case 'verdict':
       // A trilha grava o veredito já como status da Suspeita.
       return SUSPICION_STATUS_LABEL[value as SuspicionStatus] ?? asText(value);

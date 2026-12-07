@@ -21,6 +21,13 @@ describe('audit vocabulary', () => {
       { field: 'Tipo', before: '—', after: 'Volume' },
       { field: 'Veredito', before: '—', after: 'Confirmada' },
     ]);
+    expect(
+      readableChanges(null, {
+        suspicionId: 'suspicion-2',
+        type: 'ATYPICAL_AMOUNT',
+        verdict: 'DISMISSED',
+      }),
+    ).toContainEqual({ field: 'Tipo', before: '—', after: 'Valor atípico' });
   });
 
   it('echoes an action it does not know instead of blanking the row', () => {

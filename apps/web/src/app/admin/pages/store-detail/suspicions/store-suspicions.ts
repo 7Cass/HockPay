@@ -4,10 +4,10 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRefreshCcw, lucideShieldAlert } from '@ng-icons/lucide';
 
 import { OperatorInvestigationService } from '../../../services/operator-investigation.service';
-import { formatCents } from '../../../domain/money';
 import {
   SUSPICION_REFERENCE_LABEL,
   SUSPICION_STATUS_LABEL,
+  SUSPICION_TYPE_VIEW,
   SUSPICION_STATUS_TONE,
 } from '../../../domain/suspicion';
 import { AdmButton, AdmChip, AdmPageState, AdmPagination, AdmPanel, AdmTable } from '../../../ui';
@@ -38,7 +38,7 @@ export class OperatorStoreSuspicions {
 
   protected readonly reads = inject(OperatorInvestigationService);
 
-  protected readonly money = formatCents;
+  protected readonly typeView = SUSPICION_TYPE_VIEW;
   protected readonly referenceLabel = SUSPICION_REFERENCE_LABEL;
   protected readonly statusLabel = SUSPICION_STATUS_LABEL;
   protected readonly statusTone = SUSPICION_STATUS_TONE;

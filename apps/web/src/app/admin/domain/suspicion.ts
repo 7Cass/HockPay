@@ -1,4 +1,5 @@
 import type { Tone } from '../ui/tone';
+import { formatCents } from './money';
 
 /**
  * A Suspeita, como a mesa a recebe e a lê.
@@ -13,6 +14,12 @@ import type { Tone } from '../ui/tone';
  * grava o veredito já como status.
  */
 
+/**
+ * Os tipos de Suspeita, um conjunto fechado como no core: cada um é uma regra
+ * do motor, e o tipo diz a unidade da evidência (docs/adr/0012).
+ */
+export type SuspicionType = 'VOLUME' | 'ATYPICAL_AMOUNT';
+
 export type SuspicionReference = 'STORE_AVERAGE' | 'FLOOR';
 
 export type SuspicionStatus = 'OPEN' | 'CONFIRMED' | 'DISMISSED';
@@ -23,8 +30,12 @@ export type ResolvedSuspicionStatus = Exclude<SuspicionStatus, 'OPEN'>;
 /** Os dois vereditos, como a API os aceita. Decidir é definitivo. */
 export type SuspicionVerdict = 'confirmed' | 'dismissed';
 
-/** O que o motor viu quando levantou a Suspeita, congelado. Centavos. */
-export interface VolumeEvidence {
+/**
+ * O que o motor viu quando levantou a Suspeita, congelado. A mesma forma em
+ * todo tipo; os números vêm crus, na unidade do tipo, e quem os lê é
+ * `SUSPICION_TYPE_VIEW`.
+ */
+export interface SuspicionEvidence {
   measure: number;
   storeAverage: number;
   floor: number;
@@ -44,9 +55,9 @@ export interface VolumeEvidence {
 export interface StoreSuspicion {
   id: string;
   storeId: string;
-  type: 'VOLUME' | (string & {});
+  type: SuspicionType;
   status: SuspicionStatus;
-  evidence: VolumeEvidence;
+  evidence: SuspicionEvidence;
   reason: string | null;
   resolvedBy: string | null;
   resolvedAt: string | null;
@@ -58,6 +69,32 @@ export interface StoreSuspicion {
 export interface OperatorSuspicion extends StoreSuspicion {
   store: { id: string; name: string; slug: string };
 }
+
+/** Como a mesa mostra um tipo: o nome e os números da evidência. */
+export interface SuspicionTypeView {
+  readonly label: string;
+  /** A medida, o piso e o limiar: a mesma unidade. */
+  readonly amount: (value: number) => string;
+  /** A Média da loja, com o período dela. */
+  readonly average: (value: number) => string;
+}
+
+/**
+ * Cada tipo, o único lugar onde o nome e a unidade dele são escritos: as duas
+ * tabelas de Suspeitas e a trilha leem daqui. Um tipo novo é uma entrada nova.
+ */
+export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeView>> = {
+  VOLUME: {
+    label: 'Volume',
+    amount: formatCents,
+    average: (cents) => `${formatCents(cents)} por hora`,
+  },
+  ATYPICAL_AMOUNT: {
+    label: 'Valor atípico',
+    amount: formatCents,
+    average: (cents) => `${formatCents(cents)} por pagamento`,
+  },
+};
 
 export const SUSPICION_REFERENCE_LABEL: Readonly<Record<SuspicionReference, string>> = {
   STORE_AVERAGE: 'Média da loja',
