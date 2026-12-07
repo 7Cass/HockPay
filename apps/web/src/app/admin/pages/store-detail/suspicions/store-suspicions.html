@@ -51,6 +51,7 @@
           </thead>
           <tbody>
             @for (suspicion of result.data; track suspicion.id) {
+              @let view = typeView(suspicion.type);
               <tr>
                 <td data-col="status">
                   <adm-chip [tone]="statusTone[suspicion.status]">{{
@@ -58,7 +59,7 @@
                   }}</adm-chip>
                 </td>
 
-                <td data-col="type">{{ typeView[suspicion.type].label }}</td>
+                <td data-col="type">{{ view.label }}</td>
 
                 <td data-col="raised">
                   <span class="adm-cell">
@@ -79,16 +80,16 @@
                 </td>
 
                 <td class="adm-col-num adm-num" data-col="measure">
-                  {{ typeView[suspicion.type].measure(suspicion.evidence.measure) }}
+                  {{ view.measure(suspicion.evidence.measure) }}
                 </td>
                 <td class="adm-col-num adm-num" data-col="average">
-                  {{ typeView[suspicion.type].average(suspicion.evidence.storeAverage) }}
+                  {{ view.average(suspicion.evidence.storeAverage) }}
                 </td>
                 <td class="adm-col-num adm-num" data-col="floor">
-                  {{ typeView[suspicion.type].measure(suspicion.evidence.floor) }}
+                  {{ view.measure(suspicion.evidence.floor) }}
                 </td>
                 <td class="adm-col-num adm-num" data-col="threshold">
-                  {{ typeView[suspicion.type].measure(suspicion.evidence.threshold) }}
+                  {{ view.measure(suspicion.evidence.threshold) }}
                 </td>
 
                 <td data-col="reference">

@@ -12,7 +12,7 @@ import {
   type OperatorSuspicion,
   SUSPICION_REFERENCE_LABEL,
   SUSPICION_STATUS_LABEL,
-  SUSPICION_TYPE_VIEW,
+  suspicionTypeView,
   type SuspicionVerdict,
   VERDICT_STATUS,
 } from '../../domain/suspicion';
@@ -101,7 +101,7 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   private readonly toast = inject(AdmToastService);
   private routeSub?: Subscription;
 
-  protected readonly typeView = SUSPICION_TYPE_VIEW;
+  protected readonly typeView = suspicionTypeView;
   protected readonly referenceLabel = SUSPICION_REFERENCE_LABEL;
   protected readonly verdicts = VERDICTS;
 

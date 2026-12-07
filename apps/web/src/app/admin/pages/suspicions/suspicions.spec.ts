@@ -211,6 +211,34 @@ describe('OperatorSuspicionsPage', () => {
     expect(cell(row, 'payments')).toBe('20');
   });
 
+  it('shows a type it does not know by its code, with the bare numbers, and keeps the list', async () => {
+    await open('/operator/suspicions', [
+      suspicion({
+        id: 'suspicion-unknown',
+        // A type the API learned before this screen did.
+        type: 'FAILURE_RATE' as unknown as OperatorSuspicion['type'],
+        evidence: {
+          ...suspicion().evidence,
+          measure: 2500,
+          storeAverage: 1200,
+          floor: 2000,
+          threshold: 2500,
+        },
+      }),
+      suspicion({ id: 'suspicion-volume' }),
+    ]);
+
+    const [unknown, volume] = Array.from(el.querySelectorAll('tbody tr'));
+    expect(cell(unknown, 'type')).toBe('FAILURE_RATE');
+    expect(cell(unknown, 'measure')).toBe('2500');
+    expect(cell(unknown, 'average')).toBe('1200');
+    expect(cell(unknown, 'floor')).toBe('2000');
+    expect(cell(unknown, 'threshold')).toBe('2500');
+    expect(cell(unknown, 'store')).toContain('Ateliê Corvo');
+    expect(cell(volume, 'type')).toBe('Volume');
+    expect(cell(volume, 'measure')).toBe('R$ 5.000,00');
+  });
+
   it('names the columns for any type, with the type beside them', async () => {
     await open();
 

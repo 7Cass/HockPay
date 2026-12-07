@@ -318,6 +318,32 @@ describe('OperatorStoreDetail', () => {
       expect(cell(rapid, 'payments')).toBe('31');
     });
 
+    it('shows a type it does not know by its code, with the bare numbers, and keeps the table', async () => {
+      await open({}, [
+        suspicion({
+          id: 's-unknown',
+          // A type the API learned before this screen did.
+          type: 'FAILURE_RATE' as unknown as StoreSuspicion['type'],
+          evidence: {
+            ...suspicion().evidence,
+            measure: 2500,
+            storeAverage: 1200,
+            floor: 2000,
+            threshold: 2500,
+          },
+        }),
+        suspicion({ id: 's-volume' }),
+      ]);
+
+      const [unknown, volume] = suspicionRows();
+      expect(cell(unknown, 'type')).toBe('FAILURE_RATE');
+      expect(cell(unknown, 'measure')).toBe('2500');
+      expect(cell(unknown, 'average')).toBe('1200');
+      expect(cell(unknown, 'floor')).toBe('2000');
+      expect(cell(unknown, 'threshold')).toBe('2500');
+      expect(cell(volume, 'type')).toBe('Volume');
+    });
+
     it('names the columns for any type, with the type beside them', async () => {
       await open({}, [suspicion()]);
 
