@@ -1109,7 +1109,7 @@ async function scenarioLogout(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Motor de risco: as receitas de Volume e de Valor atipico
+// 8. Motor de risco: as receitas de Volume, Valor atipico e Transacoes rapidas
 // ---------------------------------------------------------------------------
 
 /** Quanto o smoke espera a varredura do worker, que na stack roda a cada segundo. */
@@ -1147,6 +1147,20 @@ async function confirmedPix(apiKey, label, amount) {
   return paymentId;
 }
 
+/**
+ * A receita de Transacoes rapidas: cria 20 Pix de R$ 10 pela API key e nao
+ * confirma nenhum, 20 chamadas. Pendente conta: a regra le `createdAt`.
+ */
+async function twentyPixUnconfirmed(apiKey, label) {
+  const ids = [];
+  for (let index = 1; index <= 20; index += 1) {
+    const created = await charge(apiKey, `${label}-${index}`, 1000);
+    check(created.status === 201, `${label}-${index} charge answered ${describe(created)}.`);
+    ids.push(created.body.payment.id);
+  }
+  return ids;
+}
+
 /** As abertas de uma loja, todos os tipos; `ofType` filtra um tipo. */
 async function openSuspicionsOf(desk, storeId) {
   const walk = await collectPages(desk, '/operator/suspicions', {}, 100);
@@ -1174,7 +1188,7 @@ async function waitForOpen(desk, storeId, type) {
 
 async function scenarioRisk() {
   step(
-    '8. Risk: a desk of its own and four stores approved for LIVE, one per recipe and environment',
+    '8. Risk: a desk of its own and six stores approved for LIVE, one per recipe and environment',
   );
   // Operador proprio: a trilha do operador A e contada linha a linha acima.
   const operator = await createOperator('risk');
@@ -1209,6 +1223,13 @@ async function scenarioRisk() {
   const atypicalStoreId = await createStore(owner, 'risk-atypical-live');
   const atypicalKey = await createApiKey(owner, 'LIVE');
   await approve(atypicalStoreId);
+  // Transacoes rapidas: o mesmo, com a contagem de criados no lugar do valor.
+  const rapidTestStoreId = await createStore(owner, 'risk-rapid-test');
+  const rapidTestKey = await createApiKey(owner, 'TEST');
+  await approve(rapidTestStoreId);
+  const rapidStoreId = await createStore(owner, 'risk-rapid-live');
+  const rapidKey = await createApiKey(owner, 'LIVE');
+  await approve(rapidStoreId);
 
   step('8. Risk: the TEST store confirms 5 Pix of R$ 1.000 in TEST');
   await fivePixOfOneThousand(testStoreKey, `risk-test-${runId}`);
@@ -1224,6 +1245,14 @@ async function scenarioRisk() {
     '8. Risk: another LIVE store confirms 1 Pix of R$ 3.000 in LIVE (the atypical amount recipe)',
   );
   const atypicalPaymentId = await confirmedPix(atypicalKey, `risk-atypical-live-${runId}`, 300000);
+
+  step('8. Risk: another TEST store creates 20 Pix in TEST and confirms none');
+  await twentyPixUnconfirmed(rapidTestKey, `risk-rapid-test-${runId}`);
+
+  step(
+    '8. Risk: another LIVE store creates 20 Pix in LIVE and confirms none (the rapid payments recipe)',
+  );
+  const rapidPaymentIds = await twentyPixUnconfirmed(rapidKey, `risk-rapid-live-${runId}`);
 
   step('8. Risk: the sweep raises a volume Suspicion against the floor');
   const found = await waitForOpen(desk, liveStoreId, 'VOLUME');
@@ -1302,25 +1331,62 @@ async function scenarioRisk() {
     `The atypical window is ${atypical.evidence.windowStart} to ${atypical.evidence.windowEnd}; expected one hour.`,
   );
 
+  step('8. Risk: the sweep raises a rapid payments Suspicion against the floor');
+  const foundRapid = await waitForOpen(desk, rapidStoreId, 'RAPID_PAYMENTS');
+  const [rapid] = foundRapid.ofType('RAPID_PAYMENTS');
+  check(
+    rapid.status === 'OPEN' &&
+      rapid.storeId === rapidStoreId &&
+      rapid.store.name === `Operator risk-rapid-live ${runId}`,
+    `The rapid payments Suspicion is ${JSON.stringify({ ...rapid, evidence: undefined })}.`,
+  );
+  // Centesimos de pagamento (docs/adr/0012): 2000 sao 20 pagamentos. Loja sem
+  // historico: media 0, e o piso de 20 vence. Os 20 Pix pendentes contam.
+  check(
+    rapid.evidence.measure === 2000 &&
+      rapid.evidence.storeAverage === 0 &&
+      rapid.evidence.floor === 2000 &&
+      rapid.evidence.threshold === 2000 &&
+      rapid.evidence.reference === 'FLOOR',
+    `The rapid payments evidence is ${JSON.stringify(rapid.evidence)}; expected 2000 against the FLOOR of 2000.`,
+  );
+  check(
+    JSON.stringify([...rapid.evidence.paymentIds].sort()) ===
+      JSON.stringify([...rapidPaymentIds].sort()),
+    `The rapid payments evidence holds ${JSON.stringify(rapid.evidence.paymentIds)}; expected the 20 LIVE payments ${JSON.stringify(rapidPaymentIds)}.`,
+  );
+  check(
+    Date.parse(rapid.evidence.windowEnd) - Date.parse(rapid.evidence.windowStart) ===
+      10 * 60 * 1000,
+    `The rapid payments window is ${rapid.evidence.windowStart} to ${rapid.evidence.windowEnd}; expected 10 minutes.`,
+  );
+
   step('8. Risk: sweeps keep running, and each recipe raised only its own type');
   await sleep(2500);
   const later = await openSuspicionsOf(desk, liveStoreId);
   check(
     later.mine.length === 1 && later.mine[0].id === suspicion.id,
-    `After more sweeps the volume store has ${JSON.stringify(later.mine.map((item) => [item.type, item.id]))}; expected only VOLUME ${suspicion.id} (5 Pix of R$ 1.000 are under the R$ 3.000 of the atypical amount).`,
+    `After more sweeps the volume store has ${JSON.stringify(later.mine.map((item) => [item.type, item.id]))}; expected only VOLUME ${suspicion.id} (5 Pix of R$ 1.000 are under the R$ 3.000 of the atypical amount and the 20 of rapid payments).`,
   );
   const laterAtypical = await openSuspicionsOf(desk, atypicalStoreId);
   check(
     laterAtypical.mine.length === 1 && laterAtypical.mine[0].id === atypical.id,
     `After more sweeps the atypical store has ${JSON.stringify(laterAtypical.mine.map((item) => [item.type, item.id]))}; expected only ATYPICAL_AMOUNT ${atypical.id} (R$ 3.000 is under the R$ 5.000 of volume).`,
   );
+  const laterRapid = await openSuspicionsOf(desk, rapidStoreId);
+  check(
+    laterRapid.mine.length === 1 && laterRapid.mine[0].id === rapid.id,
+    `After more sweeps the rapid payments store has ${JSON.stringify(laterRapid.mine.map((item) => [item.type, item.id]))}; expected only RAPID_PAYMENTS ${rapid.id} (the 20 Pix are not paid, so no volume nor atypical amount).`,
+  );
   for (const [label, storeId] of [
     ['volume', testStoreId],
     ['atypical amount', atypicalTestStoreId],
+    ['rapid payments', rapidTestStoreId],
   ]) {
     check(
       !later.walk.items.some((item) => item.store?.id === storeId) &&
-        !laterAtypical.walk.items.some((item) => item.store?.id === storeId),
+        !laterAtypical.walk.items.some((item) => item.store?.id === storeId) &&
+        !laterRapid.walk.items.some((item) => item.store?.id === storeId),
       `After more sweeps the store that ran the ${label} recipe in TEST has an open Suspicion.`,
     );
   }
@@ -1346,7 +1412,16 @@ async function scenarioRisk() {
       ofAtypicalStore.data[0].status === 'OPEN',
     `The atypical store lists ${JSON.stringify(ofAtypicalStore.data.map((item) => [item.type, item.id, item.status]))}; expected only ${atypical.id}, ATYPICAL_AMOUNT, OPEN.`,
   );
-  for (const storeId of [testStoreId, atypicalTestStoreId]) {
+  const ofRapidStore = await desk.ok(`/operator/stores/${rapidStoreId}/suspicions`);
+  check(
+    ofRapidStore.total === 1 &&
+      ofRapidStore.data[0]?.id === rapid.id &&
+      ofRapidStore.data[0].type === 'RAPID_PAYMENTS' &&
+      ofRapidStore.data[0].status === 'OPEN' &&
+      ofRapidStore.data[0].evidence.paymentIds.length === 20,
+    `The rapid payments store lists ${JSON.stringify(ofRapidStore.data.map((item) => [item.type, item.id, item.status]))}; expected only ${rapid.id}, RAPID_PAYMENTS, OPEN.`,
+  );
+  for (const storeId of [testStoreId, atypicalTestStoreId, rapidTestStoreId]) {
     const ofTestStore = await desk.ok(`/operator/stores/${storeId}/suspicions`);
     check(
       ofTestStore.total === 0 && ofTestStore.data.length === 0,
@@ -1358,6 +1433,8 @@ async function scenarioRisk() {
   const trail = await collectPages(desk, '/operator/audit-logs', { operatorId }, 100);
   const actions = trail.items.map((line) => [line.action, line.targetId]);
   const expected = [
+    ['store.live_approved', rapidStoreId],
+    ['store.live_approved', rapidTestStoreId],
     ['store.live_approved', atypicalStoreId],
     ['store.live_approved', atypicalTestStoreId],
     ['store.live_approved', liveStoreId],

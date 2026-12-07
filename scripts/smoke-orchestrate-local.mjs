@@ -521,7 +521,8 @@ async function main() {
   // Precisam de worker, mas nao do checkout. Subir um Next dev server so para
   // nao usa-lo custa dezenas de segundos em todo PR. O isolamento precisa da
   // entrega de webhook; a mesa, da varredura do motor de risco, que levanta as
-  // Suspeitas (Volume e Valor atipico) que o smoke dela espera ver na lista.
+  // Suspeitas (Volume, Valor atipico e Transacoes rapidas) que o smoke dela
+  // espera ver na lista.
   const workerSuites = new Set(["webhook-isolation", "operator"]);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
   const withoutCheckout =
