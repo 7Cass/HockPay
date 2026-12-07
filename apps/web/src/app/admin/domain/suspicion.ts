@@ -18,7 +18,7 @@ import { formatCents } from './money';
  * Os tipos de Suspeita, um conjunto fechado como no core: cada um é uma regra
  * do motor, e o tipo diz a unidade da evidência (docs/adr/0012).
  */
-export type SuspicionType = 'VOLUME' | 'ATYPICAL_AMOUNT';
+export type SuspicionType = 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS';
 
 export type SuspicionReference = 'STORE_AVERAGE' | 'FLOOR';
 
@@ -79,6 +79,23 @@ export interface SuspicionTypeView {
   readonly average: (value: number) => string;
 }
 
+/** Até duas casas: o limiar pela média pode cair entre dois pagamentos. */
+const PAYMENTS = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
+/** Sempre duas casas, para a média abaixo de 1 não virar "0". */
+const TWO_PLACES = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Centésimos de pagamento, a unidade das Transações rápidas (docs/adr/0012),
+ * em pagamentos: `2000` são "20 pagamentos", `3001` são "30,01 pagamentos".
+ */
+function formatPayments(hundredths: number): string {
+  return `${PAYMENTS.format(hundredths / 100)} ${hundredths === 100 ? 'pagamento' : 'pagamentos'}`;
+}
+
 /**
  * Cada tipo, o único lugar onde o nome e a unidade dele são escritos: as duas
  * tabelas de Suspeitas e a trilha leem daqui. Um tipo novo é uma entrada nova.
@@ -93,6 +110,11 @@ export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeVi
     label: 'Valor atípico',
     amount: formatCents,
     average: (cents) => `${formatCents(cents)} por pagamento`,
+  },
+  RAPID_PAYMENTS: {
+    label: 'Transações rápidas',
+    amount: formatPayments,
+    average: (hundredths) => `${TWO_PLACES.format(hundredths / 100)} por 10 min`,
   },
 };
 

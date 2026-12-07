@@ -183,6 +183,34 @@ describe('OperatorSuspicionsPage', () => {
     expect(cell(row, 'payments')).toBe('1');
   });
 
+  it('shows rapid payments by name, in payments, with the average per 10 min to two places', async () => {
+    const paymentIds = Array.from({ length: 20 }, (_, index) => `pay-r${index + 1}`);
+    await open('/operator/suspicions', [
+      suspicion({
+        type: 'RAPID_PAYMENTS',
+        evidence: {
+          ...suspicion().evidence,
+          // Hundredths of a payment: 2000 is 20 payments, 69 is 0,69.
+          measure: 2000,
+          storeAverage: 69,
+          floor: 2000,
+          threshold: 2000,
+          reference: 'FLOOR',
+          paymentIds,
+        },
+      }),
+    ]);
+
+    const row = el.querySelector('tbody tr')!;
+    expect(cell(row, 'type')).toBe('Transações rápidas');
+    expect(cell(row, 'measure')).toBe('20 pagamentos');
+    expect(cell(row, 'average')).toBe('0,69 por 10 min');
+    expect(cell(row, 'floor')).toBe('20 pagamentos');
+    expect(cell(row, 'threshold')).toBe('20 pagamentos');
+    expect(cell(row, 'reference')).toBe('Piso');
+    expect(cell(row, 'payments')).toBe('20');
+  });
+
   it('names the columns for any type, with the type beside them', async () => {
     await open();
 

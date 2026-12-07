@@ -290,6 +290,34 @@ describe('OperatorStoreDetail', () => {
       expect(cell(volume, 'average')).toBe('R$ 0,00 por hora');
     });
 
+    it('shows rapid payments in payments, with a threshold above the floor to the hundredth', async () => {
+      await open({}, [
+        suspicion({
+          id: 's-rapid',
+          type: 'RAPID_PAYMENTS',
+          evidence: {
+            ...suspicion().evidence,
+            // 31 created against 5 x 6,0002 per 10 min: the threshold is 30,01.
+            measure: 3100,
+            storeAverage: 600,
+            floor: 2000,
+            threshold: 3001,
+            reference: 'STORE_AVERAGE',
+            paymentIds: Array.from({ length: 31 }, (_, index) => `pay-r${index + 1}`),
+          },
+        }),
+      ]);
+
+      const [rapid] = suspicionRows();
+      expect(cell(rapid, 'type')).toBe('Transações rápidas');
+      expect(cell(rapid, 'measure')).toBe('31 pagamentos');
+      expect(cell(rapid, 'average')).toBe('6,00 por 10 min');
+      expect(cell(rapid, 'floor')).toBe('20 pagamentos');
+      expect(cell(rapid, 'threshold')).toBe('30,01 pagamentos');
+      expect(cell(rapid, 'reference')).toBe('Média da loja');
+      expect(cell(rapid, 'payments')).toBe('31');
+    });
+
     it('names the columns for any type, with the type beside them', async () => {
       await open({}, [suspicion()]);
 
