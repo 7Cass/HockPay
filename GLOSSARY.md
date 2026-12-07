@@ -30,6 +30,22 @@ _Avoid_: antifraude (como nome de componente), scoring
 O que o **Motor de risco** levanta sobre uma loja, com a evidencia como estava naquele momento. Fica aberta ate um **Operador** confirma-la ou descarta-la, com motivo, mesmo que a loja perca LIVE; essa decisao entra na **Trilha da mesa** e nao tem efeito sozinha sobre a loja.
 _Avoid_: alerta, anomalia, flag, caso
 
+**Tipo de Suspeita**:
+O padrao que uma **Suspeita** aponta: **Volume** (dinheiro demais pago na janela), **Valor atipico** (um pagamento muito acima do ticket medio da loja) ou **Transacoes rapidas** (pagamentos demais criados em pouco tempo). Os tipos sao independentes: o mesmo movimento pode levantar uma **Suspeita** de cada.
+_Avoid_: velocity, ticket alto, rajada
+
+**Media da loja**:
+A linha de base de uma loja para um **Tipo de Suspeita**, tirada do movimento LIVE anterior a janela, na unidade do tipo: dinheiro por hora no **Volume**, ticket medio no **Valor atipico**, pagamentos por 10 minutos nas **Transacoes rapidas**.
+_Avoid_: referencia da loja, baseline
+
+**Limiar**:
+O que a medida da janela precisa alcancar para levantar a **Suspeita**: o maior entre um multiplo da **Media da loja** e um piso fixo do tipo. A **Referencia** e qual dos dois venceu.
+_Avoid_: gatilho, threshold (na conversa)
+
+**Referencia**:
+O termo que venceu no **Limiar**: a **Media da loja** ou o piso. Nao e a linha de base.
+_Avoid_: referencia da loja (para a **Media da loja**)
+
 ## Lojista
 
 **Alerta**:

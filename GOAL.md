@@ -5,10 +5,14 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Esperando decisao
 
-- **Antifraude: os outros tres tipos de Suspeita** (valor atipico, transacoes rapidas e
-  taxa de falha). A primeira fatia (volume, spec #41) esta feita: motor, Suspeita,
-  resolucao pela mesa. Falta a regra de cada tipo virar spec. Forma em
-  `docs/adr/0011`, vocabulario em `GLOSSARY.md`.
+- **Antifraude: valor atipico e transacoes rapidas.** A primeira fatia (volume, spec
+  #41) esta feita: motor, Suspeita e resolucao pela mesa. As regras dos dois tipos
+  estao decididas (`docs/adr/0012`, vocabulario em `GLOSSARY.md`), e falta virarem spec.
+- **Antifraude: taxa de falha espera cartao em LIVE.** Em LIVE so existe Pix
+  (`CreatePaymentUseCase` recusa os outros metodos), e uma falha de Pix e o proprio
+  lojista dizendo que o pagamento falhou. Nao ha emissor recusando nem teste de cartao,
+  que e o que a regra existiria para pegar. Quando voltar, vai precisar do instante da
+  falha (payments nao tem `failed_at`) e do tamanho da amostra na evidencia (`0012`).
 - **Editar cliente no dashboard.** `PATCH /customers/:externalId` existe na API e nao
   tem tela. Em estudo: e decisao de produto, nao acabamento.
 
