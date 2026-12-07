@@ -1207,29 +1207,40 @@ async function scenarioRisk() {
       body: { decision: 'approve', reason: `smoke risk approve ${runId}` },
     });
   };
+  /**
+   * Uma loja nova do lojista, aprovada para LIVE pela mesa, com a API key do
+   * ambiente em que a receita roda. A ordem importa: a key sai escopada na
+   * loja que acabou de ser criada.
+   */
+  const approvedStore = async (label, environment) => {
+    const storeId = await createStore(owner, label);
+    const apiKey = await createApiKey(owner, environment);
+    await approve(storeId);
+    return { storeId, apiKey };
+  };
   // A loja que so movimenta TEST tambem esta aprovada: o que o smoke prova e
   // que o motor soma so LIVE, e nao apenas que pula loja sem LIVE.
-  const testStoreId = await createStore(owner, 'risk-test');
-  const testStoreKey = await createApiKey(owner, 'TEST');
-  await approve(testStoreId);
-  const liveStoreId = await createStore(owner, 'risk-live');
-  const liveStoreKey = await createApiKey(owner, 'LIVE');
-  await approve(liveStoreId);
+  const { storeId: testStoreId, apiKey: testStoreKey } = await approvedStore('risk-test', 'TEST');
+  const { storeId: liveStoreId, apiKey: liveStoreKey } = await approvedStore('risk-live', 'LIVE');
   // Valor atipico: lojas proprias e sem historico, para a medida e o id
   // sairem exatos e nenhuma receita contaminar a outra.
-  const atypicalTestStoreId = await createStore(owner, 'risk-atypical-test');
-  const atypicalTestKey = await createApiKey(owner, 'TEST');
-  await approve(atypicalTestStoreId);
-  const atypicalStoreId = await createStore(owner, 'risk-atypical-live');
-  const atypicalKey = await createApiKey(owner, 'LIVE');
-  await approve(atypicalStoreId);
+  const { storeId: atypicalTestStoreId, apiKey: atypicalTestKey } = await approvedStore(
+    'risk-atypical-test',
+    'TEST',
+  );
+  const { storeId: atypicalStoreId, apiKey: atypicalKey } = await approvedStore(
+    'risk-atypical-live',
+    'LIVE',
+  );
   // Transacoes rapidas: o mesmo, com a contagem de criados no lugar do valor.
-  const rapidTestStoreId = await createStore(owner, 'risk-rapid-test');
-  const rapidTestKey = await createApiKey(owner, 'TEST');
-  await approve(rapidTestStoreId);
-  const rapidStoreId = await createStore(owner, 'risk-rapid-live');
-  const rapidKey = await createApiKey(owner, 'LIVE');
-  await approve(rapidStoreId);
+  const { storeId: rapidTestStoreId, apiKey: rapidTestKey } = await approvedStore(
+    'risk-rapid-test',
+    'TEST',
+  );
+  const { storeId: rapidStoreId, apiKey: rapidKey } = await approvedStore(
+    'risk-rapid-live',
+    'LIVE',
+  );
 
   step('8. Risk: the TEST store confirms 5 Pix of R$ 1.000 in TEST');
   await fivePixOfOneThousand(testStoreKey, `risk-test-${runId}`);
@@ -1617,6 +1628,42 @@ async function scenarioRisk() {
       dismissals[0].after?.verdict === 'DISMISSED' &&
       dismissals[0].reason === dismissReason,
     `The dismissal lines are ${JSON.stringify(dismissals)}; expected one for ${atypical.id} with type ATYPICAL_AMOUNT.`,
+  );
+
+  step('8. Risk: rapid payments are confirmed by the same route');
+  const rapidReason = `smoke risk confirm rapid ${runId}`;
+  const rapidConfirmed = await desk.ok(`/operator/suspicions/${rapid.id}/decision`, {
+    method: 'POST',
+    body: { verdict: 'confirmed', reason: rapidReason },
+  });
+  check(
+    rapidConfirmed.suspicion?.id === rapid.id &&
+      rapidConfirmed.suspicion.type === 'RAPID_PAYMENTS' &&
+      rapidConfirmed.suspicion.status === 'CONFIRMED' &&
+      rapidConfirmed.suspicion.reason === rapidReason &&
+      rapidConfirmed.suspicion.resolvedBy === operatorId,
+    `The rapid payments decision answered ${JSON.stringify(rapidConfirmed)}.`,
+  );
+  const afterRapid = await openSuspicionsOf(desk, rapidStoreId);
+  check(
+    afterRapid.mine.length === 0,
+    `After confirming, the rapid payments store still has ${afterRapid.mine.length} open Suspicion(s).`,
+  );
+
+  step('8. Risk: the trail has store.suspicion_confirmed with the type RAPID_PAYMENTS');
+  const rapidConfirmations = (
+    await collectPages(desk, '/operator/audit-logs', { operatorId }, 100)
+  ).items.filter(
+    (entry) => entry.action === 'store.suspicion_confirmed' && entry.targetId === rapidStoreId,
+  );
+  check(
+    rapidConfirmations.length === 1 &&
+      rapidConfirmations[0].targetType === 'store' &&
+      rapidConfirmations[0].after?.suspicionId === rapid.id &&
+      rapidConfirmations[0].after?.type === 'RAPID_PAYMENTS' &&
+      rapidConfirmations[0].after?.verdict === 'CONFIRMED' &&
+      rapidConfirmations[0].reason === rapidReason,
+    `The rapid payments confirmation lines are ${JSON.stringify(rapidConfirmations)}; expected one for ${rapid.id} with type RAPID_PAYMENTS.`,
   );
 
   step('8. Risk: the list is a desk route, a merchant does not read it');
