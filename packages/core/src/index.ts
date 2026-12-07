@@ -28,7 +28,9 @@ export * from './domain/entities/withdrawal.entity';
 export * from './domain/entities/suspicion.entity';
 
 // Domain - Policies
+export * from './domain/policies/risk-rule.policy';
 export * from './domain/policies/volume-rule.policy';
+export * from './domain/policies/atypical-amount-rule.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';

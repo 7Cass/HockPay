@@ -35,7 +35,9 @@ export class RiskSweepJob implements OnModuleInit {
       const result = await this.riskSweepUseCase.execute();
 
       for (const failure of result.failures) {
-        this.logger.error(`Risk sweep failed for store ${failure.storeId}: ${failure.error}`);
+        this.logger.error(
+          `Risk sweep failed for store ${failure.storeId} type ${failure.type}: ${failure.error}`,
+        );
       }
       if (result.raised.length > 0) {
         this.logger.log(

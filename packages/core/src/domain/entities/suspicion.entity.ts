@@ -3,12 +3,16 @@ import { InvalidSuspicionTransitionError } from '../errors/invalid-suspicion-tra
 /**
  * Kinds of Suspicion the risk engine raises.
  *
- * A closed set, like the trail's actions: each kind is a rule with its own
- * evidence, and a free-text kind would be a rule nobody wrote. This slice
- * ships only volume (docs/adr/0011).
+ * A closed set, like the trail's actions: each kind is a rule, and a free-text
+ * kind would be a rule nobody wrote. The kinds are independent (docs/adr/0012):
+ * each has at most one open Suspicion per store, its own window cut, and the
+ * same movement may raise one of each. The type also says the unit of the
+ * evidence: cents for VOLUME (money paid in the window) and ATYPICAL_AMOUNT
+ * (the largest payment against the average ticket).
  */
 export const SUSPICION_TYPE = {
   VOLUME: 'VOLUME',
+  ATYPICAL_AMOUNT: 'ATYPICAL_AMOUNT',
 } as const;
 
 export type SuspicionType = (typeof SUSPICION_TYPE)[keyof typeof SUSPICION_TYPE];
@@ -33,8 +37,8 @@ export type ResolvedSuspicionStatus =
   typeof SUSPICION_STATUS.CONFIRMED | typeof SUSPICION_STATUS.DISMISSED;
 
 /**
- * Which term of the volume threshold won: the store's own hourly average
- * (times k) or the fixed floor.
+ * Which term of the threshold won: the store's own average (times k) or the
+ * fixed floor of the type.
  */
 export const SUSPICION_REFERENCE = {
   STORE_AVERAGE: 'STORE_AVERAGE',
@@ -44,25 +48,37 @@ export const SUSPICION_REFERENCE = {
 export type SuspicionReference = (typeof SUSPICION_REFERENCE)[keyof typeof SUSPICION_REFERENCE];
 
 /**
- * What the engine saw when it raised a volume Suspicion, frozen at that moment.
+ * What the engine saw when it raised a Suspicion, frozen at that moment.
  *
- * Every amount is an integer in cents (docs/adr/0010). The payments are kept by
- * id only: a refund that comes later changes the payment, not this evidence.
+ * The same shape for every type (docs/adr/0012). The four numbers are integers
+ * in the unit of the type, one unit for the whole row: cents (docs/adr/0010)
+ * for VOLUME and ATYPICAL_AMOUNT. The payments are kept by id only: a refund
+ * that comes later changes the payment, not this evidence.
  */
-export interface VolumeEvidence {
-  /** Sum of the LIVE `amount` paid inside the window. */
+export interface SuspicionEvidence {
+  /**
+   * What the type measures in the window: the sum paid (VOLUME), the largest
+   * payment paid (ATYPICAL_AMOUNT).
+   */
   measure: number;
-  /** Hourly average of the store over the 30 days before the window, rounded down. */
+  /**
+   * The store's own baseline over the 30 days before the window, rounded
+   * down: per hour (VOLUME), per payment (ATYPICAL_AMOUNT).
+   */
   storeAverage: number;
   floor: number;
   /**
-   * `max(ceil(k x history / 720), floor)`: from the unrounded average, so it
-   * can be a few cents above `k x storeAverage` (volume-rule.policy.ts).
+   * `max(ceil(k x unrounded average), floor)`, so it can be a few units above
+   * `k x storeAverage` (risk-rule.policy.ts).
    */
   threshold: number;
   reference: SuspicionReference;
   windowStart: Date;
   windowEnd: Date;
+  /**
+   * The payments behind the measure: every one paid in the window (VOLUME),
+   * every one paid in the window at or above the threshold (ATYPICAL_AMOUNT).
+   */
   paymentIds: string[];
 }
 
@@ -83,7 +99,7 @@ export class Suspicion {
   private readonly _storeId: string;
   private readonly _type: SuspicionType;
   private _status: SuspicionStatus;
-  private readonly _evidence: Readonly<VolumeEvidence>;
+  private readonly _evidence: Readonly<SuspicionEvidence>;
   private _reason?: string;
   private _resolvedBy?: string;
   private _resolvedAt?: Date;
@@ -153,7 +169,7 @@ export class Suspicion {
     return this._status;
   }
 
-  get evidence(): Readonly<VolumeEvidence> {
+  get evidence(): Readonly<SuspicionEvidence> {
     return this._evidence;
   }
 
@@ -199,7 +215,7 @@ export interface SuspicionResolution {
 export interface RaiseSuspicionProps {
   storeId: string;
   type: SuspicionType;
-  evidence: VolumeEvidence;
+  evidence: SuspicionEvidence;
   /** Defaults to now. The sweep passes its own clock. */
   raisedAt?: Date;
 }
@@ -209,7 +225,7 @@ export interface SuspicionProps {
   storeId: string;
   type: SuspicionType;
   status: SuspicionStatus;
-  evidence: VolumeEvidence;
+  evidence: SuspicionEvidence;
   reason?: string;
   /** Operator who resolved it. */
   resolvedBy?: string;
@@ -226,7 +242,7 @@ export interface SuspicionObject {
   storeId: string;
   type: SuspicionType;
   status: SuspicionStatus;
-  evidence: VolumeEvidence;
+  evidence: SuspicionEvidence;
   reason: string | null;
   resolvedBy: string | null;
   resolvedAt: Date | null;

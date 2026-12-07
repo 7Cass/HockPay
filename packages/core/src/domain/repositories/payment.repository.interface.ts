@@ -136,8 +136,17 @@ export interface IPaymentRepository {
    */
   liveVolumeBetween(storeId: string, range: PaidAtRange): Promise<LiveVolume>;
 
-  /** Same filter as `liveVolumeBetween`, only the sum. */
-  liveTotalBetween(storeId: string, range: PaidAtRange): Promise<number>;
+  /** Same filter as `liveVolumeBetween`: the sum and how many, without the ids. */
+  livePaidSummaryBetween(storeId: string, range: PaidAtRange): Promise<LivePaidSummary>;
+
+  /** Same filter as `liveVolumeBetween`: the largest `amount`, or 0 if none. */
+  liveLargestPaidBetween(storeId: string, range: PaidAtRange): Promise<number>;
+
+  /**
+   * Same filter as `liveVolumeBetween`, only the payments with
+   * `amount >= minAmount`, ordered by `paidAt`.
+   */
+  livePaidIdsAtLeast(storeId: string, range: PaidAtRange, minAmount: number): Promise<string[]>;
 }
 
 /** Half-open `[from, to)` range over `paidAt`. */
@@ -149,4 +158,9 @@ export interface PaidAtRange {
 export interface LiveVolume {
   total: number;
   paymentIds: string[];
+}
+
+export interface LivePaidSummary {
+  total: number;
+  count: number;
 }
