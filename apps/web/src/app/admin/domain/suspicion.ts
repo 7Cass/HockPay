@@ -73,8 +73,11 @@ export interface OperatorSuspicion extends StoreSuspicion {
 /** Como a mesa mostra um tipo: o nome e os números da evidência. */
 export interface SuspicionTypeView {
   readonly label: string;
-  /** A medida, o piso e o limiar: a mesma unidade. */
-  readonly amount: (value: number) => string;
+  /**
+   * Um número na unidade da medida do tipo: a medida, o piso e o limiar, que
+   * são todos nessa unidade. Não é sempre dinheiro.
+   */
+  readonly measure: (value: number) => string;
   /** A Média da loja, com o período dela. */
   readonly average: (value: number) => string;
 }
@@ -103,17 +106,17 @@ function formatPayments(hundredths: number): string {
 export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeView>> = {
   VOLUME: {
     label: 'Volume',
-    amount: formatCents,
+    measure: formatCents,
     average: (cents) => `${formatCents(cents)} por hora`,
   },
   ATYPICAL_AMOUNT: {
     label: 'Valor atípico',
-    amount: formatCents,
+    measure: formatCents,
     average: (cents) => `${formatCents(cents)} por pagamento`,
   },
   RAPID_PAYMENTS: {
     label: 'Transações rápidas',
-    amount: formatPayments,
+    measure: formatPayments,
     average: (hundredths) => `${TWO_PLACES.format(hundredths / 100)} por 10 min`,
   },
 };
