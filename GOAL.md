@@ -5,9 +5,10 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Esperando decisao
 
-- **Antifraude** (o ultimo poder da mesa que falta). Spec da primeira fatia (volume) na
-  issue #41, pronta; falta quebrar em tickets. Forma em `docs/adr/0011`, vocabulario
-  em `GLOSSARY.md`.
+- **Antifraude: os outros tres tipos de Suspeita** (valor atipico, transacoes rapidas e
+  taxa de falha). A primeira fatia (volume, spec #41) esta feita: motor, Suspeita,
+  resolucao pela mesa. Falta a regra de cada tipo virar spec. Forma em
+  `docs/adr/0011`, vocabulario em `GLOSSARY.md`.
 - **Editar cliente no dashboard.** `PATCH /customers/:externalId` existe na API e nao
   tem tela. Em estudo: e decisao de produto, nao acabamento.
 
