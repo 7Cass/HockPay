@@ -27,11 +27,7 @@ export * from './domain/entities/refund.entity';
 export * from './domain/entities/withdrawal.entity';
 export * from './domain/entities/suspicion.entity';
 
-// Domain - Policies
-export * from './domain/policies/risk-rule.policy';
-export * from './domain/policies/volume-rule.policy';
-export * from './domain/policies/atypical-amount-rule.policy';
-export * from './domain/policies/rapid-payments-rule.policy';
+// Domain - Policies: the risk rules are read only inside core, by the sweep.
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
