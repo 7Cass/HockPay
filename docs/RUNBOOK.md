@@ -414,7 +414,7 @@ curl -b /tmp/hockpay-op.cookies -X POST \
 
 A trilha ganha `store.suspicion_confirmed` com a loja como alvo, e `after.type` diz o tipo da Suspeita. Confirmar nao suspende a loja: se for o caso, suspenda pela Fila, com o proprio motivo. A resolvida sai da lista de abertas e continua no detalhe da loja (link "investigar"), na secao **Suspeitas**, com veredito, motivo, operador e data (`GET /operator/stores/:id/suspicions`). `pnpm smoke:operator` executa esta receita na CI.
 
-Estes 5 Pix nao levantam **Valor atipico**: cada um fica abaixo do piso de R$ 3.000 dele.
+Estes 5 Pix nao levantam **Valor atipico**: cada um fica abaixo do piso de R$ 3.000 dele. Tambem nao levantam **Transacoes rapidas**: 5 criados ficam abaixo do piso de 20.
 
 ### Provocar uma Suspeita de Valor atipico
 
@@ -439,6 +439,32 @@ curl -s -X POST "http://localhost:3000/api/v1/dev/simulate/$PAYMENT_ID/confirm" 
 A Suspeita traz `type` `ATYPICAL_AMOUNT` e a evidencia em centavos, como a de volume: medida (o maior pagamento da janela) e limiar `300000`, media da loja (o ticket medio, arredondado para baixo) `0`, piso `300000`, referencia `FLOOR` e o id do pagamento. A evidencia traz todos os pagamentos da janela a partir do limiar, nao so o maior. So conta pagamento pago: uma cobranca grande criada e nunca paga nao levanta nada. R$ 3.000 fica abaixo do piso do volume (R$ 5.000), entao esta receita nao levanta Volume. O mesmo Pix em TEST nao levanta nada.
 
 4. Decida pela mesma rota da receita de volume, com motivo. Descartar grava `store.suspicion_dismissed` com `after.type` `ATYPICAL_AMOUNT`. `pnpm smoke:operator` executa esta receita na CI.
+
+### Provocar uma Suspeita de Transacoes rapidas
+
+O motor tambem levanta uma Suspeita de **Transacoes rapidas** (`RAPID_PAYMENTS`) quando a quantidade de pagamentos LIVE criados nos ultimos 10 minutos chega a `max(5 x media da loja por 10 min, 20)`. Conta pagamento criado em qualquer status (pendente, pago, expirado ou falho), por `createdAt`: a rajada de cobrancas que nunca e paga e justamente o que esta regra procura. A media da loja e a quantidade criada nos 30 dias antes da janela dividida por 4.320 (os periodos de 10 min de 30 dias). Loja sem historico tem media zero, entao o piso de 20 vence: 20 Pix criados bastam, sem confirmar nenhum.
+
+> **A evidencia vem em centesimos de pagamento, nao em centavos** (`docs/adr/0012`). A linha inteira esta nessa unidade: medida `2000` sao 20 pagamentos, piso `2000` sao 20, e uma media de 0,69 pagamento por 10 min vem como `69`. Leia o `curl` dividindo por 100; nao e R$ 20,00 nem R$ 0,69. A mesa ja mostra em pagamentos ("20 pagamentos", "0,69 por 10 min").
+
+1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem pagamentos LIVE, para o numero sair exato.
+2. Com uma key `hk_live_` da loja, crie 20 pagamentos e nao confirme nenhum (20 chamadas, dentro do rate limit de 100 por minuto):
+
+```bash
+for i in $(seq 1 20); do
+  curl -s -X POST http://localhost:3000/api/v1/payments \
+    -H "Authorization: Bearer hk_live_xxx" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: suspeita-rapidas-$i-$(date +%s)" \
+    -d '{"amount":1000,"description":"Rajada de cobrancas","customer":{"name":"Pagador Rapido","email":"pagador@exemplo.dev","document":"52998224725"}}' \
+    > /dev/null
+done
+```
+
+3. Em ate 10 minutos, espere uma varredura e abra **Suspeitas** na mesa (coluna **Tipo**: "Transações rápidas"), ou leia `GET /operator/suspicions` como acima.
+
+A Suspeita traz `type` `RAPID_PAYMENTS` e a evidencia em centesimos de pagamento: medida e limiar `2000`, media da loja `0`, piso `2000`, referencia `FLOOR`, a janela de 10 minutos e os 20 ids. Os 20 Pix nao sao pagos, entao esta receita nao levanta Volume nem Valor atipico. Os mesmos 20 Pix em TEST nao levantam nada.
+
+4. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `RAPID_PAYMENTS`. `pnpm smoke:operator` executa esta receita na CI.
 
 ## CI
 
