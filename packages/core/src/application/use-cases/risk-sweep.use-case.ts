@@ -3,7 +3,7 @@ import { riskWindow } from '../../domain/policies/risk-rule.policy';
 import { SuspicionAlreadyOpenError } from '../../domain/errors/suspicion-already-open.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
-import { RISK_RULES } from './risk-rules';
+import { RISK_RULES } from '../services/risk-rules';
 
 export interface IRiskSweepInput {
   /** The sweep's clock. Defaults to now. */
