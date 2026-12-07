@@ -7,6 +7,7 @@ import {
   PaymentStatus,
   Environment,
   LineItemObject,
+  LivePaidSummary,
   LiveVolume,
   PaidAtRange,
   SettlementCursor,
@@ -368,13 +369,37 @@ export class PaymentRepository implements IPaymentRepository {
     };
   }
 
-  async liveTotalBetween(storeId: string, range: PaidAtRange): Promise<number> {
+  async livePaidSummaryBetween(storeId: string, range: PaidAtRange): Promise<LivePaidSummary> {
     const result = await this.prisma.payment.aggregate({
       where: this.livePaidWhere(storeId, range),
       _sum: { amount: true },
+      _count: { _all: true },
     });
 
-    return result._sum.amount ?? 0;
+    return { total: result._sum.amount ?? 0, count: result._count._all };
+  }
+
+  async liveLargestPaidBetween(storeId: string, range: PaidAtRange): Promise<number> {
+    const result = await this.prisma.payment.aggregate({
+      where: this.livePaidWhere(storeId, range),
+      _max: { amount: true },
+    });
+
+    return result._max.amount ?? 0;
+  }
+
+  async livePaidIdsAtLeast(
+    storeId: string,
+    range: PaidAtRange,
+    minAmount: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.payment.findMany({
+      where: { ...this.livePaidWhere(storeId, range), amount: { gte: minAmount } },
+      select: { id: true },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => row.id);
   }
 
   /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
