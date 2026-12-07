@@ -1,4 +1,5 @@
 import { SUSPICION_REFERENCE, SuspicionReference } from '../entities/suspicion.entity';
+import { TimeRange } from '../value-objects/time-range.vo';
 
 /**
  * The mold every type of Suspicion follows (docs/adr/0012), pure.
@@ -15,30 +16,25 @@ import { SUSPICION_REFERENCE, SuspicionReference } from '../entities/suspicion.e
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
 
-export interface RiskWindow {
-  start: Date;
-  end: Date;
-}
-
 /**
- * The window a sweep looks at for one type.
+ * The window a sweep looks at for one type, `[from, now)`.
  *
  * It starts at the later of `now - windowMs` and the end of the store's last
  * Suspicion of the same type, in any state: what that type already judged is
  * not counted again, and what came while it was open is not left unjudged.
  * Another type's Suspicion does not move this cut (docs/adr/0012).
  */
-export function riskWindow(now: Date, windowMs: number, lastWindowEnd?: Date): RiskWindow {
+export function riskWindow(now: Date, windowMs: number, lastWindowEnd?: Date): TimeRange {
   const windowAgo = now.getTime() - windowMs;
-  const start = lastWindowEnd ? Math.max(windowAgo, lastWindowEnd.getTime()) : windowAgo;
-  return { start: new Date(start), end: now };
+  const from = lastWindowEnd ? Math.max(windowAgo, lastWindowEnd.getTime()) : windowAgo;
+  return { from: new Date(from), to: now };
 }
 
 /** The `days` right before the window starts, the history of a store average. */
-export function riskHistoryRange(window: RiskWindow, days: number): { from: Date; to: Date } {
+export function riskHistoryRange(window: TimeRange, days: number): TimeRange {
   return {
-    from: new Date(window.start.getTime() - days * DAY_MS),
-    to: window.start,
+    from: new Date(window.from.getTime() - days * DAY_MS),
+    to: window.from,
   };
 }
 

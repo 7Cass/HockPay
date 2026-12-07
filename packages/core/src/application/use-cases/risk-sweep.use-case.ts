@@ -92,8 +92,8 @@ export class RiskSweepUseCase {
           floor: evaluation.floor,
           threshold: evaluation.threshold,
           reference: evaluation.reference,
-          windowStart: window.start,
-          windowEnd: window.end,
+          windowStart: window.from,
+          windowEnd: window.to,
           paymentIds: finding.paymentIds,
         },
       });

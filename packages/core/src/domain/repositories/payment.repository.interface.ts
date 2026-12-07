@@ -2,6 +2,7 @@ import { Payment } from '../entities/payment.entity';
 import { LineItemObject } from '../entities/line-item.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { Environment } from '../value-objects/environment.vo';
+import { TimeRange } from '../value-objects/time-range.vo';
 
 /**
  * Options for listing payments.
@@ -134,40 +135,28 @@ export interface IPaymentRepository {
    * falls in `[from, to)`. Counts by `paidAt`, not by status: a payment
    * released or refunded since then is still in the sum.
    */
-  liveVolumeBetween(storeId: string, range: PaidAtRange): Promise<LiveVolume>;
+  liveVolumeBetween(storeId: string, range: TimeRange): Promise<LiveVolume>;
 
   /** Same filter as `liveVolumeBetween`: the sum and how many, without the ids. */
-  livePaidSummaryBetween(storeId: string, range: PaidAtRange): Promise<LivePaidSummary>;
+  livePaidSummaryBetween(storeId: string, range: TimeRange): Promise<LivePaidSummary>;
 
   /** Same filter as `liveVolumeBetween`: the largest `amount`, or 0 if none. */
-  liveLargestPaidBetween(storeId: string, range: PaidAtRange): Promise<number>;
+  liveLargestPaidBetween(storeId: string, range: TimeRange): Promise<number>;
 
   /**
    * Same filter as `liveVolumeBetween`, only the payments with
    * `amount >= minAmount`, ordered by `paidAt`.
    */
-  livePaidIdsAtLeast(storeId: string, range: PaidAtRange, minAmount: number): Promise<string[]>;
+  livePaidIdsAtLeast(storeId: string, range: TimeRange, minAmount: number): Promise<string[]>;
 
   /**
    * Ids of the store's LIVE payments whose `createdAt` falls in `[from, to)`,
    * in any status (pending, paid, expired or failed), ordered by `createdAt`.
    */
-  liveCreatedIdsBetween(storeId: string, range: CreatedAtRange): Promise<string[]>;
+  liveCreatedIdsBetween(storeId: string, range: TimeRange): Promise<string[]>;
 
   /** Same filter as `liveCreatedIdsBetween`: how many, without the ids. */
-  liveCreatedCountBetween(storeId: string, range: CreatedAtRange): Promise<number>;
-}
-
-/** Half-open `[from, to)` range over `paidAt`. */
-export interface PaidAtRange {
-  from: Date;
-  to: Date;
-}
-
-/** Half-open `[from, to)` range over `createdAt`. */
-export interface CreatedAtRange {
-  from: Date;
-  to: Date;
+  liveCreatedCountBetween(storeId: string, range: TimeRange): Promise<number>;
 }
 
 export interface LiveVolume {

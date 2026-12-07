@@ -9,17 +9,14 @@ import {
   RAPID_PAYMENTS_WINDOW_MS,
   evaluateRapidPayments,
 } from '../../domain/policies/rapid-payments-rule.policy';
-import {
-  RiskEvaluation,
-  RiskWindow,
-  riskHistoryRange,
-} from '../../domain/policies/risk-rule.policy';
+import { RiskEvaluation, riskHistoryRange } from '../../domain/policies/risk-rule.policy';
 import {
   VOLUME_HISTORY_DAYS,
   VOLUME_WINDOW_MS,
   evaluateVolume,
 } from '../../domain/policies/volume-rule.policy';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
+import { TimeRange } from '../../domain/value-objects/time-range.vo';
 
 /**
  * What a rule found in a window that fired: the evaluation and the payments
@@ -43,14 +40,14 @@ export interface RiskRule {
   evaluate(
     payments: IPaymentRepository,
     storeId: string,
-    window: RiskWindow,
+    window: TimeRange,
   ): Promise<RiskFinding | null>;
 }
 
 const volume: RiskRule = {
   windowMs: VOLUME_WINDOW_MS,
   async evaluate(payments, storeId, window) {
-    const paid = await payments.liveVolumeBetween(storeId, { from: window.start, to: window.end });
+    const paid = await payments.liveVolumeBetween(storeId, window);
     const history = await payments.livePaidSummaryBetween(
       storeId,
       riskHistoryRange(window, VOLUME_HISTORY_DAYS),
@@ -64,8 +61,7 @@ const volume: RiskRule = {
 const atypicalAmount: RiskRule = {
   windowMs: ATYPICAL_AMOUNT_WINDOW_MS,
   async evaluate(payments, storeId, window) {
-    const range = { from: window.start, to: window.end };
-    const largest = await payments.liveLargestPaidBetween(storeId, range);
+    const largest = await payments.liveLargestPaidBetween(storeId, window);
     const history = await payments.livePaidSummaryBetween(
       storeId,
       riskHistoryRange(window, ATYPICAL_AMOUNT_HISTORY_DAYS),
@@ -80,7 +76,7 @@ const atypicalAmount: RiskRule = {
 
     // Every payment of the window past the threshold, not only the largest:
     // the desk sees at once whether it was one payment or several.
-    const paymentIds = await payments.livePaidIdsAtLeast(storeId, range, evaluation.threshold);
+    const paymentIds = await payments.livePaidIdsAtLeast(storeId, window, evaluation.threshold);
     return { evaluation, paymentIds };
   },
 };
@@ -88,10 +84,7 @@ const atypicalAmount: RiskRule = {
 const rapidPayments: RiskRule = {
   windowMs: RAPID_PAYMENTS_WINDOW_MS,
   async evaluate(payments, storeId, window) {
-    const created = await payments.liveCreatedIdsBetween(storeId, {
-      from: window.start,
-      to: window.end,
-    });
+    const created = await payments.liveCreatedIdsBetween(storeId, window);
     const historyCount = await payments.liveCreatedCountBetween(
       storeId,
       riskHistoryRange(window, RAPID_PAYMENTS_HISTORY_DAYS),

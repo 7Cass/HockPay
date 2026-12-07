@@ -1,6 +1,5 @@
 import {
   IPaymentRepository,
-  CreatedAtRange,
   ListPaymentsOptions,
   ListPaymentsResult,
   Payment as DomainPayment,
@@ -10,7 +9,7 @@ import {
   LineItemObject,
   LivePaidSummary,
   LiveVolume,
-  PaidAtRange,
+  TimeRange,
   SettlementCursor,
 } from '@hockpay/core';
 import { PrismaClient, Prisma } from '@hockpay/database';
@@ -357,7 +356,7 @@ export class PaymentRepository implements IPaymentRepository {
    * SQL cru com `Date` dependeria do timezone da sessao (ver utc-timestamp.ts).
    * Ordena por (paidAt, id) para a evidencia sair estavel.
    */
-  async liveVolumeBetween(storeId: string, range: PaidAtRange): Promise<LiveVolume> {
+  async liveVolumeBetween(storeId: string, range: TimeRange): Promise<LiveVolume> {
     const rows = await this.prisma.payment.findMany({
       where: this.livePaidWhere(storeId, range),
       select: { id: true, amount: true },
@@ -370,7 +369,7 @@ export class PaymentRepository implements IPaymentRepository {
     };
   }
 
-  async livePaidSummaryBetween(storeId: string, range: PaidAtRange): Promise<LivePaidSummary> {
+  async livePaidSummaryBetween(storeId: string, range: TimeRange): Promise<LivePaidSummary> {
     const result = await this.prisma.payment.aggregate({
       where: this.livePaidWhere(storeId, range),
       _sum: { amount: true },
@@ -380,7 +379,7 @@ export class PaymentRepository implements IPaymentRepository {
     return { total: result._sum.amount ?? 0, count: result._count._all };
   }
 
-  async liveLargestPaidBetween(storeId: string, range: PaidAtRange): Promise<number> {
+  async liveLargestPaidBetween(storeId: string, range: TimeRange): Promise<number> {
     const result = await this.prisma.payment.aggregate({
       where: this.livePaidWhere(storeId, range),
       _max: { amount: true },
@@ -391,7 +390,7 @@ export class PaymentRepository implements IPaymentRepository {
 
   async livePaidIdsAtLeast(
     storeId: string,
-    range: PaidAtRange,
+    range: TimeRange,
     minAmount: number,
   ): Promise<string[]> {
     const rows = await this.prisma.payment.findMany({
@@ -404,7 +403,7 @@ export class PaymentRepository implements IPaymentRepository {
   }
 
   /** Ordena por (createdAt, id) para a evidencia sair estavel. */
-  async liveCreatedIdsBetween(storeId: string, range: CreatedAtRange): Promise<string[]> {
+  async liveCreatedIdsBetween(storeId: string, range: TimeRange): Promise<string[]> {
     const rows = await this.prisma.payment.findMany({
       where: this.liveCreatedWhere(storeId, range),
       select: { id: true },
@@ -414,12 +413,12 @@ export class PaymentRepository implements IPaymentRepository {
     return rows.map((row) => row.id);
   }
 
-  async liveCreatedCountBetween(storeId: string, range: CreatedAtRange): Promise<number> {
+  async liveCreatedCountBetween(storeId: string, range: TimeRange): Promise<number> {
     return this.prisma.payment.count({ where: this.liveCreatedWhere(storeId, range) });
   }
 
   /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
-  private livePaidWhere(storeId: string, range: PaidAtRange): Prisma.PaymentWhereInput {
+  private livePaidWhere(storeId: string, range: TimeRange): Prisma.PaymentWhereInput {
     return {
       storeId,
       environment: Environment.LIVE,
@@ -431,7 +430,7 @@ export class PaymentRepository implements IPaymentRepository {
    * LIVE, por `createdAt` em `[from, to)`, qualquer status: pendente, pago,
    * expirado ou falho. Usa o indice (loja, ambiente, createdAt).
    */
-  private liveCreatedWhere(storeId: string, range: CreatedAtRange): Prisma.PaymentWhereInput {
+  private liveCreatedWhere(storeId: string, range: TimeRange): Prisma.PaymentWhereInput {
     return {
       storeId,
       environment: Environment.LIVE,
