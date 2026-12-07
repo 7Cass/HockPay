@@ -1,5 +1,6 @@
 import {
   IPaymentRepository,
+  CreatedAtRange,
   ListPaymentsOptions,
   ListPaymentsResult,
   Payment as DomainPayment,
@@ -402,12 +403,39 @@ export class PaymentRepository implements IPaymentRepository {
     return rows.map((row) => row.id);
   }
 
+  /** Ordena por (createdAt, id) para a evidencia sair estavel. */
+  async liveCreatedIdsBetween(storeId: string, range: CreatedAtRange): Promise<string[]> {
+    const rows = await this.prisma.payment.findMany({
+      where: this.liveCreatedWhere(storeId, range),
+      select: { id: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => row.id);
+  }
+
+  async liveCreatedCountBetween(storeId: string, range: CreatedAtRange): Promise<number> {
+    return this.prisma.payment.count({ where: this.liveCreatedWhere(storeId, range) });
+  }
+
   /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
   private livePaidWhere(storeId: string, range: PaidAtRange): Prisma.PaymentWhereInput {
     return {
       storeId,
       environment: Environment.LIVE,
       paidAt: { gte: range.from, lt: range.to },
+    };
+  }
+
+  /**
+   * LIVE, por `createdAt` em `[from, to)`, qualquer status: pendente, pago,
+   * expirado ou falho. Usa o indice (loja, ambiente, createdAt).
+   */
+  private liveCreatedWhere(storeId: string, range: CreatedAtRange): Prisma.PaymentWhereInput {
+    return {
+      storeId,
+      environment: Environment.LIVE,
+      createdAt: { gte: range.from, lt: range.to },
     };
   }
 

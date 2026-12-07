@@ -82,10 +82,12 @@ enum StoreLiveStatus {
 }
 
 // Antifraude (docs/adr/0011). Conjuntos fechados, espelhados no dominio. O
-// tipo diz a unidade da evidencia (docs/adr/0012): centavos nos dois.
+// tipo diz a unidade da evidencia (docs/adr/0012): centavos no VOLUME e no
+// ATYPICAL_AMOUNT, centesimos de pagamento no RAPID_PAYMENTS.
 enum SuspicionType {
   VOLUME
   ATYPICAL_AMOUNT
+  RAPID_PAYMENTS
 }
 
 enum SuspicionStatus {
@@ -436,8 +438,10 @@ model Payment {
   @@index([storeId, createdAt(sort: Desc)])
   @@index([pixChargeId])
   @@index([expiresAt])
-  // A varredura do motor de risco soma o LIVE de uma loja por paidAt.
+  // A varredura do motor de risco soma o LIVE de uma loja por paidAt, e conta
+  // os criados por createdAt (Transacoes rapidas).
   @@index([storeId, environment, paidAt])
+  @@index([storeId, environment, createdAt])
   // Prisma cannot express the partial unique index created in
   // 20260523093000_unique_paid_payment_per_pix_charge:
   // payments_one_paid_per_pix_charge_idx ON pix_charge_id
