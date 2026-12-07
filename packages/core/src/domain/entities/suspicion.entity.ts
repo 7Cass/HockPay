@@ -66,9 +66,9 @@ export interface SuspicionEvidence {
    */
   measure: number;
   /**
-   * The store's own baseline over the 30 days before the window, rounded
-   * down: per hour (VOLUME), per payment (ATYPICAL_AMOUNT), per 10 minutes
-   * (RAPID_PAYMENTS).
+   * The Media da loja: the store's own average over the 30 days before the
+   * window, rounded down: per hour (VOLUME), per payment (ATYPICAL_AMOUNT),
+   * per 10 minutes (RAPID_PAYMENTS).
    */
   storeAverage: number;
   floor: number;

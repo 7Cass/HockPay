@@ -442,7 +442,7 @@ A Suspeita traz `type` `ATYPICAL_AMOUNT` e a evidencia em centavos, como a de vo
 
 ### Provocar uma Suspeita de Transacoes rapidas
 
-O motor tambem levanta uma Suspeita de **Transacoes rapidas** (`RAPID_PAYMENTS`) quando a quantidade de pagamentos LIVE criados nos ultimos 10 minutos chega a `max(5 x media da loja por 10 min, 20)`. Conta pagamento criado em qualquer status (pendente, pago, expirado ou falho), por `createdAt`: a rajada de cobrancas que nunca e paga e justamente o que esta regra procura. A media da loja e a quantidade criada nos 30 dias antes da janela dividida por 4.320 (os periodos de 10 min de 30 dias). Loja sem historico tem media zero, entao o piso de 20 vence: 20 Pix criados bastam, sem confirmar nenhum.
+O motor tambem levanta uma Suspeita de **Transacoes rapidas** (`RAPID_PAYMENTS`) quando a quantidade de pagamentos LIVE criados nos ultimos 10 minutos chega a `max(5 x media da loja por 10 min, 20)`. Conta pagamento criado em qualquer status (pendente, pago, expirado ou falho), por `createdAt`: muitas cobrancas em pouco tempo, que nunca sao pagas, sao justamente o que esta regra procura. A media da loja e a quantidade criada nos 30 dias antes da janela dividida por 4.320 (os periodos de 10 min de 30 dias). Loja sem historico tem media zero, entao o piso de 20 vence: 20 Pix criados bastam, sem confirmar nenhum.
 
 > **A evidencia vem em centesimos de pagamento, nao em centavos** (`docs/adr/0012`). A linha inteira esta nessa unidade: medida `2000` sao 20 pagamentos, piso `2000` sao 20, e uma media de 0,69 pagamento por 10 min vem como `69`. Leia o `curl` dividindo por 100; nao e R$ 20,00 nem R$ 0,69. A mesa ja mostra em pagamentos ("20 pagamentos", "0,69 por 10 min").
 
