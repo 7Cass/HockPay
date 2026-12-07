@@ -84,7 +84,7 @@ API e worker aceitam `REDIS_URL` somente, `REDIS_HOST`/`REDIS_PORT` somente, ou 
 | `WORKER_CRON_WITHDRAWAL_PROCESSING`        | Processamento de saques simulados                                                                    | `*/15 * * * * *`                                 |
 | `WORKER_CRON_CLEANUP_LOGS`                 | Limpeza de logs                                                                                      | `0 3 * * *`                                      |
 | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS`     | Limpeza de chaves idempotentes                                                                       | `0 4 * * *`                                      |
-| `WORKER_CRON_RISK_SWEEP`                   | Varredura do motor de risco (Suspeitas de volume); em dev, `*/30 * * * * *`                          | `*/5 * * * *`                                    |
+| `WORKER_CRON_RISK_SWEEP`                   | Varredura do motor de risco (Suspeitas de cada tipo); em dev, `*/30 * * * * *`                       | `*/5 * * * *`                                    |
 | `WORKER_CRON_LOCK_TTL_MS`                  | TTL do lock distribuído                                                                              | `300000`                                         |
 | `WEBHOOK_DELIVERY_CONCURRENCY`             | Entregas de webhook em paralelo por worker                                                           | `5`                                              |
 | `WEBHOOK_CIRCUIT_FAILURE_THRESHOLD`        | Falhas de transporte seguidas antes de abrir o circuito de um destino                                | `5`                                              |
@@ -412,7 +412,33 @@ curl -b /tmp/hockpay-op.cookies -X POST \
   -d '{"verdict":"confirmed","reason":"pico sem historico"}'
 ```
 
-A trilha ganha `store.suspicion_confirmed` com a loja como alvo. Confirmar nao suspende a loja: se for o caso, suspenda pela Fila, com o proprio motivo. A resolvida sai da lista de abertas e continua no detalhe da loja (link "investigar"), na secao **Suspeitas**, com veredito, motivo, operador e data (`GET /operator/stores/:id/suspicions`). `pnpm smoke:operator` executa esta receita na CI.
+A trilha ganha `store.suspicion_confirmed` com a loja como alvo, e `after.type` diz o tipo da Suspeita. Confirmar nao suspende a loja: se for o caso, suspenda pela Fila, com o proprio motivo. A resolvida sai da lista de abertas e continua no detalhe da loja (link "investigar"), na secao **Suspeitas**, com veredito, motivo, operador e data (`GET /operator/stores/:id/suspicions`). `pnpm smoke:operator` executa esta receita na CI.
+
+Estes 5 Pix nao levantam **Valor atipico**: cada um fica abaixo do piso de R$ 3.000 dele.
+
+### Provocar uma Suspeita de Valor atipico
+
+O motor tambem levanta uma Suspeita de **Valor atipico** (`ATYPICAL_AMOUNT`) quando o maior pagamento LIVE pago na ultima hora chega a `max(10 x ticket medio da loja nos 30 dias anteriores, R$ 3.000)`. O ticket medio e a soma dividida pela quantidade dos pagamentos LIVE pagos nesses 30 dias. Loja sem historico tem ticket medio zero, entao o piso de R$ 3.000 vence: 1 Pix de R$ 3.000 basta. Os tipos sao independentes (`docs/adr/0012`): cada um tem a sua Suspeita aberta e o seu corte de janela, e o mesmo pico pode levantar uma de cada.
+
+1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem pagamentos LIVE, para o numero sair exato.
+2. Com uma key `hk_live_` da loja, crie e confirme 1 pagamento de R$ 3.000 (2 chamadas):
+
+```bash
+PAYMENT_ID=$(curl -s -X POST http://localhost:3000/api/v1/payments \
+  -H "Authorization: Bearer hk_live_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: suspeita-valor-atipico-$(date +%s)" \
+  -d '{"amount":300000,"description":"Pagamento fora do padrao","customer":{"name":"Pagador Atipico","email":"pagador@exemplo.dev","document":"52998224725"}}' \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0)).payment.id')
+curl -s -X POST "http://localhost:3000/api/v1/dev/simulate/$PAYMENT_ID/confirm" \
+  -H "Authorization: Bearer hk_live_xxx" > /dev/null
+```
+
+3. Espere uma varredura e abra **Suspeitas** na mesa (coluna **Tipo**: "Valor atípico"), ou leia `GET /operator/suspicions` como acima.
+
+A Suspeita traz `type` `ATYPICAL_AMOUNT` e a evidencia em centavos, como a de volume: medida (o maior pagamento da janela) e limiar `300000`, media da loja (o ticket medio, arredondado para baixo) `0`, piso `300000`, referencia `FLOOR` e o id do pagamento. A evidencia traz todos os pagamentos da janela a partir do limiar, nao so o maior. So conta pagamento pago: uma cobranca grande criada e nunca paga nao levanta nada. R$ 3.000 fica abaixo do piso do volume (R$ 5.000), entao esta receita nao levanta Volume. O mesmo Pix em TEST nao levanta nada.
+
+4. Decida pela mesma rota da receita de volume, com motivo. Descartar grava `store.suspicion_dismissed` com `after.type` `ATYPICAL_AMOUNT`. `pnpm smoke:operator` executa esta receita na CI.
 
 ## CI
 
