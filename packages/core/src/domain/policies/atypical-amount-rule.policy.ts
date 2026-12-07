@@ -40,13 +40,17 @@ export function evaluateAtypicalAmount(input: {
   historyCount: number;
 }): RiskEvaluation {
   const { historyTotal, historyCount } = input;
+  const average =
+    historyCount > 0
+      ? {
+          storeAverage: Math.floor(historyTotal / historyCount),
+          averageTerm: ceilDiv(ATYPICAL_AMOUNT_AVERAGE_MULTIPLIER * historyTotal, historyCount),
+        }
+      : { storeAverage: 0, averageTerm: 0 };
+
   return evaluateRisk({
     measure: input.measure,
-    storeAverage: historyCount > 0 ? Math.floor(historyTotal / historyCount) : 0,
-    averageTerm:
-      historyCount > 0
-        ? ceilDiv(ATYPICAL_AMOUNT_AVERAGE_MULTIPLIER * historyTotal, historyCount)
-        : 0,
+    ...average,
     floor: ATYPICAL_AMOUNT_FLOOR_CENTS,
   });
 }
