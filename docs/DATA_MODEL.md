@@ -4,15 +4,15 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 ## Inventario
 
-| Grupo | Entidades | Cobertura runtime |
-| --- | --- | --- |
-| Identidade | `Merchant`, `RefreshToken`, `ApiKey`, `IdempotencyKey` | Implementada. |
-| Negocio | `Store`, `Customer`, `CheckoutSession`, `PaymentLink`, `PaymentLinkItem` | Implementada. |
-| Pagamento | `Payment`, `PixCharge`, `PaymentItem`, `Product` | Implementada para Pix simulado, catalogo opcional e snapshots de itens. |
-| Financeiro | `Account`, `Transaction`, `Refund`, `Receipt`, `ReceiptCounter`, `BankAccount`, `Withdrawal` | Implementada para saldos, ledger, receipts, refunds, bank accounts e withdrawals simulados. |
-| Integracao | `WebhookConfig`, `WebhookLog`, `WebhookInboxEvent`, `OutboxEvent` | Implementada. `OutboxEvent.version` congela a versao do contrato na producao do evento; ver [EVENTS.md](EVENTS.md). |
-| Alertas | `AlertConfig`, `AlertDeliveryLog` | Implementada para alerta operacional. |
-| Risco | `Suspicion` | Implementada para a Suspeita de volume do motor de risco (docs/adr/0011). |
+| Grupo      | Entidades                                                                                    | Cobertura runtime                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Identidade | `Merchant`, `RefreshToken`, `ApiKey`, `IdempotencyKey`                                       | Implementada.                                                                                                       |
+| Negocio    | `Store`, `Customer`, `CheckoutSession`, `PaymentLink`, `PaymentLinkItem`                     | Implementada.                                                                                                       |
+| Pagamento  | `Payment`, `PixCharge`, `PaymentItem`, `Product`                                             | Implementada para Pix simulado, catalogo opcional e snapshots de itens.                                             |
+| Financeiro | `Account`, `Transaction`, `Refund`, `Receipt`, `ReceiptCounter`, `BankAccount`, `Withdrawal` | Implementada para saldos, ledger, receipts, refunds, bank accounts e withdrawals simulados.                         |
+| Integracao | `WebhookConfig`, `WebhookLog`, `WebhookInboxEvent`, `OutboxEvent`                            | Implementada. `OutboxEvent.version` congela a versao do contrato na producao do evento; ver [EVENTS.md](EVENTS.md). |
+| Alertas    | `AlertConfig`, `AlertDeliveryLog`                                                            | Implementada para alerta operacional.                                                                               |
+| Risco      | `Suspicion`                                                                                  | Implementada para as Suspeitas de Volume e de Valor atipico do motor de risco (docs/adr/0011, 0012).                |
 
 ## Entidades Principais
 
@@ -34,11 +34,12 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - Estados de `Payment`: `PENDING`, `CONFIRMED`, `RELEASED`, `EXPIRED`, `FAILED`, `REFUNDED`.
 - `PaymentMethod` inclui `PIX`, `CREDIT_CARD`, `BOLETO` e `DEBIT_CARD`, mas o processamento real atual continua simulado e centrado em Pix. Escrita de novas cobrancas e so PIX.
 - Indice parcial `payments_one_paid_per_pix_charge_idx` garante no maximo um payment `CONFIRMED`/`RELEASED` por `pixChargeId`. Tentativas `FAILED`/`PENDING`/`EXPIRED` na mesma charge continuam permitidas. A migration SQL e a fonte; o schema Prisma documenta o nome porque nao expressa `WHERE`.
-- Indice `payments(store_id, environment, paid_at)` serve a varredura de risco, que soma o LIVE de uma loja por `paidAt`.
+- Indice `payments(store_id, environment, paid_at)` serve a varredura de risco, que le o LIVE pago de uma loja por `paidAt`: a soma e os ids do Volume, a soma e a quantidade do historico, o maior pago e os ids a partir do limiar do Valor atipico.
 
 ### Suspicion
 
-- `Suspicion` (tabela `suspicions`) e o que o motor de risco levanta sobre uma `Store`: `type` (`VOLUME`), `status` (`OPEN`, `CONFIRMED`, `DISMISSED`) e a evidencia congelada na criacao -- `measure`, `storeAverage`, `floor`, `threshold` (centavos em `BIGINT`, lidos como `number`), `reference` (`STORE_AVERAGE` ou `FLOOR`), `windowStart`/`windowEnd` e `paymentIds` (sem FK: e a foto do que o motor viu).
+- `Suspicion` (tabela `suspicions`) e o que o motor de risco levanta sobre uma `Store`: `type` (`VOLUME`, `ATYPICAL_AMOUNT`), `status` (`OPEN`, `CONFIRMED`, `DISMISSED`) e a evidencia congelada na criacao -- `measure`, `storeAverage`, `floor`, `threshold` (inteiros em `BIGINT`, lidos como `number`), `reference` (`STORE_AVERAGE` ou `FLOOR`), `windowStart`/`windowEnd` e `paymentIds` (sem FK: e a foto do que o motor viu).
+- As colunas sao as mesmas para todo tipo, sem coluna por tipo e sem JSON (docs/adr/0012). O `type` diz a unidade, a mesma para os quatro numeros da linha: centavos no `VOLUME` (medida e a soma paga na janela, `storeAverage` e a media por hora) e no `ATYPICAL_AMOUNT` (medida e o maior pagamento pago na janela, `storeAverage` e o ticket medio, por pagamento). A API devolve os numeros crus com o `type`, e quem formata e a mesa.
 - A resolucao (`reason`, `resolvedById` -> `Operator` com `RESTRICT`, `resolvedAt`) fica nula ate o operador confirmar ou descartar; o veredito e o proprio `status`. Sem retencao, como a trilha.
 - Indice parcial unico `suspicions_one_open_per_store_type_idx` em `(store_id, type) WHERE status = 'OPEN'` garante no maximo uma Suspeita aberta por loja e tipo, por baixo da trava do cron. Duas varreduras ao mesmo tempo: a segunda escrita bate no indice e o repositorio a traduz em `SuspicionAlreadyOpenError`, que a varredura pula. Como o de payments, a migration SQL e a fonte e o schema Prisma so documenta o nome; `one-open-suspicion-index.spec.ts` guarda os dois.
 
