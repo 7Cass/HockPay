@@ -5,6 +5,11 @@ import {
   evaluateAtypicalAmount,
 } from '../../domain/policies/atypical-amount-rule.policy';
 import {
+  RAPID_PAYMENTS_HISTORY_DAYS,
+  RAPID_PAYMENTS_WINDOW_MS,
+  evaluateRapidPayments,
+} from '../../domain/policies/rapid-payments-rule.policy';
+import {
   RiskEvaluation,
   RiskWindow,
   riskHistoryRange,
@@ -80,6 +85,23 @@ const atypicalAmount: RiskRule = {
   },
 };
 
+const rapidPayments: RiskRule = {
+  windowMs: RAPID_PAYMENTS_WINDOW_MS,
+  async evaluate(payments, storeId, window) {
+    const created = await payments.liveCreatedIdsBetween(storeId, {
+      from: window.start,
+      to: window.end,
+    });
+    const historyCount = await payments.liveCreatedCountBetween(
+      storeId,
+      riskHistoryRange(window, RAPID_PAYMENTS_HISTORY_DAYS),
+    );
+
+    const evaluation = evaluateRapidPayments({ windowCount: created.length, historyCount });
+    return evaluation.fires ? { evaluation, paymentIds: created } : null;
+  },
+};
+
 /**
  * Every type the engine sweeps, one entry each. Keyed by the closed set, so a
  * new type does not compile until it has its rule.
@@ -87,4 +109,5 @@ const atypicalAmount: RiskRule = {
 export const RISK_RULES: Readonly<Record<SuspicionType, RiskRule>> = {
   VOLUME: volume,
   ATYPICAL_AMOUNT: atypicalAmount,
+  RAPID_PAYMENTS: rapidPayments,
 };

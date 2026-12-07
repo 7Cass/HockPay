@@ -147,10 +147,25 @@ export interface IPaymentRepository {
    * `amount >= minAmount`, ordered by `paidAt`.
    */
   livePaidIdsAtLeast(storeId: string, range: PaidAtRange, minAmount: number): Promise<string[]>;
+
+  /**
+   * Ids of the store's LIVE payments whose `createdAt` falls in `[from, to)`,
+   * in any status (pending, paid, expired or failed), ordered by `createdAt`.
+   */
+  liveCreatedIdsBetween(storeId: string, range: CreatedAtRange): Promise<string[]>;
+
+  /** Same filter as `liveCreatedIdsBetween`: how many, without the ids. */
+  liveCreatedCountBetween(storeId: string, range: CreatedAtRange): Promise<number>;
 }
 
 /** Half-open `[from, to)` range over `paidAt`. */
 export interface PaidAtRange {
+  from: Date;
+  to: Date;
+}
+
+/** Half-open `[from, to)` range over `createdAt`. */
+export interface CreatedAtRange {
   from: Date;
   to: Date;
 }

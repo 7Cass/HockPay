@@ -41,6 +41,8 @@ interface PaidPayment {
   amount: number;
   /** Absent: created and never paid. */
   paidAt?: Date;
+  /** Defaults to `paidAt`: paid right when created. */
+  createdAt?: Date;
 }
 
 /** Five Pix of R$ 1.000 paid in the last hour: the documented recipe. */
@@ -86,6 +88,17 @@ function makeHarness({
         payment.paidAt >= range.from &&
         payment.paidAt < range.to,
     );
+  const liveCreated = (storeId: string, range: { from: Date; to: Date }) =>
+    payments.filter((payment) => {
+      const createdAt = payment.createdAt ?? payment.paidAt;
+      return (
+        payment.storeId === storeId &&
+        payment.environment === Environment.LIVE &&
+        createdAt !== undefined &&
+        createdAt >= range.from &&
+        createdAt < range.to
+      );
+    });
   const matches = (suspicion: Suspicion, target?: { storeId: string; type: string }) =>
     !!target && suspicion.storeId === target.storeId && suspicion.type === target.type;
 
@@ -118,6 +131,10 @@ function makeHarness({
         livePaid(storeId, range)
           .filter((payment) => payment.amount >= minAmount)
           .map((payment) => payment.id),
+      liveCreatedIdsBetween: async (storeId: string, range: { from: Date; to: Date }) =>
+        liveCreated(storeId, range).map((payment) => payment.id),
+      liveCreatedCountBetween: async (storeId: string, range: { from: Date; to: Date }) =>
+        liveCreated(storeId, range).length,
     },
     suspicionRepository: {
       create: async (suspicion: Suspicion) => {
@@ -321,7 +338,7 @@ describe('RiskSweepUseCase', () => {
   function previous(
     status: 'OPEN' | 'CONFIRMED' | 'DISMISSED',
     windowEnd: Date,
-    type: 'VOLUME' | 'ATYPICAL_AMOUNT' = 'VOLUME',
+    type: 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' = 'VOLUME',
   ): Suspicion {
     return Suspicion.reconstitute({
       id: `previous-${type}-${status}`,
@@ -676,6 +693,286 @@ describe('RiskSweepUseCase', () => {
     });
   });
 
+  describe('Transacoes rapidas (RAPID_PAYMENTS)', () => {
+    /** `count` Pix created and never confirmed, one every 15 seconds up to now. */
+    function burst(
+      storeId: string,
+      count: number,
+      { environment = Environment.LIVE }: { environment?: Environment } = {},
+    ): PaidPayment[] {
+      return Array.from({ length: count }, (_, index) => ({
+        id: `${storeId}-created-${index + 1}`,
+        storeId,
+        environment,
+        amount: 1_000,
+        createdAt: new Date(NOW.getTime() - (count - index) * 15 * 1000),
+      }));
+    }
+
+    /**
+     * `count` LIVE payments created in the 30 days before the window, spread
+     * over it, in any status. The average per 10 minutes is `count / 4.320`.
+     */
+    function createdHistory(storeId: string, count: number): PaidPayment[] {
+      const windowStart = NOW.getTime() - 10 * 60 * 1000;
+      const span = 30 * DAY - 2000;
+      return Array.from({ length: count }, (_, index) => ({
+        id: `${storeId}-history-${index}`,
+        storeId,
+        environment: Environment.LIVE,
+        amount: 1_000,
+        createdAt: new Date(windowStart - 1000 - Math.floor((index * span) / count)),
+      }));
+    }
+
+    it('raises against the floor when a store with no history creates 20 Pix in 10 minutes without confirming', async () => {
+      const payments = burst('store-1', 20);
+      const { unitOfWork, raised, trail } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments,
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].toObject()).toMatchObject({
+        storeId: 'store-1',
+        type: 'RAPID_PAYMENTS',
+        status: 'OPEN',
+        evidence: {
+          // Hundredths of a payment (docs/adr/0012): 2000 is 20 payments.
+          measure: 2000,
+          storeAverage: 0,
+          floor: 2000,
+          threshold: 2000,
+          reference: 'FLOOR',
+          windowStart: minutesAgo(10),
+          windowEnd: NOW,
+          paymentIds: payments.map((payment) => payment.id),
+        },
+      });
+      expect(trail).toHaveLength(0);
+    });
+
+    it('counts the payments created in the window in any status: pending, paid, expired or failed', async () => {
+      // The status is in the id only: the port promises not to filter on it.
+      const statuses = ['pending', 'paid', 'expired', 'failed'];
+      const payments = Array.from({ length: 21 }, (_, index) => {
+        const status = statuses[index % statuses.length];
+        const createdAt = minutesAgo(9 - index * 0.4);
+        return {
+          id: `store-1-${status}-${index + 1}`,
+          storeId: 'store-1',
+          environment: Environment.LIVE,
+          amount: 1_000,
+          createdAt,
+          paidAt: status === 'paid' ? createdAt : undefined,
+        };
+      });
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments,
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')).toHaveLength(1);
+      expect(raisedOf('RAPID_PAYMENTS')[0].evidence).toMatchObject({
+        measure: 2100,
+        threshold: 2000,
+        paymentIds: payments.map((payment) => payment.id),
+      });
+    });
+
+    it('raises nothing for a store with no history one payment short of the floor', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: burst('store-1', 19),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('does not count a payment created before the window', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...burst('store-1', 19),
+          {
+            id: 'store-1-older',
+            storeId: 'store-1',
+            environment: Environment.LIVE,
+            amount: 1_000,
+            createdAt: minutesAgo(11),
+          },
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    /**
+     * 25.920 payments in the 30 days before the window: 6 per 10 minutes, and
+     * 5 x that is 30 payments -- above the floor of 20, so the store's own
+     * average rules.
+     */
+    it('raises against the store average when 5 x its average per 10 minutes is above the floor', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...createdHistory('store-1', 25_920), ...burst('store-1', 30)],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')).toHaveLength(1);
+      expect(raisedOf('RAPID_PAYMENTS')[0].evidence).toMatchObject({
+        measure: 3000,
+        storeAverage: 600,
+        floor: 2000,
+        threshold: 3000,
+        reference: 'STORE_AVERAGE',
+      });
+    });
+
+    it('raises nothing one payment below 5 x the store average, even above the floor', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...createdHistory('store-1', 25_920), ...burst('store-1', 29)],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')).toHaveLength(0);
+    });
+
+    /**
+     * One more payment of history: 25.921 / 4.320 is 6,0002 per 10 minutes,
+     * stored as 600, and 5 x it is 30,001 payments. The rule compares against
+     * that, not against 5 x the average rounded down (30 payments).
+     */
+    it('raises nothing under 5 x the unrounded average, even at 5 x the average rounded down', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...createdHistory('store-1', 25_921), ...burst('store-1', 30)],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')).toHaveLength(0);
+    });
+
+    it('stores the threshold rounded up to the hundredth, so the count that raised reaches it', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...createdHistory('store-1', 25_921), ...burst('store-1', 31)],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')).toHaveLength(1);
+      expect(raisedOf('RAPID_PAYMENTS')[0].evidence).toMatchObject({
+        measure: 3100,
+        storeAverage: 600,
+        threshold: 3001,
+        reference: 'STORE_AVERAGE',
+      });
+    });
+
+    it('stores an average of 0,69 payment per 10 minutes as 69, in hundredths', async () => {
+      // 2.981 payments over 4.320 slots: 0,6900... per 10 minutes.
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...createdHistory('store-1', 2_981), ...burst('store-1', 20)],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')[0].evidence).toMatchObject({
+        measure: 2000,
+        storeAverage: 69,
+        floor: 2000,
+        threshold: 2000,
+        reference: 'FLOOR',
+      });
+    });
+
+    it('names the floor when 5 x the store average ties with it', async () => {
+      // 17.280 payments: 4 per 10 minutes, and 5 x 4 is the floor of 20.
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...createdHistory('store-1', 17_280), ...burst('store-1', 20)],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('RAPID_PAYMENTS')[0].evidence).toMatchObject({
+        storeAverage: 400,
+        threshold: 2000,
+        reference: 'FLOOR',
+      });
+    });
+
+    it('does not count TEST payments of an approved store', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: burst('store-1', 20, { environment: Environment.TEST }),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises no second one while one is open for the store', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: burst('store-1', 20),
+        suspicions: [previous('OPEN', minutesAgo(30), 'RAPID_PAYMENTS')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('does not count again the payments its last Suspicion already covered', async () => {
+      // The burst runs from 300 seconds ago up to now; the last Suspicion's
+      // window ended 3 minutes ago, so only the 11 created after it count.
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: burst('store-1', 20),
+        suspicions: [previous('DISMISSED', minutesAgo(3), 'RAPID_PAYMENTS')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises again after the resolution when the burst went on past the previous window', async () => {
+      const payments = burst('store-1', 20);
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments,
+        // The last window ended 8 minutes ago, before the whole burst.
+        suspicions: [previous('CONFIRMED', minutesAgo(8), 'RAPID_PAYMENTS')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].evidence).toMatchObject({
+        measure: 2000,
+        windowStart: minutesAgo(8),
+        paymentIds: payments.map((payment) => payment.id),
+      });
+    });
+  });
+
   describe('between types', () => {
     function pix(id: string, amount: number, minutes: number): PaidPayment {
       return {
@@ -737,6 +1034,58 @@ describe('RiskSweepUseCase', () => {
 
       expect(raised().map((suspicion) => suspicion.type)).toEqual(['ATYPICAL_AMOUNT']);
       expect(raised()[0].evidence.windowStart).toEqual(new Date(NOW.getTime() - HOUR));
+    });
+
+    /** 20 Pix of R$ 250 paid as created: R$ 5.000 of volume and 20 created. */
+    const paidBurst = Array.from({ length: 20 }, (_, index) =>
+      pix(`burst-${index + 1}`, 25_000, 9 - index * 0.4),
+    );
+
+    it('raises volume and rapid payments in the same sweep when the same burst fires both', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: paidBurst,
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(
+        raised()
+          .map((suspicion) => suspicion.type)
+          .sort(),
+      ).toEqual(['RAPID_PAYMENTS', 'VOLUME']);
+    });
+
+    it('an open rapid payments Suspicion does not keep volume from raising, nor the reverse', async () => {
+      const openRapid = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: paidBurst,
+        suspicions: [previous('OPEN', minutesAgo(30), 'RAPID_PAYMENTS')],
+      });
+      const openVolume = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: paidBurst,
+        suspicions: [previous('OPEN', minutesAgo(90), 'VOLUME')],
+      });
+
+      await new RiskSweepUseCase(openRapid.unitOfWork).execute({ now: NOW });
+      await new RiskSweepUseCase(openVolume.unitOfWork).execute({ now: NOW });
+
+      expect(openRapid.raised().map((suspicion) => suspicion.type)).toEqual(['VOLUME']);
+      expect(openVolume.raised().map((suspicion) => suspicion.type)).toEqual(['RAPID_PAYMENTS']);
+    });
+
+    it('a resolved volume Suspicion does not cut the rapid payments window', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: paidBurst,
+        suspicions: [previous('DISMISSED', minutesAgo(1), 'VOLUME')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised().map((suspicion) => suspicion.type)).toEqual(['RAPID_PAYMENTS']);
+      expect(raised()[0].evidence.windowStart).toEqual(minutesAgo(10));
     });
 
     it('records the failure of one type with store and type, and the other type still raises', async () => {

@@ -8,11 +8,13 @@ import { InvalidSuspicionTransitionError } from '../errors/invalid-suspicion-tra
  * each has at most one open Suspicion per store, its own window cut, and the
  * same movement may raise one of each. The type also says the unit of the
  * evidence: cents for VOLUME (money paid in the window) and ATYPICAL_AMOUNT
- * (the largest payment against the average ticket).
+ * (the largest payment against the average ticket), hundredths of a payment
+ * for RAPID_PAYMENTS (payments created in the window).
  */
 export const SUSPICION_TYPE = {
   VOLUME: 'VOLUME',
   ATYPICAL_AMOUNT: 'ATYPICAL_AMOUNT',
+  RAPID_PAYMENTS: 'RAPID_PAYMENTS',
 } as const;
 
 export type SuspicionType = (typeof SUSPICION_TYPE)[keyof typeof SUSPICION_TYPE];
@@ -52,18 +54,21 @@ export type SuspicionReference = (typeof SUSPICION_REFERENCE)[keyof typeof SUSPI
  *
  * The same shape for every type (docs/adr/0012). The four numbers are integers
  * in the unit of the type, one unit for the whole row: cents (docs/adr/0010)
- * for VOLUME and ATYPICAL_AMOUNT. The payments are kept by id only: a refund
+ * for VOLUME and ATYPICAL_AMOUNT, hundredths of a payment for RAPID_PAYMENTS
+ * (2000 is 20 payments). The payments are kept by id only: a refund
  * that comes later changes the payment, not this evidence.
  */
 export interface SuspicionEvidence {
   /**
    * What the type measures in the window: the sum paid (VOLUME), the largest
-   * payment paid (ATYPICAL_AMOUNT).
+   * payment paid (ATYPICAL_AMOUNT), 100 x the payments created
+   * (RAPID_PAYMENTS).
    */
   measure: number;
   /**
    * The store's own baseline over the 30 days before the window, rounded
-   * down: per hour (VOLUME), per payment (ATYPICAL_AMOUNT).
+   * down: per hour (VOLUME), per payment (ATYPICAL_AMOUNT), per 10 minutes
+   * (RAPID_PAYMENTS).
    */
   storeAverage: number;
   floor: number;
@@ -77,7 +82,8 @@ export interface SuspicionEvidence {
   windowEnd: Date;
   /**
    * The payments behind the measure: every one paid in the window (VOLUME),
-   * every one paid in the window at or above the threshold (ATYPICAL_AMOUNT).
+   * every one paid in the window at or above the threshold (ATYPICAL_AMOUNT),
+   * every one created in the window, in any status (RAPID_PAYMENTS).
    */
   paymentIds: string[];
 }

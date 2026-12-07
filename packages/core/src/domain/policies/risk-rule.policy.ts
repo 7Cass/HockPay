@@ -5,7 +5,8 @@ import { SUSPICION_REFERENCE, SuspicionReference } from '../entities/suspicion.e
  *
  * The measure of a window is compared with `max(k x store average, floor)`.
  * Each type has its own module with its constants (window, history, k, floor)
- * and its own unit -- cents for volume and atypical amount -- and computes two
+ * and its own unit -- cents for volume and atypical amount, hundredths of a
+ * payment for rapid payments -- and computes two
  * numbers from its history: the store average the desk reads, rounded down,
  * and the average term, `ceil(k x unrounded average)`. This module does the
  * rest, the same way for every type.

@@ -31,6 +31,7 @@ export * from './domain/entities/suspicion.entity';
 export * from './domain/policies/risk-rule.policy';
 export * from './domain/policies/volume-rule.policy';
 export * from './domain/policies/atypical-amount-rule.policy';
+export * from './domain/policies/rapid-payments-rule.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
