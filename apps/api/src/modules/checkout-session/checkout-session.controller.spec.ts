@@ -176,4 +176,51 @@ describe('CheckoutSessionController', () => {
       controller.fulfillSession('token', { customer: {} } as any, {} as any),
     ).rejects.toBeInstanceOf(CustomerIdentityConflictError);
   });
+
+  it('forwards paymentMethods on checkout-session creation', async () => {
+    createUseCase.executeInTransaction.mockResolvedValue({ id: 'session-1' });
+
+    await controller.createSession(
+      { amount: 7990, paymentMethods: ['PIX', 'CREDIT_CARD'] } as any,
+      'store-1',
+      Environment.TEST,
+      {
+        method: 'POST',
+        path: '/checkout-sessions',
+        headers: { 'idempotency-key': 'idem-1' },
+      } as any,
+      { status: jest.fn(), setHeader: jest.fn() } as any,
+    );
+
+    expect(createUseCase.executeInTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethods: ['PIX', 'CREDIT_CARD'] }),
+      expect.anything(),
+    );
+  });
+
+  it('forwards the chosen method and the card on fulfill', async () => {
+    const card = {
+      number: '4242424242424242',
+      expMonth: 12,
+      expYear: 2030,
+      cvc: '123',
+      holderName: 'ANA',
+    };
+    fulfillUseCase.execute.mockResolvedValue({ sessionStatus: 'OPEN' });
+
+    await controller.fulfillSession(
+      'token',
+      { customer: { name: 'Ana' }, paymentMethod: 'CREDIT_CARD', card } as any,
+      {} as any,
+    );
+
+    expect(fulfillUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        token: 'token',
+        customer: { name: 'Ana' },
+        paymentMethod: 'CREDIT_CARD',
+        card,
+      }),
+    );
+  });
 });

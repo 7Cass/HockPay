@@ -3,6 +3,7 @@ import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { CreatePaymentDto } from '../../modules/payment/dtos/create-payment.dto';
 import { SimulateFailQueryDto } from '../../modules/payment/dtos/simulate-payment.dto';
 import { CreateCheckoutSessionDto } from '../../modules/checkout-session/dtos/create-checkout-session.dto';
+import { FulfillCheckoutSessionDto } from '../../modules/checkout-session/dtos/fulfill-checkout-session.dto';
 import { CreatePaymentLinkDto } from '../../modules/payment-link/dtos/create-payment-link.dto';
 import {
   FailPaymentLinkDto,
@@ -161,6 +162,31 @@ describe('request DTO validation', () => {
           'query',
         ),
       ).resolves.toMatchObject({ liveStatus: 'PENDING', limit: 20 });
+    });
+  });
+
+  describe('cartao no checkout hospedado', () => {
+    it('passes the chosen method and the raw card to the domain, which owns their format', async () => {
+      const card = { number: '4242 4242', expMonth: '13', cvc: 123 };
+      await expect(
+        run(FulfillCheckoutSessionDto, {
+          customer: {},
+          paymentMethod: 'CREDIT_CARD',
+          card,
+        }),
+      ).resolves.toMatchObject({ paymentMethod: 'CREDIT_CARD', card });
+    });
+
+    it('passes paymentMethods to the domain but still requires a list', async () => {
+      await expect(
+        run(CreateCheckoutSessionDto, {
+          amount: 1000,
+          paymentMethods: ['PIX', 'BOLETO'],
+        }),
+      ).resolves.toMatchObject({ paymentMethods: ['PIX', 'BOLETO'] });
+      await expect(
+        run(CreateCheckoutSessionDto, { amount: 1000, paymentMethods: 'PIX' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 

@@ -61,6 +61,7 @@ export class CheckoutSessionController {
       description: dto.description,
       customerCollectionMode: dto.customerCollectionMode,
       prefillCustomer: dto.prefillCustomer,
+      paymentMethods: dto.paymentMethods,
       successUrl: dto.successUrl,
       cancelUrl: dto.cancelUrl,
       expiresInSeconds: dto.expiresInSeconds,
@@ -112,6 +113,8 @@ export class CheckoutSessionController {
       requestId: getRequestId(req),
       customer: dto.customer,
       environment,
+      paymentMethod: dto.paymentMethod,
+      card: dto.card,
     });
   }
 }

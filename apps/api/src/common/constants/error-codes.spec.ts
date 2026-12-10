@@ -53,6 +53,8 @@ describe('getStatusCodeForError', () => {
     ['INVALID_CARD', 422],
     ['UNKNOWN_TEST_CARD', 422],
     ['CARD_PAYMENT_ALREADY_DECIDED', 409],
+    ['INVALID_CHECKOUT_PAYMENT_METHODS', 422],
+    ['PAYMENT_METHOD_NOT_ACCEPTED', 422],
   ] as Array<[string, number]>)('maps %s to %s', (code, status) => {
     expect(getStatusCodeForError(code)).toBe(status);
   });

@@ -81,6 +81,15 @@ export class CreateCheckoutSessionDto {
   @Type(() => CheckoutSessionPrefillCustomerDto)
   prefillCustomer?: CheckoutSessionPrefillCustomerDto;
 
+  /**
+   * Os metodos que o comprador pode escolher: subconjunto nao vazio de `PIX`
+   * e `CREDIT_CARD`. Sem ele, so Pix. O conteudo e regra do dominio (422
+   * `INVALID_CHECKOUT_PAYMENT_METHODS`); aqui so se exige uma lista.
+   */
+  @IsOptional()
+  @IsArray()
+  paymentMethods?: string[];
+
   // Sem esquema o navegador trata a URL como caminho relativo do checkout e
   // o comprador cai num 404; so http(s) serve de retorno para a loja.
   @IsOptional()

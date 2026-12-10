@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
+import type { CardInput } from '@hockpay/core';
 import {
+  Allow,
   IsObject,
   IsOptional,
   IsString,
@@ -32,4 +34,21 @@ export class FulfillCheckoutSessionDto {
   @ValidateNested()
   @Type(() => FulfillCheckoutCustomerDto)
   customer: FulfillCheckoutCustomerDto;
+
+  /**
+   * O metodo que o comprador escolheu, entre os que a sessao aceita. Sem ele,
+   * Pix. Um metodo que a sessao nao aceita e 422 `PAYMENT_METHOD_NOT_ACCEPTED`.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  paymentMethod?: string;
+
+  /**
+   * Obrigatorio em `CREDIT_CARD`, no mesmo formato do `POST /payments`. Passa
+   * cru: o formato e regra do dominio (422 `INVALID_CARD`). Nunca e gravado
+   * inteiro.
+   */
+  @Allow()
+  card?: CardInput;
 }
