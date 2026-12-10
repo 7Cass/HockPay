@@ -577,6 +577,33 @@ A Suspeita traz `type` `RAPID_PAYMENTS` e a evidencia em centesimos de pagamento
 
 4. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `RAPID_PAYMENTS`. `pnpm smoke:operator` executa esta receita na CI.
 
+### Provocar uma Suspeita de Taxa de Recusa
+
+O motor tambem levanta uma Suspeita de **Taxa de Recusa** (`DECLINE_RATE`), o teste de cartao: muitas Recusas numa janela curta, poucos aprovados. A medida e a parte das tentativas de cartao LIVE da ultima hora que foi recusada, contra `max(2 x taxa de Recusa da loja nos 30 dias anteriores, 50%)`. Tentativa e todo cartao LIVE criado na janela, aprovado ou recusado, pela API ou pelo checkout; Recusa e o cartao em `FAILED`, de qualquer motivo. Pix falho ou expirado nao conta. Com menos de 10 tentativas na janela nada e levantado, qualquer que seja a taxa; com menos de 10 na historia, a taxa da loja vale zero e o piso de 50% vence (`docs/adr/0014`). Uma loja que vive acima de 50% de Recusa tem limiar acima de 100% e nunca levanta este tipo.
+
+> **A evidencia vem em pontos-base** (`docs/adr/0014`). A linha inteira esta nessa unidade: medida `7000` sao 70%, piso `5000` sao 50%. O `sampleSize` diz de quantas tentativas a medida saiu, e so este tipo o preenche (nos outros vem `null`). A mesa ja mostra "70% (7 de 10 tentativas)".
+
+1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem cartoes LIVE, para o numero sair exato.
+2. Com uma key `hk_live_` da loja, faca 10 cartoes de R$ 100 com os [Cartoes de teste](#cobrar-com-cartao-de-credito): 7 que recusam e 3 que aprovam (10 chamadas). O cartao e decidido na hora, nao ha nada para confirmar:
+
+```bash
+for NUMBER in 4000000000009995 4000000000009979 4000000000000127 4000000000000069 4000000000000002 \
+  4000000000009995 4000000000009979 4242424242424242 5555555555554444 4242424242424242; do
+  curl -s -X POST http://localhost:3000/api/v1/payments \
+    -H "Authorization: Bearer hk_live_xxx" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: suspeita-recusa-$NUMBER-$RANDOM" \
+    -d "{\"amount\":10000,\"paymentMethod\":\"CREDIT_CARD\",\"card\":{\"number\":\"$NUMBER\",\"expMonth\":12,\"expYear\":2030,\"cvc\":\"123\",\"holderName\":\"ANA RIBEIRO\"},\"customer\":{\"name\":\"Ana Ribeiro\"}}" \
+    | node -pe 'const p = JSON.parse(require("fs").readFileSync(0)).payment; `${p.status} ${p.failedReason ?? ""}`'
+done
+```
+
+3. Espere uma varredura e abra **Suspeitas** na mesa (coluna **Tipo**: "Taxa de Recusa"), ou leia `GET /operator/suspicions` como acima.
+
+A Suspeita traz `type` `DECLINE_RATE` e a evidencia em pontos-base: medida `7000`, media da loja `0`, piso e limiar `5000`, referencia `FLOOR`, `sampleSize` `10`, a janela de uma hora e os ids das 7 Recusas. Cada uma aparece nos pagamentos LIVE da loja no detalhe, com o metodo, o final do cartao e o codigo do motivo. Os 3 aprovados somam R$ 300 e os 10 cartoes ficam abaixo do piso de 20 das Transacoes rapidas, entao esta receita nao levanta Volume, Valor atipico nem Transacoes rapidas. Os mesmos 10 cartoes em TEST nao levantam nada, e 9 cartoes LIVE todos recusados tambem nao: falta uma tentativa para a amostra, e um Pix falho ao lado nao a completa.
+
+4. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `DECLINE_RATE`. `pnpm smoke:operator` executa esta receita na CI.
+
 ## CI
 
 O que o workflow `.github/workflows/ci.yml` roda, job por job, esta em [CURRENT_STATE.md, secao "CI e Smokes"](CURRENT_STATE.md#ci-e-smokes). Uma fonte so: a copia que morava aqui envelheceu sem ninguem notar.
