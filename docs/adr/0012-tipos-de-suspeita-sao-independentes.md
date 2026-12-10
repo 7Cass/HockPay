@@ -13,6 +13,6 @@ Os centesimos existem porque a media das transacoes rapidas quase sempre fica ab
 - **Colunas por tipo.** Exige migration e cria colunas nulas a cada tipo novo.
 - **Transacoes rapidas em pagamentos inteiros.** A media arredondada para baixo seria 0 em quase toda Suspeita. Guardar so a media em centesimos poria duas unidades na mesma linha.
 
-Reabre quando um tipo nao couber no molde. A taxa de falha, por exemplo, precisa do tamanho da amostra.
+Reabre quando um tipo nao couber no molde. A Taxa de Recusa, por exemplo, precisa do tamanho da amostra.
 
 Emendada pela `0014`: a Taxa de Recusa tem amostra minima antes do molde e guarda o tamanho da amostra em `sample_size`, uma coluna nula que so ela preenche. O resto desta decisao continua valendo.
