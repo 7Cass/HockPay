@@ -15,6 +15,7 @@
  * tem exatamente o mesmo conjunto de valores.
  */
 import {
+  CardBrand,
   CustomerCollectionMode,
   Environment,
   IdempotencyKeyStatus,
@@ -53,6 +54,7 @@ function enumFromPrisma<Domain extends string, PrismaEnum extends string>(
 
 export const toDomainEnvironment = enumFromPrisma<Environment, $Enums.Environment>(true);
 export const toDomainPaymentStatus = enumFromPrisma<PaymentStatus, $Enums.PaymentStatus>(true);
+export const toDomainCardBrand = enumFromPrisma<CardBrand, $Enums.CardBrand>(true);
 export const toDomainPaymentMethod = enumFromPrisma<PaymentMethod, $Enums.PaymentMethod>(true);
 export const toDomainPixChargeStatus = enumFromPrisma<PixChargeStatus, $Enums.PixChargeStatus>(
   true,

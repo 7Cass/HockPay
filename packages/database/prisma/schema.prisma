@@ -123,6 +123,12 @@ enum PaymentMethod {
   DEBIT_CARD
 }
 
+// A Bandeira de um cartao (docs/adr/0013). So as do catalogo de Cartoes de teste.
+enum CardBrand {
+  VISA
+  MASTERCARD
+}
+
 enum ReceiptStatus {
   ISSUED
   CANCELLED
@@ -415,10 +421,19 @@ model Payment {
   paymentDetails Json?         @map("payment_details")
   acquirerId     String?       @map("acquirer_id")
   totalRefunded  Int           @default(0) @map("total_refunded")
-  expiresAt      DateTime      @map("expires_at")
+  // Do cartao so ficam a Bandeira, o final e a validade, e so em CREDIT_CARD.
+  // O numero inteiro e o CVV nao tem coluna (docs/adr/0013).
+  cardBrand      CardBrand?    @map("card_brand")
+  cardLast4      String?       @map("card_last4")
+  cardExpMonth   Int?          @map("card_exp_month")
+  cardExpYear    Int?          @map("card_exp_year")
+  // Nulo no cartao, que nasce decidido e nao expira.
+  expiresAt      DateTime?     @map("expires_at")
   paidAt         DateTime?     @map("paid_at")
   releasedAt     DateTime?     @map("released_at")
   failedReason   String?       @map("failed_reason")
+  // Gravado em todo FAILED desde o cartao; os antigos ficam nulos.
+  failedAt       DateTime?     @map("failed_at")
   metadata       Json?
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")

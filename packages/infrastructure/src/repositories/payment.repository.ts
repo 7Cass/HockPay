@@ -8,6 +8,7 @@ import {
   Environment,
   LineItemObject,
   LivePaidSummary,
+  PaymentCard,
   LiveVolume,
   TimeRange,
   SettlementCursor,
@@ -15,6 +16,7 @@ import {
 import { PrismaClient, Prisma } from '@hockpay/database';
 import {
   fromPrismaJsonObject,
+  toDomainCardBrand,
   toDomainEnvironment,
   toDomainPaymentMethod,
   toDomainPaymentStatus,
@@ -64,10 +66,15 @@ export class PaymentRepository implements IPaymentRepository {
         paymentDetails: toOptionalPrismaJson(payment.paymentDetails),
         acquirerId: payment.acquirerId,
         totalRefunded: payment.totalRefunded,
-        expiresAt: payment.expiresAt,
+        cardBrand: payment.card?.brand ?? null,
+        cardLast4: payment.card?.last4 ?? null,
+        cardExpMonth: payment.card?.expMonth ?? null,
+        cardExpYear: payment.card?.expYear ?? null,
+        expiresAt: payment.expiresAt ?? null,
         paidAt: payment.paidAt,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
+        failedAt: payment.failedAt ?? null,
         metadata: toOptionalPrismaJson(payment.metadata),
         createdAt: payment.createdAt,
         updatedAt: payment.updatedAt,
@@ -277,6 +284,7 @@ export class PaymentRepository implements IPaymentRepository {
         paidAt: payment.paidAt,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
+        failedAt: payment.failedAt,
         totalRefunded: payment.totalRefunded,
         payerName: payment.payerName,
         payerDocument: payment.payerDocument,
@@ -494,10 +502,12 @@ export class PaymentRepository implements IPaymentRepository {
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
       })),
-      expiresAt: prismaPayment.expiresAt,
+      card: toDomainPaymentCard(prismaPayment),
+      expiresAt: prismaPayment.expiresAt ?? undefined,
       paidAt: prismaPayment.paidAt ?? undefined,
       releasedAt: prismaPayment.releasedAt ?? undefined,
       failedReason: prismaPayment.failedReason ?? undefined,
+      failedAt: prismaPayment.failedAt ?? undefined,
       metadata: fromPrismaJsonObject(prismaPayment.metadata),
       createdAt: prismaPayment.createdAt,
       updatedAt: prismaPayment.updatedAt,
@@ -505,4 +515,22 @@ export class PaymentRepository implements IPaymentRepository {
 
     return DomainPayment.reconstitute(props);
   }
+}
+
+/** As quatro colunas do cartao viram o resumo, ou nada fora do cartao. */
+function toDomainPaymentCard(row: {
+  cardBrand: PaymentWithRelations['cardBrand'];
+  cardLast4: string | null;
+  cardExpMonth: number | null;
+  cardExpYear: number | null;
+}): PaymentCard | undefined {
+  if (!row.cardBrand || !row.cardLast4 || row.cardExpMonth === null || row.cardExpYear === null) {
+    return undefined;
+  }
+  return {
+    brand: toDomainCardBrand(row.cardBrand),
+    last4: row.cardLast4,
+    expMonth: row.cardExpMonth,
+    expYear: row.cardExpYear,
+  };
 }
