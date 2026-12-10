@@ -84,10 +84,10 @@ export interface SuspicionTypeView {
    */
   readonly measure: (value: number) => string;
   /**
-   * A medida como a coluna Medida a lê, com o que a acompanha. Quase sempre
-   * é só `measure`; uma taxa vem com a amostra ao lado.
+   * A medida como a coluna Medida a lê, com o que a acompanha. Sem ela, a
+   * coluna lê a medida com `measure`; uma taxa vem com a amostra ao lado.
    */
-  readonly reading: (evidence: SuspicionEvidence) => string;
+  readonly reading?: (evidence: SuspicionEvidence) => string;
   /** A Média da loja, com o período dela. */
   readonly average: (value: number) => string;
 }
@@ -136,19 +136,16 @@ export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeVi
   VOLUME: {
     label: 'Volume',
     measure: formatCents,
-    reading: (evidence) => formatCents(evidence.measure),
     average: (cents) => `${formatCents(cents)} por hora`,
   },
   ATYPICAL_AMOUNT: {
     label: 'Valor atípico',
     measure: formatCents,
-    reading: (evidence) => formatCents(evidence.measure),
     average: (cents) => `${formatCents(cents)} por pagamento`,
   },
   RAPID_PAYMENTS: {
     label: 'Transações rápidas',
     measure: formatPayments,
-    reading: (evidence) => formatPayments(evidence.measure),
     average: (hundredths) => `${TWO_PLACES.format(hundredths / 100)} por 10 min`,
   },
   DECLINE_RATE: {
@@ -160,20 +157,18 @@ export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeVi
 };
 
 /**
- * Como a mesa mostra o tipo que chegou. Um tipo que a API já conhece, e esta
- * tela ainda não, degrada como na trilha (`audit-vocabulary.ts`) em vez de
- * quebrar a tabela: o nome vira o próprio código, e os números saem crus, sem
- * uma unidade que seria chute.
+ * Como a mesa mostra o tipo que chegou, com `reading` sempre presente. Um tipo
+ * que a API já conhece, e esta tela ainda não, degrada como na trilha
+ * (`audit-vocabulary.ts`) em vez de quebrar a tabela: o nome vira o próprio
+ * código, e os números saem crus, sem uma unidade que seria chute.
  */
-export function suspicionTypeView(type: string): SuspicionTypeView {
-  return (
-    SUSPICION_TYPE_VIEW[type as SuspicionType] ?? {
-      label: type,
-      measure: (value) => String(value),
-      reading: (evidence) => String(evidence.measure),
-      average: (value) => String(value),
-    }
-  );
+export function suspicionTypeView(type: string): Required<SuspicionTypeView> {
+  const view: SuspicionTypeView = SUSPICION_TYPE_VIEW[type as SuspicionType] ?? {
+    label: type,
+    measure: (value) => String(value),
+    average: (value) => String(value),
+  };
+  return { reading: (evidence) => view.measure(evidence.measure), ...view };
 }
 
 export const SUSPICION_REFERENCE_LABEL: Readonly<Record<SuspicionReference, string>> = {
