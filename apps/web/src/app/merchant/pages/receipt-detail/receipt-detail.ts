@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
+import { paymentMethodCell } from '../../data/payments';
 import { receiptResource } from '../../data/receipts';
 import { toApiFailure } from '../../domain/api-error';
 import {
@@ -51,6 +52,9 @@ export class ConsoleReceiptDetail {
   });
 
   protected readonly items = computed(() => this.receipt().items ?? []);
+
+  /** "Pix", ou "Cartão de crédito" com "Visa •••• 4242". */
+  protected readonly method = computed(() => paymentMethodCell(this.receipt()));
 
   protected openPayment(): void {
     const paymentId = this.receipt().paymentId;

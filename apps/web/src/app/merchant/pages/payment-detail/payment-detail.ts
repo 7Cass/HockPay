@@ -12,7 +12,12 @@ import {
   DEFAULT_FAIL_REASON,
   type Outcome,
   type OutcomeAction,
+  cardBrandLabel,
+  cardExpiryLabel,
+  cardTailLabel,
+  declineLabel,
   outcomesFor,
+  paymentMethodLabel,
   refundBlocker,
   refundableAmount,
 } from '../../domain/charge-outcomes';
@@ -101,7 +106,9 @@ export class ConsolePaymentDetail {
   });
 
   /* ── Forçar desfecho ────────────────────────────────────────────────── */
-  protected readonly outcomes = computed(() => outcomesFor(this.payment()?.status ?? ''));
+  protected readonly outcomes = computed(() =>
+    outcomesFor(this.payment()?.status ?? '', this.payment()?.paymentMethod),
+  );
   protected readonly pendingOutcome = signal<Outcome | null>(null);
   protected readonly failReason = signal('');
   protected readonly running = signal(false);
@@ -255,6 +262,27 @@ export class ConsolePaymentDetail {
 
   protected attemptLabel(attempt: { attemptNumber?: number; attemptCount?: number }): string {
     return `Tentativa ${attempt.attemptNumber ?? 1} de ${attempt.attemptCount ?? 1}`;
+  }
+
+  /* ── Método e cartão ───────────────────────────────────────────────── */
+  protected methodLabel(method?: string): string {
+    return paymentMethodLabel(method);
+  }
+
+  protected brandLabel(brand: string): string {
+    return cardBrandLabel(brand);
+  }
+
+  protected tailLabel(card: { last4: string }): string {
+    return cardTailLabel(card);
+  }
+
+  protected expiryLabel(card: { expMonth: number; expYear: number }): string {
+    return cardExpiryLabel(card);
+  }
+
+  protected decline(reason?: string): string | null {
+    return declineLabel(reason);
   }
 
   protected money(cents?: number | null): string {

@@ -1,9 +1,14 @@
 import {
+  cardBrandLabel,
+  cardExpiryLabel,
+  cardTailLabel,
   canSimulateLink,
+  declineLabel,
   isLinkTerminal,
   linkSimulationBlocker,
   linkTone,
   outcomesFor,
+  paymentMethodLabel,
   refundBlocker,
   refundableAmount,
 } from './charge-outcomes';
@@ -33,6 +38,56 @@ describe('desfechos de uma cobrança', () => {
     for (const outcome of outcomesFor('PENDING')) {
       expect(outcome.effect.length).toBeGreaterThan(20);
     }
+  });
+});
+
+describe('cartão de crédito', () => {
+  it('não oferece confirmar, falhar nem expirar: o cartão já foi decidido na autorização', () => {
+    // Um cartão nunca fica PENDING; mesmo que ficasse, quem decide é o emissor.
+    expect(outcomesFor('PENDING', 'CREDIT_CARD')).toEqual([]);
+    expect(outcomesFor('FAILED', 'CREDIT_CARD')).toEqual([]);
+  });
+
+  it('continua oferecendo a liberação do cartão aprovado, como no Pix', () => {
+    expect(outcomesFor('CONFIRMED', 'CREDIT_CARD').map((o) => o.action)).toEqual(['release']);
+  });
+
+  it('o Pix continua com os três finais', () => {
+    expect(outcomesFor('PENDING', 'PIX').map((o) => o.action)).toEqual([
+      'confirm',
+      'fail',
+      'expire',
+    ]);
+  });
+
+  it('nomeia o método do pagamento', () => {
+    expect(paymentMethodLabel('PIX')).toBe('Pix');
+    expect(paymentMethodLabel('CREDIT_CARD')).toBe('Cartão de crédito');
+    // Pagamento de antes do campo existir era Pix: a API só aceitava Pix.
+    expect(paymentMethodLabel(undefined)).toBe('Pix');
+  });
+
+  it('mostra a Bandeira, o final e a validade, nunca mais que isso', () => {
+    const card = { brand: 'VISA', last4: '4242', expMonth: 7, expYear: 2029 };
+
+    expect(cardBrandLabel(card.brand)).toBe('Visa');
+    expect(cardBrandLabel('MASTERCARD')).toBe('Mastercard');
+    expect(cardTailLabel(card)).toBe('•••• 4242');
+    expect(cardExpiryLabel(card)).toBe('07/29');
+  });
+
+  it('traduz cada motivo de Recusa, um rótulo por código', () => {
+    expect(declineLabel('insufficient_funds')).toBe('Saldo insuficiente');
+    expect(declineLabel('stolen_card')).toBe('Cartão roubado');
+    expect(declineLabel('incorrect_cvc')).toBe('CVV incorreto');
+    expect(declineLabel('expired_card')).toBe('Cartão vencido');
+    expect(declineLabel('generic_decline')).toBe('Recusado pelo emissor');
+  });
+
+  it('não inventa tradução para um motivo que não é Recusa', () => {
+    // O motivo de uma falha de Pix é texto livre do lojista; a tela mostra cru.
+    expect(declineLabel('Falha simulada pelo console')).toBeNull();
+    expect(declineLabel(undefined)).toBeNull();
   });
 });
 

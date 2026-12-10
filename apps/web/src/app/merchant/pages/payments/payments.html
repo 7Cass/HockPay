@@ -1,6 +1,6 @@
 <mer-page-header
   heading="Pagamentos"
-  description="Toda cobrança Pix da loja, com a taxa e o líquido de cada uma."
+  description="Todo pagamento da loja, com o método, a taxa e o líquido de cada um."
 >
   <ng-container pageActions>
     <button
@@ -89,6 +89,7 @@
           <tr>
             <th>Data</th>
             <th>Descrição</th>
+            <th>Método</th>
             <th class="mer-col-num">Bruto</th>
             <th class="mer-col-num col-fee">Taxa</th>
             <th class="mer-col-num">Líquido</th>
@@ -109,7 +110,7 @@
 
               <td class="is-flex">
                 <a class="mer-cell" [routerLink]="['/dashboard/payments', payment.id]">
-                  <span class="mer-cell-main">{{ payment.description || 'Cobrança Pix' }}</span>
+                  <span class="mer-cell-main">{{ payment.description || 'Sem descrição' }}</span>
                   <span class="mer-cell-sub mer-mono">
                     {{ short(payment.id) }}
                     @if (isLinkAttempt(payment)) {
@@ -117,6 +118,16 @@
                     }
                   </span>
                 </a>
+              </td>
+
+              <td>
+                @let method = methodCell(payment);
+                <span class="mer-cell">
+                  <span class="mer-cell-main">{{ method.method }}</span>
+                  @if (method.card) {
+                    <span class="mer-cell-sub mer-mono">{{ method.card }}</span>
+                  }
+                </span>
               </td>
 
               <td class="mer-col-num">

@@ -85,6 +85,10 @@ export interface ReceiptDetail extends ReceiptRow {
   readonly netAmount: number;
   readonly currency: string;
   readonly description?: string;
+  /** O método do pagamento, copiado na emissão. */
+  readonly paymentMethod?: string;
+  /** Só no cartão: a Bandeira e o final. */
+  readonly card?: { readonly brand: string; readonly last4: string };
   readonly items?: readonly ReceiptItem[];
   readonly createdAt: string;
   readonly updatedAt: string;

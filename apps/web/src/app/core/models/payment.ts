@@ -38,6 +38,8 @@ export interface PaymentObject {
   status: PaymentStatus;
   environment?: string;
   paymentMethod?: string;
+  /** Só no cartão: Bandeira, final e validade. O Hockpay não guarda o resto. */
+  card?: PaymentCard;
   paymentDetails?: Record<string, unknown>;
   acquirerId?: string;
   totalRefunded?: number;
@@ -52,13 +54,22 @@ export interface PaymentObject {
     expiresAt?: Date | string | null;
   };
   checkoutUrl?: string;
-  expiresAt: Date;
+  /** Nulo no cartão, que nasce decidido e não expira. */
+  expiresAt?: Date | string | null;
   paidAt?: Date;
   releasedAt?: Date;
   failedReason?: string;
+  failedAt?: Date | string;
   metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface PaymentCard {
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
 }
 
 export interface PaymentLineItem {
