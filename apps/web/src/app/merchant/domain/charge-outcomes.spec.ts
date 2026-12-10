@@ -1,3 +1,4 @@
+import type { PaymentObject } from './api-contracts';
 import {
   cardExpiryLabel,
   cardTailLabel,
@@ -7,6 +8,7 @@ import {
   linkSimulationBlocker,
   linkTone,
   outcomesFor,
+  paymentMethodCell,
   refundBlocker,
   refundableAmount,
 } from './charge-outcomes';
@@ -154,5 +156,36 @@ describe('estorno', () => {
     expect(
       refundBlocker({ status: 'CONFIRMED', amount: 10000, totalRefunded: 6000, requested: 5000 }),
     ).toContain('passa do que ainda dá');
+  });
+});
+
+describe('método na lista e no comprovante', () => {
+  const base = { id: 'pay-1', amount: 10000, status: 'CONFIRMED' } as PaymentObject;
+
+  it('diz Pix num pagamento Pix, sem linha de cartão', () => {
+    expect(paymentMethodCell({ ...base, paymentMethod: 'PIX' })).toEqual({
+      method: 'Pix',
+      card: null,
+    });
+  });
+
+  it('diz cartão de crédito, com a Bandeira e o final', () => {
+    const payment: PaymentObject = {
+      ...base,
+      paymentMethod: 'CREDIT_CARD',
+      card: { brand: 'MASTERCARD', last4: '4444', expMonth: 7, expYear: 2029 },
+    };
+
+    expect(paymentMethodCell(payment)).toEqual({
+      method: 'Cartão de crédito',
+      card: 'Mastercard •••• 4444',
+    });
+  });
+
+  it('lê o comprovante do mesmo jeito, que só tem a Bandeira e o final', () => {
+    expect(
+      paymentMethodCell({ paymentMethod: 'CREDIT_CARD', card: { brand: 'VISA', last4: '4242' } }),
+    ).toEqual({ method: 'Cartão de crédito', card: 'Visa •••• 4242' });
+    expect(paymentMethodCell({ paymentMethod: 'PIX' })).toEqual({ method: 'Pix', card: null });
   });
 });

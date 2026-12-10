@@ -6,9 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   EMPTY_PAGE,
   PAYMENT_QUERY,
-  type PaymentObject,
   type PaymentQuery,
-  paymentMethodCell,
   paymentsParams,
   paymentsResource,
 } from './payments';
@@ -63,37 +61,6 @@ describe('pagamentos', () => {
         startDate: new Date(2026, 8, 1, 0, 0, 0, 0).toISOString(),
         endDate: new Date(2026, 8, 15, 23, 59, 59, 999).toISOString(),
       });
-    });
-  });
-
-  describe('método na lista', () => {
-    const base = { id: 'pay-1', amount: 10000, status: 'CONFIRMED' } as PaymentObject;
-
-    it('diz Pix num pagamento Pix, sem linha de cartão', () => {
-      expect(paymentMethodCell({ ...base, paymentMethod: 'PIX' })).toEqual({
-        method: 'Pix',
-        card: null,
-      });
-    });
-
-    it('diz cartão de crédito, com a Bandeira e o final', () => {
-      const payment: PaymentObject = {
-        ...base,
-        paymentMethod: 'CREDIT_CARD',
-        card: { brand: 'MASTERCARD', last4: '4444', expMonth: 7, expYear: 2029 },
-      };
-
-      expect(paymentMethodCell(payment)).toEqual({
-        method: 'Cartão de crédito',
-        card: 'Mastercard •••• 4444',
-      });
-    });
-
-    it('lê o comprovante do mesmo jeito, que só tem a Bandeira e o final', () => {
-      expect(
-        paymentMethodCell({ paymentMethod: 'CREDIT_CARD', card: { brand: 'VISA', last4: '4242' } }),
-      ).toEqual({ method: 'Cartão de crédito', card: 'Visa •••• 4242' });
-      expect(paymentMethodCell({ paymentMethod: 'PIX' })).toEqual({ method: 'Pix', card: null });
     });
   });
 

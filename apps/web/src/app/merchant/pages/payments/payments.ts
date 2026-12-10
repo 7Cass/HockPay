@@ -3,13 +3,9 @@ import { Component, computed, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { listQuery } from '../../data/list-query';
-import {
-  PAYMENT_QUERY,
-  type PaymentObject,
-  paymentMethodCell,
-  paymentsResource,
-} from '../../data/payments';
+import { PAYMENT_QUERY, type PaymentObject, paymentsResource } from '../../data/payments';
 import { toApiFailure } from '../../domain/api-error';
+import { paymentMethodCell } from '../../domain/charge-outcomes';
 import {
   MerButton,
   MerChip,

@@ -4,9 +4,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
-import { paymentMethodCell } from '../../data/payments';
 import { receiptResource } from '../../data/receipts';
 import { toApiFailure } from '../../domain/api-error';
+import { paymentMethodCell } from '../../domain/charge-outcomes';
 import {
   MerButton,
   MerChip,

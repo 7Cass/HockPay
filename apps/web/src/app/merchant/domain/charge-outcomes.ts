@@ -1,4 +1,4 @@
-import type { PaymentMethod } from './api-contracts';
+import { type CardBrand, type PaymentMethod, cardLabel, paymentMethodLabel } from './api-contracts';
 import type { Tone } from './tone';
 
 /**
@@ -80,6 +80,26 @@ export function outcomesFor(status: string, paymentMethod?: PaymentMethod): read
 
 export function isCard(paymentMethod?: PaymentMethod | null): boolean {
   return paymentMethod === 'CREDIT_CARD';
+}
+
+/** O que a coluna de método mostra: o método e, no cartão, a Bandeira e o final. */
+export interface PaymentMethodCell {
+  readonly method: string;
+  readonly card: string | null;
+}
+
+/**
+ * Serve ao pagamento e ao comprovante, que copia do pagamento o método, a
+ * Bandeira e o final (a validade fica só no pagamento).
+ */
+export function paymentMethodCell(source: {
+  readonly paymentMethod?: PaymentMethod | null;
+  readonly card?: { readonly brand: CardBrand; readonly last4: string } | null;
+}): PaymentMethodCell {
+  return {
+    method: paymentMethodLabel(source.paymentMethod),
+    card: source.card ? cardLabel(source.card) : null,
+  };
 }
 
 /** O final do cartão. O Hockpay não tem o resto para mostrar. */
