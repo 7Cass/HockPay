@@ -123,13 +123,14 @@ export function cardExpiryLabel(card: {
 /**
  * Os motivos de Recusa, um rótulo por código.
  *
- * É o único mapa deles no console. O código é o `failedReason` que a API grava
+ * É o único mapa deles no console, e o checkout (`apps/checkout/src/lib/cards.ts`)
+ * mostra as mesmas frases ao comprador. O código é o `failedReason` que a API grava
  * num cartão recusado e que o webhook leva; o lojista lê a frase, e o código
  * fica ao lado para ele achar o mesmo caso na integração.
  */
 const DECLINE_LABELS: Readonly<Record<string, string>> = {
   insufficient_funds: 'Saldo insuficiente',
-  stolen_card: 'Cartão roubado',
+  stolen_card: 'Cartão bloqueado (roubo ou perda)',
   incorrect_cvc: 'CVV incorreto',
   expired_card: 'Cartão vencido',
   generic_decline: 'Recusado pelo emissor',

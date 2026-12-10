@@ -4,9 +4,10 @@ import type { CardBrand } from '@/types/checkout';
  * O lado do comprador do cartao: o catalogo de Cartoes de teste, a checagem
  * local (Luhn, Bandeira, validade, CVV) e a traducao da Recusa.
  *
- * O checkout nao depende de `@hockpay/core`; o catalogo e copiado daqui do
- * catalogo publico (`packages/core/src/domain/constants/test-cards.ts`, ADR
- * 0013, RUNBOOK). A checagem local so poupa o comprador de um envio que a API
+ * O checkout nao depende de `@hockpay/core` (um bundle CommonJS unico, que
+ * levaria o dominio inteiro ao navegador); o catalogo e copiado do catalogo
+ * publico (`packages/core/src/domain/constants/test-cards.ts`, ADR 0013,
+ * RUNBOOK). A checagem local so poupa o comprador de um envio que a API
  * recusaria; quem decide e a API.
  */
 
@@ -15,7 +16,10 @@ export const CARD_BRAND_LABELS: Record<CardBrand, string> = {
   MASTERCARD: 'Mastercard',
 };
 
-/** O motivo da Recusa em portugues, por codigo. */
+/**
+ * O motivo da Recusa em portugues, por codigo. As mesmas frases do console do
+ * lojista (`apps/web/.../merchant/domain/charge-outcomes.ts`).
+ */
 export const DECLINE_REASON_LABELS: Record<string, string> = {
   insufficient_funds: 'Saldo insuficiente',
   stolen_card: 'Cartão bloqueado (roubo ou perda)',

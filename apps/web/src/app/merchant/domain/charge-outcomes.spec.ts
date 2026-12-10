@@ -78,7 +78,7 @@ describe('cartão de crédito', () => {
 
   it('traduz cada motivo de Recusa, um rótulo por código', () => {
     expect(declineLabel('insufficient_funds')).toBe('Saldo insuficiente');
-    expect(declineLabel('stolen_card')).toBe('Cartão roubado');
+    expect(declineLabel('stolen_card')).toBe('Cartão bloqueado (roubo ou perda)');
     expect(declineLabel('incorrect_cvc')).toBe('CVV incorreto');
     expect(declineLabel('expired_card')).toBe('Cartão vencido');
     expect(declineLabel('generic_decline')).toBe('Recusado pelo emissor');

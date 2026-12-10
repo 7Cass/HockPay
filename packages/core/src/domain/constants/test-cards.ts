@@ -7,8 +7,10 @@
  *
  * Os numeros seguem a convencao que o integrador ja conhece de outros
  * gateways, passam no Luhn e tem a Bandeira no BIN (4 Visa, 5 Mastercard).
- * Este modulo e publico: o RUNBOOK, o checkout hospedado e o dashboard leem
- * daqui o rotulo e o resultado de cada cartao.
+ * O catalogo e publico, mas o checkout hospedado e o dashboard nao dependem de
+ * `@hockpay/core`: cada um tem a sua copia (`apps/checkout/src/lib/cards.ts`,
+ * `apps/web/.../merchant/domain/charge-outcomes.ts`), e o RUNBOOK a tabela.
+ * Mudou aqui, muda la.
  */
 
 /** A Bandeira do cartao. So as duas do catalogo existem. */
