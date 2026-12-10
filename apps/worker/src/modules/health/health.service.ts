@@ -24,7 +24,7 @@ interface DependencyCheck {
   message?: string;
 }
 
-interface ReadinessResponse {
+export interface ReadinessResponse {
   status: DependencyStatus;
   checks: {
     database: DependencyCheck;
