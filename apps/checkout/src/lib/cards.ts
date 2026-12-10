@@ -103,8 +103,8 @@ export type CardValidation =
   | { ok: false; errors: CardFormErrors };
 
 /**
- * Confere o formulario antes de enviar. A validade vale ate o fim do mes,
- * como na API.
+ * Confere o formulario antes de enviar. A validade vale ate o ultimo instante
+ * do mes em UTC, como na API: no fuso do comprador o mes vira em outra hora.
  */
 export function validateCardForm(values: CardFormValues, now: Date = new Date()): CardValidation {
   const errors: CardFormErrors = {};
@@ -118,10 +118,7 @@ export function validateCardForm(values: CardFormValues, now: Date = new Date())
   const expYear = expiry ? 2000 + Number(expiry[2]) : NaN;
   if (!expiry || expMonth < 1 || expMonth > 12) {
     errors.expiry = 'Validade inválida. Use MM/AA.';
-  } else if (
-    expYear < now.getFullYear() ||
-    (expYear === now.getFullYear() && expMonth < now.getMonth() + 1)
-  ) {
+  } else if (now.getTime() >= Date.UTC(expYear, expMonth, 1)) {
     errors.expiry = 'Cartão vencido.';
   }
 
