@@ -8,7 +8,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 | ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Identidade | `Merchant`, `RefreshToken`, `ApiKey`, `IdempotencyKey`                                       | Implementada.                                                                                                       |
 | Negocio    | `Store`, `Customer`, `CheckoutSession`, `PaymentLink`, `PaymentLinkItem`                     | Implementada.                                                                                                       |
-| Pagamento  | `Payment`, `PixCharge`, `PaymentItem`, `Product`                                             | Implementada para Pix simulado, catalogo opcional e snapshots de itens.                                             |
+| Pagamento  | `Payment`, `PixCharge`, `PaymentItem`, `Product`                                             | Implementada para Pix e cartao de credito simulados, catalogo opcional e snapshots de itens.                        |
 | Financeiro | `Account`, `Transaction`, `Refund`, `Receipt`, `ReceiptCounter`, `BankAccount`, `Withdrawal` | Implementada para saldos, ledger, receipts, refunds, bank accounts e withdrawals simulados.                         |
 | Integracao | `WebhookConfig`, `WebhookLog`, `WebhookInboxEvent`, `OutboxEvent`                            | Implementada. `OutboxEvent.version` congela a versao do contrato na producao do evento; ver [EVENTS.md](EVENTS.md). |
 | Alertas    | `AlertConfig`, `AlertDeliveryLog`                                                            | Implementada para alerta operacional.                                                                               |
@@ -32,7 +32,10 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - `Payment.externalId` e unico por `storeId + environment` quando informado (TEST e LIVE da mesma store podem repetir o id de pedido).
 - `PixCharge` representa a cobranca Pix simulada e pode agrupar tentativas.
 - Estados de `Payment`: `PENDING`, `CONFIRMED`, `RELEASED`, `EXPIRED`, `FAILED`, `REFUNDED`.
-- `PaymentMethod` inclui `PIX`, `CREDIT_CARD`, `BOLETO` e `DEBIT_CARD`, mas o processamento real atual continua simulado e centrado em Pix. Escrita de novas cobrancas e so PIX.
+- `PaymentMethod` inclui `PIX`, `CREDIT_CARD`, `BOLETO` e `DEBIT_CARD`. Escrita de novas cobrancas e `PIX` ou `CREDIT_CARD`; boleto e debito so existem para ler linhas antigas.
+- Cartao (docs/adr/0013): `card_brand` (enum `CardBrand`: `VISA`, `MASTERCARD`), `card_last4`, `card_exp_month` e `card_exp_year`, todas nulas e so preenchidas em `CREDIT_CARD`. O numero inteiro e o CVV nao tem coluna. O cartao nasce `CONFIRMED` ou `FAILED`, sem `PixCharge` (`pix_charge_id` nulo).
+- `expires_at` aceita nulo: o cartao nasce decidido e nao expira. Os jobs de expiracao filtram `expires_at < now()` em `PENDING`, que ja deixa o nulo de fora.
+- `failed_at` e gravado em toda transicao para `FAILED` desde o cartao, Pix incluido. Os `FAILED` antigos ficam nulos (sem backfill). No cartao recusado, `failed_reason` e o motivo da Recusa (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`).
 - Indice parcial `payments_one_paid_per_pix_charge_idx` garante no maximo um payment `CONFIRMED`/`RELEASED` por `pixChargeId`. Tentativas `FAILED`/`PENDING`/`EXPIRED` na mesma charge continuam permitidas. A migration SQL e a fonte; o schema Prisma documenta o nome porque nao expressa `WHERE`.
 - Indice `payments(store_id, environment, paid_at)` serve a varredura de risco, que le o LIVE pago de uma loja por `paidAt`: a soma e os ids do Volume, a soma e a quantidade do historico, o maior pago e os ids a partir do limiar do Valor atipico.
 - Indice `payments(store_id, environment, created_at)` serve as Transacoes rapidas, que contam os pagamentos LIVE criados de uma loja por `createdAt`, em qualquer status: a quantidade e os ids da janela de 10 min e a quantidade do historico de 30 dias.
@@ -117,6 +120,6 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 ## Gaps Schema vs Runtime
 
-- `PaymentMethod` aceita metodos alem de Pix, mas nao ha processadores reais para cartao, boleto ou debito.
+- `PaymentMethod` aceita boleto e debito, mas eles nao tem processador e a API os recusa. Cartao de credito e simulado pelo catalogo de Cartoes de teste, sem adquirente.
 - Settings mutavel cobre so `Store.name` e `Store.city`; fee e settlement nao tem modelo de edicao pelo merchant, e `liveStatus` so muda por pedido do lojista ou decisao da mesa.
 - Marketplace, split e multi-seller nao estao modelados como produto atual.

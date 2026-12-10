@@ -4,7 +4,7 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 
 ## Proposta de Valor
 
-- Criar um ambiente local reproduzivel para pagamentos Pix simulados.
+- Criar um ambiente local reproduzivel para pagamentos Pix e cartao de credito simulados.
 - Reduzir o tempo ate o primeiro pagamento, primeiro webhook e primeiro checkout demonstravel.
 - Oferecer dashboard operacional para investigar payments, receipts, webhooks, saldos e saques simulados, em TEST ou em LIVE.
 - Mostrar o **lado de dentro** de um gateway: a mesa que habilita loja, define condicao comercial e investiga chamado, com trilha de auditoria de tudo que decidiu.
@@ -29,6 +29,19 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 3. Em TEST, confirma ou falha o pagamento por endpoint de simulacao.
 4. Dashboard mostra payment, timeline, receipt quando aplicavel, saldo e transaction.
 5. Worker entrega webhook assinado ao integrador.
+
+### Cartao de credito por API
+
+1. Integrador chama `POST /api/v1/payments` com `paymentMethod: "CREDIT_CARD"` e
+   um **Cartao de teste** do catalogo publico (RUNBOOK).
+2. A resposta ja traz a autorizacao: aprovado volta `CONFIRMED`, recusado volta
+   `FAILED` com o motivo da **Recusa** (`insufficient_funds`, `incorrect_cvc`...).
+   Cartao mal formado ou fora do catalogo e `422`, erro de quem integra.
+3. O aprovado entra no saldo a liberar com a taxa e o prazo da loja, como o Pix,
+   e sai `payment.confirmed`; o recusado sai `payment.failed`.
+4. Funciona igual em LIVE numa loja aprovada: LIVE tambem e simulado, e o
+   catalogo e o mesmo. Do cartao o Hockpay guarda so a **Bandeira**, o final e a
+   validade.
 
 ### Checkout hospedado
 
@@ -137,6 +150,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Area | Estado de produto |
 | --- | --- |
 | Pagamento Pix simulado | Pronto para uso local/demo. |
+| Cartao de credito simulado | Pronto pela API, em TEST e LIVE, com o catalogo de Cartoes de teste. Dashboard, mesa, recibo e checkout hospedado ainda nao mostram o cartao. |
 | Checkout hospedado | Pronto para uso local/demo. |
 | Payment Links | Pronto para uso local/demo. |
 | Webhooks assinados | Pronto para uso local/demo com logs e retry. |
@@ -154,7 +168,7 @@ se uma rota futura devolver qualquer um dos dois.
 
 - Hockpay nao movimenta dinheiro real.
 - Nao ha Pix real, adquirencia real, payout bancario real ou liquidacao externa.
-- Cartao, boleto e debito aparecem no modelo, mas nao sao metodos processados de ponta a ponta.
+- Cartao de credito e so a vista e decidido pelo Cartao de teste: nenhum cartao de verdade entra, e nao ha parcelamento, pre-autorizacao, 3DS nem chargeback. Boleto e debito aparecem no modelo, mas a API os recusa.
 - Qualquer promessa publica deve deixar claro que o produto atual e simulador/dev tooling.
 
 ## Indicadores de Sucesso

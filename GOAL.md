@@ -5,11 +5,11 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Esperando decisao
 
-- **Antifraude: taxa de falha espera cartao em LIVE.** Em LIVE so existe Pix
-  (`CreatePaymentUseCase` recusa os outros metodos), e uma falha de Pix e o proprio
-  lojista dizendo que o pagamento falhou. Nao ha emissor recusando nem teste de cartao,
-  que e o que a regra existiria para pegar. Quando voltar, vai precisar do instante da
-  falha (payments nao tem `failed_at`) e do tamanho da amostra na evidencia (`0012`).
+- **Antifraude: taxa de falha espera spec propria.** O cartao LIVE ja existe
+  (`docs/adr/0013`): um teste de cartao e o que a regra existiria para pegar, e cada
+  Recusa grava o motivo em `failedReason` e o instante em `failed_at` (os FAILED de
+  antes do cartao ficam nulos). Falta decidir a regra, e ela vai precisar do tamanho
+  da amostra na evidencia (`0012`).
 - **Editar cliente no dashboard.** `PATCH /customers/:externalId` existe na API e nao
   tem tela. Em estudo: e decisao de produto, nao acabamento.
 
