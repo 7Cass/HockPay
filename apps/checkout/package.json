@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
+    "typecheck": "tsc --noEmit --incremental false -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {

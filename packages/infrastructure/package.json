@@ -15,6 +15,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" --no-error-on-unmatched-pattern",
     "lint": "eslint \"src/**/*.ts\" --fix",
     "lint:check": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit --incremental false -p tsconfig.json",
     "test": "vitest --run"
   },
   "dependencies": {

@@ -33,6 +33,12 @@
         "^build"
       ]
     },
+    "typecheck": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
     "format:check": {
       "dependsOn": [
         "^format:check"

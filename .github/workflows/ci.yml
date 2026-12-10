@@ -66,8 +66,13 @@ jobs:
       - name: Build workspace
         run: pnpm build
 
-      - name: API typecheck (inclui specs)
-        run: pnpm --filter @hockpay/api typecheck
+      # O build de cada pacote deixa os specs de fora, entao erro de tipo em
+      # teste se acumulava em silencio. Este passo roda `typecheck` (tsc
+      # --noEmit, specs incluidos) em todo pacote que tem o script. O web fica
+      # de fora: o `ng test` ja compila os specs com o compilador do Angular e
+      # falha no erro de tipo.
+      - name: Typecheck (inclui specs)
+        run: pnpm run typecheck
 
   test:
     name: Tests
