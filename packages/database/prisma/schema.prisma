@@ -83,11 +83,13 @@ enum StoreLiveStatus {
 
 // Antifraude (docs/adr/0011). Conjuntos fechados, espelhados no dominio. O
 // tipo diz a unidade da evidencia (docs/adr/0012): centavos no VOLUME e no
-// ATYPICAL_AMOUNT, centesimos de pagamento no RAPID_PAYMENTS.
+// ATYPICAL_AMOUNT, centesimos de pagamento no RAPID_PAYMENTS, pontos-base no
+// DECLINE_RATE (docs/adr/0014).
 enum SuspicionType {
   VOLUME
   ATYPICAL_AMOUNT
   RAPID_PAYMENTS
+  DECLINE_RATE
 }
 
 enum SuspicionStatus {
@@ -971,6 +973,9 @@ model Suspicion {
   windowStart  DateTime           @map("window_start")
   windowEnd    DateTime           @map("window_end")
   paymentIds   String[]           @map("payment_ids")
+  // Quantas tentativas a medida contou. So a Taxa de Recusa preenche: uma taxa
+  // sem a amostra nao diz nada (docs/adr/0014). Nula nos outros tipos.
+  sampleSize   Int?               @map("sample_size")
   reason       String?
   resolvedById String?            @map("resolved_by_id")
   resolvedAt   DateTime?          @map("resolved_at")

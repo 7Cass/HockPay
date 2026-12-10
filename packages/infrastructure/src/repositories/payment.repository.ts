@@ -7,8 +7,11 @@ import {
   PaymentStatus,
   Environment,
   LineItemObject,
+  LiveCardAttempts,
+  LiveCardAttemptSummary,
   LivePaidSummary,
   PaymentCard,
+  PaymentMethod,
   LiveVolume,
   TimeRange,
   SettlementCursor,
@@ -426,6 +429,32 @@ export class PaymentRepository implements IPaymentRepository {
     return this.prisma.payment.count({ where: this.liveCreatedWhere(storeId, range) });
   }
 
+  /** Ordena as Recusas por (createdAt, id) para a evidencia sair estavel. */
+  async liveCardAttemptsBetween(storeId: string, range: TimeRange): Promise<LiveCardAttempts> {
+    const where = this.liveCardWhere(storeId, range);
+    const attempts = await this.prisma.payment.count({ where });
+    const declined = await this.prisma.payment.findMany({
+      where: { ...where, status: PaymentStatus.FAILED },
+      select: { id: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+
+    return { attempts, declinedIds: declined.map((row) => row.id) };
+  }
+
+  async liveCardAttemptSummaryBetween(
+    storeId: string,
+    range: TimeRange,
+  ): Promise<LiveCardAttemptSummary> {
+    const where = this.liveCardWhere(storeId, range);
+    const attempts = await this.prisma.payment.count({ where });
+    const declined = await this.prisma.payment.count({
+      where: { ...where, status: PaymentStatus.FAILED },
+    });
+
+    return { attempts, declined };
+  }
+
   /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
   private livePaidWhere(storeId: string, range: TimeRange): Prisma.PaymentWhereInput {
     return {
@@ -445,6 +474,15 @@ export class PaymentRepository implements IPaymentRepository {
       environment: Environment.LIVE,
       createdAt: { gte: range.from, lt: range.to },
     };
+  }
+
+  /**
+   * Os cartoes de credito de `liveCreatedWhere`, em qualquer status: a
+   * tentativa da Taxa de Recusa. O Pix fica fora, falho ou expirado. No mesmo
+   * indice (loja, ambiente, createdAt).
+   */
+  private liveCardWhere(storeId: string, range: TimeRange): Prisma.PaymentWhereInput {
+    return { ...this.liveCreatedWhere(storeId, range), paymentMethod: PaymentMethod.CREDIT_CARD };
   }
 
   private includePixCharge() {

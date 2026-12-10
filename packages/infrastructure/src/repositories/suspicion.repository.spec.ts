@@ -23,6 +23,7 @@ function raised(): Suspicion {
       windowStart: new Date(windowEnd.getTime() - 60 * 60 * 1000),
       windowEnd,
       paymentIds: ['pay-1'],
+      sampleSize: null,
     },
   });
 }

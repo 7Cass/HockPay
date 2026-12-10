@@ -43,6 +43,7 @@ export class SuspicionRepository implements ISuspicionRepository {
           windowStart: evidence.windowStart,
           windowEnd: evidence.windowEnd,
           paymentIds: [...evidence.paymentIds],
+          sampleSize: evidence.sampleSize,
           createdAt: suspicion.createdAt,
         },
       });
@@ -136,6 +137,7 @@ export class SuspicionRepository implements ISuspicionRepository {
         windowStart: row.windowStart,
         windowEnd: row.windowEnd,
         paymentIds: row.paymentIds,
+        sampleSize: row.sampleSize,
       },
       reason: row.reason ?? undefined,
       resolvedBy: row.resolvedById ?? undefined,
