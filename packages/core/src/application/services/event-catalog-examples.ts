@@ -1,6 +1,6 @@
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { PaymentMethod } from '../../domain/entities/payment.entity';
-import { CardBrand } from '../../domain/constants/test-cards';
+import { CardBrand } from '../../domain/enums/card-brand.enum';
 import { PixChargeObject, PixChargeStatus } from '../../domain/entities/pix-charge.entity';
 import { WithdrawalObject, WithdrawalStatus } from '../../domain/entities/withdrawal.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';

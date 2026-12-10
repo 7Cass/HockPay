@@ -33,6 +33,7 @@ export type { CardInput } from './domain/policies/card-authorization.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
+export * from './domain/enums/card-brand.enum';
 
 // Domain - Value Objects
 export * from './domain/value-objects/email.vo';

@@ -1,4 +1,4 @@
-import { CardBrand } from '../constants/test-cards';
+import { CardBrand } from '../enums/card-brand.enum';
 import { LineItemObject } from './line-item.entity';
 import { PaymentMethod } from './payment.entity';
 import { ReceiptAlreadyCancelledError } from '../errors/receipt-already-cancelled.error';

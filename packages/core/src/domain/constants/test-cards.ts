@@ -1,3 +1,5 @@
+import { CardBrand } from '../enums/card-brand.enum';
+
 /**
  * O catalogo publico e fechado de Cartoes de teste (ADR 0013).
  *
@@ -12,12 +14,6 @@
  * `apps/web/.../merchant/domain/charge-outcomes.ts`), e o RUNBOOK a tabela.
  * Mudou aqui, muda la.
  */
-
-/** A Bandeira do cartao. So as duas do catalogo existem. */
-export enum CardBrand {
-  VISA = 'VISA',
-  MASTERCARD = 'MASTERCARD',
-}
 
 /**
  * Os motivos de Recusa, no formato que vai em `failedReason`. Sao codigos,

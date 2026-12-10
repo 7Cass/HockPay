@@ -3,7 +3,7 @@ import { toPublicPayment } from './public-payment-view';
 import { PixChargeStatus } from '../../domain/entities/pix-charge.entity';
 import { PaymentMethod } from '../../domain/entities/payment.entity';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
-import { CardBrand } from '../../domain/constants/test-cards';
+import { CardBrand } from '../../domain/enums/card-brand.enum';
 import { expectPublicPayment, makeFullPayment } from './public-payment-view.test-support';
 
 describe('toPublicPayment', () => {

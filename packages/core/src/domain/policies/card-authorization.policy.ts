@@ -1,4 +1,5 @@
-import { CardBrand, CardDeclineReason, findTestCard } from '../constants/test-cards';
+import { CardDeclineReason, findTestCard } from '../constants/test-cards';
+import { PaymentCard } from '../entities/payment.entity';
 import { InvalidCardError } from '../errors/invalid-card.error';
 import { UnknownTestCardError } from '../errors/unknown-test-card.error';
 
@@ -13,17 +14,6 @@ export interface CardInput {
   expYear?: unknown;
   cvc?: unknown;
   holderName?: unknown;
-}
-
-/**
- * O que o Hockpay guarda do cartao: a Bandeira, o final e a validade. O numero
- * inteiro e o CVV nao tem para onde ir (ADR 0013).
- */
-export interface PaymentCard {
-  brand: CardBrand;
-  last4: string;
-  expMonth: number;
-  expYear: number;
 }
 
 export type CardAuthorization =

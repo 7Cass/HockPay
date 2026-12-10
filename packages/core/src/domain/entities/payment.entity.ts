@@ -9,9 +9,18 @@ import { InvalidRefundAmountError } from '../errors/invalid-refund-amount.error'
 import { InvalidPaymentAmountError } from '../errors/invalid-payment-amount.error';
 import { PixChargeObject } from './pix-charge.entity';
 import { LineItemObject } from './line-item.entity';
-import { PaymentCard } from '../policies/card-authorization.policy';
+import { CardBrand } from '../enums/card-brand.enum';
 
-export type { PaymentCard } from '../policies/card-authorization.policy';
+/**
+ * O que o Hockpay guarda do cartao: a Bandeira, o final e a validade. O numero
+ * inteiro e o CVV nao tem para onde ir (ADR 0013).
+ */
+export interface PaymentCard {
+  brand: CardBrand;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+}
 
 export enum PaymentMethod {
   PIX = 'PIX',
