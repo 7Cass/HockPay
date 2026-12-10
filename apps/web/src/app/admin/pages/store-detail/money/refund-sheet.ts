@@ -17,6 +17,7 @@ import {
   OperatorMoneyService,
   type OperatorRefundResult,
 } from '../../../services/operator-money.service';
+import { cardLabel, paymentMethodLabel } from '../../../domain/payment-method';
 import type { OperatorEnvironment } from '../../../services/operator-investigation.service';
 import { AdmButton, AdmFact, AdmFacts, AdmField, AdmNotice, AdmSheet } from '../../../ui';
 import { sendErrorMessage } from './send-error';
@@ -65,6 +66,13 @@ export class OperatorRefundSheet implements OnInit {
   ngOnInit(): void {
     this.amountText.set(centsToReaisText(this.refundable()));
   }
+
+  /** "Pix", ou "Cartão de crédito · Visa •••• 4242": o estorno é o mesmo. */
+  protected readonly method = computed(() => {
+    const payment = this.payment();
+    const method = paymentMethodLabel(payment.paymentMethod);
+    return payment.card ? `${method} · ${cardLabel(payment.card)}` : method;
+  });
 
   protected readonly refundable = computed(
     () => this.payment().amount - (this.payment().totalRefunded ?? 0),
