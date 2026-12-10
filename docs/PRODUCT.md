@@ -150,7 +150,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Area | Estado de produto |
 | --- | --- |
 | Pagamento Pix simulado | Pronto para uso local/demo. |
-| Cartao de credito simulado | Pronto pela API, em TEST e LIVE, com o catalogo de Cartoes de teste. Dashboard, mesa, recibo e checkout hospedado ainda nao mostram o cartao. |
+| Cartao de credito simulado | Pronto em TEST e LIVE, com o catalogo de Cartoes de teste: pela API, no checkout hospedado (o comprador escolhe Pix ou cartao e tenta de novo depois de uma Recusa), no dashboard, na mesa e no recibo. Payment Link segue so Pix. |
 | Checkout hospedado | Pronto para uso local/demo. |
 | Payment Links | Pronto para uso local/demo. |
 | Webhooks assinados | Pronto para uso local/demo com logs e retry. |
