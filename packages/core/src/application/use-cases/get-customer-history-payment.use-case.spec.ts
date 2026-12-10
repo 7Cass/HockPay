@@ -16,7 +16,6 @@ describe('GetCustomerHistoryPaymentUseCase', () => {
     });
 
     const payment = Payment.create({
-      id: 'payment-1',
       storeId: 'store-1',
       customerId: customer.id,
       amount: 1000,
@@ -55,7 +54,6 @@ describe('GetCustomerHistoryPaymentUseCase', () => {
     });
 
     const payment = Payment.create({
-      id: 'payment-1',
       storeId: 'store-1',
       customerId: 'other-customer',
       amount: 1000,

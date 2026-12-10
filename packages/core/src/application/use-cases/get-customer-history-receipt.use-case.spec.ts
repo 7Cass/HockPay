@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { Customer } from '../../domain/entities/customer.entity';
 import { Document } from '../../domain/value-objects/document.vo';
 import { Receipt } from '../../domain/entities/receipt.entity';
-import { ReceiptStatus } from '../../domain/entities/receipt.entity';
 import { Payment } from '../../domain/entities/payment.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { PaymentMethod } from '../../domain/entities/payment.entity';
@@ -18,7 +17,7 @@ describe('GetCustomerHistoryReceiptUseCase', () => {
     });
 
     const receipt = Receipt.create({
-      id: 'receipt-1',
+      receiptNumber: 'RCP-20260419-STORE1-00001',
       paymentId: 'payment-1',
       storeId: 'store-1',
       payeeName: 'Store',
@@ -26,12 +25,10 @@ describe('GetCustomerHistoryReceiptUseCase', () => {
       fee: 10,
       netAmount: 990,
       currency: 'BRL',
-      status: ReceiptStatus.ISSUED,
-      issuedAt: new Date(),
+      paymentMethod: PaymentMethod.PIX,
     });
 
     const payment = Payment.create({
-      id: 'payment-1',
       storeId: 'store-1',
       customerId: customer.id,
       amount: 1000,
@@ -72,7 +69,7 @@ describe('GetCustomerHistoryReceiptUseCase', () => {
     });
 
     const receipt = Receipt.create({
-      id: 'receipt-1',
+      receiptNumber: 'RCP-20260419-STORE1-00001',
       paymentId: 'payment-1',
       storeId: 'store-1',
       payeeName: 'Store',
@@ -80,12 +77,10 @@ describe('GetCustomerHistoryReceiptUseCase', () => {
       fee: 10,
       netAmount: 990,
       currency: 'BRL',
-      status: ReceiptStatus.ISSUED,
-      issuedAt: new Date(),
+      paymentMethod: PaymentMethod.PIX,
     });
 
     const payment = Payment.create({
-      id: 'payment-1',
       storeId: 'store-1',
       customerId: 'other-customer',
       amount: 1000,
@@ -126,7 +121,7 @@ describe('GetCustomerHistoryReceiptUseCase', () => {
     });
 
     const receipt = Receipt.create({
-      id: 'receipt-1',
+      receiptNumber: 'RCP-20260419-STORE1-00001',
       paymentId: 'payment-1',
       storeId: 'store-1',
       payeeName: 'Store',
@@ -134,12 +129,10 @@ describe('GetCustomerHistoryReceiptUseCase', () => {
       fee: 10,
       netAmount: 990,
       currency: 'BRL',
-      status: ReceiptStatus.ISSUED,
-      issuedAt: new Date(),
+      paymentMethod: PaymentMethod.PIX,
     });
 
     const payment = Payment.create({
-      id: 'payment-1',
       storeId: 'store-1',
       customerId: customer.id,
       amount: 1000,

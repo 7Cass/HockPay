@@ -1,8 +1,7 @@
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import {
   ALL_EVENT_TYPES,
   EVENT_CATALOG,
@@ -16,7 +15,7 @@ import { buildWebhookEventPayload } from './webhook-payload-builder.service';
 import { EVENT_EXAMPLES } from './event-catalog-examples';
 import { renderEventCatalogMarkdown } from './event-catalog-doc';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
+const repoRoot = resolve(__dirname, '../../../../..');
 
 describe('event catalog', () => {
   it('exposes every subscribable type as a webhook event, and nothing else', () => {

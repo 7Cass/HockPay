@@ -3,7 +3,7 @@ import { Customer } from '../../domain/entities/customer.entity';
 import { Document } from '../../domain/value-objects/document.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { Receipt } from '../../domain/entities/receipt.entity';
-import { ReceiptStatus } from '../../domain/entities/receipt.entity';
+import { PaymentMethod } from '../../domain/entities/payment.entity';
 import { ListCustomerHistoryReceiptsUseCase } from './list-customer-history-receipts.use-case';
 
 describe('ListCustomerHistoryReceiptsUseCase', () => {
@@ -15,6 +15,7 @@ describe('ListCustomerHistoryReceiptsUseCase', () => {
     });
 
     const receipt = Receipt.create({
+      receiptNumber: 'RCP-20260419-STORE1-00001',
       paymentId: 'payment-1',
       storeId: 'store-1',
       payeeName: 'Store',
@@ -22,8 +23,7 @@ describe('ListCustomerHistoryReceiptsUseCase', () => {
       fee: 10,
       netAmount: 990,
       currency: 'BRL',
-      status: ReceiptStatus.ISSUED,
-      issuedAt: new Date(),
+      paymentMethod: PaymentMethod.PIX,
     });
 
     const receiptRepository = {

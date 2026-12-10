@@ -11,6 +11,10 @@ import { PixCharge } from '../../domain/entities/pix-charge.entity';
 import { Receipt } from '../../domain/entities/receipt.entity';
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
 import { Store } from '../../domain/entities/store.entity';
+import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
+import { IStoreRepository } from '../../domain/repositories/store.repository.interface';
+import { ITransactionRepository } from '../../domain/repositories/transaction.repository.interface';
+import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Document } from '../../domain/value-objects/document.vo';
 import { Email } from '../../domain/value-objects/email.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
@@ -30,26 +34,32 @@ describe('P0 checkout happy path', () => {
     const accounts = new InMemoryAccountRepository();
     const apiKeys = new InMemoryApiKeyRepository();
     const sessions = new InMemoryCheckoutSessionRepository();
-    const payments = new InMemoryPaymentRepository();
+    const payments = partialFake<IPaymentRepository>(new InMemoryPaymentRepository());
     const pixCharges = new InMemoryPixChargeRepository();
     const customers = new InMemoryCustomerRepository();
     const receipts = new InMemoryReceiptRepository();
     const outbox = new InMemoryOutboxWriter();
-    const transactions = new InMemoryTransactionRepository();
+    const transactions = partialFake<ITransactionRepository>(new InMemoryTransactionRepository());
     const tokenGenerator = new DeterministicTokenGenerator();
     const refreshTokens = new InMemoryRefreshTokenRepository();
-    const storeRepositoryWithAccount = {
+    const storeRepositoryWithAccount: IStoreRepository = {
       async save(store: Store) {
         await stores.save(store);
         await accounts.save(Account.create({ storeId: store.id, environment: Environment.TEST }));
         await accounts.save(Account.create({ storeId: store.id, environment: Environment.LIVE }));
       },
       findById: stores.findById.bind(stores),
+      findByIds: stores.findByIds.bind(stores),
+      findByIdForUpdate: stores.findByIdForUpdate.bind(stores),
       findByIdAndMerchantId: stores.findByIdAndMerchantId.bind(stores),
       findBySlug: stores.findBySlug.bind(stores),
       findByMerchantId: stores.findByMerchantId.bind(stores),
       update: stores.update.bind(stores),
+      updateProfile: stores.updateProfile.bind(stores),
       delete: stores.delete.bind(stores),
+      listActive: stores.listActive.bind(stores),
+      listByLiveStatus: stores.listByLiveStatus.bind(stores),
+      countByLiveStatus: stores.countByLiveStatus.bind(stores),
     };
     const makeRepos = () => ({
       paymentRepository: payments,
@@ -68,6 +78,11 @@ describe('P0 checkout happy path', () => {
       paymentLinkRepository: {} as any,
       customerRepository: customers,
       idempotencyKeyRepository: {} as any,
+      productRepository: {} as any,
+      operatorRepository: {} as any,
+      operatorRefreshTokenRepository: {} as any,
+      operatorAuditLogRepository: {} as any,
+      suspicionRepository: {} as any,
     });
 
     const merchant = Merchant.create({
@@ -85,9 +100,6 @@ describe('P0 checkout happy path', () => {
       {
         async generateAccessToken(_, storeId) {
           return `access-token:${storeId}`;
-        },
-        async generateRefreshToken() {
-          return 'refresh-token';
         },
         async verifyToken() {
           throw new Error('not used');
@@ -137,6 +149,7 @@ describe('P0 checkout happy path', () => {
       },
       {
         async scheduleExpiration() {},
+        async cancelExpiration() {},
       },
       new FeePolicy(),
       'test@hockpay.local',
@@ -207,6 +220,17 @@ describe('P0 checkout happy path', () => {
   });
 });
 
+/**
+ * Os fakes de pagamento e de transacao so implementam o que o caminho P0 toca,
+ * e nao o porto inteiro: o de pagamento tem ainda as leituras de settlement, de
+ * expiracao, de volume e de risco. O passo por `Partial` confere a assinatura do
+ * que o fake tem; um metodo que o fluxo passe a chamar sem o fake ter quebra o
+ * teste na hora, com "is not a function".
+ */
+function partialFake<T>(fake: Partial<T>): T {
+  return fake as T;
+}
+
 class DeterministicTokenGenerator {
   private sequence = 0;
 
@@ -263,7 +287,7 @@ class InMemoryMerchantRepository {
   }
 }
 
-class InMemoryStoreRepository {
+class InMemoryStoreRepository implements IStoreRepository {
   private readonly items = new Map<string, Store>();
 
   async save(store: Store): Promise<void> {
@@ -272,6 +296,14 @@ class InMemoryStoreRepository {
 
   async findById(id: string): Promise<Store | null> {
     return this.items.get(id) ?? null;
+  }
+
+  async findByIds(ids: string[]): Promise<Store[]> {
+    return [...this.items.values()].filter((store) => ids.includes(store.id));
+  }
+
+  async findByIdForUpdate(id: string): Promise<Store | null> {
+    return this.findById(id);
   }
 
   async findByIdAndMerchantId(id: string, merchantId: string): Promise<Store | null> {
@@ -291,8 +323,40 @@ class InMemoryStoreRepository {
     this.items.set(store.id, store);
   }
 
+  async updateProfile(
+    id: string,
+    merchantId: string,
+    profile: { name: string; city?: string },
+  ): Promise<boolean> {
+    const store = await this.findByIdAndMerchantId(id, merchantId);
+    if (!store) return false;
+    store.updateProfile(profile);
+    return true;
+  }
+
   async delete(id: string): Promise<void> {
     this.items.delete(id);
+  }
+
+  async listActive(): Promise<Store[]> {
+    return [...this.items.values()].filter((store) => store.isActive);
+  }
+
+  async listByLiveStatus(params: {
+    liveStatus?: StoreLiveStatus;
+    limit: number;
+    offset: number;
+  }): Promise<Store[]> {
+    return [...this.items.values()]
+      .filter((store) => !params.liveStatus || store.liveStatus === params.liveStatus)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(params.offset, params.offset + params.limit);
+  }
+
+  async countByLiveStatus(params: { liveStatus?: StoreLiveStatus }): Promise<number> {
+    return [...this.items.values()].filter(
+      (store) => !params.liveStatus || store.liveStatus === params.liveStatus,
+    ).length;
   }
 }
 

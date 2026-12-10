@@ -28,6 +28,7 @@ describe('CreateRefundUseCase', () => {
     return Account.reconstitute({
       id: 'account-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       available: 0,
       pending: 9_000,
       blocked: 0,
@@ -40,6 +41,7 @@ describe('CreateRefundUseCase', () => {
     return Account.reconstitute({
       id: 'account-live-1',
       storeId: 'store-1',
+      environment: Environment.LIVE,
       available: 0,
       pending: 9_000,
       blocked: 0,
@@ -167,6 +169,7 @@ describe('CreateRefundUseCase', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       available: 9_000,
       pending: 0,
       blocked: 0,

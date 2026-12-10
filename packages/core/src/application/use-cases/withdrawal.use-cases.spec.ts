@@ -14,7 +14,6 @@ import { WithdrawalLimitExceededError } from '../../domain/errors/withdrawal-lim
 import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environment-not-allowed.error';
 import { StoreLiveNotEnabledError } from '../../domain/errors/store-live-not-enabled.error';
 import { Environment } from '../../domain/value-objects/environment.vo';
-import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import {
   IUnitOfWork,
   ITransactedRepositories,
@@ -172,6 +171,7 @@ describe('withdrawal use cases', () => {
     const result = await new GetWithdrawalUseCase(fixture.unitOfWork).execute({
       storeId: fixture.store.id,
       withdrawalId: created.withdrawal.id,
+      environment: Environment.TEST,
     });
 
     expect(result.bankAccount?.id).toBe(fixture.bankAccount.id);
@@ -226,6 +226,7 @@ describe('withdrawal use cases', () => {
       storeId: fixture.store.id,
       q: '12345678',
       status: WithdrawalStatus.PENDING,
+      environment: Environment.TEST,
     });
 
     expect(withdrawalRepository.list).toHaveBeenCalledWith(
@@ -402,6 +403,7 @@ function makeFixture(
   const account = Account.reconstitute({
     id: 'account-1',
     storeId: store.id,
+    environment: Environment.TEST,
     available: options.available ?? 100_000,
     pending: 0,
     blocked: 0,
@@ -411,6 +413,7 @@ function makeFixture(
   const liveAccount = Account.reconstitute({
     id: 'account-live-1',
     storeId: store.id,
+    environment: Environment.LIVE,
     available: options.liveAvailable ?? 100_000,
     pending: 0,
     blocked: 0,

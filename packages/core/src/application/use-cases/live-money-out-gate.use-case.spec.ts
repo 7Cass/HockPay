@@ -43,10 +43,11 @@ const BLOCKED = ALL_STATUSES.filter((status) => status !== StoreLiveStatus.APPRO
 
 describe('gate de habilitacao LIVE na saida de dinheiro', () => {
   describe('create-withdrawal', () => {
-    function makeRepos(store: Store) {
+    function makeRepos(store: Store, environment: Environment) {
       const account = Account.reconstitute({
         id: 'account-1',
         storeId: store.id,
+        environment,
         available: 100_000,
         pending: 0,
         blocked: 0,
@@ -84,7 +85,7 @@ describe('gate de habilitacao LIVE na saida de dinheiro', () => {
     }
 
     function run(store: Store, environment: Environment, operatorInitiated = false) {
-      const repos = makeRepos(store);
+      const repos = makeRepos(store, environment);
       const useCase = new CreateWithdrawalUseCase({
         execute: async (work: any) => work(repos),
       });
@@ -132,6 +133,7 @@ describe('gate de habilitacao LIVE na saida de dinheiro', () => {
       const account = Account.reconstitute({
         id: 'account-1',
         storeId: store.id,
+        environment,
         available: 0,
         pending: 9_000,
         blocked: 0,

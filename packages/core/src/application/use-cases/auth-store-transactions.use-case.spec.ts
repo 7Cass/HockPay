@@ -247,6 +247,9 @@ class SnapshotUnitOfWork {
           this.state.stores.set(store.id, cloneStore(store));
         },
         findById: async (id) => cloneNullable(this.state.stores.get(id), cloneStore),
+        findByIds: async (ids) =>
+          [...this.state.stores.values()].filter((store) => ids.includes(store.id)).map(cloneStore),
+        findByIdForUpdate: async (id) => cloneNullable(this.state.stores.get(id), cloneStore),
         findByIdAndMerchantId: async (id, merchantId) =>
           cloneNullable(
             [...this.state.stores.values()].find(
@@ -266,9 +269,29 @@ class SnapshotUnitOfWork {
         update: async (store) => {
           this.state.stores.set(store.id, cloneStore(store));
         },
+        updateProfile: async (id, merchantId, profile) => {
+          const store = this.state.stores.get(id);
+          if (!store || store.merchantId !== merchantId) return false;
+          const updated = cloneStore(store);
+          updated.updateProfile(profile);
+          this.state.stores.set(id, updated);
+          return true;
+        },
         delete: async (id) => {
           this.state.stores.delete(id);
         },
+        listActive: async () =>
+          [...this.state.stores.values()].filter((store) => store.isActive).map(cloneStore),
+        listByLiveStatus: async ({ liveStatus, limit, offset }) =>
+          [...this.state.stores.values()]
+            .filter((store) => !liveStatus || store.liveStatus === liveStatus)
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .slice(offset, offset + limit)
+            .map(cloneStore),
+        countByLiveStatus: async ({ liveStatus }) =>
+          [...this.state.stores.values()].filter(
+            (store) => !liveStatus || store.liveStatus === liveStatus,
+          ).length,
       },
       paymentRepository: {} as any,
       pixChargeRepository: {} as any,
@@ -280,8 +303,14 @@ class SnapshotUnitOfWork {
       outboxWriter: {} as any,
       receiptRepository: {} as any,
       checkoutSessionRepository: {} as any,
+      paymentLinkRepository: {} as any,
       customerRepository: {} as any,
       idempotencyKeyRepository: {} as any,
+      productRepository: {} as any,
+      operatorRepository: {} as any,
+      operatorRefreshTokenRepository: {} as any,
+      operatorAuditLogRepository: {} as any,
+      suspicionRepository: {} as any,
     };
   }
 }

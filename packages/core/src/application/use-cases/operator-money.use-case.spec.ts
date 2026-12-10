@@ -44,6 +44,7 @@ describe('a mesa saca pela loja', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: store.id,
+      environment: Environment.LIVE,
       available: 100_000,
       pending: 0,
       blocked: 0,
@@ -179,6 +180,7 @@ describe('a mesa estorna pela loja', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: store.id,
+      environment: paymentEnvironment,
       available: 0,
       pending: 9_000,
       blocked: 0,

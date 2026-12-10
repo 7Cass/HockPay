@@ -59,6 +59,7 @@ describe('ReleasePaymentUseCase', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       available: 0,
       pending: 6_750,
       blocked: 0,
@@ -108,6 +109,7 @@ describe('ReleasePaymentUseCase', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       available: 9_000,
       pending: 0,
       blocked: 0,
@@ -149,6 +151,7 @@ describe('ReleasePaymentUseCase', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: 'store-1',
+      environment: Environment.TEST,
       available: 0,
       pending: 9_000,
       blocked: 0,
@@ -188,6 +191,7 @@ describe('ReleasePaymentUseCase', () => {
     const account = Account.reconstitute({
       id: 'account-1',
       storeId: 'store-1',
+      environment: Environment.LIVE,
       available: 0,
       pending: 9_000,
       blocked: 0,
