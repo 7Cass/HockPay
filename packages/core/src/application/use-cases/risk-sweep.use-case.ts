@@ -95,6 +95,7 @@ export class RiskSweepUseCase {
           windowStart: window.from,
           windowEnd: window.to,
           paymentIds: finding.paymentIds,
+          sampleSize: finding.sampleSize ?? null,
         },
       });
       await repos.suspicionRepository.create(suspicion);

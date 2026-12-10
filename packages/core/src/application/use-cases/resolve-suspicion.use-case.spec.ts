@@ -23,6 +23,7 @@ function suspicionAt(status: SuspicionStatus, storeId = 'store-1'): Suspicion {
       windowStart: new Date('2026-12-06T14:00:00.000Z'),
       windowEnd: new Date('2026-12-06T15:00:00.000Z'),
       paymentIds: ['p1', 'p2', 'p3', 'p4', 'p5'],
+      sampleSize: null,
     },
     createdAt: new Date('2026-12-06T15:00:00.000Z'),
   });

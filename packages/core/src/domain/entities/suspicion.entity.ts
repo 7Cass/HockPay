@@ -9,12 +9,14 @@ import { InvalidSuspicionTransitionError } from '../errors/invalid-suspicion-tra
  * same movement may raise one of each. The type also says the unit of the
  * evidence: cents for VOLUME (money paid in the window) and ATYPICAL_AMOUNT
  * (the largest payment against the average ticket), hundredths of a payment
- * for RAPID_PAYMENTS (payments created in the window).
+ * for RAPID_PAYMENTS (payments created in the window), basis points for
+ * DECLINE_RATE (the share of LIVE card attempts declined in the window).
  */
 export const SUSPICION_TYPE = {
   VOLUME: 'VOLUME',
   ATYPICAL_AMOUNT: 'ATYPICAL_AMOUNT',
   RAPID_PAYMENTS: 'RAPID_PAYMENTS',
+  DECLINE_RATE: 'DECLINE_RATE',
 } as const;
 
 export type SuspicionType = (typeof SUSPICION_TYPE)[keyof typeof SUSPICION_TYPE];
@@ -55,20 +57,23 @@ export type SuspicionReference = (typeof SUSPICION_REFERENCE)[keyof typeof SUSPI
  * The same shape for every type (docs/adr/0012). The four numbers are integers
  * in the unit of the type, one unit for the whole row: cents (docs/adr/0010)
  * for VOLUME and ATYPICAL_AMOUNT, hundredths of a payment for RAPID_PAYMENTS
- * (2000 is 20 payments). The payments are kept by id only: a refund
- * that comes later changes the payment, not this evidence.
+ * (2000 is 20 payments), basis points for DECLINE_RATE (7000 is 70%). The
+ * payments are kept by id only: a refund that comes later changes the
+ * payment, not this evidence.
  */
 export interface SuspicionEvidence {
   /**
    * What the type measures in the window: the sum paid (VOLUME), the largest
    * payment paid (ATYPICAL_AMOUNT), 100 x the payments created
-   * (RAPID_PAYMENTS).
+   * (RAPID_PAYMENTS), 10000 x the share of card attempts declined
+   * (DECLINE_RATE).
    */
   measure: number;
   /**
    * The Media da loja: the store's own average over the 30 days before the
    * window, rounded down: per hour (VOLUME), per payment (ATYPICAL_AMOUNT),
-   * per 10 minutes (RAPID_PAYMENTS).
+   * per 10 minutes (RAPID_PAYMENTS), the decline rate (DECLINE_RATE; 0 when
+   * the history has fewer than 10 attempts).
    */
   storeAverage: number;
   floor: number;
@@ -83,9 +88,16 @@ export interface SuspicionEvidence {
   /**
    * The payments behind the measure: every one paid in the window (VOLUME),
    * every one paid in the window at or above the threshold (ATYPICAL_AMOUNT),
-   * every one created in the window, in any status (RAPID_PAYMENTS).
+   * every one created in the window, in any status (RAPID_PAYMENTS), every
+   * card declined in the window (DECLINE_RATE).
    */
   paymentIds: string[];
+  /**
+   * How many attempts the measure came from: the LIVE cards created in the
+   * window (DECLINE_RATE). `null` in every other type, whose measure stands
+   * on its own (docs/adr/0014).
+   */
+  sampleSize: number | null;
 }
 
 /**

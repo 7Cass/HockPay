@@ -157,6 +157,27 @@ export interface IPaymentRepository {
 
   /** Same filter as `liveCreatedIdsBetween`: how many, without the ids. */
   liveCreatedCountBetween(storeId: string, range: TimeRange): Promise<number>;
+
+  /**
+   * The store's LIVE credit card payments whose `createdAt` falls in
+   * `[from, to)`: how many, in any status, and the ids of the declined ones
+   * (`FAILED`), ordered by `createdAt`. For a card `createdAt` is the instant
+   * of the decision. Pix is never counted, whatever its status.
+   */
+  liveCardAttemptsBetween(storeId: string, range: TimeRange): Promise<LiveCardAttempts>;
+
+  /** Same filter as `liveCardAttemptsBetween`: how many and how many declined. */
+  liveCardAttemptSummaryBetween(storeId: string, range: TimeRange): Promise<LiveCardAttemptSummary>;
+}
+
+export interface LiveCardAttempts {
+  attempts: number;
+  declinedIds: string[];
+}
+
+export interface LiveCardAttemptSummary {
+  attempts: number;
+  declined: number;
 }
 
 export interface LiveVolume {

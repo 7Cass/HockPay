@@ -43,6 +43,10 @@ interface PaidPayment {
   paidAt?: Date;
   /** Defaults to `paidAt`: paid right when created. */
   createdAt?: Date;
+  /** Defaults to Pix. */
+  paymentMethod?: 'PIX' | 'CREDIT_CARD';
+  /** Only the card reads look at it: `FAILED` on a card is a Recusa. */
+  status?: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'FAILED';
 }
 
 /** Five Pix of R$ 1.000 paid in the last hour: the documented recipe. */
@@ -99,6 +103,9 @@ function makeHarness({
         createdAt < range.to
       );
     });
+  const liveCards = (storeId: string, range: { from: Date; to: Date }) =>
+    liveCreated(storeId, range).filter((payment) => payment.paymentMethod === 'CREDIT_CARD');
+  const isDeclined = (payment: PaidPayment) => payment.status === 'FAILED';
   const matches = (suspicion: Suspicion, target?: { storeId: string; type: string }) =>
     !!target && suspicion.storeId === target.storeId && suspicion.type === target.type;
 
@@ -135,6 +142,17 @@ function makeHarness({
         liveCreated(storeId, range).map((payment) => payment.id),
       liveCreatedCountBetween: async (storeId: string, range: { from: Date; to: Date }) =>
         liveCreated(storeId, range).length,
+      liveCardAttemptsBetween: async (storeId: string, range: { from: Date; to: Date }) => {
+        const attempts = liveCards(storeId, range);
+        return {
+          attempts: attempts.length,
+          declinedIds: attempts.filter(isDeclined).map((payment) => payment.id),
+        };
+      },
+      liveCardAttemptSummaryBetween: async (storeId: string, range: { from: Date; to: Date }) => {
+        const attempts = liveCards(storeId, range);
+        return { attempts: attempts.length, declined: attempts.filter(isDeclined).length };
+      },
     },
     suspicionRepository: {
       create: async (suspicion: Suspicion) => {
@@ -338,7 +356,7 @@ describe('RiskSweepUseCase', () => {
   function previous(
     status: 'OPEN' | 'CONFIRMED' | 'DISMISSED',
     windowEnd: Date,
-    type: 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' = 'VOLUME',
+    type: 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' | 'DECLINE_RATE' = 'VOLUME',
   ): Suspicion {
     return Suspicion.reconstitute({
       id: `previous-${type}-${status}`,
@@ -354,6 +372,7 @@ describe('RiskSweepUseCase', () => {
         windowStart: new Date(windowEnd.getTime() - HOUR),
         windowEnd,
         paymentIds: ['older'],
+        sampleSize: null,
       },
       createdAt: windowEnd,
     });
@@ -970,6 +989,494 @@ describe('RiskSweepUseCase', () => {
         windowStart: minutesAgo(8),
         paymentIds: payments.map((payment) => payment.id),
       });
+    });
+  });
+
+  describe('Taxa de Recusa (DECLINE_RATE)', () => {
+    /**
+     * `declined` declined and `approved` approved LIVE cards, one a minute up
+     * to now, the Recusas first. An approved card is paid when created.
+     */
+    function cards(
+      storeId: string,
+      {
+        declined,
+        approved = 0,
+        environment = Environment.LIVE,
+        secondsApart = 60,
+      }: { declined: number; approved?: number; environment?: Environment; secondsApart?: number },
+    ): PaidPayment[] {
+      const total = declined + approved;
+      return Array.from({ length: total }, (_, index) => {
+        const createdAt = new Date(NOW.getTime() - (total - index) * secondsApart * 1000);
+        const isRecusa = index < declined;
+        return {
+          id: `${storeId}-${isRecusa ? 'declined' : 'approved'}-${index + 1}`,
+          storeId,
+          environment,
+          amount: 10_000,
+          createdAt,
+          paymentMethod: 'CREDIT_CARD',
+          status: isRecusa ? 'FAILED' : 'CONFIRMED',
+          paidAt: isRecusa ? undefined : createdAt,
+        };
+      });
+    }
+
+    /** The ids of the Recusas among `payments`. */
+    function declinedIds(payments: PaidPayment[]): string[] {
+      return payments.filter((payment) => payment.status === 'FAILED').map((payment) => payment.id);
+    }
+
+    it('raises against the floor when a store with no history declines 7 of 10 LIVE cards in the hour', async () => {
+      const payments = cards('store-1', { declined: 7, approved: 3 });
+      const { unitOfWork, raised, trail } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments,
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].toObject()).toMatchObject({
+        storeId: 'store-1',
+        type: 'DECLINE_RATE',
+        status: 'OPEN',
+        evidence: {
+          // Basis points (docs/adr/0014): 7000 is 70%, 5000 is 50%.
+          measure: 7000,
+          storeAverage: 0,
+          floor: 5000,
+          threshold: 5000,
+          reference: 'FLOOR',
+          sampleSize: 10,
+          windowStart: new Date(NOW.getTime() - HOUR),
+          windowEnd: NOW,
+          paymentIds: declinedIds(payments),
+        },
+      });
+      expect(trail).toHaveLength(0);
+    });
+
+    it('raises nothing with 9 attempts in the window, even all of them declined', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 9 }),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises at exactly 10 attempts, all of them declined', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 10 }),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        measure: 10_000,
+        sampleSize: 10,
+      });
+    });
+
+    it('raises nothing under half declined for a store with no history', async () => {
+      // 4 of 10 is 4000: under the floor of 5000.
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 4, approved: 6 }),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises at exactly half declined, the floor, for a store with no history', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 5, approved: 5 }),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        measure: 5000,
+        threshold: 5000,
+        reference: 'FLOOR',
+      });
+    });
+
+    /** A Pix of the store in the window, in the given status, never paid. */
+    function pix(storeId: string, id: string, status: 'FAILED' | 'EXPIRED'): PaidPayment {
+      return {
+        id: `${storeId}-pix-${id}`,
+        storeId,
+        environment: Environment.LIVE,
+        amount: 10_000,
+        createdAt: minutesAgo(30),
+        paymentMethod: 'PIX',
+        status,
+      };
+    }
+
+    it('does not count a failed or expired Pix as an attempt nor as a Recusa', async () => {
+      // 9 declined cards and two Pix that never went through: 11 payments,
+      // but only 9 card attempts.
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cards('store-1', { declined: 9 }),
+          pix('store-1', 'failed', 'FAILED'),
+          pix('store-1', 'expired', 'EXPIRED'),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('keeps the Pix out of the measure, the sample and the payments', async () => {
+      const payments = cards('store-1', { declined: 7, approved: 3 });
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...payments,
+          pix('store-1', 'failed-1', 'FAILED'),
+          pix('store-1', 'failed-2', 'FAILED'),
+          pix('store-1', 'expired', 'EXPIRED'),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        measure: 7000,
+        sampleSize: 10,
+        paymentIds: declinedIds(payments),
+      });
+    });
+
+    it('does not count TEST cards of an approved store', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 10, environment: Environment.TEST }),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('does not count a card created before the window', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cards('store-1', { declined: 9 }),
+          {
+            id: 'store-1-older',
+            storeId: 'store-1',
+            environment: Environment.LIVE,
+            amount: 10_000,
+            createdAt: minutesAgo(61),
+            paymentMethod: 'CREDIT_CARD',
+            status: 'FAILED',
+          },
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    /**
+     * `attempts` LIVE cards in the 30 days before the window, `declined` of
+     * them declined, spread over it.
+     */
+    function cardHistory(storeId: string, attempts: number, declined: number): PaidPayment[] {
+      const windowStart = NOW.getTime() - HOUR;
+      const span = 30 * DAY - 2000;
+      return Array.from({ length: attempts }, (_, index) => {
+        const createdAt = new Date(windowStart - 1000 - Math.floor((index * span) / attempts));
+        const isRecusa = index < declined;
+        return {
+          id: `${storeId}-history-${index}`,
+          storeId,
+          environment: Environment.LIVE,
+          amount: 10_000,
+          createdAt,
+          paymentMethod: 'CREDIT_CARD',
+          status: isRecusa ? 'FAILED' : 'CONFIRMED',
+          paidAt: isRecusa ? undefined : createdAt,
+        };
+      });
+    }
+
+    it('raises against the store average when 2 x its decline rate is above the floor', async () => {
+      // 30% declined over 100 attempts in the history: 2 x 3000 is 6000.
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cardHistory('store-1', 100, 30),
+          ...cards('store-1', { declined: 6, approved: 4 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')).toHaveLength(1);
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        measure: 6000,
+        storeAverage: 3000,
+        floor: 5000,
+        threshold: 6000,
+        reference: 'STORE_AVERAGE',
+        sampleSize: 10,
+      });
+    });
+
+    it('raises nothing below 2 x the store rate, even above the floor', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        // 11 of 20 is 5500: past the floor, under 6000.
+        payments: [
+          ...cardHistory('store-1', 100, 30),
+          ...cards('store-1', { declined: 11, approved: 9 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    /**
+     * 10 of 30 declined in the history: 3333,33 basis points, stored as 3333,
+     * and 2 x it is 6666,67. 10 of 15 in the window is 6666 -- exactly 2 x
+     * the rate rounded down, and still under the unrounded threshold.
+     */
+    it('raises nothing under 2 x the unrounded rate, even at 2 x the rate rounded down', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cardHistory('store-1', 30, 10),
+          ...cards('store-1', { declined: 10, approved: 5 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('stores the threshold rounded up to the basis point, so the rate that raised reaches it', async () => {
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cardHistory('store-1', 30, 10),
+          ...cards('store-1', { declined: 9, approved: 3 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        measure: 7500,
+        storeAverage: 3333,
+        threshold: 6667,
+        reference: 'STORE_AVERAGE',
+      });
+    });
+
+    it('names the floor when 2 x the store rate ties with it', async () => {
+      // 25% declined in the history: 2 x 2500 is the floor of 5000.
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cardHistory('store-1', 40, 10),
+          ...cards('store-1', { declined: 5, approved: 5 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        storeAverage: 2500,
+        threshold: 5000,
+        reference: 'FLOOR',
+      });
+    });
+
+    it('ignores a history of fewer than 10 attempts, so the floor rules', async () => {
+      // 9 of 9 declined before the window would put the threshold at 200%.
+      const { unitOfWork, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cardHistory('store-1', 9, 9),
+          ...cards('store-1', { declined: 5, approved: 5 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({
+        measure: 5000,
+        storeAverage: 0,
+        threshold: 5000,
+        reference: 'FLOOR',
+      });
+    });
+
+    it('takes a history of exactly 10 attempts into account', async () => {
+      // 4 of 10 declined: 2 x 4000 is 8000, so 7 of 10 in the window is short.
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [
+          ...cardHistory('store-1', 10, 4),
+          ...cards('store-1', { declined: 7, approved: 3 }),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('never raises for a store that lives above half declined: its threshold passes 100%', async () => {
+      // 60% declined in the history: the threshold is 12000, and 10 of 10 is 10000.
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: [...cardHistory('store-1', 100, 60), ...cards('store-1', { declined: 10 })],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises no second one while one is open for the store', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 7, approved: 3 }),
+        suspicions: [previous('OPEN', minutesAgo(90), 'DECLINE_RATE')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('does not count again the attempts its last Suspicion already covered', async () => {
+      // One attempt a minute over the last 10 minutes; the last window ended
+      // 5 and a half minutes ago, so only 5 attempts are left: under the sample.
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 10 }),
+        suspicions: [previous('DISMISSED', minutesAgo(5.5), 'DECLINE_RATE')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises again after the resolution when the attempts went on past the previous window', async () => {
+      const payments = cards('store-1', { declined: 7, approved: 3 });
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments,
+        // The last window ended 20 minutes ago, before every attempt.
+        suspicions: [previous('CONFIRMED', minutesAgo(20), 'DECLINE_RATE')],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].evidence).toMatchObject({
+        measure: 7000,
+        sampleSize: 10,
+        windowStart: minutesAgo(20),
+        paymentIds: declinedIds(payments),
+      });
+    });
+
+    it('leaves the sample size empty in every other type', async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: recipe('store-1'),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised().map((suspicion) => suspicion.type)).toEqual(['VOLUME']);
+      expect(raised()[0].toObject().evidence.sampleSize).toBeNull();
+    });
+
+    /**
+     * Card testing in a hurry: 20 cards in 8 minutes and 20 seconds, 14 of
+     * them declined. Past the floor of rapid payments too; the 6 approved
+     * cards (R$ 600) stay under volume and atypical amount.
+     */
+    const hurried = () => cards('store-1', { declined: 14, approved: 6, secondsApart: 25 });
+
+    it('raises decline rate and rapid payments in the same sweep when the same card testing passes both', async () => {
+      const { unitOfWork, raised, raisedOf } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: hurried(),
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(
+        raised()
+          .map((suspicion) => suspicion.type)
+          .sort(),
+      ).toEqual(['DECLINE_RATE', 'RAPID_PAYMENTS']);
+      expect(raisedOf('DECLINE_RATE')[0].evidence).toMatchObject({ measure: 7000, sampleSize: 20 });
+      expect(raisedOf('RAPID_PAYMENTS')[0].evidence).toMatchObject({
+        measure: 2000,
+        sampleSize: null,
+      });
+    });
+
+    it('an open rapid payments Suspicion does not keep decline rate from raising, nor the reverse', async () => {
+      const openRapid = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: hurried(),
+        suspicions: [previous('OPEN', minutesAgo(30), 'RAPID_PAYMENTS')],
+      });
+      const openDecline = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: hurried(),
+        suspicions: [previous('OPEN', minutesAgo(90), 'DECLINE_RATE')],
+      });
+
+      await new RiskSweepUseCase(openRapid.unitOfWork).execute({ now: NOW });
+      await new RiskSweepUseCase(openDecline.unitOfWork).execute({ now: NOW });
+
+      expect(openRapid.raised().map((suspicion) => suspicion.type)).toEqual(['DECLINE_RATE']);
+      expect(openDecline.raised().map((suspicion) => suspicion.type)).toEqual(['RAPID_PAYMENTS']);
+    });
+
+    it("cuts the window by its own last Suspicion only, not another type's", async () => {
+      const { unitOfWork, raised } = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        payments: cards('store-1', { declined: 7, approved: 3 }),
+        suspicions: [
+          previous('DISMISSED', minutesAgo(1), 'VOLUME'),
+          previous('CONFIRMED', minutesAgo(1), 'RAPID_PAYMENTS'),
+        ],
+      });
+
+      await new RiskSweepUseCase(unitOfWork).execute({ now: NOW });
+
+      expect(raised().map((suspicion) => suspicion.type)).toEqual(['DECLINE_RATE']);
+      expect(raised()[0].evidence.windowStart).toEqual(new Date(NOW.getTime() - HOUR));
     });
   });
 

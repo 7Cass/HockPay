@@ -5,6 +5,11 @@ import {
   evaluateAtypicalAmount,
 } from '../../domain/policies/atypical-amount-rule.policy';
 import {
+  DECLINE_RATE_HISTORY_DAYS,
+  DECLINE_RATE_WINDOW_MS,
+  evaluateDeclineRate,
+} from '../../domain/policies/decline-rate-rule.policy';
+import {
   RAPID_PAYMENTS_HISTORY_DAYS,
   RAPID_PAYMENTS_WINDOW_MS,
   evaluateRapidPayments,
@@ -25,6 +30,8 @@ import { TimeRange } from '../../domain/value-objects/time-range.vo';
 export interface RiskFinding {
   evaluation: RiskEvaluation;
   paymentIds: string[];
+  /** How many attempts a rate came from (docs/adr/0014). Only DECLINE_RATE. */
+  sampleSize?: number;
 }
 
 /**
@@ -95,6 +102,26 @@ const rapidPayments: RiskRule = {
   },
 };
 
+const declineRate: RiskRule = {
+  windowMs: DECLINE_RATE_WINDOW_MS,
+  async evaluate(payments, storeId, window) {
+    const attempts = await payments.liveCardAttemptsBetween(storeId, window);
+    const history = await payments.liveCardAttemptSummaryBetween(
+      storeId,
+      riskHistoryRange(window, DECLINE_RATE_HISTORY_DAYS),
+    );
+
+    const evaluation = evaluateDeclineRate({
+      window: { attempts: attempts.attempts, declined: attempts.declinedIds.length },
+      history,
+    });
+    if (!evaluation?.fires) return null;
+    // The Recusas are the payments behind the measure; the attempts that went
+    // through are only counted, in the sample.
+    return { evaluation, paymentIds: attempts.declinedIds, sampleSize: attempts.attempts };
+  },
+};
+
 /**
  * Every type the engine sweeps, one entry each. Keyed by the closed set, so a
  * new type does not compile until it has its rule.
@@ -103,4 +130,5 @@ export const RISK_RULES: Readonly<Record<SuspicionType, RiskRule>> = {
   VOLUME: volume,
   ATYPICAL_AMOUNT: atypicalAmount,
   RAPID_PAYMENTS: rapidPayments,
+  DECLINE_RATE: declineRate,
 };
