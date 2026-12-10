@@ -1,5 +1,12 @@
 import { env } from './env';
-import type { CheckoutSession, CheckoutPayment, PaymentLinkPublicSession } from '@/types/checkout';
+import type {
+  CheckoutPaymentMethod,
+  CheckoutSession,
+  CheckoutPayment,
+  PaymentLinkPublicSession,
+  SessionStatus,
+} from '@/types/checkout';
+import type { CardPayload } from './cards';
 
 /**
  * A API não respondeu de um jeito que diga algo sobre o checkout: 5xx, 429,
@@ -32,6 +39,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   PAYMENT_LINK_NOT_FOUND: 'Link de pagamento não encontrado.',
   STORE_LIVE_NOT_ENABLED: 'A simulação não está disponível para pagamentos LIVE.',
   LIVE_ENVIRONMENT_NOT_ALLOWED: 'A simulação não está disponível para pagamentos LIVE.',
+  INVALID_CARD: 'Confira os dados do cartão.',
+  UNKNOWN_TEST_CARD: 'Este simulador só aceita os Cartões de teste. Use um número da lista.',
+  PAYMENT_METHOD_NOT_ACCEPTED: 'Esta forma de pagamento não está disponível neste checkout.',
 };
 
 const UNAVAILABLE_MESSAGE = 'Não foi possível falar com o servidor. Tente de novo em instantes.';
@@ -134,10 +144,30 @@ export async function simulatePaymentLink(
   }
 }
 
+export interface FulfillPaymentChoice {
+  paymentMethod: CheckoutPaymentMethod;
+  card?: CardPayload;
+}
+
+export interface FulfillCheckoutResult {
+  success: boolean;
+  /** `OPEN` quando o cartao foi recusado: o comprador tenta de novo. */
+  sessionStatus?: SessionStatus;
+  /** O pagamento desta tentativa (no cartao recusado, com `declineReason`). */
+  payment?: CheckoutPayment;
+  error?: string;
+}
+
+/**
+ * Paga a sessao com o metodo escolhido. Sem `choice`, Pix, como antes do
+ * cartao. Uma Recusa nao e erro: volta `success` com a sessao `OPEN` e o
+ * pagamento FAILED.
+ */
 export async function fulfillCheckoutSession(
   token: string,
-  customerData: { document?: string; name?: string; email?: string }
-): Promise<{ success: boolean; error?: string }> {
+  customerData: { document?: string; name?: string; email?: string },
+  choice?: FulfillPaymentChoice,
+): Promise<FulfillCheckoutResult> {
   try {
     const customer = Object.fromEntries(
       Object.entries(customerData).filter(([, value]) => value !== undefined && value !== '')
@@ -148,17 +178,25 @@ export async function fulfillCheckoutSession(
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ customer }),
+      body: JSON.stringify({ customer, ...choice }),
     });
 
     if (!response.ok) {
+      const fallback =
+        choice?.paymentMethod === 'CREDIT_CARD'
+          ? 'Não foi possível pagar com o cartão.'
+          : 'Não foi possível gerar o Pix.';
       return {
         success: false,
-        error: apiErrorMessage(await readJson(response), 'Não foi possível gerar o Pix.'),
+        error: apiErrorMessage(await readJson(response), fallback),
       };
     }
 
-    return { success: true };
+    const data = (await readJson(response)) as {
+      sessionStatus?: SessionStatus;
+      payment?: CheckoutPayment;
+    };
+    return { success: true, sessionStatus: data.sessionStatus, payment: data.payment };
   } catch (error) {
     console.error('Error fulfilling checkout session:', error);
     return { success: false, error: UNAVAILABLE_MESSAGE };

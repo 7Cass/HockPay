@@ -2,6 +2,17 @@ export type PaymentStatus = 'PENDING' | 'CONFIRMED' | 'RELEASED' | 'EXPIRED' | '
 export type SessionStatus = 'OPEN' | 'COMPLETED' | 'EXPIRED';
 export type Environment = 'TEST' | 'LIVE';
 export type CustomerCollectionMode = 'IDENTIFIED' | 'GUEST';
+/** Os metodos que uma checkout session pode aceitar. */
+export type CheckoutPaymentMethod = 'PIX' | 'CREDIT_CARD';
+export type CardBrand = 'VISA' | 'MASTERCARD';
+
+/** O cartao como a API devolve: Bandeira, final e validade. Nunca o numero nem o CVV. */
+export interface PaymentCard {
+  brand: CardBrand;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+}
 
 export interface CheckoutSessionCustomerInputState {
   hasDocument: boolean;
@@ -20,8 +31,14 @@ export interface CheckoutPayment {
   items?: CheckoutLineItem[];
   status: PaymentStatus;
   environment: Environment;
+  /** Ausente em respostas antigas, que eram sempre Pix. */
+  paymentMethod?: CheckoutPaymentMethod;
+  card?: PaymentCard;
+  /** So no cartao recusado: o codigo da Recusa (`insufficient_funds`...). */
+  declineReason?: string;
   pixCharge?: PixCharge;
-  expiresAt: string;
+  /** Ausente no cartao, que nasce decidido e nao expira. */
+  expiresAt?: string;
   paidAt?: string;
   createdAt: string;
 }
@@ -55,6 +72,10 @@ export interface CheckoutSession {
   customerInputState: CheckoutSessionCustomerInputState;
   status: SessionStatus;
   expiresAt: string;
+  /** No LIVE os Cartoes de teste levam o rotulo "simulado". */
+  environment?: Environment;
+  /** Os metodos que o comprador pode escolher. Ausente em API antiga: so Pix. */
+  paymentMethods?: CheckoutPaymentMethod[];
   store: {
     name: string;
   };

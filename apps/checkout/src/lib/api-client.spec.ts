@@ -105,6 +105,40 @@ describe('fulfillCheckoutSession', () => {
     expect(JSON.parse(init?.body as string)).toEqual({ customer: { document: '12345678909' } });
   });
 
+  it('manda o metodo e o cartao, e uma Recusa volta como sucesso com a sessao aberta', async () => {
+    const attempt = { id: 'pay_1', status: 'FAILED', declineReason: 'insufficient_funds' };
+    fetchMock.mockResolvedValue(json(200, { sessionStatus: 'OPEN', paymentId: 'pay_1', payment: attempt }));
+    const card = {
+      number: '4000000000009995',
+      expMonth: 12,
+      expYear: 2030,
+      cvc: '123',
+      holderName: 'ANA',
+    };
+
+    await expect(
+      fulfillCheckoutSession(TOKEN, {}, { paymentMethod: 'CREDIT_CARD', card }),
+    ).resolves.toEqual({ success: true, sessionStatus: 'OPEN', payment: attempt });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init?.body as string)).toEqual({
+      customer: {},
+      paymentMethod: 'CREDIT_CARD',
+      card,
+    });
+  });
+
+  it('numero fora do catalogo pede um Cartao de teste', async () => {
+    fetchMock.mockResolvedValue(apiError(422, 'UNKNOWN_TEST_CARD', 'use um Cartao de teste'));
+
+    await expect(
+      fulfillCheckoutSession(TOKEN, {}, { paymentMethod: 'CREDIT_CARD' }),
+    ).resolves.toEqual({
+      success: false,
+      error: 'Este simulador só aceita os Cartões de teste. Use um número da lista.',
+    });
+  });
+
   it('le o motivo do envelope da API e fala em portugues', async () => {
     fetchMock.mockResolvedValue(apiError(422, 'INVALID_DOCUMENT', 'Invalid document: 123'));
 
