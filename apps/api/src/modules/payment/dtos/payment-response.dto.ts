@@ -57,6 +57,11 @@ export class PaymentResponseDto {
   /** No cartao recusado, o motivo da Recusa (`insufficient_funds`...). */
   failedReason?: string;
   failedAt?: Date;
+  /**
+   * A checkout session que originou o pagamento. Toda tentativa do checkout
+   * hospedado traz, inclusive o cartao recusado, que nao fecha a sessao.
+   */
+  checkoutSessionId?: string;
   metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
