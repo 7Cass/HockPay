@@ -23,6 +23,7 @@ function suspicion(overrides: Partial<OperatorSuspicion> = {}): OperatorSuspicio
       windowStart: '2026-12-06T14:00:00.000Z',
       windowEnd: '2026-12-06T15:00:00.000Z',
       paymentIds: ['pay-a1', 'pay-a2', 'pay-a3', 'pay-a4', 'pay-a5'],
+      sampleSize: null,
     },
     reason: null,
     resolvedBy: null,
@@ -209,6 +210,51 @@ describe('OperatorSuspicionsPage', () => {
     expect(cell(row, 'threshold')).toBe('20 pagamentos');
     expect(cell(row, 'reference')).toBe('Piso');
     expect(cell(row, 'payments')).toBe('20');
+  });
+
+  it('shows a decline rate in percent, with the Recusas and the attempts beside the measure', async () => {
+    await open('/operator/suspicions', [
+      suspicion({
+        type: 'DECLINE_RATE',
+        evidence: {
+          ...suspicion().evidence,
+          // Basis points: 7000 is 70%, 5000 is 50%. 7 Recusas in 10 attempts.
+          measure: 7000,
+          storeAverage: 0,
+          floor: 5000,
+          threshold: 5000,
+          reference: 'FLOOR',
+          sampleSize: 10,
+          paymentIds: Array.from({ length: 7 }, (_, index) => `pay-d${index + 1}`),
+        },
+      }),
+    ]);
+
+    const row = el.querySelector('tbody tr')!;
+    expect(cell(row, 'type')).toBe('Taxa de Recusa');
+    expect(cell(row, 'measure')).toBe('70% (7 de 10 tentativas)');
+    expect(cell(row, 'average')).toBe('0% em 30 dias');
+    expect(cell(row, 'floor')).toBe('50%');
+    expect(cell(row, 'threshold')).toBe('50%');
+    expect(cell(row, 'reference')).toBe('Piso');
+    expect(cell(row, 'payments')).toBe('7');
+  });
+
+  it('confirms a decline rate by the same panel, with the reason', async () => {
+    await open('/operator/suspicions', [
+      suspicion({
+        type: 'DECLINE_RATE',
+        evidence: { ...suspicion().evidence, measure: 7000, sampleSize: 10 },
+      }),
+    ]);
+
+    const request = await decide('Confirmar', 'Teste de cartão.');
+    expect(request.request.body).toEqual({ verdict: 'confirmed', reason: 'Teste de cartão.' });
+
+    request.flush({ suspicion: { ...suspicion({ type: 'DECLINE_RATE' }), status: 'CONFIRMED' } });
+    await settle();
+
+    expect(el.querySelector('adm-page-state')?.textContent).toContain('Nenhuma Suspeita aberta');
   });
 
   it('shows a type it does not know by its code, with the bare numbers, and keeps the list', async () => {

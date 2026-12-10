@@ -18,7 +18,7 @@ import { formatCents } from './money';
  * Os tipos de Suspeita, um conjunto fechado como no core: cada um é uma regra
  * do motor, e o tipo diz a unidade da evidência (docs/adr/0012).
  */
-export type SuspicionType = 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS';
+export type SuspicionType = 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' | 'DECLINE_RATE';
 
 export type SuspicionReference = 'STORE_AVERAGE' | 'FLOOR';
 
@@ -45,6 +45,11 @@ export interface SuspicionEvidence {
   windowEnd: string;
   /** A tela só conta; ver os pagamentos é investigar a loja. */
   paymentIds: string[];
+  /**
+   * De quantas tentativas a medida saiu. Só a Taxa de Recusa tem: uma taxa
+   * sem a amostra não diz nada (docs/adr/0014). Nulo nos outros tipos.
+   */
+  sampleSize: number | null;
 }
 
 /**
@@ -78,12 +83,20 @@ export interface SuspicionTypeView {
    * são todos nessa unidade. Não é sempre dinheiro.
    */
   readonly measure: (value: number) => string;
+  /**
+   * A medida como a coluna Medida a lê, com o que a acompanha. Quase sempre
+   * é só `measure`; uma taxa vem com a amostra ao lado.
+   */
+  readonly reading: (evidence: SuspicionEvidence) => string;
   /** A Média da loja, com o período dela. */
   readonly average: (value: number) => string;
 }
 
-/** Até duas casas: o limiar pela média pode cair entre dois pagamentos. */
-const PAYMENTS = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+/**
+ * Até duas casas: o limiar pela média pode cair entre dois pagamentos, ou
+ * entre dois pontos percentuais.
+ */
+const UP_TO_TWO_PLACES = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 /** Sempre duas casas, para a média abaixo de 1 não virar "0". */
 const TWO_PLACES = new Intl.NumberFormat('pt-BR', {
@@ -96,7 +109,23 @@ const TWO_PLACES = new Intl.NumberFormat('pt-BR', {
  * em pagamentos: `2000` são "20 pagamentos", `3001` são "30,01 pagamentos".
  */
 function formatPayments(hundredths: number): string {
-  return `${PAYMENTS.format(hundredths / 100)} ${hundredths === 100 ? 'pagamento' : 'pagamentos'}`;
+  return `${UP_TO_TWO_PLACES.format(hundredths / 100)} ${hundredths === 100 ? 'pagamento' : 'pagamentos'}`;
+}
+
+/**
+ * Pontos-base, a unidade da Taxa de Recusa (docs/adr/0014), em porcentagem
+ * com até duas casas: `7000` são "70%", `6667` são "66,67%". O Limiar pode
+ * passar de "100%" numa loja que vive recusando.
+ */
+function formatPercent(basisPoints: number): string {
+  return `${UP_TO_TWO_PLACES.format(basisPoints / 100)}%`;
+}
+
+/** A medida em porcentagem e, ao lado, as Recusas da janela e a amostra. */
+function readDeclineRate(evidence: SuspicionEvidence): string {
+  const rate = formatPercent(evidence.measure);
+  if (evidence.sampleSize === null) return rate;
+  return `${rate} (${evidence.paymentIds.length} de ${evidence.sampleSize} tentativas)`;
 }
 
 /**
@@ -107,17 +136,26 @@ export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeVi
   VOLUME: {
     label: 'Volume',
     measure: formatCents,
+    reading: (evidence) => formatCents(evidence.measure),
     average: (cents) => `${formatCents(cents)} por hora`,
   },
   ATYPICAL_AMOUNT: {
     label: 'Valor atípico',
     measure: formatCents,
+    reading: (evidence) => formatCents(evidence.measure),
     average: (cents) => `${formatCents(cents)} por pagamento`,
   },
   RAPID_PAYMENTS: {
     label: 'Transações rápidas',
     measure: formatPayments,
+    reading: (evidence) => formatPayments(evidence.measure),
     average: (hundredths) => `${TWO_PLACES.format(hundredths / 100)} por 10 min`,
+  },
+  DECLINE_RATE: {
+    label: 'Taxa de Recusa',
+    measure: formatPercent,
+    reading: readDeclineRate,
+    average: (basisPoints) => `${formatPercent(basisPoints)} em 30 dias`,
   },
 };
 
@@ -132,6 +170,7 @@ export function suspicionTypeView(type: string): SuspicionTypeView {
     SUSPICION_TYPE_VIEW[type as SuspicionType] ?? {
       label: type,
       measure: (value) => String(value),
+      reading: (evidence) => String(evidence.measure),
       average: (value) => String(value),
     }
   );

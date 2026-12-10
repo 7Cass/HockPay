@@ -43,6 +43,7 @@ function suspicion(overrides: Partial<StoreSuspicion> = {}): StoreSuspicion {
       windowStart: '2026-12-06T14:00:00.000Z',
       windowEnd: '2026-12-06T15:00:00.000Z',
       paymentIds: ['pay-a1', 'pay-a2', 'pay-a3', 'pay-a4', 'pay-a5'],
+      sampleSize: null,
     },
     reason: null,
     resolvedBy: null,
@@ -316,6 +317,35 @@ describe('OperatorStoreDetail', () => {
       expect(cell(rapid, 'threshold')).toBe('30,01 pagamentos');
       expect(cell(rapid, 'reference')).toBe('Média da loja');
       expect(cell(rapid, 'payments')).toBe('31');
+    });
+
+    it('shows a decline rate in percent, with the store rate and a threshold to the hundredth', async () => {
+      await open({}, [
+        suspicion({
+          id: 's-decline',
+          type: 'DECLINE_RATE',
+          evidence: {
+            ...suspicion().evidence,
+            // 9 of 12 against 2 x 33,33% of the history: the threshold is 66,67%.
+            measure: 7500,
+            storeAverage: 3333,
+            floor: 5000,
+            threshold: 6667,
+            reference: 'STORE_AVERAGE',
+            sampleSize: 12,
+            paymentIds: Array.from({ length: 9 }, (_, index) => `pay-d${index + 1}`),
+          },
+        }),
+      ]);
+
+      const [decline] = suspicionRows();
+      expect(cell(decline, 'type')).toBe('Taxa de Recusa');
+      expect(cell(decline, 'measure')).toBe('75% (9 de 12 tentativas)');
+      expect(cell(decline, 'average')).toBe('33,33% em 30 dias');
+      expect(cell(decline, 'floor')).toBe('50%');
+      expect(cell(decline, 'threshold')).toBe('66,67%');
+      expect(cell(decline, 'reference')).toBe('Média da loja');
+      expect(cell(decline, 'payments')).toBe('9');
     });
 
     it('shows a type it does not know by its code, with the bare numbers, and keeps the table', async () => {
