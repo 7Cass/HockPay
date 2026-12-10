@@ -14,8 +14,45 @@ export function createIdempotencyFingerprint(input: {
   return {
     requestMethod: input.method.toUpperCase(),
     requestPath: input.path,
-    requestHash: sha256(stableStringify(input.body ?? '')),
+    requestHash: sha256(stableStringify(withRedactedCard(input.body ?? ''))),
   };
+}
+
+/**
+ * O numero inteiro e o CVV nunca sao gravados, nem como hash: um hash de 16
+ * digitos se reverte por forca bruta. O cartao entra no fingerprint reduzido
+ * ao que se pode mostrar (6 primeiros e 4 ultimos digitos), a validade e o
+ * titular, o bastante para distinguir um Cartao de teste de outro.
+ */
+function withRedactedCard(body: unknown): unknown {
+  if (!isRecord(body) || !isRecord(body.card)) {
+    return body;
+  }
+
+  const { number, ...rest } = body.card;
+  delete rest.cvc;
+  return { ...body, card: { ...rest, number: redactCardNumber(number) } };
+}
+
+function redactCardNumber(number: unknown): unknown {
+  if (number === undefined) {
+    return undefined;
+  }
+  if (typeof number !== 'string' && typeof number !== 'number') {
+    // Nao e um numero de cartao, mas pode carregar um: nada dele entra.
+    return '[redacted]';
+  }
+
+  const digits = String(number).replace(/\D/g, '');
+  return {
+    first6: digits.slice(0, 6),
+    last4: digits.slice(-4),
+    length: digits.length,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function generateIdempotencyCacheKey(
