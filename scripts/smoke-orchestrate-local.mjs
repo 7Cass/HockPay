@@ -56,6 +56,7 @@ const suiteCommands = new Map([
   ["db-concurrency", ["pnpm", ["run", "smoke:db-concurrency"]]],
   ["webhook-isolation", ["pnpm", ["run", "smoke:webhook-isolation"]]],
   ["operator", ["pnpm", ["run", "smoke:operator"]]],
+  ["card", ["pnpm", ["run", "smoke:card"]]],
   ["environment", ["pnpm", ["run", "smoke:environment"]]],
 ]);
 
@@ -522,8 +523,9 @@ async function main() {
   // nao usa-lo custa dezenas de segundos em todo PR. O isolamento precisa da
   // entrega de webhook; a mesa, da varredura do motor de risco, que levanta as
   // Suspeitas (Volume, Valor atipico e Transacoes rapidas) que o smoke dela
-  // espera ver na lista.
-  const workerSuites = new Set(["webhook-isolation", "operator"]);
+  // espera ver na lista. O cartao precisa dos dois: os webhooks de
+  // payment.confirmed e payment.failed e a Suspeita de Valor atipico.
+  const workerSuites = new Set(["webhook-isolation", "operator", "card"]);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
   const withoutCheckout =
     !apiOnly &&
