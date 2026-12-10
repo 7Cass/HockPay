@@ -103,6 +103,37 @@ describe('ReceiptController', () => {
     });
   });
 
+  it('devolve o metodo e, no cartao, a Bandeira e o final do recibo', async () => {
+    getReceiptUseCase.execute.mockResolvedValue({
+      receipt: {
+        id: 'receipt-2',
+        receiptNumber: 'RCP-20261210-STORE1-00002',
+        paymentId: 'payment-2',
+        storeId: 'store-1',
+        payeeName: 'Hockpay Store',
+        amount: 1000,
+        fee: 100,
+        netAmount: 900,
+        currency: 'BRL',
+        paymentMethod: 'CREDIT_CARD',
+        card: { brand: 'VISA', last4: '4242' },
+        status: 'ISSUED',
+        issuedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+
+    const response = await controller.getReceipt(
+      'receipt-2',
+      'store-1',
+      Environment.TEST,
+    );
+
+    expect(response.receipt.paymentMethod).toBe('CREDIT_CARD');
+    expect(response.receipt.card).toEqual({ brand: 'VISA', last4: '4242' });
+  });
+
   it('maps receipt-not-found errors to NotFoundException on receipt-number lookups', async () => {
     getReceiptUseCase.execute.mockRejectedValue(
       new ReceiptNotFoundError('RCP-20260419-STORE1-99999'),

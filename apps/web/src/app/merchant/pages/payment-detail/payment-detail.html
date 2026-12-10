@@ -2,7 +2,7 @@
   heading="Pagamento"
   backTo="/dashboard/payments"
   backLabel="Pagamentos"
-  [description]="payment()?.description || 'Tudo que aconteceu com esta cobrança Pix.'"
+  [description]="payment()?.description || 'Tudo que aconteceu com este pagamento.'"
 >
   @if (payment(); as item) {
     <ng-container pageStatus><mer-chip [status]="item.status" /></ng-container>
@@ -204,6 +204,41 @@
         </mer-panel>
       }
 
+      <mer-panel heading="Método" [note]="methodLabel(item.paymentMethod)">
+        <dl class="pd-facts pd-stacked">
+          @if (item.card; as card) {
+            <div>
+              <dt>Bandeira</dt>
+              <dd>{{ brandLabel(card.brand) }}</dd>
+            </div>
+            <div>
+              <dt>Cartão</dt>
+              <dd class="mer-mono">{{ tailLabel(card) }}</dd>
+            </div>
+            <div>
+              <dt>Validade</dt>
+              <dd class="mer-mono">{{ expiryLabel(card) }}</dd>
+            </div>
+          } @else {
+            <div>
+              <dt>Método</dt>
+              <dd>{{ methodLabel(item.paymentMethod) }}</dd>
+            </div>
+          }
+          @if (item.status === 'FAILED' && item.failedReason) {
+            <div>
+              <dt>{{ decline(item.failedReason) ? 'Motivo da Recusa' : 'Motivo da falha' }}</dt>
+              <dd>
+                {{ decline(item.failedReason) || item.failedReason }}
+                @if (decline(item.failedReason)) {
+                  <span class="quiet mer-mono">{{ item.failedReason }}</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      </mer-panel>
+
       <mer-panel heading="Pagador">
         <dl class="pd-facts pd-stacked">
           <div>
@@ -245,10 +280,13 @@
               <dd><mer-copy [value]="item.pixCharge?.pixTxId" [truncate]="18" /></dd>
             </div>
           }
-          <div>
-            <dt>Expira</dt>
-            <dd class="mer-num">{{ (item.expiresAt | date: 'dd/MM/yy HH:mm') || '—' }}</dd>
-          </div>
+          <!-- O cartão nasce decidido e não expira. -->
+          @if (item.expiresAt) {
+            <div>
+              <dt>Expira</dt>
+              <dd class="mer-num">{{ item.expiresAt | date: 'dd/MM/yy HH:mm' }}</dd>
+            </div>
+          }
           @if (receipt(); as doc) {
             <div>
               <dt>Comprovante</dt>
@@ -320,7 +358,9 @@
                   {{ attempt.createdAt | date: 'dd/MM/yy HH:mm' }}
                 </span>
                 @if (attempt.failedReason) {
-                  <span class="quiet">{{ attempt.failedReason }}</span>
+                  <span class="quiet">{{
+                    decline(attempt.failedReason) || attempt.failedReason
+                  }}</span>
                 }
               </a>
             }

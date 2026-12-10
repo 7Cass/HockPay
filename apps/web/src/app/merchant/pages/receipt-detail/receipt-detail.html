@@ -69,6 +69,15 @@
             <dt>E-mail</dt>
             <dd>{{ receipt().payerEmail || '—' }}</dd>
           </div>
+          <div>
+            <dt>Pago com</dt>
+            <dd>
+              {{ method().method }}
+              @if (method().card; as card) {
+                <span class="mer-mono">· {{ card }}</span>
+              }
+            </dd>
+          </div>
         </dl>
       </mer-panel>
 

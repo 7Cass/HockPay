@@ -481,6 +481,19 @@ async function scenarioReplayAndRead(ctx) {
   });
   checkNoCardSecrets('GET /payments', listed.text);
 
+  step('2. Receipt: the approved card receipt says the method, the brand and the last 4');
+  const receipt = await new Client('receipt').request(`/receipts/payment/${visa.id}`, {
+    headers: { Authorization: `Bearer ${testKey}` },
+  });
+  check(
+    receipt.status === 200 &&
+      receipt.body?.receipt?.paymentMethod === 'CREDIT_CARD' &&
+      receipt.body.receipt.card?.brand === 'VISA' &&
+      receipt.body.receipt.card?.last4 === '4242',
+    `GET /receipts/payment/${visa.id} answered ${describe(receipt)}.`,
+  );
+  checkNoCardSecrets('GET /receipts/payment/:paymentId', receipt.text);
+
   step('2. Pix: a Pix payment says paymentMethod PIX, and a failed Pix records failedAt');
   const pix = await chargeCard(testKey, 'pix', { paymentMethod: 'PIX' });
   check(

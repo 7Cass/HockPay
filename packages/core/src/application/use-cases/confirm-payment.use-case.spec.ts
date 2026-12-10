@@ -77,6 +77,9 @@ describe('ConfirmPaymentUseCase', () => {
 
     expect(savedReceipt.payerName).toBe('Visitante');
     expect(savedReceipt.payerEmail).toBe('guest@example.com');
+    // O recibo do Pix tambem diz o metodo, e nao tem cartao.
+    expect(savedReceipt.toObject()).toMatchObject({ paymentMethod: 'PIX' });
+    expect(savedReceipt.toObject().card).toBeUndefined();
   });
 
   it('locks payment, Pix charge and account before confirming a Pix payment', async () => {

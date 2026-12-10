@@ -61,6 +61,7 @@
                   <tr>
                     <th>Data</th>
                     <th>Descrição</th>
+                    <th>Método</th>
                     <th class="adm-col-num">Bruto</th>
                     <th class="adm-col-num">Taxa</th>
                     <th class="adm-col-num">Líquido</th>
@@ -83,9 +84,20 @@
                       <td>
                         <span class="adm-cell">
                           <span class="adm-cell-title">{{
-                            payment.description || 'Cobrança Pix'
+                            payment.description || 'Sem descrição'
                           }}</span>
                           <span class="adm-cell-sub adm-mono">{{ payment.id }}</span>
+                        </span>
+                      </td>
+                      <td data-col="method">
+                        <span class="adm-cell">
+                          <span class="adm-cell-title">{{ methodLabel(payment) }}</span>
+                          @if (payment.card) {
+                            <span class="adm-cell-sub adm-mono">{{ cardOf(payment.card) }}</span>
+                          }
+                          @if (declineOf(payment); as code) {
+                            <span class="adm-cell-sub adm-mono">Recusa: {{ code }}</span>
+                          }
                         </span>
                       </td>
                       <td class="adm-col-num">{{ payment.amount / 100 | currency: 'BRL' }}</td>
@@ -334,10 +346,24 @@
     [open]="true"
     size="wide"
     eyebrow="Linha do tempo"
-    [heading]="payment.description || 'Cobrança Pix'"
+    [heading]="payment.description || methodLabel(payment)"
     [description]="payment.id + ' · ' + environment()"
     (closed)="closeTimeline()"
   >
+    <adm-facts tight data-testid="payment-method">
+      <adm-fact label="Método">{{ methodLabel(payment) }}</adm-fact>
+      @if (payment.card) {
+        <adm-fact label="Cartão">
+          <span class="adm-mono">{{ cardOf(payment.card) }}</span>
+        </adm-fact>
+      }
+      @if (declineOf(payment); as code) {
+        <adm-fact label="Motivo da Recusa">
+          <span class="adm-mono">{{ code }}</span>
+        </adm-fact>
+      }
+    </adm-facts>
+
     @if (isTimelineLoading()) {
       <adm-page-state variant="loading" frame="bare" message="Lendo a linha do tempo…" />
     } @else if (timeline(); as result) {

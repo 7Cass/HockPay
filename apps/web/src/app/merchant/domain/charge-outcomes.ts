@@ -53,8 +53,18 @@ const OUTCOMES: Readonly<Record<OutcomeAction, Outcome>> = {
   },
 };
 
-/** O que dá para forçar num pagamento com este status. Vazio = nada a fazer. */
-export function outcomesFor(status: string): readonly Outcome[] {
+/**
+ * O que dá para forçar num pagamento com este status. Vazio = nada a fazer.
+ *
+ * O cartão nasce decidido: a autorização já disse aprovado ou recusado, e a
+ * API responde 409 a confirmar, falhar ou expirar um cartão. Dele só sobra a
+ * liberação, que é do settlement e vale para qualquer método.
+ */
+export function outcomesFor(status: string, paymentMethod?: string): readonly Outcome[] {
+  if (isCard(paymentMethod)) {
+    return status?.toUpperCase() === 'CONFIRMED' ? [OUTCOMES.release] : [];
+  }
+
   switch (status?.toUpperCase()) {
     case 'PENDING':
       return [OUTCOMES.confirm, OUTCOMES.fail, OUTCOMES.expire];
@@ -63,6 +73,72 @@ export function outcomesFor(status: string): readonly Outcome[] {
     default:
       return [];
   }
+}
+
+/* ── Método e cartão ──────────────────────────────────────────────────────── */
+
+const METHOD_LABELS: Readonly<Record<string, string>> = {
+  PIX: 'Pix',
+  CREDIT_CARD: 'Cartão de crédito',
+  BOLETO: 'Boleto',
+  DEBIT_CARD: 'Cartão de débito',
+};
+
+export function isCard(paymentMethod?: string | null): boolean {
+  return paymentMethod?.toUpperCase() === 'CREDIT_CARD';
+}
+
+/**
+ * O método, como o lojista fala. Pagamento sem o campo é de antes dele
+ * existir, quando a API só aceitava Pix.
+ */
+export function paymentMethodLabel(paymentMethod?: string | null): string {
+  if (!paymentMethod) return METHOD_LABELS['PIX'];
+  return METHOD_LABELS[paymentMethod.toUpperCase()] ?? paymentMethod;
+}
+
+const BRAND_LABELS: Readonly<Record<string, string>> = {
+  VISA: 'Visa',
+  MASTERCARD: 'Mastercard',
+};
+
+export function cardBrandLabel(brand?: string | null): string {
+  if (!brand) return '—';
+  return BRAND_LABELS[brand.toUpperCase()] ?? brand;
+}
+
+/** O final do cartão. O Hockpay não tem o resto para mostrar. */
+export function cardTailLabel(card: { readonly last4: string }): string {
+  return `•••• ${card.last4}`;
+}
+
+/** A validade como está impressa no cartão: MM/AA. */
+export function cardExpiryLabel(card: {
+  readonly expMonth: number;
+  readonly expYear: number;
+}): string {
+  return `${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`;
+}
+
+/**
+ * Os motivos de Recusa, um rótulo por código.
+ *
+ * É o único mapa deles no console. O código é o `failedReason` que a API grava
+ * num cartão recusado e que o webhook leva; o lojista lê a frase, e o código
+ * fica ao lado para ele achar o mesmo caso na integração.
+ */
+const DECLINE_LABELS: Readonly<Record<string, string>> = {
+  insufficient_funds: 'Saldo insuficiente',
+  stolen_card: 'Cartão roubado',
+  incorrect_cvc: 'CVV incorreto',
+  expired_card: 'Cartão vencido',
+  generic_decline: 'Recusado pelo emissor',
+};
+
+/** A frase da Recusa, ou `null` quando o motivo não é um código de Recusa. */
+export function declineLabel(reason?: string | null): string | null {
+  if (!reason) return null;
+  return DECLINE_LABELS[reason] ?? null;
 }
 
 /** O motivo padrão de uma falha forçada, quando o lojista não escreve um. */

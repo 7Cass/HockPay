@@ -80,6 +80,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 - `Receipt` e unico por `Payment`.
 - `ReceiptCounter` mantem sequencia por store/dia.
+- `Receipt` copia do pagamento, na emissao, o metodo (`payment_method`, padrao `PIX`) e, no cartao, a Bandeira (`card_brand`) e o final (`card_last4`), nulos fora do cartao. A validade fica so no `Payment`; o numero inteiro e o CVV nao tem coluna (docs/adr/0013). A migracao copiou o metodo e o cartao dos pagamentos que ja tinham recibo.
 - Receipts aparecem em API, dashboard e timeline de payment.
 
 ### Webhooks e Outbox

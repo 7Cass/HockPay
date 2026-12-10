@@ -1,6 +1,6 @@
 import { Environment, IReceiptRepository, Receipt } from '@hockpay/core';
 import { PrismaClient, Prisma, Receipt as PrismaReceipt } from '@hockpay/database';
-import { toDomainReceiptStatus } from './prisma-mapping';
+import { toDomainCardBrand, toDomainPaymentMethod, toDomainReceiptStatus } from './prisma-mapping';
 
 export class ReceiptRepository implements IReceiptRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -90,6 +90,9 @@ export class ReceiptRepository implements IReceiptRepository {
         netAmount: receipt.netAmount,
         currency: receipt.currency,
         description: receipt.description,
+        paymentMethod: receipt.paymentMethod,
+        cardBrand: receipt.card?.brand ?? null,
+        cardLast4: receipt.card?.last4 ?? null,
         status: receipt.status,
         issuedAt: receipt.issuedAt,
         createdAt: receipt.createdAt,
@@ -139,6 +142,11 @@ export class ReceiptRepository implements IReceiptRepository {
       netAmount: data.netAmount,
       currency: data.currency,
       description: data.description ?? undefined,
+      paymentMethod: toDomainPaymentMethod(data.paymentMethod),
+      card:
+        data.cardBrand && data.cardLast4
+          ? { brand: toDomainCardBrand(data.cardBrand), last4: data.cardLast4 }
+          : undefined,
       status: toDomainReceiptStatus(data.status),
       issuedAt: data.issuedAt,
       createdAt: data.createdAt,

@@ -20,6 +20,9 @@ export interface ReceiptObject {
   netAmount: number;
   currency: string;
   description?: string;
+  paymentMethod?: string;
+  /** Só no cartão: a Bandeira e o final. */
+  card?: { brand: string; last4: string };
   items?: Array<{
     name: string;
     quantity: number;

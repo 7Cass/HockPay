@@ -813,6 +813,12 @@ model Receipt {
   currency    String  @default("BRL")
   description String?
 
+  // O metodo do pagamento e, no cartao, a Bandeira e o final, copiados no
+  // instante da emissao como o resto do recibo. A validade fica so no pagamento.
+  paymentMethod PaymentMethod @default(PIX) @map("payment_method")
+  cardBrand     CardBrand?    @map("card_brand")
+  cardLast4     String?       @map("card_last4")
+
   status    ReceiptStatus @default(ISSUED)
   issuedAt  DateTime      @map("issued_at")
   createdAt DateTime      @default(now()) @map("created_at")

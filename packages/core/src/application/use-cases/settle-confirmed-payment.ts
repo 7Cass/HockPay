@@ -84,6 +84,8 @@ export async function settleConfirmedPayment(
     netAmount: input.payment.netAmount,
     currency: input.payment.currency,
     description: input.payment.description,
+    paymentMethod: input.payment.paymentMethod,
+    card: input.payment.card,
   });
   await repos.receiptRepository.save(receipt);
 

@@ -1,4 +1,6 @@
+import { CardBrand } from '../constants/test-cards';
 import { LineItemObject } from './line-item.entity';
+import { PaymentMethod } from './payment.entity';
 import { ReceiptAlreadyCancelledError } from '../errors/receipt-already-cancelled.error';
 
 /**
@@ -24,6 +26,8 @@ export class Receipt {
   private readonly _netAmount: number;
   private readonly _currency: string;
   private _description?: string;
+  private readonly _paymentMethod: PaymentMethod;
+  private readonly _card?: ReceiptCard;
   private _status: ReceiptStatus;
   private readonly _issuedAt: Date;
   private readonly _createdAt: Date;
@@ -45,6 +49,8 @@ export class Receipt {
     this._netAmount = props.netAmount;
     this._currency = props.currency ?? 'BRL';
     this._description = props.description;
+    this._paymentMethod = props.paymentMethod;
+    this._card = props.card ? { brand: props.card.brand, last4: props.card.last4 } : undefined;
     this._status = props.status;
     this._issuedAt = props.issuedAt;
     this._createdAt = props.createdAt;
@@ -68,6 +74,8 @@ export class Receipt {
       netAmount: props.netAmount,
       currency: props.currency ?? 'BRL',
       description: props.description,
+      paymentMethod: props.paymentMethod,
+      card: props.card,
       status: ReceiptStatus.ISSUED,
       issuedAt: new Date(),
       createdAt: new Date(),
@@ -124,6 +132,13 @@ export class Receipt {
   get description(): string | undefined {
     return this._description;
   }
+  get paymentMethod(): PaymentMethod {
+    return this._paymentMethod;
+  }
+  /** So no cartao: a Bandeira e o final. A validade fica no pagamento. */
+  get card(): ReceiptCard | undefined {
+    return this._card;
+  }
   get status(): ReceiptStatus {
     return this._status;
   }
@@ -170,6 +185,8 @@ export class Receipt {
       netAmount: this._netAmount,
       currency: this._currency,
       description: this._description,
+      paymentMethod: this._paymentMethod,
+      card: this._card ? { ...this._card } : undefined,
       status: this._status,
       issuedAt: this._issuedAt,
       createdAt: this._createdAt,
@@ -181,6 +198,12 @@ export class Receipt {
 export enum ReceiptStatus {
   ISSUED = 'ISSUED',
   CANCELLED = 'CANCELLED',
+}
+
+/** O cartao como o recibo o mostra: "Visa final 4242". */
+export interface ReceiptCard {
+  brand: CardBrand;
+  last4: string;
 }
 
 export interface CreateReceiptProps {
@@ -198,6 +221,8 @@ export interface CreateReceiptProps {
   netAmount: number;
   currency?: string;
   description?: string;
+  paymentMethod: PaymentMethod;
+  card?: ReceiptCard;
 }
 
 export interface ReceiptProps {
@@ -216,6 +241,8 @@ export interface ReceiptProps {
   netAmount: number;
   currency: string;
   description?: string;
+  paymentMethod: PaymentMethod;
+  card?: ReceiptCard;
   status: ReceiptStatus;
   issuedAt: Date;
   createdAt: Date;
@@ -238,6 +265,8 @@ export interface ReceiptObject {
   netAmount: number;
   currency: string;
   description?: string;
+  paymentMethod: PaymentMethod;
+  card?: ReceiptCard;
   status: ReceiptStatus;
   issuedAt: Date;
   createdAt: Date;

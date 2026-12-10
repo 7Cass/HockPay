@@ -19,6 +19,7 @@ import {
   type PaymentObject,
 } from '../../../domain/api-contracts';
 import { formatCents, withdrawalUnavailable } from '../../../domain/money';
+import { cardLabel, declineCode, paymentMethodLabel } from '../../../domain/payment-method';
 import {
   AdmButton,
   AdmChip,
@@ -257,6 +258,20 @@ export class OperatorInvestigation {
     this.reads.loadAccount(this.storeId(), this.environment());
     this.reads.loadWithdrawalPolicy(this.storeId(), this.environment());
     this.reads.loadTransactions(this.storeId(), this.environment());
+  }
+
+  /** Pix ou cartão: o operador lê o método antes de responder o chamado. */
+  protected methodLabel(payment: PaymentObject): string {
+    return paymentMethodLabel(payment.paymentMethod);
+  }
+
+  protected cardOf(card: { brand: string; last4: string }): string {
+    return cardLabel(card);
+  }
+
+  /** O código da Recusa num cartão recusado, como o lojista o vê no webhook. */
+  protected declineOf(payment: PaymentObject): string | null {
+    return declineCode(payment);
   }
 
   /** Estornável é o que a API aceitaria estornar: o estado certo, e sobra. */

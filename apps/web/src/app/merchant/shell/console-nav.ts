@@ -63,7 +63,7 @@ export const CONSOLE_NAV: readonly NavGroup[] = [
       {
         label: 'Pagamentos',
         route: '/dashboard/payments',
-        hint: 'Toda cobrança Pix e seu desfecho',
+        hint: 'Todo pagamento, Pix ou cartão, e seu desfecho',
         icon: ICON.payments,
       },
       {

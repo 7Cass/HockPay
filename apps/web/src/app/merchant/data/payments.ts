@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
 import type { ListPaymentsResponseDto, PaymentObject } from '../domain/api-contracts';
+import { cardBrandLabel, cardTailLabel, paymentMethodLabel } from '../domain/charge-outcomes';
 import type { ListParams } from '../domain/list-params';
 import { endOfDayIso, startOfDayIso } from '../domain/period';
 import { MerchantApi } from './api';
@@ -58,6 +59,26 @@ export function paymentsParams(query: PaymentQuery): Record<string, string | num
     // `yyyy-mm-dd` cru vira meia-noite UTC e deixa o último dia de fora.
     ...(query.startDate ? { startDate: startOfDayIso(query.startDate) } : {}),
     ...(query.endDate ? { endDate: endOfDayIso(query.endDate) } : {}),
+  };
+}
+
+/** O que a coluna de método mostra: o método e, no cartão, a Bandeira e o final. */
+export interface PaymentMethodCell {
+  readonly method: string;
+  readonly card: string | null;
+}
+
+/**
+ * Serve ao pagamento e ao comprovante, que copia do pagamento o método, a
+ * Bandeira e o final (a validade fica só no pagamento).
+ */
+export function paymentMethodCell(source: {
+  readonly paymentMethod?: string | null;
+  readonly card?: { readonly brand: string; readonly last4: string } | null;
+}): PaymentMethodCell {
+  return {
+    method: paymentMethodLabel(source.paymentMethod),
+    card: source.card ? `${cardBrandLabel(source.card.brand)} ${cardTailLabel(source.card)}` : null,
   };
 }
 

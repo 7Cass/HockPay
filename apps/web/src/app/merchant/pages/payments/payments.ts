@@ -3,7 +3,12 @@ import { Component, computed, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { listQuery } from '../../data/list-query';
-import { PAYMENT_QUERY, paymentsResource } from '../../data/payments';
+import {
+  PAYMENT_QUERY,
+  type PaymentObject,
+  paymentMethodCell,
+  paymentsResource,
+} from '../../data/payments';
 import { toApiFailure } from '../../domain/api-error';
 import {
   MerButton,
@@ -27,7 +32,7 @@ const STATUS = [
 ];
 
 /**
- * Pagamentos: toda cobrança Pix da loja, no ambiente da sessão.
+ * Pagamentos: todo pagamento da loja, Pix ou cartão, no ambiente da sessão.
  *
  * A tela não guarda estado de lista — quem guarda é a URL, e o recurso reage a
  * ela. O que existe aqui de estado é o rascunho da busca, que só vira filtro
@@ -110,6 +115,10 @@ export class ConsolePayments {
   protected short(value?: string | null): string {
     if (!value) return '—';
     return value.length <= 12 ? value : `${value.slice(0, 8)}…`;
+  }
+
+  protected methodCell(payment: PaymentObject) {
+    return paymentMethodCell(payment);
   }
 
   protected isLinkAttempt(payment: { paymentLinkId?: string; paymentOrigin?: string }): boolean {

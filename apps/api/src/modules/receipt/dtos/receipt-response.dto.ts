@@ -1,4 +1,9 @@
-import { LineItemObject, ReceiptStatus } from '@hockpay/core';
+import {
+  LineItemObject,
+  PaymentMethod,
+  ReceiptCard,
+  ReceiptStatus,
+} from '@hockpay/core';
 
 export class ReceiptResponseDto {
   id: string;
@@ -16,6 +21,9 @@ export class ReceiptResponseDto {
   netAmount: number;
   currency: string;
   description?: string;
+  paymentMethod: PaymentMethod;
+  /** So no cartao: a Bandeira e o final. Nunca o numero nem o CVV. */
+  card?: ReceiptCard;
   items?: LineItemObject[];
   status: ReceiptStatus;
   issuedAt: Date;

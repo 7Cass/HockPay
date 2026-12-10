@@ -406,6 +406,73 @@ describe('OperatorInvestigation', () => {
     expect(el.querySelector('[data-testid="open-refund"]')).toBeNull();
   });
 
+  it('shows the method of each payment, and the card tail and decline reason on a card', async () => {
+    await open();
+    await flushPayments([
+      {
+        id: 'pay-pix',
+        amount: 10000,
+        fee: 165,
+        netAmount: 9835,
+        status: 'CONFIRMED',
+        paymentMethod: 'PIX',
+        createdAt: '2026-09-05T12:00:00.000Z',
+      },
+      {
+        id: 'pay-card',
+        amount: 10000,
+        fee: 165,
+        netAmount: 9835,
+        status: 'FAILED',
+        paymentMethod: 'CREDIT_CARD',
+        card: { brand: 'VISA', last4: '0002', expMonth: 12, expYear: 2029 },
+        failedReason: 'insufficient_funds',
+        createdAt: '2026-09-05T12:01:00.000Z',
+      },
+    ]);
+
+    const [pix, card] = Array.from(el.querySelectorAll('tbody tr')).map((row) =>
+      row.querySelector('[data-col="method"]')?.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+    expect(pix).toBe('Pix');
+    expect(card).toContain('Cartão de crédito');
+    expect(card).toContain('Visa •••• 0002');
+    expect(card).toContain('insufficient_funds');
+    // "Cobrança Pix" não é mais o nome de todo pagamento sem descrição.
+    expect(el.querySelector('tbody')?.textContent).not.toContain('Cobrança Pix');
+  });
+
+  it('opens a card payment timeline with the method, the tail and the decline reason', async () => {
+    await openTimelineOf({
+      status: 'FAILED',
+      description: undefined,
+      paymentMethod: 'CREDIT_CARD',
+      card: { brand: 'MASTERCARD', last4: '4444', expMonth: 7, expYear: 2029 },
+      failedReason: 'stolen_card',
+    });
+
+    const sheet = el.querySelector('adm-sheet [data-testid="payment-method"]')!;
+    expect(sheet.textContent).toContain('Cartão de crédito');
+    expect(sheet.textContent).toContain('Mastercard •••• 4444');
+    expect(sheet.textContent).toContain('stolen_card');
+  });
+
+  it('refunds an approved card payment from its timeline, as it refunds a Pix', async () => {
+    await openTimelineOf({
+      status: 'CONFIRMED',
+      paymentMethod: 'CREDIT_CARD',
+      card: { brand: 'VISA', last4: '4242', expMonth: 12, expYear: 2029 },
+    });
+
+    click('[data-testid="open-refund"]');
+    await settle();
+
+    const sheet = el.querySelector('app-operator-refund-sheet')!;
+    expect(sheet.querySelector<HTMLInputElement>('#rf-amount')!.value).toBe('100,00');
+    expect(sheet.textContent).toContain('Visa •••• 4242');
+  });
+
   it('offers no route to API keys, because none exists', async () => {
     await open();
     await flushPayments();

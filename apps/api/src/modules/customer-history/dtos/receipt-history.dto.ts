@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { ReceiptStatus } from '@hockpay/core';
+import { PaymentMethod, ReceiptCard, ReceiptStatus } from '@hockpay/core';
 
 export class ListCustomerHistoryReceiptsQueryDto {
   @IsOptional()
@@ -35,6 +35,9 @@ export class CustomerHistoryReceiptDto {
   netAmount: number;
   currency: string;
   description?: string;
+  paymentMethod: PaymentMethod;
+  /** So no cartao: a Bandeira e o final. Nunca o numero nem o CVV. */
+  card?: ReceiptCard;
   status: ReceiptStatus;
   issuedAt: Date;
   createdAt: Date;
