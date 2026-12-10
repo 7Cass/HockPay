@@ -79,6 +79,8 @@ export interface ICreatePaymentInput {
   expiresAt?: Date;
   metadata?: Record<string, unknown>;
   items?: LineItemObject[];
+  /** A checkout session que originou o pagamento (fulfill do checkout hospedado). */
+  checkoutSessionId?: string;
 }
 
 /**
@@ -278,6 +280,7 @@ export class CreatePaymentUseCase {
       acquirerId: input.acquirerId,
       items: input.items ?? [],
       metadata: withoutPaymentLinkMarkers(input.metadata),
+      checkoutSessionId: input.checkoutSessionId,
     };
 
     const payment = cardAuthorization
@@ -454,6 +457,7 @@ interface PaymentDraft {
   acquirerId?: string;
   items: LineItemObject[];
   metadata?: Record<string, unknown>;
+  checkoutSessionId?: string;
 }
 
 function shouldCreateCustomer(

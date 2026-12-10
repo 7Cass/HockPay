@@ -91,6 +91,8 @@ export * from './domain/errors/invalid-payment-amount.error';
 export * from './domain/errors/unsupported-payment-method.error';
 export * from './domain/errors/invalid-card.error';
 export * from './domain/errors/unknown-test-card.error';
+export * from './domain/errors/invalid-checkout-payment-methods.error';
+export * from './domain/errors/payment-method-not-accepted.error';
 export * from './domain/errors/card-payment-already-decided.error';
 export * from './domain/errors/invalid-payment-status.error';
 export * from './domain/errors/payment-not-found.error';

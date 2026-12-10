@@ -2,7 +2,9 @@ import { ICheckoutSessionRepository } from '../../domain/repositories/checkout-s
 import {
   CustomerCollectionMode,
   CheckoutSessionPrefillCustomer,
+  CheckoutPaymentMethod,
 } from '../../domain/entities/checkout-session.entity';
+import { Environment } from '../../domain/value-objects/environment.vo';
 import { IStoreRepository } from '../../domain/repositories/store.repository.interface';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 import { PublicPayment, toPublicPayment } from '../services/public-payment-view';
@@ -23,8 +25,12 @@ export interface IGetCheckoutSessionOutput {
   id: string;
   amount: number;
   currency: string;
+  /** No LIVE o checkout rotula os Cartoes de teste como simulados. */
+  environment: Environment;
   description: string | null;
   items: PublicLineItem[];
+  /** Os metodos que o comprador pode escolher. */
+  paymentMethods: CheckoutPaymentMethod[];
   customerCollectionMode: CustomerCollectionMode;
   customerInputState: CheckoutSessionCustomerInputState;
   status: string;
@@ -75,8 +81,10 @@ export class GetCheckoutSessionUseCase {
       id: session.id,
       amount: session.amount,
       currency: session.currency,
+      environment: session.environment,
       description: session.description,
       items: session.items.map(toPublicLineItem),
+      paymentMethods: session.paymentMethods,
       customerCollectionMode: session.customerCollectionMode,
       customerInputState: buildCustomerInputState(session.prefillCustomer),
       status: session.status,

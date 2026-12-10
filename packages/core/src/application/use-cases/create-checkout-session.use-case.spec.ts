@@ -107,4 +107,45 @@ describe('CreateCheckoutSessionUseCase', () => {
       email: 'joao@example.com',
     });
   });
+
+  it('sem paymentMethods, a sessao aceita so Pix', async () => {
+    let savedSession: any;
+    const useCase = makeUseCase((session) => {
+      savedSession = session;
+    });
+
+    const result = await useCase.execute({ storeId: 'store-1', amount: 7990 });
+
+    expect(savedSession.paymentMethods).toEqual(['PIX']);
+    expect(result.paymentMethods).toEqual(['PIX']);
+  });
+
+  it('aceita Pix e cartao quando o integrador declara os dois', async () => {
+    let savedSession: any;
+    const useCase = makeUseCase((session) => {
+      savedSession = session;
+    });
+
+    const result = await useCase.execute({
+      storeId: 'store-1',
+      amount: 7990,
+      paymentMethods: ['CREDIT_CARD', 'PIX'],
+    });
+
+    expect(savedSession.paymentMethods).toEqual(['PIX', 'CREDIT_CARD']);
+    expect(result.paymentMethods).toEqual(['PIX', 'CREDIT_CARD']);
+  });
+
+  it.each([[[]], [['BOLETO']], [['PIX', 'DEBIT_CARD']], [['pix']]])(
+    'recusa paymentMethods %j, que nao e um subconjunto nao vazio de PIX e CREDIT_CARD',
+    async (paymentMethods) => {
+      const onSave = vi.fn();
+      const useCase = makeUseCase(onSave);
+
+      await expect(
+        useCase.execute({ storeId: 'store-1', amount: 7990, paymentMethods }),
+      ).rejects.toMatchObject({ code: 'INVALID_CHECKOUT_PAYMENT_METHODS' });
+      expect(onSave).not.toHaveBeenCalled();
+    },
+  );
 });

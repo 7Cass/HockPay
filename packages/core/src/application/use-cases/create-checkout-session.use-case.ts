@@ -2,6 +2,7 @@ import {
   CheckoutSession,
   CustomerCollectionMode,
   CheckoutSessionPrefillCustomer,
+  CheckoutPaymentMethod,
 } from '../../domain/entities/checkout-session.entity';
 import { CreateLineItemInput } from '../../domain/entities/line-item.entity';
 import {
@@ -24,6 +25,11 @@ export interface ICreateCheckoutSessionInput {
   description?: string;
   customerCollectionMode?: CustomerCollectionMode;
   prefillCustomer?: CheckoutSessionPrefillCustomer;
+  /**
+   * Os metodos que o comprador pode escolher: subconjunto nao vazio de `PIX` e
+   * `CREDIT_CARD`. Sem ele, so Pix, como antes do cartao.
+   */
+  paymentMethods?: readonly string[];
   successUrl?: string;
   cancelUrl?: string;
   metadata?: Record<string, unknown>;
@@ -36,6 +42,7 @@ export interface ICreateCheckoutSessionOutput {
   checkoutUrl: string;
   customerCollectionMode: CustomerCollectionMode;
   prefillCustomer: CheckoutSessionPrefillCustomer | null;
+  paymentMethods: CheckoutPaymentMethod[];
 }
 
 export class CreateCheckoutSessionUseCase {
@@ -89,6 +96,7 @@ export class CreateCheckoutSessionUseCase {
       description: input.description,
       customerCollectionMode: input.customerCollectionMode ?? CustomerCollectionMode.IDENTIFIED,
       prefillCustomer: input.prefillCustomer,
+      paymentMethods: input.paymentMethods,
       checkoutToken,
       successUrl: input.successUrl,
       cancelUrl: input.cancelUrl,
@@ -105,6 +113,7 @@ export class CreateCheckoutSessionUseCase {
       checkoutUrl: `${this.checkoutBaseUrl}/${checkoutToken}`,
       customerCollectionMode: session.customerCollectionMode,
       prefillCustomer: session.prefillCustomer,
+      paymentMethods: session.paymentMethods,
     };
   }
 }

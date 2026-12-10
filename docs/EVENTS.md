@@ -61,6 +61,11 @@ sai `payment.confirmed`, recusado sai `payment.failed` com o motivo da Recusa em
 `failedReason` e o instante em `failedAt` (o exemplo de `payment.failed` abaixo e
 uma Recusa). Nao existe evento so de cartao.
 
+Pagamento que nasceu no checkout hospedado traz `checkoutSessionId`. No checkout,
+um cartao recusado nao fecha a sessao: cada tentativa sai como `payment.failed`
+com o mesmo `checkoutSessionId`, e a que fecha (cartao aprovado ou Pix gerado) e a
+que a sessao aponta em `paymentId`.
+
 ## Cabecalhos
 
 | Cabecalho | Conteudo |

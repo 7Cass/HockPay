@@ -50,6 +50,7 @@ export class Payment {
   private readonly _pixCharge?: PixChargeObject;
   private readonly _items: LineItemObject[];
   private readonly _card?: PaymentCard;
+  private readonly _checkoutSessionId?: string;
   private readonly _expiresAt?: Date;
   private _paidAt?: Date;
   private _releasedAt?: Date;
@@ -82,6 +83,7 @@ export class Payment {
     this._pixCharge = props.pixCharge;
     this._items = props.items ?? [];
     this._card = props.card;
+    this._checkoutSessionId = props.checkoutSessionId;
     this._expiresAt = props.expiresAt;
     this._paidAt = props.paidAt;
     this._releasedAt = props.releasedAt;
@@ -122,6 +124,7 @@ export class Payment {
       pixCharge: props.pixCharge,
       items: props.items,
       card: props.card,
+      checkoutSessionId: props.checkoutSessionId,
       expiresAt: props.expiresAt,
       metadata: props.metadata,
       createdAt: new Date(),
@@ -226,6 +229,11 @@ export class Payment {
   /** Bandeira, final e validade; so num pagamento de cartao. */
   get card(): PaymentCard | undefined {
     return this._card;
+  }
+
+  /** A checkout session que originou o pagamento, quando veio do checkout hospedado. */
+  get checkoutSessionId(): string | undefined {
+    return this._checkoutSessionId;
   }
 
   /** Pagamento sem prazo (cartao) nao expira. */
@@ -427,6 +435,7 @@ export class Payment {
       pixCharge: this._pixCharge,
       items: this._items,
       card: this._card,
+      checkoutSessionId: this._checkoutSessionId,
       expiresAt: this._expiresAt,
       paidAt: this._paidAt,
       releasedAt: this._releasedAt,
@@ -480,6 +489,12 @@ export interface CreatePaymentProps {
   pixCharge?: PixChargeObject;
   items?: LineItemObject[];
   card?: PaymentCard;
+  /**
+   * A checkout session que originou o pagamento. Toda tentativa do checkout
+   * hospedado fica ligada a ela, inclusive o cartao recusado, que nao fecha
+   * a sessao.
+   */
+  checkoutSessionId?: string;
   expiresAt?: Date;
   metadata?: Record<string, unknown>;
 }
@@ -510,6 +525,12 @@ export interface PaymentProps {
   pixCharge?: PixChargeObject;
   items?: LineItemObject[];
   card?: PaymentCard;
+  /**
+   * A checkout session que originou o pagamento. Toda tentativa do checkout
+   * hospedado fica ligada a ela, inclusive o cartao recusado, que nao fecha
+   * a sessao.
+   */
+  checkoutSessionId?: string;
   expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;
@@ -546,6 +567,12 @@ export interface PaymentObject {
   pixCharge?: PixChargeObject;
   items?: LineItemObject[];
   card?: PaymentCard;
+  /**
+   * A checkout session que originou o pagamento. Toda tentativa do checkout
+   * hospedado fica ligada a ela, inclusive o cartao recusado, que nao fecha
+   * a sessao.
+   */
+  checkoutSessionId?: string;
   expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;

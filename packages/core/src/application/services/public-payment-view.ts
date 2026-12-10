@@ -1,4 +1,5 @@
-import { PaymentObject } from '../../domain/entities/payment.entity';
+import { PaymentCard, PaymentMethod, PaymentObject } from '../../domain/entities/payment.entity';
+import { CardDeclineReason, isCardDeclineReason } from '../../domain/constants/test-cards';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { PixChargeObject, PixChargeStatus } from '../../domain/entities/pix-charge.entity';
 import { PublicLineItem, toPublicLineItem } from '../../domain/entities/line-item.entity';
@@ -39,6 +40,14 @@ export interface PublicPayment {
   items: PublicLineItem[];
   status: PaymentStatus;
   environment: Environment;
+  paymentMethod: PaymentMethod;
+  /** So no cartao: Bandeira, final e validade. Nunca o numero nem o CVV. */
+  card?: PaymentCard;
+  /**
+   * So no cartao recusado: o codigo da Recusa, que o checkout traduz para o
+   * comprador. O `failedReason` do Pix e texto do lojista e continua privado.
+   */
+  declineReason?: CardDeclineReason;
   pixCharge?: PublicPixCharge;
   /** Ausente no cartao, que nasce decidido e nao expira. */
   expiresAt?: Date;
@@ -69,6 +78,13 @@ export function toPublicPayment(payment: PaymentObject): PublicPayment {
     items: (payment.items ?? []).map(toPublicLineItem),
     status: payment.status,
     environment: payment.environment,
+    paymentMethod: payment.paymentMethod,
+    ...(payment.card ? { card: { ...payment.card } } : {}),
+    ...(payment.paymentMethod === PaymentMethod.CREDIT_CARD &&
+    payment.status === PaymentStatus.FAILED &&
+    isCardDeclineReason(payment.failedReason)
+      ? { declineReason: payment.failedReason }
+      : {}),
     pixCharge: payment.pixCharge ? toPublicPixCharge(payment.pixCharge) : undefined,
     expiresAt: payment.expiresAt,
     paidAt: payment.paidAt,

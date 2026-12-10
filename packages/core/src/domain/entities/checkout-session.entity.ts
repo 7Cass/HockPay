@@ -1,6 +1,12 @@
 import { LineItemObject } from './line-item.entity';
 import { Environment } from '../value-objects/environment.vo';
 import { CheckoutSessionInvalidStatusError } from '../errors/checkout-session-invalid-status.error';
+import { InvalidCheckoutPaymentMethodsError } from '../errors/invalid-checkout-payment-methods.error';
+import { PaymentMethod } from './payment.entity';
+
+/** Os metodos que uma checkout session pode aceitar. */
+export const CHECKOUT_PAYMENT_METHODS = [PaymentMethod.PIX, PaymentMethod.CREDIT_CARD] as const;
+export type CheckoutPaymentMethod = (typeof CHECKOUT_PAYMENT_METHODS)[number];
 
 export type SessionStatus = 'OPEN' | 'COMPLETED' | 'EXPIRED';
 export enum CustomerCollectionMode {
@@ -24,6 +30,8 @@ export interface CheckoutSessionProps {
   description?: string;
   customerCollectionMode?: CustomerCollectionMode;
   prefillCustomer?: CheckoutSessionPrefillCustomer | null;
+  /** Os metodos que o comprador pode escolher. Sem eles, so Pix. */
+  paymentMethods?: readonly string[];
   paymentId?: string;
   checkoutToken: string;
   status?: SessionStatus;
@@ -45,6 +53,8 @@ export interface CheckoutSessionObject {
   description: string | null;
   customerCollectionMode: CustomerCollectionMode;
   prefillCustomer: CheckoutSessionPrefillCustomer | null;
+  paymentMethods: CheckoutPaymentMethod[];
+  /** O pagamento que fechou a sessao. Um cartao recusado nao fecha. */
   paymentId: string | null;
   checkoutToken: string;
   status: SessionStatus;
@@ -57,8 +67,12 @@ export interface CheckoutSessionObject {
   updatedAt: Date;
 }
 
+type CheckoutSessionState = Required<Omit<CheckoutSessionProps, 'paymentMethods'>> & {
+  paymentMethods: CheckoutPaymentMethod[];
+};
+
 export class CheckoutSession {
-  private props: Required<CheckoutSessionProps>;
+  private props: CheckoutSessionState;
 
   private constructor(props: CheckoutSessionProps) {
     this.props = {
@@ -69,6 +83,7 @@ export class CheckoutSession {
       description: props.description ?? null,
       customerCollectionMode: props.customerCollectionMode ?? CustomerCollectionMode.IDENTIFIED,
       prefillCustomer: props.prefillCustomer ?? null,
+      paymentMethods: normalizePaymentMethods(props.paymentMethods),
       paymentId: props.paymentId ?? null,
       status: props.status ?? 'OPEN',
       successUrl: props.successUrl ?? null,
@@ -77,7 +92,7 @@ export class CheckoutSession {
       items: props.items ?? [],
       createdAt: props.createdAt ?? new Date(),
       updatedAt: props.updatedAt ?? new Date(),
-    } as Required<CheckoutSessionProps>;
+    } as CheckoutSessionState;
   }
 
   public static create(props: CheckoutSessionProps): CheckoutSession {
@@ -108,6 +123,12 @@ export class CheckoutSession {
   }
   get prefillCustomer(): CheckoutSessionPrefillCustomer | null {
     return this.props.prefillCustomer;
+  }
+  get paymentMethods(): CheckoutPaymentMethod[] {
+    return [...this.props.paymentMethods];
+  }
+  accepts(method: string): method is CheckoutPaymentMethod {
+    return (this.props.paymentMethods as string[]).includes(method);
   }
   get paymentId(): string | null {
     return this.props.paymentId;
@@ -158,6 +179,23 @@ export class CheckoutSession {
   }
 
   public toObject(): CheckoutSessionObject {
-    return { ...this.props };
+    return { ...this.props, paymentMethods: [...this.props.paymentMethods] };
   }
+}
+
+/**
+ * Sem lista, a sessao aceita so Pix, como antes do cartao. Com lista, ela tem
+ * que ser um subconjunto nao vazio de PIX e CREDIT_CARD; repetidos contam uma
+ * vez, e a ordem e sempre Pix antes de cartao.
+ */
+function normalizePaymentMethods(methods: readonly string[] | undefined): CheckoutPaymentMethod[] {
+  if (methods === undefined) return [PaymentMethod.PIX];
+  if (
+    !Array.isArray(methods) ||
+    methods.length === 0 ||
+    methods.some((method) => !(CHECKOUT_PAYMENT_METHODS as readonly string[]).includes(method))
+  ) {
+    throw new InvalidCheckoutPaymentMethodsError();
+  }
+  return CHECKOUT_PAYMENT_METHODS.filter((method) => methods.includes(method));
 }
