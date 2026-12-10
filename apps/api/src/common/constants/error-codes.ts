@@ -14,6 +14,9 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   INVALID_AMOUNT: 400,
   INVALID_PAYMENT_AMOUNT: 400,
   UNSUPPORTED_PAYMENT_METHOD: 422,
+  // Erro de quem integra, nao Recusa: a Recusa e 201 com o pagamento FAILED.
+  INVALID_CARD: 422,
+  UNKNOWN_TEST_CARD: 422,
   INVALID_CURRENCY: 400,
   INVALID_WEBHOOK_URL: 400,
   INVALID_ALERT_CHANNEL: 400,
@@ -52,6 +55,7 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   TRANSACTION_CONFLICT: 409,
   SLUG_ALREADY_EXISTS: 409,
   INVALID_SUSPICION_TRANSITION: 409,
+  CARD_PAYMENT_ALREADY_DECIDED: 409,
   // Only the risk sweep meets it, and skips it; mapped so it never reads as a 500.
   SUSPICION_ALREADY_OPEN: 409,
 
@@ -149,6 +153,8 @@ export const ERROR_CATEGORIES = {
     'INVALID_WEBHOOK_EVENTS',
     'INVALID_PAYMENT_AMOUNT',
     'UNSUPPORTED_PAYMENT_METHOD',
+    'INVALID_CARD',
+    'UNKNOWN_TEST_CARD',
     'INVALID_PAYMENT_STATUS_TRANSITION',
   ],
 
@@ -174,6 +180,7 @@ export const ERROR_CATEGORIES = {
     'PAYMENT_LINK_CANNOT_BE_CANCELLED',
     'INVALID_SUSPICION_TRANSITION',
     'SUSPICION_ALREADY_OPEN',
+    'CARD_PAYMENT_ALREADY_DECIDED',
   ],
 
   /** Requested resource does not exist */

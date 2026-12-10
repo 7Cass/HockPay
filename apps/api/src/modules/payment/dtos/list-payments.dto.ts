@@ -8,7 +8,8 @@ import {
   IsString,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { PaymentStatus } from '@hockpay/core';
+import { PaymentMethod, PaymentStatus } from '@hockpay/core';
+import type { PaymentCard } from '@hockpay/core';
 
 /**
  * Query DTO for listing payments.
@@ -71,6 +72,9 @@ export class ListPaymentsResponseDto {
     payerDocument?: string;
     payerEmail?: string;
     status: PaymentStatus;
+    paymentMethod: PaymentMethod;
+    /** So no cartao: Bandeira, final e validade. */
+    card?: PaymentCard;
     pixChargeId?: string;
     pixCharge?: {
       id: string;
@@ -78,10 +82,11 @@ export class ListPaymentsResponseDto {
       pixTxId: string;
     };
     checkoutUrl?: string;
-    expiresAt: Date;
+    expiresAt?: Date;
     paidAt?: Date;
     releasedAt?: Date;
     failedReason?: string;
+    failedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
   }[];

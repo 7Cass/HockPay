@@ -93,6 +93,7 @@ export class PaymentController {
       customer: dto.customer,
       environment,
       paymentMethod: dto.paymentMethod,
+      card: dto.card,
       paymentDetails: dto.paymentDetails,
       acquirerId: dto.acquirerId,
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,

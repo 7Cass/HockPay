@@ -50,7 +50,7 @@ export class CustomerHistoryPaymentDto {
   status: PaymentStatus;
   paymentMethod: PaymentMethod;
   pixTxId?: string;
-  expiresAt: Date;
+  expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;
   failedReason?: string;

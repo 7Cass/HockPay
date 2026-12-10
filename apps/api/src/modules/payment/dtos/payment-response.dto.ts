@@ -1,5 +1,6 @@
 import { PaymentStatus, PaymentMethod } from '@hockpay/core';
 import type {
+  PaymentCard,
   CheckoutSessionObject,
   PaymentTimelineEvent,
   ReceiptObject,
@@ -33,6 +34,8 @@ export class PaymentResponseDto {
   status: PaymentStatus;
   environment: string;
   paymentMethod: PaymentMethod;
+  /** So no cartao: Bandeira, final e validade. Nunca o numero nem o CVV. */
+  card?: PaymentCard;
   paymentDetails?: Record<string, unknown>;
   acquirerId?: string;
   totalRefunded: number;
@@ -47,10 +50,13 @@ export class PaymentResponseDto {
     expiresAt?: Date | null;
   };
   checkoutUrl?: string;
-  expiresAt: Date;
+  /** Ausente no cartao, que nasce decidido e nao expira. */
+  expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;
+  /** No cartao recusado, o motivo da Recusa (`insufficient_funds`...). */
   failedReason?: string;
+  failedAt?: Date;
   metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;

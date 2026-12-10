@@ -1,4 +1,5 @@
 import {
+  Allow,
   IsString,
   IsOptional,
   IsInt,
@@ -16,6 +17,7 @@ import {
   MAX_AMOUNT_LABEL,
   PaymentMethod,
 } from '@hockpay/core';
+import type { CardInput } from '@hockpay/core';
 
 const CUSTOMER_DOCUMENT_PATTERN =
   /^(\d{11}|\d{14}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/;
@@ -119,10 +121,20 @@ export class CreatePaymentDto {
   @MaxLength(500)
   description?: string;
 
+  /** `PIX` (padrao) ou `CREDIT_CARD`. Boleto e debito sao recusados. */
   @IsOptional()
   @IsString()
   @MaxLength(50)
   paymentMethod?: PaymentMethod;
+
+  /**
+   * Obrigatorio em `CREDIT_CARD`: `{ number, expMonth, expYear, cvc,
+   * holderName }`, com um Cartao de teste do catalogo. Passa cru de
+   * proposito: o formato e regra do dominio, e a falha dele e 422
+   * `INVALID_CARD`, nao o 400 generico de validacao. Nunca e gravado inteiro.
+   */
+  @Allow()
+  card?: CardInput;
 
   @IsOptional()
   @IsObject()
