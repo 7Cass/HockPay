@@ -35,7 +35,7 @@
     "seed:demo": "node --env-file-if-exists=.env scripts/seed-merchant-demo.mjs",
     "clean": "turbo run clean && rm -rf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "format:check": "turbo run format:check",
+    "format:check": "turbo run format:check && prettier --check \"scripts/**/*.{js,mjs,cjs,ts}\"",
     "db:generate": "pnpm --filter @hockpay/database db:generate",
     "db:migrate": "pnpm --filter @hockpay/database db:migrate:dev",
     "db:deploy": "pnpm --filter @hockpay/database db:migrate:deploy"
