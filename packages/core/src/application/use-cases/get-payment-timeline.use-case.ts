@@ -16,6 +16,7 @@ import { IWebhookLogRepository } from '../../domain/repositories/webhook-log.rep
 import {
   enrichPaymentAttempt,
   enrichPaymentAttempts,
+  PaymentAttemptView,
 } from '../services/payment-attempt-context.service';
 
 export type PaymentTimelineEventType =
@@ -52,8 +53,8 @@ export interface IGetPaymentTimelineInput {
 }
 
 export interface IGetPaymentTimelineOutput {
-  payment: PaymentObject;
-  relatedAttempts: PaymentObject[];
+  payment: PaymentAttemptView;
+  relatedAttempts: PaymentAttemptView[];
   checkoutSession?: CheckoutSessionObject | null;
   receipt?: ReceiptObject | null;
   refunds: RefundObject[];

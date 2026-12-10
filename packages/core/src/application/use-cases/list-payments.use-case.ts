@@ -1,4 +1,3 @@
-import { PaymentObject } from '../../domain/entities/payment.entity';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import {
@@ -6,7 +5,10 @@ import {
   ListPaymentsOptions,
   ListPaymentsResult,
 } from '../../domain/repositories/payment.repository.interface';
-import { enrichPaymentAttempts } from '../services/payment-attempt-context.service';
+import {
+  enrichPaymentAttempts,
+  PaymentAttemptView,
+} from '../services/payment-attempt-context.service';
 
 /**
  * Input DTO for ListPaymentsUseCase.
@@ -27,7 +29,7 @@ export interface IListPaymentsInput {
  * Output DTO for ListPaymentsUseCase.
  */
 export interface IListPaymentsOutput {
-  payments: PaymentObject[];
+  payments: PaymentAttemptView[];
   total: number;
   page: number;
   limit: number;

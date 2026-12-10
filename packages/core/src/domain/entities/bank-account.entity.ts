@@ -129,7 +129,7 @@ export class BankAccount {
     this._updatedAt = new Date();
   }
 
-  toObject(): object {
+  toObject(): BankAccountProps {
     return {
       id: this._id,
       storeId: this._storeId,

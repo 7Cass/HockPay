@@ -1,4 +1,4 @@
-import { Payment, PaymentMethod, PaymentObject } from '../../domain/entities/payment.entity';
+import { Payment, PaymentMethod } from '../../domain/entities/payment.entity';
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
 import { PaymentLinkListItem, PaymentLinkStatus } from '../../domain/entities/payment-link.entity';
 import { PixChargeStatus } from '../../domain/entities/pix-charge.entity';
@@ -11,7 +11,10 @@ import { IPaymentLinkRepository } from '../../domain/repositories/payment-link.r
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
 import { FeePolicy } from '../services/fee-policy.service';
 import { forkLineItemSnapshot } from '../../domain/entities/line-item.entity';
-import { enrichPaymentAttempt } from '../services/payment-attempt-context.service';
+import {
+  enrichPaymentAttempt,
+  PaymentAttemptView,
+} from '../services/payment-attempt-context.service';
 import { PaymentLinkNotFoundError } from '../../domain/errors/payment-link-not-found.error';
 import { PaymentLinkUnavailableError } from '../../domain/errors/payment-link-unavailable.error';
 import { emitPaymentLinkEvent } from '../services/payment-link-event.service';
@@ -26,7 +29,7 @@ export interface IFailPaymentLinkInput {
 }
 
 export interface IFailPaymentLinkOutput {
-  payment: PaymentObject;
+  payment: PaymentAttemptView;
 }
 
 export class FailPaymentLinkUseCase {
