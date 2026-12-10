@@ -36,6 +36,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - Cartao (docs/adr/0013): `card_brand` (enum `CardBrand`: `VISA`, `MASTERCARD`), `card_last4`, `card_exp_month` e `card_exp_year`, todas nulas e so preenchidas em `CREDIT_CARD`. O numero inteiro e o CVV nao tem coluna. O cartao nasce `CONFIRMED` ou `FAILED`, sem `PixCharge` (`pix_charge_id` nulo).
 - `expires_at` aceita nulo: o cartao nasce decidido e nao expira. Os jobs de expiracao filtram `expires_at < now()` em `PENDING`, que ja deixa o nulo de fora.
 - `failed_at` e gravado em toda transicao para `FAILED` desde o cartao, Pix incluido. Os `FAILED` antigos ficam nulos (sem backfill). No cartao recusado, `failed_reason` e o motivo da Recusa (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`).
+- `checkout_session_id` (FK opcional para `checkout_sessions`, `ON DELETE SET NULL`, com indice) liga o pagamento a checkout session que o originou. Toda tentativa do checkout hospedado tem a ligacao, inclusive o cartao recusado, que nao fecha a sessao. Pagamento pela API e pelo Payment Link fica nulo, e os anteriores a coluna tambem (sem backfill). Sai em `checkoutSessionId` na API e nos webhooks.
 - Indice parcial `payments_one_paid_per_pix_charge_idx` garante no maximo um payment `CONFIRMED`/`RELEASED` por `pixChargeId`. Tentativas `FAILED`/`PENDING`/`EXPIRED` na mesma charge continuam permitidas. A migration SQL e a fonte; o schema Prisma documenta o nome porque nao expressa `WHERE`.
 - Indice `payments(store_id, environment, paid_at)` serve a varredura de risco, que le o LIVE pago de uma loja por `paidAt`: a soma e os ids do Volume, a soma e a quantidade do historico, o maior pago e os ids a partir do limiar do Valor atipico.
 - Indice `payments(store_id, environment, created_at)` serve as Transacoes rapidas, que contam os pagamentos LIVE criados de uma loja por `createdAt`, em qualquer status: a quantidade e os ids da janela de 10 min e a quantidade do historico de 30 dias.
@@ -60,7 +61,9 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 - `CheckoutSession` guarda token, valor, URLs de retorno, estado e opcionalmente `Payment`.
 - Pode ser criada com `amount` direto ou com `items`; se `items` existir, o valor e derivado dos subtotais.
-- `fulfill` cria/submete pagamento conforme o modo de coleta de customer.
+- `payment_methods` (`PaymentMethod[]`, padrao `{PIX}`) sao os metodos que o comprador pode escolher: subconjunto nao vazio de `PIX` e `CREDIT_CARD`, gravado sempre na ordem Pix, cartao. As sessoes anteriores a coluna ficam so com Pix.
+- `fulfill` cria/submete pagamento conforme o modo de coleta de customer e o metodo escolhido. Cada chamada que chega a autorizar vira um `Payment` com `checkout_session_id` apontando a sessao.
+- `payment_id` (unico) aponta so o pagamento que fechou a sessao: cartao aprovado ou Pix gerado. Um cartao recusado grava a tentativa `FAILED` e deixa a sessao `OPEN` com `payment_id` nulo, entao uma sessao pode ter varias tentativas (`payments.checkout_session_id`) e no maximo um `payment_id`.
 
 ### BankAccount e Withdrawal
 

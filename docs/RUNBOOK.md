@@ -203,7 +203,7 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 | `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST e webhook entregue pelo worker.                                                                                                                       |
 | `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                      |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                           |
-| `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker. |
+| `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker. |
 | `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                            |
 | `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                             |
 | `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                                                                                                        |
@@ -361,6 +361,32 @@ curl -X POST http://localhost:3000/api/v1/refunds \
 ```
 
 Em LIVE, a mesma chamada com uma key `hk_live_` de loja aprovada pela mesa usa os mesmos Cartoes de teste e credita o ledger LIVE. Numa loja nao aprovada, volta a recusa de LIVE de sempre, `422` `STORE_LIVE_NOT_ENABLED`. Um cartao LIVE aprovado de R$ 3.000 numa loja sem historico levanta a Suspeita de Valor atipico como o Pix da receita mais abaixo: o motor nao olha o metodo. `pnpm smoke:card` executa estas receitas na CI.
+
+### Checkout hospedado com cartao
+
+A checkout session declara os metodos que o comprador pode escolher em `paymentMethods`, um subconjunto nao vazio de `PIX` e `CREDIT_CARD`. Sem ele, a sessao fica so com Pix, como antes. Qualquer outro valor (boleto, debito, lista vazia) e `422` `INVALID_CHECKOUT_PAYMENT_METHODS`. O payment link continua so Pix.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/checkout-sessions \
+  -H "Authorization: Bearer hk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: checkout-cartao-$(date +%s)" \
+  -d '{"amount":10000,"customerCollectionMode":"GUEST","paymentMethods":["PIX","CREDIT_CARD"]}'
+```
+
+A resposta traz `checkoutToken`, `checkoutUrl` e `paymentMethods`. Em `http://localhost:3333/TOKEN` o comprador escolhe entre Pix e cartao (a escolha so aparece com mais de um metodo), e a tela confere Luhn, Bandeira e validade antes de enviar. O link "Cartoes de teste" abre o catalogo acima; no LIVE ele vem com o rotulo "simulado".
+
+O que a tela faz, pela API publica do checkout (sem credencial). O metodo vai em `paymentMethod` (sem ele, Pix) e o cartao em `card`, no mesmo formato do `POST /payments`. Uma Recusa:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/checkout-sessions/TOKEN/fulfill \
+  -H "Content-Type: application/json" \
+  -d '{"customer":{"name":"Ana Ribeiro"},"paymentMethod":"CREDIT_CARD","card":{"number":"4000000000009995","expMonth":12,"expYear":2030,"cvc":"123","holderName":"ANA RIBEIRO"}}'
+```
+
+Volta `200` com `sessionStatus: "OPEN"` e o pagamento da tentativa: `FAILED`, `card` resumido e o codigo da Recusa em `declineReason`, que a tela traduz ("Saldo insuficiente"). A sessao continua aberta e sem `paymentId`; a tentativa fica gravada como pagamento `FAILED` com `checkoutSessionId` apontando a sessao, e o integrador recebe `payment.failed` dela. Repita com `4242424242424242`: volta `sessionStatus: "COMPLETED"` e o pagamento `CONFIRMED`, sem QR nem `expiresAt`, e o `paymentId` da sessao passa a apontar esse pagamento. Trocar para Pix depois da Recusa e o mesmo fulfill com `"paymentMethod":"PIX"` e sem `card`: o Pix gerado tambem fecha a sessao.
+
+Cartao numa sessao que nao aceita cartao (ou Pix numa sessao so de cartao) e `422` `PAYMENT_METHOD_NOT_ACCEPTED`. Formato invalido e numero fora do catalogo sao os mesmos `422` do `POST /payments` e nao gravam tentativa. Um segundo envio numa sessao ja fechada devolve o pagamento que a fechou, sem autorizar de novo. Nao ha limite de tentativas por sessao. `pnpm smoke:card` executa esta receita na CI.
 
 ### Abrir sessao de dashboard
 
