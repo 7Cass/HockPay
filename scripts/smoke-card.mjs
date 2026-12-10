@@ -236,7 +236,11 @@ function cardBody(number, overrides = {}) {
 }
 
 /** Cobranca de cartao pela API key; devolve a resposta crua. */
-async function chargeCard(apiKey, label, { card, amount = 10000, paymentMethod = 'CREDIT_CARD', key } = {}) {
+async function chargeCard(
+  apiKey,
+  label,
+  { card, amount = 10000, paymentMethod = 'CREDIT_CARD', key } = {},
+) {
   return new Client(`card ${label}`).request('/payments', {
     method: 'POST',
     headers: {
@@ -553,10 +557,7 @@ async function scenarioRefund(ctx) {
     headers: { 'Idempotency-Key': `card-refund-${runId}` },
     body: { paymentId: visa.id, amount: 10000, reason: 'smoke card refund' },
   });
-  check(
-    refund.status === 201,
-    `The card refund answered ${describe(refund)}; expected 201.`,
-  );
+  check(refund.status === 201, `The card refund answered ${describe(refund)}; expected 201.`);
   const after = await new Client('read').ok(`/payments/${visa.id}`, {
     headers: { Authorization: `Bearer ${testKey}` },
   });
@@ -695,7 +696,7 @@ async function scenarioLive() {
   step('6. Risk: the sweep raises an atypical amount Suspicion with the card payment');
   let suspicion;
   let polls = 0;
-  for (const deadline = Date.now() + RISK_SWEEP_WAIT_MS; Date.now() < deadline; ) {
+  for (const deadline = Date.now() + RISK_SWEEP_WAIT_MS; Date.now() < deadline;) {
     polls += 1;
     const page = await desk.ok(`/operator/stores/${atypicalStoreId}/suspicions?limit=100`);
     suspicion = page.data.find((item) => item.type === 'ATYPICAL_AMOUNT');
