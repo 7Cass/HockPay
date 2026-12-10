@@ -30,8 +30,8 @@ import { TimeRange } from '../../domain/value-objects/time-range.vo';
 export interface RiskFinding {
   evaluation: RiskEvaluation;
   paymentIds: string[];
-  /** How many attempts a rate came from (docs/adr/0014). Only DECLINE_RATE. */
-  sampleSize?: number;
+  /** How many attempts a rate came from (docs/adr/0014). `null` but in DECLINE_RATE. */
+  sampleSize: number | null;
 }
 
 /**
@@ -61,7 +61,7 @@ const volume: RiskRule = {
     );
 
     const evaluation = evaluateVolume({ measure: paid.total, historyTotal: history.total });
-    return evaluation.fires ? { evaluation, paymentIds: paid.paymentIds } : null;
+    return evaluation.fires ? { evaluation, paymentIds: paid.paymentIds, sampleSize: null } : null;
   },
 };
 
@@ -84,7 +84,7 @@ const atypicalAmount: RiskRule = {
     // Every payment of the window past the threshold, not only the largest:
     // the desk sees at once whether it was one payment or several.
     const paymentIds = await payments.livePaidIdsAtLeast(storeId, window, evaluation.threshold);
-    return { evaluation, paymentIds };
+    return { evaluation, paymentIds, sampleSize: null };
   },
 };
 
@@ -98,27 +98,27 @@ const rapidPayments: RiskRule = {
     );
 
     const evaluation = evaluateRapidPayments({ windowCount: created.length, historyCount });
-    return evaluation.fires ? { evaluation, paymentIds: created } : null;
+    return evaluation.fires ? { evaluation, paymentIds: created, sampleSize: null } : null;
   },
 };
 
 const declineRate: RiskRule = {
   windowMs: DECLINE_RATE_WINDOW_MS,
   async evaluate(payments, storeId, window) {
-    const attempts = await payments.liveCardAttemptsBetween(storeId, window);
+    const sample = await payments.liveCardAttemptsBetween(storeId, window);
     const history = await payments.liveCardAttemptSummaryBetween(
       storeId,
       riskHistoryRange(window, DECLINE_RATE_HISTORY_DAYS),
     );
 
     const evaluation = evaluateDeclineRate({
-      window: { attempts: attempts.attempts, declined: attempts.declinedIds.length },
+      window: { attempts: sample.attempts, declined: sample.declinedIds.length },
       history,
     });
     if (!evaluation?.fires) return null;
     // The Recusas are the payments behind the measure; the attempts that went
     // through are only counted, in the sample.
-    return { evaluation, paymentIds: attempts.declinedIds, sampleSize: attempts.attempts };
+    return { evaluation, paymentIds: sample.declinedIds, sampleSize: sample.attempts };
   },
 };
 
