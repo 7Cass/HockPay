@@ -434,6 +434,10 @@ model Payment {
   failedReason   String?       @map("failed_reason")
   // Gravado em todo FAILED desde o cartao; os antigos ficam nulos.
   failedAt       DateTime?     @map("failed_at")
+  // A checkout session que originou o pagamento. Toda tentativa do checkout
+  // hospedado fica ligada a ela, inclusive o cartao recusado, que nao fecha a
+  // sessao. O pagamento que fechou e o `payment_id` da sessao.
+  checkoutSessionId String?    @map("checkout_session_id")
   metadata       Json?
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
@@ -441,7 +445,8 @@ model Payment {
   store              Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
   customer           Customer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
   pixCharge          PixCharge?          @relation(fields: [pixChargeId], references: [id], onDelete: SetNull)
-  checkoutSession    CheckoutSession?
+  checkoutSession    CheckoutSession?    @relation("CheckoutSessionClosingPayment")
+  originCheckoutSession CheckoutSession? @relation("CheckoutSessionAttempts", fields: [checkoutSessionId], references: [id], onDelete: SetNull)
   items              PaymentItem[]
   refunds            Refund[]
   receipt            Receipt?
@@ -457,6 +462,7 @@ model Payment {
   // os criados por createdAt (Transacoes rapidas).
   @@index([storeId, environment, paidAt])
   @@index([storeId, environment, createdAt])
+  @@index([checkoutSessionId])
   // Prisma cannot express the partial unique index created in
   // 20260523093000_unique_paid_payment_per_pix_charge:
   // payments_one_paid_per_pix_charge_idx ON pix_charge_id
@@ -502,6 +508,9 @@ model CheckoutSession {
   description            String?
   customerCollectionMode CustomerCollectionMode @default(IDENTIFIED) @map("customer_collection_mode")
   prefillCustomer        Json?                  @map("prefill_customer")
+  // Os metodos que o comprador pode escolher. Sem eles, so Pix.
+  paymentMethods         PaymentMethod[]        @default([PIX]) @map("payment_methods")
+  // O pagamento que fechou a sessao: cartao aprovado ou Pix gerado.
   paymentId              String?                @unique @map("payment_id")
   checkoutToken          String                 @unique @map("checkout_token")
   status                 SessionStatus          @default(OPEN)
@@ -513,7 +522,8 @@ model CheckoutSession {
   updatedAt              DateTime               @updatedAt @map("updated_at")
 
   store   Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  payment Payment?              @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  payment Payment?              @relation("CheckoutSessionClosingPayment", fields: [paymentId], references: [id], onDelete: SetNull)
+  attempts Payment[]            @relation("CheckoutSessionAttempts")
   items   CheckoutSessionItem[]
 
   @@map("checkout_sessions")
