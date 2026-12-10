@@ -60,6 +60,7 @@ export { PaymentStatus } from '../../core/models/payment';
 export {
   cardBrandLabel,
   cardLabel,
+  isCardDecline,
   paymentMethodLabel,
   type CardBrand,
   type PaymentMethod,

@@ -6,7 +6,15 @@ import { map } from 'rxjs';
 
 import { chargeCommands, paymentTimelineResource } from '../../data/charges';
 import { ledgerLabel } from '../../data/money';
-import { cardBrandLabel, paymentMethodLabel, parseReaisToCents } from '../../domain/api-contracts';
+import {
+  type CardBrand,
+  type PaymentMethod,
+  type PaymentObject,
+  cardBrandLabel,
+  isCardDecline,
+  paymentMethodLabel,
+  parseReaisToCents,
+} from '../../domain/api-contracts';
 import { toApiFailure } from '../../domain/api-error';
 import {
   DEFAULT_FAIL_REASON,
@@ -263,11 +271,11 @@ export class ConsolePaymentDetail {
   }
 
   /* ── Método e cartão ───────────────────────────────────────────────── */
-  protected methodLabel(method?: string): string {
+  protected methodLabel(method?: PaymentMethod): string {
     return paymentMethodLabel(method);
   }
 
-  protected brandLabel(brand: string): string {
+  protected brandLabel(brand: CardBrand): string {
     return cardBrandLabel(brand);
   }
 
@@ -279,8 +287,15 @@ export class ConsolePaymentDetail {
     return cardExpiryLabel(card);
   }
 
-  protected decline(reason?: string): string | null {
-    return declineLabel(reason);
+  /** Um cartão recusado: o motivo é um código de Recusa, e não texto livre. */
+  protected isDecline(payment: PaymentObject): boolean {
+    return isCardDecline(payment);
+  }
+
+  /** A frase da Recusa num cartão recusado; o motivo como veio no resto. */
+  protected failureText(payment: PaymentObject): string {
+    const reason = payment.failedReason ?? '';
+    return (isCardDecline(payment) && declineLabel(reason)) || reason;
   }
 
   protected money(cents?: number | null): string {

@@ -5,6 +5,7 @@
  * tela usa mais desde a fatia 7 do console. O servico saiu; a forma do contrato
  * fica aqui, onde as duas costuras (`merchant/` e `admin/`) a buscam.
  */
+import type { CardBrand, PaymentMethod } from './payment-method';
 import type { ReceiptObject } from './receipt';
 import type { TransactionObject } from './transaction';
 
@@ -37,7 +38,7 @@ export interface PaymentObject {
   payerEmail?: string;
   status: PaymentStatus;
   environment?: string;
-  paymentMethod?: string;
+  paymentMethod?: PaymentMethod;
   /** Só no cartão: Bandeira, final e validade. O Hockpay não guarda o resto. */
   card?: PaymentCard;
   paymentDetails?: Record<string, unknown>;
@@ -66,7 +67,7 @@ export interface PaymentObject {
 }
 
 export interface PaymentCard {
-  brand: string;
+  brand: CardBrand;
   last4: string;
   expMonth: number;
   expYear: number;

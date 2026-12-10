@@ -30,18 +30,29 @@ const BRAND_LABELS: Readonly<Record<CardBrand, string>> = {
  * a API só aceitava Pix. Um método que a tela ainda não conhece aparece pelo
  * próprio código em vez de sumir.
  */
-export function paymentMethodLabel(method?: string | null): string {
+export function paymentMethodLabel(method?: PaymentMethod | null): string {
   if (!method) return METHOD_LABELS.PIX;
-  return METHOD_LABELS[method as PaymentMethod] ?? method;
+  return METHOD_LABELS[method] ?? method;
 }
 
 /** A Bandeira por extenso; uma que a tela não conhece aparece pelo código. */
-export function cardBrandLabel(brand?: string | null): string {
+export function cardBrandLabel(brand?: CardBrand | null): string {
   if (!brand) return '—';
-  return BRAND_LABELS[brand as CardBrand] ?? brand;
+  return BRAND_LABELS[brand] ?? brand;
 }
 
 /** "Visa •••• 4242". O Hockpay não tem o resto do número para mostrar. */
-export function cardLabel(card: { readonly brand: string; readonly last4: string }): string {
+export function cardLabel(card: { readonly brand: CardBrand; readonly last4: string }): string {
   return `${cardBrandLabel(card.brand)} •••• ${card.last4}`;
+}
+
+/**
+ * Um cartão recusado: o `failedReason` dele é um código de Recusa, e não o
+ * texto livre de uma falha de Pix.
+ */
+export function isCardDecline(payment: {
+  readonly paymentMethod?: PaymentMethod | null;
+  readonly status: string;
+}): boolean {
+  return payment.paymentMethod === 'CREDIT_CARD' && payment.status === 'FAILED';
 }

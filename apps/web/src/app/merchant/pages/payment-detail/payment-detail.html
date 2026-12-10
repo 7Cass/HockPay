@@ -227,10 +227,10 @@
           }
           @if (item.status === 'FAILED' && item.failedReason) {
             <div>
-              <dt>{{ decline(item.failedReason) ? 'Motivo da Recusa' : 'Motivo da falha' }}</dt>
+              <dt>{{ isDecline(item) ? 'Motivo da Recusa' : 'Motivo da falha' }}</dt>
               <dd>
-                {{ decline(item.failedReason) || item.failedReason }}
-                @if (decline(item.failedReason)) {
+                {{ failureText(item) }}
+                @if (isDecline(item)) {
                   <span class="quiet mer-mono">{{ item.failedReason }}</span>
                 }
               </dd>
@@ -358,9 +358,7 @@
                   {{ attempt.createdAt | date: 'dd/MM/yy HH:mm' }}
                 </span>
                 @if (attempt.failedReason) {
-                  <span class="quiet">{{
-                    decline(attempt.failedReason) || attempt.failedReason
-                  }}</span>
+                  <span class="quiet">{{ failureText(attempt) }}</span>
                 }
               </a>
             }

@@ -7,12 +7,14 @@
  * webhook e na própria integração; a frase em português mora só no console do
  * lojista.
  */
+import { type PaymentMethod, isCardDecline } from './api-contracts';
+
 /** O código da Recusa, só num cartão que falhou; `null` no resto. */
 export function declineCode(payment: {
-  readonly paymentMethod?: string | null;
+  readonly paymentMethod?: PaymentMethod | null;
   readonly status: string;
   readonly failedReason?: string | null;
 }): string | null {
-  if (payment.paymentMethod !== 'CREDIT_CARD' || payment.status !== 'FAILED') return null;
+  if (!isCardDecline(payment)) return null;
   return payment.failedReason || null;
 }

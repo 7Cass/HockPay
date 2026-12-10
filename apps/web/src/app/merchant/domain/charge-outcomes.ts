@@ -1,3 +1,4 @@
+import type { PaymentMethod } from './api-contracts';
 import type { Tone } from './tone';
 
 /**
@@ -60,7 +61,7 @@ const OUTCOMES: Readonly<Record<OutcomeAction, Outcome>> = {
  * API responde 409 a confirmar, falhar ou expirar um cartão. Dele só sobra a
  * liberação, que é do settlement e vale para qualquer método.
  */
-export function outcomesFor(status: string, paymentMethod?: string): readonly Outcome[] {
+export function outcomesFor(status: string, paymentMethod?: PaymentMethod): readonly Outcome[] {
   if (isCard(paymentMethod)) {
     return status?.toUpperCase() === 'CONFIRMED' ? [OUTCOMES.release] : [];
   }
@@ -77,8 +78,8 @@ export function outcomesFor(status: string, paymentMethod?: string): readonly Ou
 
 /* ── Método e cartão ──────────────────────────────────────────────────────── */
 
-export function isCard(paymentMethod?: string | null): boolean {
-  return paymentMethod?.toUpperCase() === 'CREDIT_CARD';
+export function isCard(paymentMethod?: PaymentMethod | null): boolean {
+  return paymentMethod === 'CREDIT_CARD';
 }
 
 /** O final do cartão. O Hockpay não tem o resto para mostrar. */

@@ -17,6 +17,7 @@ import {
   PaymentStatus,
   cardLabel,
   paymentMethodLabel,
+  type CardBrand,
   type GetPaymentTimelineResponseDto,
   type PaymentObject,
 } from '../../../domain/api-contracts';
@@ -267,7 +268,7 @@ export class OperatorInvestigation {
     return paymentMethodLabel(payment.paymentMethod);
   }
 
-  protected cardOf(card: { brand: string; last4: string }): string {
+  protected cardOf(card: { brand: CardBrand; last4: string }): string {
     return cardLabel(card);
   }
 

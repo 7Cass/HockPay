@@ -2,7 +2,9 @@ import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
 import {
+  type CardBrand,
   type ListPaymentsResponseDto,
+  type PaymentMethod,
   type PaymentObject,
   cardLabel,
   paymentMethodLabel,
@@ -77,8 +79,8 @@ export interface PaymentMethodCell {
  * Bandeira e o final (a validade fica só no pagamento).
  */
 export function paymentMethodCell(source: {
-  readonly paymentMethod?: string | null;
-  readonly card?: { readonly brand: string; readonly last4: string } | null;
+  readonly paymentMethod?: PaymentMethod | null;
+  readonly card?: { readonly brand: CardBrand; readonly last4: string } | null;
 }): PaymentMethodCell {
   return {
     method: paymentMethodLabel(source.paymentMethod),

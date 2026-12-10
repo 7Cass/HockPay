@@ -1,4 +1,6 @@
 /** DTO de comprovante como a API o devolve. */
+import type { CardBrand, PaymentMethod } from './payment-method';
+
 export enum ReceiptStatus {
   ISSUED = 'ISSUED',
   CANCELLED = 'CANCELLED',
@@ -20,9 +22,9 @@ export interface ReceiptObject {
   netAmount: number;
   currency: string;
   description?: string;
-  paymentMethod?: string;
+  paymentMethod?: PaymentMethod;
   /** Só no cartão: a Bandeira e o final. */
-  card?: { brand: string; last4: string };
+  card?: { brand: CardBrand; last4: string };
   items?: Array<{
     name: string;
     quantity: number;

@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
+import type { CardBrand, PaymentMethod } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { MerchantApi } from './api';
 import { readable } from './resource-value';
@@ -86,9 +87,9 @@ export interface ReceiptDetail extends ReceiptRow {
   readonly currency: string;
   readonly description?: string;
   /** O método do pagamento, copiado na emissão. */
-  readonly paymentMethod?: string;
+  readonly paymentMethod?: PaymentMethod;
   /** Só no cartão: a Bandeira e o final. */
-  readonly card?: { readonly brand: string; readonly last4: string };
+  readonly card?: { readonly brand: CardBrand; readonly last4: string };
   readonly items?: readonly ReceiptItem[];
   readonly createdAt: string;
   readonly updatedAt: string;

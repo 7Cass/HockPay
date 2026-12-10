@@ -38,6 +38,7 @@ export { PaymentStatus } from '../../core/models/payment';
 // O método e a Bandeira com as mesmas palavras do console do lojista.
 export {
   cardLabel,
+  isCardDecline,
   paymentMethodLabel,
   type CardBrand,
   type PaymentMethod,
