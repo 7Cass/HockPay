@@ -1,6 +1,7 @@
 import { Payment } from '../entities/payment.entity';
 import { LineItemObject } from '../entities/line-item.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
+import { CardAttemptCount } from '../policies/decline-rate-rule.policy';
 import { Environment } from '../value-objects/environment.vo';
 import { TimeRange } from '../value-objects/time-range.vo';
 
@@ -167,17 +168,12 @@ export interface IPaymentRepository {
   liveCardAttemptsBetween(storeId: string, range: TimeRange): Promise<LiveCardAttempts>;
 
   /** Same filter as `liveCardAttemptsBetween`: how many and how many declined. */
-  liveCardAttemptSummaryBetween(storeId: string, range: TimeRange): Promise<LiveCardAttemptSummary>;
+  liveCardAttemptSummaryBetween(storeId: string, range: TimeRange): Promise<CardAttemptCount>;
 }
 
 export interface LiveCardAttempts {
   attempts: number;
   declinedIds: string[];
-}
-
-export interface LiveCardAttemptSummary {
-  attempts: number;
-  declined: number;
 }
 
 export interface LiveVolume {

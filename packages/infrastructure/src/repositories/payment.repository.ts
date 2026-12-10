@@ -7,8 +7,8 @@ import {
   PaymentStatus,
   Environment,
   LineItemObject,
+  CardAttemptCount,
   LiveCardAttempts,
-  LiveCardAttemptSummary,
   LivePaidSummary,
   PaymentCard,
   PaymentMethod,
@@ -445,7 +445,7 @@ export class PaymentRepository implements IPaymentRepository {
   async liveCardAttemptSummaryBetween(
     storeId: string,
     range: TimeRange,
-  ): Promise<LiveCardAttemptSummary> {
+  ): Promise<CardAttemptCount> {
     const where = this.liveCardWhere(storeId, range);
     const attempts = await this.prisma.payment.count({ where });
     const declined = await this.prisma.payment.count({

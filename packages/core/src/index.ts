@@ -28,8 +28,10 @@ export * from './domain/entities/withdrawal.entity';
 export * from './domain/entities/suspicion.entity';
 
 // Domain - Policies: the risk rules are read only inside core, by the sweep.
-// The card authorization runs inside create payment; only its shapes leave.
+// The card authorization runs inside create payment; only its shapes leave,
+// and so does the count of card attempts the payments port returns.
 export type { CardInput } from './domain/policies/card-authorization.policy';
+export type { CardAttemptCount } from './domain/policies/decline-rate-rule.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
