@@ -51,3 +51,17 @@ _Avoid_: referencia da loja (para a **Media da loja**)
 **Alerta**:
 Aviso que o lojista configura para receber, no canal dele, quando um evento da propria loja acontece. Nao tem relacao com **Suspeita**.
 _Avoid_: notificacao
+
+## Cartao
+
+**Cartao de teste**:
+Um numero do catalogo publico e fechado que decide o resultado da autorizacao: aprova ou recusa com um motivo. E o mesmo em TEST e em LIVE, porque LIVE tambem e simulado. Qualquer outro numero e erro de requisicao, nunca **Recusa**.
+_Avoid_: cartao fake, cartao magico, numero de teste
+
+**Recusa**:
+O resultado negativo de uma autorizacao de cartao, sempre com um motivo (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`). O pagamento nasce FAILED com o motivo em `failedReason`. Nao e erro de requisicao: a requisicao estava certa e quem disse nao foi o emissor.
+_Avoid_: declinio, negativa, erro de cartao
+
+**Bandeira**:
+A rede do cartao, Visa ou Mastercard, tirada do inicio do numero. Com os 4 ultimos digitos e a validade, e tudo o que o Hockpay guarda do cartao.
+_Avoid_: brand (na conversa), emissor
