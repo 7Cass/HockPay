@@ -178,8 +178,7 @@ describe('requeueDlqJob', () => {
     const calls = [];
     let added;
     const target = {
-      getJob: async () =>
-        added ? { getState: async () => 'waiting' } : undefined,
+      getJob: async () => (added ? { getState: async () => 'waiting' } : undefined),
       add: async () => {
         calls.push('enqueue');
         added = { id: 'webhook-outbox-1' };

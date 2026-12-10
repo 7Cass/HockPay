@@ -47,11 +47,14 @@ describe('fetchCheckoutSession', () => {
     await expect(fetchCheckoutSession(TOKEN)).resolves.toBeNull();
   });
 
-  it.each([500, 503, 429])('nao chama %s de "nao encontrado": lanca indisponivel', async (status) => {
-    fetchMock.mockResolvedValue(json(status, {}));
+  it.each([500, 503, 429])(
+    'nao chama %s de "nao encontrado": lanca indisponivel',
+    async (status) => {
+      fetchMock.mockResolvedValue(json(status, {}));
 
-    await expect(fetchCheckoutSession(TOKEN)).rejects.toBeInstanceOf(CheckoutApiUnavailableError);
-  });
+      await expect(fetchCheckoutSession(TOKEN)).rejects.toBeInstanceOf(CheckoutApiUnavailableError);
+    },
+  );
 
   it('rede fora tambem e indisponivel, nao "nao encontrado"', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
@@ -76,7 +79,9 @@ describe('fetchPaymentLinkSession', () => {
   });
 
   it('422 e link que existe mas foi cancelado ou expirou', async () => {
-    fetchMock.mockResolvedValue(apiError(422, 'PAYMENT_LINK_UNAVAILABLE', 'Payment link is cancelled'));
+    fetchMock.mockResolvedValue(
+      apiError(422, 'PAYMENT_LINK_UNAVAILABLE', 'Payment link is cancelled'),
+    );
 
     await expect(fetchPaymentLinkSession(TOKEN)).resolves.toEqual({
       kind: 'unavailable',
@@ -107,7 +112,9 @@ describe('fulfillCheckoutSession', () => {
 
   it('manda o metodo e o cartao, e uma Recusa volta como sucesso com a sessao aberta', async () => {
     const attempt = { id: 'pay_1', status: 'FAILED', declineReason: 'insufficient_funds' };
-    fetchMock.mockResolvedValue(json(200, { sessionStatus: 'OPEN', paymentId: 'pay_1', payment: attempt }));
+    fetchMock.mockResolvedValue(
+      json(200, { sessionStatus: 'OPEN', paymentId: 'pay_1', payment: attempt }),
+    );
     const card = {
       number: '4000000000009995',
       expMonth: 12,

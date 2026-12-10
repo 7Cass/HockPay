@@ -84,7 +84,10 @@ async function run() {
   const account = await api.requestJson('/accounts/me', {
     headers: apiKeyHeaders(apiKey.plainKey),
   });
-  assert(account?.account?.storeId === storeId, 'Account lookup did not match the study-case store.');
+  assert(
+    account?.account?.storeId === storeId,
+    'Account lookup did not match the study-case store.',
+  );
 
   const receipt = await pollUntil(
     'Receipt by payment',
@@ -97,7 +100,10 @@ async function run() {
     headers: apiKeyHeaders(apiKey.plainKey),
   });
   assert(timeline?.payment?.id === fulfilled.paymentId, 'Timeline returned an unexpected payment.');
-  assert(timeline?.receipt?.paymentId === fulfilled.paymentId, 'Timeline did not include the receipt.');
+  assert(
+    timeline?.receipt?.paymentId === fulfilled.paymentId,
+    'Timeline did not include the receipt.',
+  );
   assert(
     timeline?.timeline?.some((event) => event.type === 'payment.confirmed'),
     'Timeline did not include payment.confirmed.',

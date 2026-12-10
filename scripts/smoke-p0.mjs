@@ -42,12 +42,7 @@ function apiPath(path) {
 }
 
 async function requestJson(path, options = {}) {
-  const {
-    jwtCookie = false,
-    body,
-    headers: optionHeaders,
-    ...fetchOptions
-  } = options;
+  const { jwtCookie = false, body, headers: optionHeaders, ...fetchOptions } = options;
   const headers = {
     Accept: 'application/json',
     ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -70,7 +65,9 @@ async function requestJson(path, options = {}) {
 
   captureCookies(response.headers);
   const text = await response.text();
-  const responseBody = text ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`) : undefined;
+  const responseBody = text
+    ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`)
+    : undefined;
 
   if (!response.ok) {
     const authHint =
@@ -88,9 +85,7 @@ async function requestJson(path, options = {}) {
 }
 
 function buildCookieHeader() {
-  const cookie = [...cookieJar.entries()]
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ');
+  const cookie = [...cookieJar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
   return cookie ? { Cookie: cookie } : {};
 }
 
@@ -198,10 +193,7 @@ function buildCpf(seed) {
 }
 
 function calculateCpfDigit(digits, startWeight) {
-  const sum = digits.reduce(
-    (total, digit, index) => total + digit * (startWeight - index),
-    0,
-  );
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
   const remainder = sum % 11;
   return remainder < 2 ? 0 : 11 - remainder;
 }
@@ -315,7 +307,10 @@ async function run() {
   const account = await requestJson('/accounts/me', {
     jwtCookie: true,
   });
-  assert(account?.account?.storeId === state.storeId, 'Account lookup did not match the created store.');
+  assert(
+    account?.account?.storeId === state.storeId,
+    'Account lookup did not match the created store.',
+  );
 
   step('Creating TEST API key and local webhook config');
   const apiKey = await requestJson('/api-keys', {

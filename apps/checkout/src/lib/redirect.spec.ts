@@ -47,9 +47,9 @@ describe('getCheckoutRedirectUrl', () => {
   );
 
   it.each<PaymentStatus>(['EXPIRED', 'FAILED'])('pagamento %s volta para a cancelUrl', (status) => {
-    expect(
-      getCheckoutRedirectUrl(session({ status: 'COMPLETED', payment: payment(status) })),
-    ).toBe(CANCEL);
+    expect(getCheckoutRedirectUrl(session({ status: 'COMPLETED', payment: payment(status) }))).toBe(
+      CANCEL,
+    );
   });
 
   it('pagamento estornado nao manda o comprador a lugar nenhum', () => {

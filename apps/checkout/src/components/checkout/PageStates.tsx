@@ -41,7 +41,10 @@ export function LinkUnavailableState({ message }: { message: string }) {
  */
 export function UnavailableState({ onRetry }: { onRetry: () => void }) {
   return (
-    <State icon={<AlertCircle className="w-16 h-16 text-red-500 mb-4" />} title="Não foi possível carregar">
+    <State
+      icon={<AlertCircle className="w-16 h-16 text-red-500 mb-4" />}
+      title="Não foi possível carregar"
+    >
       <p className="text-gray-600 mb-6">
         O servidor de pagamentos não respondeu agora. Tente de novo em instantes.
       </p>

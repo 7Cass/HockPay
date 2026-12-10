@@ -71,9 +71,7 @@ export function createCookieJar() {
       return cookies.has(name);
     },
     header() {
-      const cookie = [...cookies.entries()]
-        .map(([name, value]) => `${name}=${value}`)
-        .join('; ');
+      const cookie = [...cookies.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
       return cookie ? { Cookie: cookie } : {};
     },
     capture(headers) {
@@ -408,10 +406,7 @@ export function buildCpf(seed) {
 }
 
 function calculateCpfDigit(digits, startWeight) {
-  const sum = digits.reduce(
-    (total, digit, index) => total + digit * (startWeight - index),
-    0,
-  );
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
   const remainder = sum % 11;
   return remainder < 2 ? 0 : 11 - remainder;
 }

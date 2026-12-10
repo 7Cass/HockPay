@@ -44,12 +44,7 @@ async function requestJson(path, options = {}) {
 }
 
 async function requestMaybeJson(path, options = {}) {
-  const {
-    jwtCookie = false,
-    body,
-    headers: optionHeaders,
-    ...fetchOptions
-  } = options;
+  const { jwtCookie = false, body, headers: optionHeaders, ...fetchOptions } = options;
   const headers = {
     Accept: 'application/json',
     ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -72,7 +67,9 @@ async function requestMaybeJson(path, options = {}) {
 
   captureCookies(response.headers);
   const text = await response.text();
-  const responseBody = text ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`) : undefined;
+  const responseBody = text
+    ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`)
+    : undefined;
 
   if (!response.ok) {
     return {
@@ -92,9 +89,7 @@ async function requestMaybeJson(path, options = {}) {
 }
 
 function buildCookieHeader() {
-  const cookie = [...cookieJar.entries()]
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ');
+  const cookie = [...cookieJar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
   return cookie ? { Cookie: cookie } : {};
 }
 
@@ -173,10 +168,7 @@ function buildCpf(seed) {
 }
 
 function calculateCpfDigit(digits, startWeight) {
-  const sum = digits.reduce(
-    (total, digit, index) => total + digit * (startWeight - index),
-    0,
-  );
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
   const remainder = sum % 11;
   return remainder < 2 ? 0 : 11 - remainder;
 }
@@ -248,9 +240,7 @@ async function createDirectPayment(label, amount) {
 
 async function simulatePaymentAction(paymentId, action, label) {
   const query =
-    action === 'fail'
-      ? `?reason=${encodeURIComponent(`${label} smoke terminal race`)}`
-      : '';
+    action === 'fail' ? `?reason=${encodeURIComponent(`${label} smoke terminal race`)}` : '';
 
   return requestMaybeJson(`/dev/simulate/${paymentId}/${action}${query}`, {
     method: 'POST',
@@ -491,8 +481,14 @@ async function run() {
     jwtCookie: true,
   });
   assert(initialDetail?.paymentLink?.id === linkId, 'Detail response returned an unexpected link.');
-  assert(Array.isArray(initialDetail.paymentLink.attempts), 'Detail response did not include attempts.');
-  assert(initialDetail.paymentLink.attempts.length === 0, 'New link should start with zero attempts.');
+  assert(
+    Array.isArray(initialDetail.paymentLink.attempts),
+    'Detail response did not include attempts.',
+  );
+  assert(
+    initialDetail.paymentLink.attempts.length === 0,
+    'New link should start with zero attempts.',
+  );
 
   step('Failing the first attempt');
   await requestJson(`/payment-links/${linkId}/fail`, {
@@ -503,11 +499,23 @@ async function run() {
   const failedDetail = await requestJson(`/payment-links/${linkId}`, {
     jwtCookie: true,
   });
-  assert(failedDetail.paymentLink.pixCharge.status === 'OPEN', 'PixCharge should remain OPEN after failure.');
-  assert(failedDetail.paymentLink.status !== 'PAID', 'Payment link should not be PAID after a failed attempt.');
+  assert(
+    failedDetail.paymentLink.pixCharge.status === 'OPEN',
+    'PixCharge should remain OPEN after failure.',
+  );
+  assert(
+    failedDetail.paymentLink.status !== 'PAID',
+    'Payment link should not be PAID after a failed attempt.',
+  );
   assert(failedDetail.paymentLink.attempts.length === 1, 'Failed detail should have one attempt.');
-  assert(failedDetail.paymentLink.attempts[0].status === 'FAILED', 'First attempt should be FAILED.');
-  assert(failedDetail.paymentLink.attempts[0].attemptNumber === 1, 'First attempt should be numbered #1.');
+  assert(
+    failedDetail.paymentLink.attempts[0].status === 'FAILED',
+    'First attempt should be FAILED.',
+  );
+  assert(
+    failedDetail.paymentLink.attempts[0].attemptNumber === 1,
+    'First attempt should be numbered #1.',
+  );
 
   step('Paying the second attempt');
   await requestJson(`/payment-links/${linkId}/pay`, {
@@ -518,10 +526,19 @@ async function run() {
   const paidDetail = await requestJson(`/payment-links/${linkId}`, {
     jwtCookie: true,
   });
-  assert(paidDetail.paymentLink.status === 'PAID', 'Payment link should be PAID after pay simulation.');
-  assert(paidDetail.paymentLink.pixCharge.status === 'PAID', 'PixCharge should be PAID after pay simulation.');
+  assert(
+    paidDetail.paymentLink.status === 'PAID',
+    'Payment link should be PAID after pay simulation.',
+  );
+  assert(
+    paidDetail.paymentLink.pixCharge.status === 'PAID',
+    'PixCharge should be PAID after pay simulation.',
+  );
   assert(paidDetail.paymentLink.attempts.length === 2, 'Paid detail should have two attempts.');
-  assert(paidDetail.paymentLink.attempts[1].attemptNumber === 2, 'Second attempt should be numbered #2.');
+  assert(
+    paidDetail.paymentLink.attempts[1].attemptNumber === 2,
+    'Second attempt should be numbered #2.',
+  );
   assert(
     ['CONFIRMED', 'RELEASED'].includes(paidDetail.paymentLink.attempts[1].status),
     'Second attempt should be confirmed or released.',
@@ -780,7 +797,10 @@ async function run() {
   step('Checking the public catalog link exposes its items without metadata');
   const publicCatalog = await requestJson(`/payment-links/public/${catalogToken}`);
   const publicItems = publicCatalog?.paymentLink?.items;
-  assert(Array.isArray(publicItems) && publicItems.length === 1, 'Public link did not expose items.');
+  assert(
+    Array.isArray(publicItems) && publicItems.length === 1,
+    'Public link did not expose items.',
+  );
   assert(publicItems[0].quantity === 3, 'Public item quantity did not survive.');
   assert(publicItems[0].totalPrice === 13500, 'Public item total did not survive.');
   assert(publicItems[0].metadata === undefined, 'Public item must not leak metadata.');
@@ -796,7 +816,7 @@ async function run() {
     jwtCookie: true,
   });
   const failedCatalogAttempt = catalogAfterFail?.paymentLink?.attempts?.find(
-    attempt => attempt.status === 'FAILED',
+    (attempt) => attempt.status === 'FAILED',
   );
   assert(failedCatalogAttempt, 'Catalog link did not produce a failed attempt.');
   assert(
@@ -814,7 +834,7 @@ async function run() {
     jwtCookie: true,
   });
   const catalogAttempt = catalogDetail?.paymentLink?.attempts?.find(
-    attempt => attempt.status === 'CONFIRMED' || attempt.status === 'RELEASED',
+    (attempt) => attempt.status === 'CONFIRMED' || attempt.status === 'RELEASED',
   );
   assert(catalogAttempt, 'Catalog link did not produce a confirmed payment.');
   assert(
@@ -910,7 +930,11 @@ async function run() {
     async () => deliveryOfType('payment_link.created', watchedId),
     (delivery) => Boolean(delivery),
   );
-  assertLinkEnvelope(deliveryOfType('payment_link.created', watchedId), 'payment_link.created', 'ACTIVE');
+  assertLinkEnvelope(
+    deliveryOfType('payment_link.created', watchedId),
+    'payment_link.created',
+    'ACTIVE',
+  );
 
   step('Paying the watched link and waiting for payment_link.paid');
   await requestJson(`/payment-links/${watchedId}/pay`, {

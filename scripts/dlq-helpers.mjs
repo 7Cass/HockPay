@@ -52,17 +52,11 @@ export async function requeueDlqJob({
       if (existing) {
         await existing.job.remove();
       }
-      requeued = await target.add(
-        data.originalJobName ?? 'deliver',
-        data.payload,
-        options,
-      );
+      requeued = await target.add(data.originalJobName ?? 'deliver', data.payload, options);
     }
 
     await assertRunnable(target, data.originalQueue, requeued.id);
-    logger(
-      `[dlq] requeued ${dlq.name}/${id} to ${data.originalQueue}/${requeued.id}`,
-    );
+    logger(`[dlq] requeued ${dlq.name}/${id} to ${data.originalQueue}/${requeued.id}`);
 
     if (remove) {
       await job.remove();
@@ -103,12 +97,7 @@ async function assertRunnable(target, originalQueue, jobId) {
  *
  * Devolve `{ job, state }` quando ha job alvo a reaproveitar ou substituir.
  */
-export async function guardExistingTargetJob({
-  target,
-  originalQueue,
-  jobId,
-  force = false,
-}) {
+export async function guardExistingTargetJob({ target, originalQueue, jobId, force = false }) {
   if (!jobId) {
     return undefined;
   }
@@ -138,10 +127,7 @@ export async function guardExistingTargetJob({
 }
 
 export function buildWebhookResetForRequeue(dlqName, data) {
-  if (
-    dlqName !== 'webhook-dead-letter' ||
-    data.originalQueue !== 'webhook-delivery'
-  ) {
+  if (dlqName !== 'webhook-dead-letter' || data.originalQueue !== 'webhook-delivery') {
     return undefined;
   }
 
@@ -168,16 +154,12 @@ export function formatConfigIds(data) {
 function defaultJobOptionsFor(data) {
   if (data.originalQueue === 'webhook-delivery') {
     const eventId = readEventId(data.payload);
-    return defaultDeliveryJobOptions(
-      eventId ? `webhook-${eventId}` : data.originalJobId,
-    );
+    return defaultDeliveryJobOptions(eventId ? `webhook-${eventId}` : data.originalJobId);
   }
 
   if (data.originalQueue === 'alert-delivery') {
     const eventId = readEventId(data.payload);
-    return defaultDeliveryJobOptions(
-      eventId ? `alert-${eventId}` : data.originalJobId,
-    );
+    return defaultDeliveryJobOptions(eventId ? `alert-${eventId}` : data.originalJobId);
   }
 
   return {
@@ -211,14 +193,7 @@ function sanitizeJobOptions(options) {
   }
 
   const sanitized = {};
-  for (const key of [
-    'attempts',
-    'backoff',
-    'delay',
-    'jobId',
-    'removeOnComplete',
-    'removeOnFail',
-  ]) {
+  for (const key of ['attempts', 'backoff', 'delay', 'jobId', 'removeOnComplete', 'removeOnFail']) {
     if (options[key] !== undefined) {
       sanitized[key] = options[key];
     }
@@ -244,9 +219,5 @@ function normalizeConfigIds(configIds) {
     return [];
   }
 
-  return [
-    ...new Set(
-      configIds.filter((id) => typeof id === 'string' && id.length > 0),
-    ),
-  ];
+  return [...new Set(configIds.filter((id) => typeof id === 'string' && id.length > 0))];
 }

@@ -99,8 +99,7 @@ export interface CardPayload {
 }
 
 export type CardValidation =
-  | { ok: true; card: CardPayload }
-  | { ok: false; errors: CardFormErrors };
+  { ok: true; card: CardPayload } | { ok: false; errors: CardFormErrors };
 
 /**
  * Confere o formulario antes de enviar. A validade vale ate o ultimo instante

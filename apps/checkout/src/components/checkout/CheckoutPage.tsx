@@ -65,8 +65,7 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
 
   const payment = session.payment;
   const requiresDocument =
-    session.customerCollectionMode === 'IDENTIFIED' &&
-    !session.customerInputState.hasDocument;
+    session.customerCollectionMode === 'IDENTIFIED' && !session.customerInputState.hasDocument;
   const showDocumentField = !session.customerInputState.hasDocument;
   const showNameField = !session.customerInputState.hasName;
   const showEmailField = !session.customerInputState.hasEmail;
@@ -200,7 +199,10 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
 
   const renderDeclined = (attempt: CheckoutPayment) => (
     <div className="space-y-3">
-      <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      <div
+        role="alert"
+        className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+      >
         <p className="font-medium">Cartão recusado: {declineReasonLabel(attempt.declineReason)}.</p>
         {attempt.card && (
           <p className="mt-1 text-red-600">
@@ -212,7 +214,12 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
         Tentar outro cartão
       </Button>
       {acceptedMethods.includes('PIX') && (
-        <Button type="button" variant="outline" className="w-full" onClick={() => chooseMethod('PIX')}>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          onClick={() => chooseMethod('PIX')}
+        >
           Pagar com Pix
         </Button>
       )}
@@ -284,7 +291,9 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
 
         {showNameField && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nome Completo (Opcional)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Nome Completo (Opcional)
+            </label>
             <input
               type="text"
               value={name}
@@ -296,7 +305,9 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
 
         {showEmailField && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">E-mail (Opcional)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              E-mail (Opcional)
+            </label>
             <input
               type="email"
               value={email}
@@ -343,13 +354,19 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
                 <p className="text-gray-800 font-medium mb-1">
                   {CARD_BRAND_LABELS[payment.card.brand]} final {payment.card.last4}
                 </p>
-                <p className="text-gray-600 mb-4">Pagamento simulado registrado. Nenhum cartão real é cobrado.</p>
+                <p className="text-gray-600 mb-4">
+                  Pagamento simulado registrado. Nenhum cartão real é cobrado.
+                </p>
               </>
             ) : (
-              <p className="text-gray-600 mb-4">Pagamento simulado registrado. Nenhum e-mail ou Pix real e enviado.</p>
+              <p className="text-gray-600 mb-4">
+                Pagamento simulado registrado. Nenhum e-mail ou Pix real e enviado.
+              </p>
             )}
             {isRedirecting && (
-              <p className="text-sm text-blue-600 font-medium animate-pulse">Redirecionando de volta à loja...</p>
+              <p className="text-sm text-blue-600 font-medium animate-pulse">
+                Redirecionando de volta à loja...
+              </p>
             )}
           </div>
         );
@@ -359,9 +376,13 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
           <div className="flex flex-col items-center py-8 text-center">
             <Clock className="w-16 h-16 text-gray-400 mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Pagamento Expirado</h2>
-            <p className="text-gray-600 mb-4">O tempo para pagamento esgotou. Por favor, tente novamente.</p>
+            <p className="text-gray-600 mb-4">
+              O tempo para pagamento esgotou. Por favor, tente novamente.
+            </p>
             {isRedirecting && (
-              <p className="text-sm text-blue-600 font-medium animate-pulse">Redirecionando de volta à loja...</p>
+              <p className="text-sm text-blue-600 font-medium animate-pulse">
+                Redirecionando de volta à loja...
+              </p>
             )}
           </div>
         );
@@ -371,9 +392,13 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
           <div className="flex flex-col items-center py-8 text-center">
             <XCircle className="w-16 h-16 text-red-500 mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Pagamento Falhou</h2>
-            <p className="text-gray-600 mb-4">Houve um problema com o pagamento. Por favor, tente novamente.</p>
+            <p className="text-gray-600 mb-4">
+              Houve um problema com o pagamento. Por favor, tente novamente.
+            </p>
             {isRedirecting && (
-              <p className="text-sm text-blue-600 font-medium animate-pulse">Redirecionando de volta à loja...</p>
+              <p className="text-sm text-blue-600 font-medium animate-pulse">
+                Redirecionando de volta à loja...
+              </p>
             )}
           </div>
         );
@@ -383,7 +408,9 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
           <div className="flex flex-col items-center py-8 text-center">
             <RotateCcw className="w-16 h-16 text-gray-400 mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Pagamento Estornado</h2>
-            <p className="text-gray-600 mb-4">Este pagamento foi pago e depois estornado pela loja.</p>
+            <p className="text-gray-600 mb-4">
+              Este pagamento foi pago e depois estornado pela loja.
+            </p>
           </div>
         );
 
@@ -412,18 +439,25 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
               <CopyPasteButton pixCopyPaste={payment.pixCharge?.pixCopyPaste ?? ''} />
             </div>
 
-            <DevSimulateButton paymentId={payment.id} checkoutToken={token} onSimulated={(action, updatedPayment) => {
-              if (updatedPayment) {
-                handleSessionChange({ ...session, payment: updatedPayment });
-              } else {
-                const statusMap = {
-                  confirm: 'CONFIRMED',
-                  expire: 'EXPIRED',
-                  fail: 'FAILED'
-                } as const;
-                handleSessionChange({ ...session, payment: { ...payment, status: statusMap[action] as PaymentStatus } });
-              }
-            }} />
+            <DevSimulateButton
+              paymentId={payment.id}
+              checkoutToken={token}
+              onSimulated={(action, updatedPayment) => {
+                if (updatedPayment) {
+                  handleSessionChange({ ...session, payment: updatedPayment });
+                } else {
+                  const statusMap = {
+                    confirm: 'CONFIRMED',
+                    expire: 'EXPIRED',
+                    fail: 'FAILED',
+                  } as const;
+                  handleSessionChange({
+                    ...session,
+                    payment: { ...payment, status: statusMap[action] as PaymentStatus },
+                  });
+                }
+              }}
+            />
           </>
         );
 
@@ -434,7 +468,9 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
           <div className="flex flex-col items-center py-8 text-center">
             <Clock className="w-16 h-16 text-gray-400 mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Pagamento em processamento</h2>
-            <p className="text-gray-600 mb-4">Consulte a loja para saber a situação deste pagamento.</p>
+            <p className="text-gray-600 mb-4">
+              Consulte a loja para saber a situação deste pagamento.
+            </p>
           </div>
         );
     }
@@ -442,11 +478,7 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
 
   return (
     <>
-      <StatusPoller
-        token={token}
-        session={session}
-        onSessionChange={handleSessionChange}
-      />
+      <StatusPoller token={token} session={session} onSessionChange={handleSessionChange} />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -458,9 +490,13 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
             <div className="flex flex-col items-center py-8 text-center">
               <Clock className="w-16 h-16 text-gray-400 mb-4" />
               <h2 className="text-2xl font-bold text-gray-900 mb-2">Sessão Expirada</h2>
-              <p className="text-gray-600 mb-4">O tempo para preencher os dados esgotou. Por favor, reinicie a compra.</p>
+              <p className="text-gray-600 mb-4">
+                O tempo para preencher os dados esgotou. Por favor, reinicie a compra.
+              </p>
               {isRedirecting && (
-                <p className="text-sm text-blue-600 font-medium animate-pulse">Redirecionando de volta à loja...</p>
+                <p className="text-sm text-blue-600 font-medium animate-pulse">
+                  Redirecionando de volta à loja...
+                </p>
               )}
             </div>
           ) : session.status === 'OPEN' ? (

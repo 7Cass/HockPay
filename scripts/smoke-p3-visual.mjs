@@ -54,12 +54,7 @@ function webPath(path) {
 }
 
 async function requestJson(path, options = {}) {
-  const {
-    jwtCookie = false,
-    body,
-    headers: optionHeaders,
-    ...fetchOptions
-  } = options;
+  const { jwtCookie = false, body, headers: optionHeaders, ...fetchOptions } = options;
   const headers = {
     Accept: 'application/json',
     ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -82,7 +77,9 @@ async function requestJson(path, options = {}) {
 
   captureCookies(response.headers);
   const text = await response.text();
-  const responseBody = text ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`) : undefined;
+  const responseBody = text
+    ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`)
+    : undefined;
 
   if (!response.ok) {
     const authHint =
@@ -100,9 +97,7 @@ async function requestJson(path, options = {}) {
 }
 
 function buildCookieHeader() {
-  const cookie = [...cookieJar.entries()]
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ');
+  const cookie = [...cookieJar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
   return cookie ? { Cookie: cookie } : {};
 }
 
@@ -210,10 +205,7 @@ function buildCpf(seed) {
 }
 
 function calculateCpfDigit(digits, startWeight) {
-  const sum = digits.reduce(
-    (total, digit, index) => total + digit * (startWeight - index),
-    0,
-  );
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
   const remainder = sum % 11;
   return remainder < 2 ? 0 : 11 - remainder;
 }
@@ -302,7 +294,10 @@ async function createMerchantAndStore() {
   assert(state.storeId, 'Store creation did not return a store id.');
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.storeId === state.storeId, 'Account lookup did not match the created store.');
+  assert(
+    account?.account?.storeId === state.storeId,
+    'Account lookup did not match the created store.',
+  );
 }
 
 async function createApiKeyAndWebhook() {
@@ -440,8 +435,9 @@ async function waitForWebhookLogs(expectedEvents) {
 
   const logs = logsResult.logs ?? [];
   state.webhookLogIds = expectedEvents
-    .map(({ paymentId, eventType }) =>
-      logs.find((log) => log.paymentId === paymentId && log.eventType === eventType)?.id,
+    .map(
+      ({ paymentId, eventType }) =>
+        logs.find((log) => log.paymentId === paymentId && log.eventType === eventType)?.id,
     )
     .filter(Boolean);
 }
@@ -556,9 +552,15 @@ async function run() {
 
   step('Checking account and ledger endpoints');
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.storeId === state.storeId, 'Final account lookup did not match the created store.');
+  assert(
+    account?.account?.storeId === state.storeId,
+    'Final account lookup did not match the created store.',
+  );
   const transactions = await requestJson('/transactions?limit=100', { jwtCookie: true });
-  assert((transactions?.data ?? []).length >= 4, 'Expected financial ledger entries were not found.');
+  assert(
+    (transactions?.data ?? []).length >= 4,
+    'Expected financial ledger entries were not found.',
+  );
 
   step('Smoke flow completed');
   printSummary();

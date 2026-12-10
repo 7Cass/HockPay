@@ -336,7 +336,10 @@ async function assertIdempotencyRecord(ctx, key, expectedStatus, expectedBody) {
 
   assert(record, `Idempotency key ${key} was not stored.`);
   assert(record.status === 'COMPLETED', `Idempotency key ${key} was not completed.`);
-  assert(record.responseStatus === expectedStatus, `Idempotency key ${key} responseStatus mismatch.`);
+  assert(
+    record.responseStatus === expectedStatus,
+    `Idempotency key ${key} responseStatus mismatch.`,
+  );
 
   if (expectedBody !== undefined) {
     assertDeepEqual(
@@ -354,7 +357,10 @@ async function assertPaymentDatabaseState(ctx, input, paymentId, options = {}) {
     ? { storeId: ctx.storeId, externalId: options.externalId }
     : { storeId: ctx.storeId, payerDocument: input.payload.customer.document };
   const payments = await prisma.payment.findMany({ where });
-  assert(payments.length === 1, `${input.idempotencyKey}: expected one payment row, got ${payments.length}.`);
+  assert(
+    payments.length === 1,
+    `${input.idempotencyKey}: expected one payment row, got ${payments.length}.`,
+  );
   assert(payments[0].id === paymentId, `${input.idempotencyKey}: payment id mismatch.`);
 
   const pixChargeCount = await prisma.pixCharge.count({
@@ -363,7 +369,10 @@ async function assertPaymentDatabaseState(ctx, input, paymentId, options = {}) {
       amount: input.payload.amount,
     },
   });
-  assert(pixChargeCount === 1, `${input.idempotencyKey}: expected one PixCharge, got ${pixChargeCount}.`);
+  assert(
+    pixChargeCount === 1,
+    `${input.idempotencyKey}: expected one PixCharge, got ${pixChargeCount}.`,
+  );
 
   const outboxCount = await prisma.outboxEvent.count({
     where: {
@@ -464,9 +473,19 @@ async function assertPostgresReplayAndConflict() {
     body: jsonBody(input.payload),
   });
   assert(replay.status === 201, `PostgreSQL replay expected 201, got ${replay.status}.`);
-  assert(replay.headers.get('x-idempotency-replayed') === 'true', 'Replay after Redis delete was not marked as replayed.');
-  assert(replay.body?.payment?.id === paymentId, 'Replay after Redis delete returned a different payment.');
-  assertDeepEqual(replay.body, created, 'Replay after Redis delete did not return the persisted response DTO.');
+  assert(
+    replay.headers.get('x-idempotency-replayed') === 'true',
+    'Replay after Redis delete was not marked as replayed.',
+  );
+  assert(
+    replay.body?.payment?.id === paymentId,
+    'Replay after Redis delete returned a different payment.',
+  );
+  assertDeepEqual(
+    replay.body,
+    created,
+    'Replay after Redis delete did not return the persisted response DTO.',
+  );
   await assertPaymentDatabaseState(ctx, input, paymentId, {
     externalId: input.payload.externalId,
     responseBody: created,
@@ -680,7 +699,10 @@ async function assertConcurrentWithdrawal() {
   assert(transactionCount === 1, `Expected one withdrawal transaction, got ${transactionCount}.`);
 
   const account = await prisma.account.findUnique({ where: { id: ctx.accountId } });
-  assert(account?.available === initialAvailable - amount, 'Available balance was not reserved once.');
+  assert(
+    account?.available === initialAvailable - amount,
+    'Available balance was not reserved once.',
+  );
   assert(account?.blocked === amount, 'Blocked balance was not reserved once.');
   assert(account?.pending === 0, 'Pending balance changed during withdrawal.');
 
@@ -745,7 +767,10 @@ async function assertConcurrentRefund() {
   assert(refunds[0].feeRefunded === expectedFeeRefunded, 'Refund fee refunded mismatch.');
 
   const updatedPayment = await prisma.payment.findUnique({ where: { id: payment.id } });
-  assert(updatedPayment?.totalRefunded === amount, 'Payment totalRefunded was not incremented once.');
+  assert(
+    updatedPayment?.totalRefunded === amount,
+    'Payment totalRefunded was not incremented once.',
+  );
 
   const transactionCount = await prisma.transaction.count({
     where: {
@@ -758,8 +783,14 @@ async function assertConcurrentRefund() {
   assert(transactionCount === 1, `Expected one refund transaction, got ${transactionCount}.`);
 
   const account = await prisma.account.findUnique({ where: { id: ctx.accountId } });
-  assert(account?.pending === initialPending - expectedDeduction, 'Pending balance was not deducted once.');
-  assert(account?.available === initialAvailable, 'Available balance changed for confirmed payment refund.');
+  assert(
+    account?.pending === initialPending - expectedDeduction,
+    'Pending balance was not deducted once.',
+  );
+  assert(
+    account?.available === initialAvailable,
+    'Available balance changed for confirmed payment refund.',
+  );
 
   const outboxCount = await prisma.outboxEvent.count({
     where: {

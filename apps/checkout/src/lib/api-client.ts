@@ -170,7 +170,7 @@ export async function fulfillCheckoutSession(
 ): Promise<FulfillCheckoutResult> {
   try {
     const customer = Object.fromEntries(
-      Object.entries(customerData).filter(([, value]) => value !== undefined && value !== '')
+      Object.entries(customerData).filter(([, value]) => value !== undefined && value !== ''),
     );
 
     const response = await request(`/checkout-sessions/${encodeURIComponent(token)}/fulfill`, {
@@ -206,7 +206,7 @@ export async function fulfillCheckoutSession(
 export async function simulatePayment(
   paymentId: string,
   checkoutToken: string,
-  action: 'confirm' | 'expire' | 'fail'
+  action: 'confirm' | 'expire' | 'fail',
 ): Promise<{ success: boolean; payment?: CheckoutPayment; error?: string }> {
   try {
     const response = await request(

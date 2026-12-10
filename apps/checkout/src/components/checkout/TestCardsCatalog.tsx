@@ -1,12 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  CARD_BRAND_LABELS,
-  TEST_CARDS,
-  declineReasonLabel,
-  groupCardNumber,
-} from '@/lib/cards';
+import { CARD_BRAND_LABELS, TEST_CARDS, declineReasonLabel, groupCardNumber } from '@/lib/cards';
 import type { Environment } from '@/types/checkout';
 
 interface TestCardsCatalogProps {

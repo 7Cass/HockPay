@@ -29,7 +29,10 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
   /** O servidor recusou o link (422): cancelado ou expirado do lado de lá. */
   const [refusedMessage, setRefusedMessage] = useState<string | null>(null);
   const payment = session.lastPayment;
-  const isPaid = session.paymentLink.status === 'PAID' || payment?.status === 'CONFIRMED' || payment?.status === 'RELEASED';
+  const isPaid =
+    session.paymentLink.status === 'PAID' ||
+    payment?.status === 'CONFIRMED' ||
+    payment?.status === 'RELEASED';
   const isUnavailable =
     refusedMessage !== null ||
     session.paymentLink.status === 'EXPIRED' ||
@@ -72,7 +75,11 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
         token,
         action,
         action === 'pay'
-          ? { document: document.trim(), name: name.trim() || undefined, email: email.trim() || undefined }
+          ? {
+              document: document.trim(),
+              name: name.trim() || undefined,
+              email: email.trim() || undefined,
+            }
           : undefined,
       );
       if (!result.success) {
@@ -82,7 +89,10 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
 
       const updated = await fetchPaymentLinkSession(token).catch(() => null);
       if (updated?.kind === 'ok') {
-        setSession({ ...updated.session, lastPayment: result.payment ?? updated.session.lastPayment });
+        setSession({
+          ...updated.session,
+          lastPayment: result.payment ?? updated.session.lastPayment,
+        });
       }
     } finally {
       setLoadingAction(null);
@@ -97,7 +107,10 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
       </CardHeader>
       <CardContent>
         <div className="mb-6">
-          <AmountDisplay amountInCents={session.paymentLink.amount} currency={session.paymentLink.currency} />
+          <AmountDisplay
+            amountInCents={session.paymentLink.amount}
+            currency={session.paymentLink.currency}
+          />
         </div>
 
         {(session.paymentLink.description || session.paymentLink.title) && (
@@ -123,7 +136,9 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
           <div className="flex flex-col items-center py-8 text-center">
             <Clock className="w-16 h-16 text-gray-400 mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Link indisponível</h2>
-            <p className="text-gray-600">{refusedMessage ?? 'Este link expirou ou foi cancelado.'}</p>
+            <p className="text-gray-600">
+              {refusedMessage ?? 'Este link expirou ou foi cancelado.'}
+            </p>
           </div>
         )}
 
@@ -160,8 +175,8 @@ export function PaymentLinkPage({ initialSession, token }: PaymentLinkPageProps)
 
             {payment?.status === 'FAILED' && (
               <div className="mt-4 flex items-center justify-center gap-2 text-sm text-red-600">
-                <XCircle className="h-4 w-4" />
-                A última tentativa falhou. Você pode tentar novamente com o mesmo Pix.
+                <XCircle className="h-4 w-4" />A última tentativa falhou. Você pode tentar novamente
+                com o mesmo Pix.
               </div>
             )}
 

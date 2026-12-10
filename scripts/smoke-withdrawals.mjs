@@ -102,7 +102,10 @@ async function createMerchantStoreAndApiKey() {
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
   state.accountId = account?.account?.id;
-  assert(account?.account?.storeId === state.storeId, 'Account lookup did not match the created store.');
+  assert(
+    account?.account?.storeId === state.storeId,
+    'Account lookup did not match the created store.',
+  );
 
   const apiKey = await requestJson('/api-keys', {
     method: 'POST',
@@ -131,7 +134,10 @@ async function createVerifiedPixAccount() {
   });
   state.bankAccountId = bankAccount?.id;
   assert(state.bankAccountId, 'Bank account creation did not return an id.');
-  assert(bankAccount?.isVerified === true, 'Bank account should be auto-verified when CPF matches merchant document.');
+  assert(
+    bankAccount?.isVerified === true,
+    'Bank account should be auto-verified when CPF matches merchant document.',
+  );
 
   const bankAccounts = await requestJson('/bank-accounts', { jwtCookie: true });
   assert(
@@ -185,7 +191,10 @@ async function fundAvailableBalance() {
     (result) => result?.account?.available === releasedPayment.payment.netAmount,
     { timeoutMs: TIMEOUT_MS, intervalMs: POLL_INTERVAL_MS },
   );
-  assert(account?.account?.pending === 0, 'Funding payment should leave no pending balance after release.');
+  assert(
+    account?.account?.pending === 0,
+    'Funding payment should leave no pending balance after release.',
+  );
 
   return {
     account: account.account,
@@ -212,23 +221,38 @@ async function createWithdrawal(amount, idempotencyKey) {
 async function validateCreatedWithdrawal(withdrawal, amount, expectedBalances) {
   assert(withdrawal.status === 'PENDING', `Withdrawal ${withdrawal.id} should start as PENDING.`);
   assert(withdrawal.amount === amount, `Withdrawal ${withdrawal.id} amount mismatch.`);
-  assert(withdrawal.fee === WITHDRAWAL_FEE, `Withdrawal ${withdrawal.id} fee should be ${WITHDRAWAL_FEE}.`);
+  assert(
+    withdrawal.fee === WITHDRAWAL_FEE,
+    `Withdrawal ${withdrawal.id} fee should be ${WITHDRAWAL_FEE}.`,
+  );
   assert(
     withdrawal.netAmount === amount - WITHDRAWAL_FEE,
     `Withdrawal ${withdrawal.id} netAmount should be amount minus fee.`,
   );
-  assert(withdrawal.bankAccountId === state.bankAccountId, `Withdrawal ${withdrawal.id} bank account mismatch.`);
+  assert(
+    withdrawal.bankAccountId === state.bankAccountId,
+    `Withdrawal ${withdrawal.id} bank account mismatch.`,
+  );
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.available === expectedBalances.available, 'Available balance mismatch after reserve.');
-  assert(account?.account?.blocked === expectedBalances.blocked, 'Blocked balance mismatch after reserve.');
+  assert(
+    account?.account?.available === expectedBalances.available,
+    'Available balance mismatch after reserve.',
+  );
+  assert(
+    account?.account?.blocked === expectedBalances.blocked,
+    'Blocked balance mismatch after reserve.',
+  );
   return account.account;
 }
 
 async function validateWithdrawalLookups(withdrawal) {
   const detail = await requestJson(`/withdrawals/${withdrawal.id}`, { jwtCookie: true });
   assert(detail?.withdrawal?.id === withdrawal.id, 'Withdrawal detail returned an unexpected id.');
-  assert(detail?.bankAccount?.id === state.bankAccountId, 'Withdrawal detail did not include the destination Pix account.');
+  assert(
+    detail?.bankAccount?.id === state.bankAccountId,
+    'Withdrawal detail did not include the destination Pix account.',
+  );
   assert(
     detail?.timeline?.some((event) => event.type === 'CREATED') &&
       detail?.timeline?.some((event) => event.type === 'RESERVED'),
@@ -255,17 +279,23 @@ async function validateWithdrawalLookups(withdrawal) {
     'Withdrawal summary did not include pending/processing amount.',
   );
 
-  const bySearch = await requestJson(query('/withdrawals', { q: withdrawal.id.slice(0, 8), limit: 20 }), {
-    jwtCookie: true,
-  });
+  const bySearch = await requestJson(
+    query('/withdrawals', { q: withdrawal.id.slice(0, 8), limit: 20 }),
+    {
+      jwtCookie: true,
+    },
+  );
   assert(
     bySearch?.withdrawals?.some((item) => item.id === withdrawal.id),
     'Withdrawal search filter did not include the created withdrawal.',
   );
 
-  const byStatus = await requestJson(query('/withdrawals', { status: withdrawal.status, limit: 20 }), {
-    jwtCookie: true,
-  });
+  const byStatus = await requestJson(
+    query('/withdrawals', { status: withdrawal.status, limit: 20 }),
+    {
+      jwtCookie: true,
+    },
+  );
   assert(
     byStatus?.withdrawals?.some((item) => item.id === withdrawal.id),
     'Withdrawal status filter did not include the created withdrawal.',
@@ -310,8 +340,14 @@ async function completeWithdrawal(withdrawalId, expectedBalances) {
   );
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.available === expectedBalances.available, 'Available balance mismatch after completion.');
-  assert(account?.account?.blocked === expectedBalances.blocked, 'Blocked balance mismatch after completion.');
+  assert(
+    account?.account?.available === expectedBalances.available,
+    'Available balance mismatch after completion.',
+  );
+  assert(
+    account?.account?.blocked === expectedBalances.blocked,
+    'Blocked balance mismatch after completion.',
+  );
 
   return withdrawal;
 }
@@ -336,8 +372,14 @@ async function failWithdrawal(withdrawalId, expectedBalances, reason) {
   );
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.available === expectedBalances.available, 'Available balance mismatch after failure.');
-  assert(account?.account?.blocked === expectedBalances.blocked, 'Blocked balance mismatch after failure.');
+  assert(
+    account?.account?.available === expectedBalances.available,
+    'Available balance mismatch after failure.',
+  );
+  assert(
+    account?.account?.blocked === expectedBalances.blocked,
+    'Blocked balance mismatch after failure.',
+  );
 
   return withdrawal;
 }
@@ -384,10 +426,19 @@ async function validateLedger(completedWithdrawal, failedWithdrawal) {
         transaction.referenceType === 'WITHDRAWAL' &&
         transaction.referenceId === expectedTransaction.referenceId,
     );
-    assert(found, `Missing ledger transaction ${expectedTransaction.type} for ${expectedTransaction.referenceId}.`);
-    assert(found.amount === expectedTransaction.amount, `${expectedTransaction.type} amount mismatch.`);
+    assert(
+      found,
+      `Missing ledger transaction ${expectedTransaction.type} for ${expectedTransaction.referenceId}.`,
+    );
+    assert(
+      found.amount === expectedTransaction.amount,
+      `${expectedTransaction.type} amount mismatch.`,
+    );
     assert(found.fee === expectedTransaction.fee, `${expectedTransaction.type} fee mismatch.`);
-    assert(found.netAmount === expectedTransaction.netAmount, `${expectedTransaction.type} netAmount mismatch.`);
+    assert(
+      found.netAmount === expectedTransaction.netAmount,
+      `${expectedTransaction.type} netAmount mismatch.`,
+    );
   }
 }
 
@@ -395,8 +446,14 @@ async function validateBankAccountOperationalState() {
   const bankAccounts = await requestJson('/bank-accounts', { jwtCookie: true });
   const account = bankAccounts?.find((item) => item.id === state.bankAccountId);
   assert(account, 'Bank account list did not include the withdrawal destination.');
-  assert(account.hasWithdrawals === true, 'Bank account should be flagged as having linked withdrawals.');
-  assert(account.withdrawalCount >= 2, 'Bank account withdrawal count should include smoke withdrawals.');
+  assert(
+    account.hasWithdrawals === true,
+    'Bank account should be flagged as having linked withdrawals.',
+  );
+  assert(
+    account.withdrawalCount >= 2,
+    'Bank account withdrawal count should include smoke withdrawals.',
+  );
 
   let deleteFailed = false;
   try {
@@ -438,7 +495,10 @@ async function run() {
   );
   state.completedWithdrawalId = firstWithdrawal.id;
   const replay = await createWithdrawal(FIRST_WITHDRAWAL_AMOUNT, `withdrawals-${runId}-first`);
-  assert(replay.id === firstWithdrawal.id, 'Withdrawal idempotency replay returned a different id.');
+  assert(
+    replay.id === firstWithdrawal.id,
+    'Withdrawal idempotency replay returned a different id.',
+  );
   await validateCreatedWithdrawal(firstWithdrawal, FIRST_WITHDRAWAL_AMOUNT, {
     available: initialAvailable - FIRST_WITHDRAWAL_AMOUNT,
     blocked: FIRST_WITHDRAWAL_AMOUNT,
@@ -465,13 +525,19 @@ async function run() {
 
   step('Failing second withdrawal');
   const failureReason = `withdrawals smoke simulated failure ${runId}`;
-  const failedWithdrawal = await failWithdrawal(secondWithdrawal.id, {
-    available: initialAvailable - FIRST_WITHDRAWAL_AMOUNT,
-    blocked: 0,
-  }, failureReason);
+  const failedWithdrawal = await failWithdrawal(
+    secondWithdrawal.id,
+    {
+      available: initialAvailable - FIRST_WITHDRAWAL_AMOUNT,
+      blocked: 0,
+    },
+    failureReason,
+  );
 
   step('Validating final listing and ledger entries');
-  const completedList = await requestJson('/withdrawals?status=COMPLETED&limit=20', { jwtCookie: true });
+  const completedList = await requestJson('/withdrawals?status=COMPLETED&limit=20', {
+    jwtCookie: true,
+  });
   assert(
     completedList?.withdrawals?.some((item) => item.id === completedWithdrawal.id),
     'Completed withdrawal list did not include the completed withdrawal.',

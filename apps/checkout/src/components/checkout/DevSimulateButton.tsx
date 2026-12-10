@@ -13,7 +13,11 @@ interface DevSimulateButtonProps {
   onSimulated: (action: 'confirm' | 'expire' | 'fail', payment?: CheckoutPayment) => void;
 }
 
-export function DevSimulateButton({ paymentId, checkoutToken, onSimulated }: DevSimulateButtonProps) {
+export function DevSimulateButton({
+  paymentId,
+  checkoutToken,
+  onSimulated,
+}: DevSimulateButtonProps) {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,11 +72,7 @@ export function DevSimulateButton({ paymentId, checkoutToken, onSimulated }: Dev
           onClick={() => handleSimulate('expire')}
           disabled={loading !== null}
         >
-          {loading === 'expire' ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            'Expirar'
-          )}
+          {loading === 'expire' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Expirar'}
         </Button>
         <Button
           variant="secondary"
@@ -80,11 +80,7 @@ export function DevSimulateButton({ paymentId, checkoutToken, onSimulated }: Dev
           onClick={() => handleSimulate('fail')}
           disabled={loading !== null}
         >
-          {loading === 'fail' ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            'Falhar'
-          )}
+          {loading === 'fail' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Falhar'}
         </Button>
       </div>
     </div>

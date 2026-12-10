@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  formatCurrency,
-  formatTimeRemaining,
-  getRemainingSeconds,
-} from './formatters';
+import { formatCurrency, formatTimeRemaining, getRemainingSeconds } from './formatters';
 
 describe('formatCurrency', () => {
   it('formata centavos como reais', () => {

@@ -100,12 +100,7 @@ function apiPath(path) {
 }
 
 async function requestJson(path, options = {}) {
-  const {
-    jwtCookie = false,
-    body,
-    headers: optionHeaders,
-    ...fetchOptions
-  } = options;
+  const { jwtCookie = false, body, headers: optionHeaders, ...fetchOptions } = options;
   const headers = {
     Accept: 'application/json',
     ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -128,7 +123,9 @@ async function requestJson(path, options = {}) {
 
   captureCookies(response.headers);
   const text = await response.text();
-  const responseBody = text ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`) : undefined;
+  const responseBody = text
+    ? parseJson(text, `${fetchOptions.method ?? 'GET'} ${path}`)
+    : undefined;
 
   if (!response.ok) {
     const authHint =
@@ -146,9 +143,7 @@ async function requestJson(path, options = {}) {
 }
 
 function buildCookieHeader() {
-  const cookie = [...cookieJar.entries()]
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ');
+  const cookie = [...cookieJar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
   return cookie ? { Cookie: cookie } : {};
 }
 
@@ -256,10 +251,7 @@ function buildCpf(seed) {
 }
 
 function calculateCpfDigit(digits, startWeight) {
-  const sum = digits.reduce(
-    (total, digit, index) => total + digit * (startWeight - index),
-    0,
-  );
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
   const remainder = sum % 11;
   return remainder < 2 ? 0 : 11 - remainder;
 }
@@ -826,7 +818,8 @@ async function runAlertEnvironmentScenario() {
     assert(
       owned.status === 200 &&
         owned.body?.alert?.isActive === true &&
-        owned.body?.alert?.configPreview?.webhookUrl === alerts[environment].configPreview.webhookUrl &&
+        owned.body?.alert?.configPreview?.webhookUrl ===
+          alerts[environment].configPreview.webhookUrl &&
         JSON.stringify(owned.body?.alert?.events) === JSON.stringify(['payment.refunded']),
       `The ${environment} alert changed after the other session tried to touch it: ${JSON.stringify(owned.body)}.`,
     );
@@ -880,7 +873,9 @@ async function run() {
     `Smoke is not discriminating: budget ${budgetMs}ms is not below the no-breaker worst case ${worstCaseMs}ms. Raise HOCKPAY_SMOKE_HUNG_EVENTS.`,
   );
 
-  step(`Waiting for the healthy delivery (budget ${budgetMs}ms, no-breaker worst case ${worstCaseMs}ms)`);
+  step(
+    `Waiting for the healthy delivery (budget ${budgetMs}ms, no-breaker worst case ${worstCaseMs}ms)`,
+  );
   await pollUntil(
     'Healthy destination delivery',
     async () => healthyDeliveries[0],
@@ -896,7 +891,8 @@ async function run() {
   step('Checking the hung destination tripped its circuit');
   const hooks = await pollUntil(
     'Hung destination circuit open',
-    async () => requestJson('/webhooks', { headers: { Authorization: `Bearer ${hungStore.apiKey}` } }),
+    async () =>
+      requestJson('/webhooks', { headers: { Authorization: `Bearer ${hungStore.apiKey}` } }),
     (result) =>
       result?.webhooks?.some(
         (hook) => hook.id === hungStore.webhookId && hook.circuit?.state === 'open',

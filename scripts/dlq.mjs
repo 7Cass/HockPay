@@ -1,15 +1,7 @@
 import { Queue } from 'bullmq';
-import {
-  OutboxStatus,
-  PrismaClient,
-  WebhookDeliveryStatus,
-} from '@hockpay/database';
+import { OutboxStatus, PrismaClient, WebhookDeliveryStatus } from '@hockpay/database';
 import { parseRedisEnv } from '@hockpay/infrastructure';
-import {
-  buildWebhookResetForRequeue,
-  formatConfigIds,
-  requeueDlqJob,
-} from './dlq-helpers.mjs';
+import { buildWebhookResetForRequeue, formatConfigIds, requeueDlqJob } from './dlq-helpers.mjs';
 
 const QUEUE_ALIASES = {
   webhook: 'webhook-dead-letter',
@@ -79,12 +71,7 @@ async function main() {
 
 async function listJobs(dlq) {
   const limit = readNumberFlag('--limit', 20);
-  const jobs = await dlq.getJobs(
-    ['waiting', 'delayed', 'paused', 'failed'],
-    0,
-    limit - 1,
-    false,
-  );
+  const jobs = await dlq.getJobs(['waiting', 'delayed', 'paused', 'failed'], 0, limit - 1, false);
 
   if (jobs.length === 0) {
     console.log(`[dlq] ${dlq.name} is empty on ${redis.displayName}`);
@@ -115,9 +102,7 @@ async function showJob(dlq, id) {
     throw new Error(`DLQ job ${id} was not found in ${dlq.name}`);
   }
 
-  console.log(
-    JSON.stringify({ id: job.id, name: job.name, data: job.data }, null, 2),
-  );
+  console.log(JSON.stringify({ id: job.id, name: job.name, data: job.data }, null, 2));
 }
 
 async function resetCanonicalWebhookDeliveryForRequeue(dlqName, data) {

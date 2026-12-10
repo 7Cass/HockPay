@@ -287,7 +287,9 @@ describe('CheckoutPage com cartao', () => {
   });
 
   it('no LIVE os Cartoes de teste vem com o rotulo "simulado"', () => {
-    render(<CheckoutPage initialSession={openSession(['PIX', 'CREDIT_CARD'], 'LIVE')} token="tok" />);
+    render(
+      <CheckoutPage initialSession={openSession(['PIX', 'CREDIT_CARD'], 'LIVE')} token="tok" />,
+    );
     fireEvent.click(screen.getByRole('radio', { name: 'Cartão de crédito' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Cartões de teste' }));

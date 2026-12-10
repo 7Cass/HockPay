@@ -16,13 +16,7 @@ export function QRCodeDisplay({ qrCodeBase64, alt = 'QR Code Pix' }: QRCodeDispl
   return (
     <div className="flex flex-col items-center p-4 bg-white rounded-lg">
       <div className="relative w-64 h-64">
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          className="object-contain"
-          priority
-        />
+        <Image src={src} alt={alt} fill className="object-contain" priority />
       </div>
       <p className="mt-3 text-sm text-gray-500">Escaneie o QR Code com seu app do banco</p>
     </div>

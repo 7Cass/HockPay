@@ -17,7 +17,11 @@ export function LineItemsSummary({ items = [], currency }: LineItemsSummaryProps
               // URL arbitraria do lojista e otimizador desligado (next.config.js):
               // next/image nao traria ganho e exigiria remotePatterns por loja.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.imageUrl} alt="" className="h-12 w-12 rounded-md border border-gray-200 object-cover" />
+              <img
+                src={item.imageUrl}
+                alt=""
+                className="h-12 w-12 rounded-md border border-gray-200 object-cover"
+              />
             ) : (
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500">
                 {currency}
@@ -40,7 +44,12 @@ export function LineItemsSummary({ items = [], currency }: LineItemsSummaryProps
       </div>
       <div className="flex items-center justify-between px-4 py-3 text-sm font-semibold text-gray-900">
         <span>Total</span>
-        <span>{formatMoney(items.reduce((sum, item) => sum + item.totalPrice, 0), currency)}</span>
+        <span>
+          {formatMoney(
+            items.reduce((sum, item) => sum + item.totalPrice, 0),
+            currency,
+          )}
+        </span>
       </div>
     </div>
   );

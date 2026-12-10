@@ -169,4 +169,3 @@ describe('StatusPoller', () => {
     expect(onSessionChange).toHaveBeenCalledWith(session('COMPLETED', 'CONFIRMED'));
   });
 });
-

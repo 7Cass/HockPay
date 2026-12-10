@@ -6,7 +6,10 @@ interface BadgeProps {
   className?: string;
 }
 
-const statusConfig: Record<PaymentStatus | SessionStatus | PaymentLinkStatus, { label: string; className: string }> = {
+const statusConfig: Record<
+  PaymentStatus | SessionStatus | PaymentLinkStatus,
+  { label: string; className: string }
+> = {
   PENDING: {
     label: 'Aguardando',
     className: 'bg-yellow-100 text-yellow-800 border-yellow-200',
@@ -70,7 +73,7 @@ export function StatusBadge({ status, className }: BadgeProps) {
       className={cn(
         'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border',
         config.className,
-        className
+        className,
       )}
     >
       {config.label}

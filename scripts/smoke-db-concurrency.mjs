@@ -1,14 +1,7 @@
 #!/usr/bin/env node
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import {
-  OutboxStatus,
-  PrismaClient,
-  WithdrawalStatus,
-} from '@hockpay/database';
-import {
-  OutboxRepository,
-  WithdrawalRepository,
-} from '@hockpay/infrastructure';
+import { OutboxStatus, PrismaClient, WithdrawalStatus } from '@hockpay/database';
+import { OutboxRepository, WithdrawalRepository } from '@hockpay/infrastructure';
 import {
   SmokeError,
   assert,
@@ -108,9 +101,7 @@ async function requestHttp(pathname, options = {}) {
 
   cookieJar?.capture(response.headers);
   const text = await response.text();
-  const responseBody = text
-    ? parseJson(text, `${method} ${pathname}`)
-    : undefined;
+  const responseBody = text ? parseJson(text, `${method} ${pathname}`) : undefined;
 
   lastHttp = {
     ...lastHttp,
@@ -372,12 +363,20 @@ async function runOutboxClaimConcurrency() {
     'Seeded outbox rows should be present after repository claims.',
     { rows, seededIds },
   );
-  assert(rows.every((event) => event.status === OutboxStatus.DISPATCHED), 'Claimed outbox events should be DISPATCHED.', {
-    rows,
-  });
-  assert(rows.every((event) => event.nextRetryAt !== null), 'Claimed outbox events should have a watchdog timestamp.', {
-    rows,
-  });
+  assert(
+    rows.every((event) => event.status === OutboxStatus.DISPATCHED),
+    'Claimed outbox events should be DISPATCHED.',
+    {
+      rows,
+    },
+  );
+  assert(
+    rows.every((event) => event.nextRetryAt !== null),
+    'Claimed outbox events should have a watchdog timestamp.',
+    {
+      rows,
+    },
+  );
 }
 
 async function runWithdrawalClaimConcurrency(ctx) {
@@ -447,9 +446,13 @@ async function runWithdrawalClaimConcurrency(ctx) {
   assert(row?.status === WithdrawalStatus.PROCESSING, 'Claimed withdrawal should be PROCESSING.', {
     row,
   });
-  assert(row?.processingAttempts === 1, 'Claimed withdrawal should increment attempts exactly once.', {
-    row,
-  });
+  assert(
+    row?.processingAttempts === 1,
+    'Claimed withdrawal should increment attempts exactly once.',
+    {
+      row,
+    },
+  );
 }
 
 async function runConcurrentWithdrawalBalance(ctx, available) {
@@ -511,11 +514,15 @@ async function runConcurrentWithdrawalBalance(ctx, available) {
     cookieJar: ctx.cookieJar,
     jwtCookie: true,
   });
-  assert(account?.account?.available === available - amount, 'Available balance should be decremented once.', {
-    account: account?.account,
-    available,
-    amount,
-  });
+  assert(
+    account?.account?.available === available - amount,
+    'Available balance should be decremented once.',
+    {
+      account: account?.account,
+      available,
+      amount,
+    },
+  );
   assert(account?.account?.blocked === amount, 'Blocked balance should be incremented once.', {
     account: account?.account,
     amount,
@@ -601,10 +608,14 @@ async function runCheckoutRollbackWithTrigger(ctx) {
       eventType: 'payment.created',
     },
   });
-  assert(outboxCount === 0, 'Rolled-back checkout fulfill should not leave a payment.created outbox event.', {
-    outboxCount,
-    requestId,
-  });
+  assert(
+    outboxCount === 0,
+    'Rolled-back checkout fulfill should not leave a payment.created outbox event.',
+    {
+      outboxCount,
+      requestId,
+    },
+  );
 
   const pixChargeCountAfter = await countPixChargesForStore(ctx.storeId);
   assert(
@@ -654,9 +665,13 @@ async function runConcurrentCheckoutFulfill(ctx) {
   // Quem perde a corrida recebe o pagamento de quem ganhou, nao um erro: e o
   // que faz o comprador que envia o checkout duas vezes ver a compra dele. O
   // invariante nao e "uma resposta boa", e "um pagamento so".
-  assert(successful.length === responses.length, 'Concurrent checkout fulfill should answer every caller.', {
-    responses: responses.map(summarizeHttpResponse),
-  });
+  assert(
+    successful.length === responses.length,
+    'Concurrent checkout fulfill should answer every caller.',
+    {
+      responses: responses.map(summarizeHttpResponse),
+    },
+  );
   const settledPaymentIds = new Set(successful.map((result) => result.body.paymentId));
   assert(
     settledPaymentIds.size === 1,
@@ -686,10 +701,14 @@ async function runConcurrentCheckoutFulfill(ctx) {
       paymentId,
     },
   });
-  assert(completedSessionCount === 1, 'Concurrent checkout fulfill should complete exactly one session.', {
-    completedSessionCount,
-    checkoutToken: created.checkoutToken,
-  });
+  assert(
+    completedSessionCount === 1,
+    'Concurrent checkout fulfill should complete exactly one session.',
+    {
+      completedSessionCount,
+      checkoutToken: created.checkoutToken,
+    },
+  );
 
   const paymentCount = await countPaymentsByMetadata(
     ctx.storeId,
@@ -724,10 +743,14 @@ async function runConcurrentCheckoutFulfill(ctx) {
       storeId: ctx.storeId,
     },
   });
-  assert(pixChargeCount === 1, 'Concurrent checkout fulfill should create one Pix charge linked to the payment.', {
-    pixChargeCount,
-    pixChargeId: payment.pixChargeId,
-  });
+  assert(
+    pixChargeCount === 1,
+    'Concurrent checkout fulfill should create one Pix charge linked to the payment.',
+    {
+      pixChargeCount,
+      pixChargeId: payment.pixChargeId,
+    },
+  );
 
   const paymentCreatedOutboxCount = await prisma.outboxEvent.count({
     where: {
@@ -751,10 +774,14 @@ async function runConcurrentCheckoutFulfill(ctx) {
       eventType: 'payment.created',
     },
   });
-  assert(requestOutboxCount === 1, 'Concurrent checkout fulfill should persist payment.created for one request only.', {
-    requestOutboxCount,
-    requestIds,
-  });
+  assert(
+    requestOutboxCount === 1,
+    'Concurrent checkout fulfill should persist payment.created for one request only.',
+    {
+      requestOutboxCount,
+      requestIds,
+    },
+  );
 }
 
 async function createGuestCheckoutSession(ctx, input) {
@@ -775,10 +802,14 @@ async function createGuestCheckoutSession(ctx, input) {
       metadata: input.metadata,
     }),
   });
-  assert(created?.id && created?.checkoutToken, 'Checkout session creation did not return id and checkoutToken.', {
-    created,
-    label: input.label,
-  });
+  assert(
+    created?.id && created?.checkoutToken,
+    'Checkout session creation did not return id and checkoutToken.',
+    {
+      created,
+      label: input.label,
+    },
+  );
 
   return created;
 }
@@ -803,11 +834,7 @@ function checkoutRollbackTriggerNames() {
   };
 }
 
-async function installCheckoutRollbackTrigger({
-  functionName,
-  triggerName,
-  rollbackSmokeRunId,
-}) {
+async function installCheckoutRollbackTrigger({ functionName, triggerName, rollbackSmokeRunId }) {
   await dropCheckoutRollbackTrigger({ functionName, triggerName });
 
   const functionIdentifier = quoteSqlIdentifier(functionName);
@@ -949,8 +976,7 @@ function assertSameIds(actualIds, expectedIds, message, details = {}) {
   const actual = [...actualIds].sort();
   const expected = [...expectedIds].sort();
   assert(
-    actual.length === expected.length &&
-      actual.every((id, index) => id === expected[index]),
+    actual.length === expected.length && actual.every((id, index) => id === expected[index]),
     message,
     { ...details, actual, expected },
   );
@@ -970,9 +996,7 @@ async function main() {
 
 main()
   .catch((error) => {
-    console.error(
-      `[smoke:db-concurrency] FAILED during "${currentStage}": ${formatError(error)}`,
-    );
+    console.error(`[smoke:db-concurrency] FAILED during "${currentStage}": ${formatError(error)}`);
     if (error instanceof SmokeError && error.details) {
       console.error(JSON.stringify(error.details, null, 2));
     } else if (lastHttp) {

@@ -198,9 +198,7 @@ function parseMaybeJson(text) {
 }
 
 function buildCookieHeader() {
-  const cookie = [...cookieJar.entries()]
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ');
+  const cookie = [...cookieJar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
   return cookie ? { Cookie: cookie } : {};
 }
 
@@ -294,14 +292,12 @@ async function pollUntil(label, read, isReady, describe) {
     await sleep(POLL_INTERVAL_MS);
   }
 
-  const summary = describe
-    ? describe(lastValue)
-    : JSON.stringify(lastValue)?.slice(0, 2000);
+  const summary = describe ? describe(lastValue) : JSON.stringify(lastValue)?.slice(0, 2000);
 
-  throw new SmokeError(
-    `${label} was not observed within ${TIMEOUT_MS}ms. Last value: ${summary}`,
-    { stage: currentStage, lastHttp },
-  );
+  throw new SmokeError(`${label} was not observed within ${TIMEOUT_MS}ms. Last value: ${summary}`, {
+    stage: currentStage,
+    lastHttp,
+  });
 }
 
 async function mapLimit(items, limit, worker) {
@@ -316,9 +312,7 @@ async function mapLimit(items, limit, worker) {
     }
   }
 
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => runWorker()),
-  );
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => runWorker()));
   return results;
 }
 
@@ -342,7 +336,10 @@ async function createCatalogProduct() {
 
   const product = created?.product;
   assert(product?.id, 'Product catalog smoke did not return a product id.');
-  assert(product.externalId === externalId, 'Product catalog smoke returned an unexpected externalId.');
+  assert(
+    product.externalId === externalId,
+    'Product catalog smoke returned an unexpected externalId.',
+  );
   assert(product.price === 1299, 'Product catalog smoke returned an unexpected price.');
 
   state.productId = product.id;
@@ -394,7 +391,12 @@ function assertPublicItems(items, expectedCount, source) {
   assert(Array.isArray(items), `${source} public response did not include items.`);
   assert(items.length === expectedCount, `${source} public item count did not match.`);
   assert(
-    items.every((item) => item.metadata === undefined && item.productId === undefined && item.productExternalId === undefined),
+    items.every(
+      (item) =>
+        item.metadata === undefined &&
+        item.productId === undefined &&
+        item.productExternalId === undefined,
+    ),
     `${source} public response leaked private item fields.`,
   );
 }
@@ -408,10 +410,7 @@ function buildCpf(seed) {
 }
 
 function calculateCpfDigit(digits, startWeight) {
-  const sum = digits.reduce(
-    (total, digit, index) => total + digit * (startWeight - index),
-    0,
-  );
+  const sum = digits.reduce((total, digit, index) => total + digit * (startWeight - index), 0);
   const remainder = sum % 11;
   return remainder < 2 ? 0 : 11 - remainder;
 }
@@ -582,7 +581,10 @@ async function collectPaginated(path, listKey, limit = 100, maxPages = 20, reque
 
   for (let page = 1; page <= maxPages; page += 1) {
     const separator = path.includes('?') ? '&' : '?';
-    const result = await requestJson(`${path}${separator}page=${page}&limit=${limit}`, requestOptions);
+    const result = await requestJson(
+      `${path}${separator}page=${page}&limit=${limit}`,
+      requestOptions,
+    );
     const pageRecords = result?.[listKey] ?? [];
     records.push(...pageRecords);
     total = result?.total ?? records.length;
@@ -630,7 +632,10 @@ async function createMerchantStore() {
   assert(state.storeId, 'Store creation did not return a store id.');
 
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.storeId === state.storeId, 'Account lookup did not match the created store.');
+  assert(
+    account?.account?.storeId === state.storeId,
+    'Account lookup did not match the created store.',
+  );
 }
 
 async function configureDashboardSurface() {
@@ -677,7 +682,8 @@ async function configureDashboardSurface() {
       name: `System Smoke Alert ${runId}`,
       channel: 'discord',
       discord: {
-        webhookUrl: DISCORD_WEBHOOK_URL ?? 'https://discord.com/api/webhooks/smoke-system-volume/fake',
+        webhookUrl:
+          DISCORD_WEBHOOK_URL ?? 'https://discord.com/api/webhooks/smoke-system-volume/fake',
       },
       events: WEBHOOK_EVENTS,
       isActive: Boolean(DISCORD_WEBHOOK_URL),
@@ -837,7 +843,9 @@ async function applyDirectPaymentScenarios(apiKey) {
   );
   await mapLimit(toRefund, 1, async (payment, index) => {
     const refundAmount =
-      payment.scenario === 'refunded_full' ? payment.amount : Math.max(1, Math.floor(payment.amount / 2));
+      payment.scenario === 'refunded_full'
+        ? payment.amount
+        : Math.max(1, Math.floor(payment.amount / 2));
     const idempotencyKey = `system-${runId}-refund-${payment.id}`;
     // Estorno e JWT-only: API key nao cria refund, so a sessao do dashboard.
     const result = await requestJson('/refunds', {
@@ -901,9 +909,7 @@ async function createCheckoutSessions(apiKey) {
     const items = usesCatalogItems ? catalogCheckoutItems() : undefined;
     const expectedCatalogTotal = usesCatalogItems ? expectedItemsTotal(items) : undefined;
     const customer =
-      index % 2 === 0
-        ? explicitCustomers[(index + 1) % explicitCustomers.length]
-        : undefined;
+      index % 2 === 0 ? explicitCustomers[(index + 1) % explicitCustomers.length] : undefined;
     const created = await requestJson('/checkout-sessions', {
       method: 'POST',
       headers: apiKeyHeaders(apiKey, {
@@ -934,9 +940,15 @@ async function createCheckoutSessions(apiKey) {
     assert(created?.checkoutToken, `Checkout session ${index} did not return a checkout token.`);
 
     const publicSession = await requestJson(`/checkout-sessions/${created.checkoutToken}`);
-    assert(publicSession?.status === 'OPEN', 'Checkout public lookup did not return an open session.');
+    assert(
+      publicSession?.status === 'OPEN',
+      'Checkout public lookup did not return an open session.',
+    );
     if (usesCatalogItems) {
-      assert(publicSession.amount === expectedCatalogTotal, 'Checkout itemized session returned an unexpected amount.');
+      assert(
+        publicSession.amount === expectedCatalogTotal,
+        'Checkout itemized session returned an unexpected amount.',
+      );
       assertPublicItems(publicSession.items, 1, 'Checkout session');
     }
 
@@ -946,15 +958,24 @@ async function createCheckoutSessions(apiKey) {
         customer: checkoutCustomerPayload(index, customer),
       }),
     });
-    assert(fulfilled?.paymentId, `Checkout session ${index} fulfillment did not return a payment id.`);
+    assert(
+      fulfilled?.paymentId,
+      `Checkout session ${index} fulfillment did not return a payment id.`,
+    );
     expectWebhook('payment.created');
 
     const payment = await requestJson(`/payments/${fulfilled.paymentId}`, {
       headers: apiKeyHeaders(apiKey),
     });
-    assert(payment?.payment?.id === fulfilled.paymentId, 'Fulfilled checkout payment lookup returned an unexpected payment.');
+    assert(
+      payment?.payment?.id === fulfilled.paymentId,
+      'Fulfilled checkout payment lookup returned an unexpected payment.',
+    );
     if (usesCatalogItems) {
-      assert(payment.payment.amount === expectedCatalogTotal, 'Checkout itemized payment returned an unexpected amount.');
+      assert(
+        payment.payment.amount === expectedCatalogTotal,
+        'Checkout itemized payment returned an unexpected amount.',
+      );
       assertPrivatePaymentItems(payment.payment, 1, 'Checkout session');
       summary.catalog.checkoutSessionItems = payment.payment.items.length;
     }
@@ -963,7 +984,10 @@ async function createCheckoutSessions(apiKey) {
       method: 'POST',
       headers: apiKeyHeaders(apiKey),
     });
-    assert(confirmed?.payment?.status === 'CONFIRMED', 'Fulfilled checkout payment did not confirm.');
+    assert(
+      confirmed?.payment?.status === 'CONFIRMED',
+      'Fulfilled checkout payment did not confirm.',
+    );
     expectWebhook('payment.confirmed');
 
     expected.account.pending += payment.payment.netAmount;
@@ -1012,8 +1036,15 @@ async function createPaymentLinks(apiKey) {
         jwtCookie: true,
         body: JSON.stringify({ reason: 'system volume failed first attempt' }),
       });
-      assert(failed?.payment?.status === 'FAILED', 'Payment link failed attempt did not return a failed payment.');
-      paymentLinkPayments.push({ ...failed.payment, source: 'payment_link', finalStatus: 'FAILED' });
+      assert(
+        failed?.payment?.status === 'FAILED',
+        'Payment link failed attempt did not return a failed payment.',
+      );
+      paymentLinkPayments.push({
+        ...failed.payment,
+        source: 'payment_link',
+        finalStatus: 'FAILED',
+      });
       expectWebhook('payment.failed');
       incrementCount(summary.paymentLinkPayments, 'FAILED');
 
@@ -1022,8 +1053,15 @@ async function createPaymentLinks(apiKey) {
         jwtCookie: true,
         body: paymentLinkPayerBody(index),
       });
-      assert(paid?.payment?.status === 'CONFIRMED', 'Payment link paid attempt did not return a confirmed payment.');
-      paymentLinkPayments.push({ ...paid.payment, source: 'payment_link', finalStatus: 'CONFIRMED' });
+      assert(
+        paid?.payment?.status === 'CONFIRMED',
+        'Payment link paid attempt did not return a confirmed payment.',
+      );
+      paymentLinkPayments.push({
+        ...paid.payment,
+        source: 'payment_link',
+        finalStatus: 'CONFIRMED',
+      });
       expectWebhook('payment.created');
       expectWebhook('payment.confirmed');
       expected.account.pending += paid.payment.netAmount;
@@ -1037,16 +1075,31 @@ async function createPaymentLinks(apiKey) {
         jwtCookie: true,
         body: JSON.stringify({ reason: 'system volume failed open attempt' }),
       });
-      assert(failed?.payment?.status === 'FAILED', 'Payment link failed-open attempt did not return a failed payment.');
-      paymentLinkPayments.push({ ...failed.payment, source: 'payment_link', finalStatus: 'FAILED' });
+      assert(
+        failed?.payment?.status === 'FAILED',
+        'Payment link failed-open attempt did not return a failed payment.',
+      );
+      paymentLinkPayments.push({
+        ...failed.payment,
+        source: 'payment_link',
+        finalStatus: 'FAILED',
+      });
       expectWebhook('payment.failed');
       incrementCount(summary.paymentLinkPayments, 'FAILED');
       summary.paymentLinks.failedOpen += 1;
     } else if (bucket === 2) {
       if (usesPublicCheckout) {
-        const opened = await requestJson(`/payment-links/public/${created.paymentLink.publicToken}`);
-        assert(opened?.paymentLink?.id === linkId, 'Public payment link open returned an unexpected link.');
-        assert(opened.paymentLink.amount === created.paymentLink.amount, 'Public payment link returned an unexpected amount.');
+        const opened = await requestJson(
+          `/payment-links/public/${created.paymentLink.publicToken}`,
+        );
+        assert(
+          opened?.paymentLink?.id === linkId,
+          'Public payment link open returned an unexpected link.',
+        );
+        assert(
+          opened.paymentLink.amount === created.paymentLink.amount,
+          'Public payment link returned an unexpected amount.',
+        );
       }
 
       const paid = usesPublicCheckout
@@ -1059,18 +1112,32 @@ async function createPaymentLinks(apiKey) {
             jwtCookie: true,
             body: paymentLinkPayerBody(index),
           });
-      assert(paid?.payment?.status === 'CONFIRMED', 'Payment link paid attempt did not return a confirmed payment.');
-      assert(Array.isArray(paid.payment.items) && paid.payment.items.length === 0, 'Payment link payments should not include items.');
+      assert(
+        paid?.payment?.status === 'CONFIRMED',
+        'Payment link paid attempt did not return a confirmed payment.',
+      );
+      assert(
+        Array.isArray(paid.payment.items) && paid.payment.items.length === 0,
+        'Payment link payments should not include items.',
+      );
       // A rota publica devolve a projecao publica (sem pagador, taxa nem
       // liquido); o liquido vem da leitura autenticada do lojista.
       if (usesPublicCheckout) {
-        assert(paid.payment.payerDocument === undefined, 'Public pay must not leak the payer document.');
+        assert(
+          paid.payment.payerDocument === undefined,
+          'Public pay must not leak the payer document.',
+        );
         assert(paid.payment.netAmount === undefined, 'Public pay must not leak the net amount.');
       }
       const paidPayment = usesPublicCheckout
-        ? (await requestJson(`/payments/${paid.payment.id}`, { headers: apiKeyHeaders(apiKey) })).payment
+        ? (await requestJson(`/payments/${paid.payment.id}`, { headers: apiKeyHeaders(apiKey) }))
+            .payment
         : paid.payment;
-      paymentLinkPayments.push({ ...paidPayment, source: 'payment_link', finalStatus: 'CONFIRMED' });
+      paymentLinkPayments.push({
+        ...paidPayment,
+        source: 'payment_link',
+        finalStatus: 'CONFIRMED',
+      });
       expectWebhook('payment.created');
       expectWebhook('payment.confirmed');
       expected.account.pending += paidPayment.netAmount;
@@ -1083,11 +1150,17 @@ async function createPaymentLinks(apiKey) {
         method: 'POST',
         jwtCookie: true,
       });
-      assert(canceled?.paymentLink?.status === 'CANCELLED', 'Payment link cancel did not return CANCELLED status.');
+      assert(
+        canceled?.paymentLink?.status === 'CANCELLED',
+        'Payment link cancel did not return CANCELLED status.',
+      );
       summary.paymentLinks.canceled += 1;
     } else {
       const opened = await requestJson(`/payment-links/public/${created.paymentLink.publicToken}`);
-      assert(opened?.paymentLink?.id === linkId, 'Public payment link open returned an unexpected link.');
+      assert(
+        opened?.paymentLink?.id === linkId,
+        'Public payment link open returned an unexpected link.',
+      );
       summary.paymentLinks.open += 1;
     }
 
@@ -1100,7 +1173,10 @@ async function createPaymentLinks(apiKey) {
 async function validateLightweightWithdrawals() {
   const bankAccounts = await requestJson('/bank-accounts', { jwtCookie: true });
   const bankAccount = bankAccounts?.find((item) => item.id === state.bankAccountId);
-  assert(bankAccount?.isVerified === true, 'Withdrawals check did not find the verified Pix account.');
+  assert(
+    bankAccount?.isVerified === true,
+    'Withdrawals check did not find the verified Pix account.',
+  );
 
   const amount = 1000;
   assert(
@@ -1132,7 +1208,9 @@ async function validateLightweightWithdrawals() {
     'Withdrawals check list did not include the created withdrawal.',
   );
 
-  const ledger = await requestJson('/transactions?type=WITHDRAWAL_RESERVED&limit=10', { jwtCookie: true });
+  const ledger = await requestJson('/transactions?type=WITHDRAWAL_RESERVED&limit=10', {
+    jwtCookie: true,
+  });
   assert(
     ledger?.data?.some(
       (transaction) =>
@@ -1145,9 +1223,18 @@ async function validateLightweightWithdrawals() {
 
 async function validateFinalState(apiKey) {
   const account = await requestJson('/accounts/me', { jwtCookie: true });
-  assert(account?.account?.available === expected.account.available, `Available balance mismatch. Expected ${expected.account.available}, got ${account?.account?.available}.`);
-  assert(account?.account?.pending === expected.account.pending, `Pending balance mismatch. Expected ${expected.account.pending}, got ${account?.account?.pending}.`);
-  assert(account?.account?.blocked === expected.account.blocked, `Blocked balance mismatch. Expected ${expected.account.blocked}, got ${account?.account?.blocked}.`);
+  assert(
+    account?.account?.available === expected.account.available,
+    `Available balance mismatch. Expected ${expected.account.available}, got ${account?.account?.available}.`,
+  );
+  assert(
+    account?.account?.pending === expected.account.pending,
+    `Pending balance mismatch. Expected ${expected.account.pending}, got ${account?.account?.pending}.`,
+  );
+  assert(
+    account?.account?.blocked === expected.account.blocked,
+    `Blocked balance mismatch. Expected ${expected.account.blocked}, got ${account?.account?.blocked}.`,
+  );
 
   for (const [status, count] of Object.entries({
     ...summary.directPayments,
@@ -1155,21 +1242,27 @@ async function validateFinalState(apiKey) {
       (summary.directPayments.CONFIRMED ?? 0) +
       (summary.checkoutPayments.CONFIRMED ?? 0) +
       (summary.paymentLinkPayments.CONFIRMED ?? 0),
-    FAILED:
-      (summary.directPayments.FAILED ?? 0) +
-      (summary.paymentLinkPayments.FAILED ?? 0),
+    FAILED: (summary.directPayments.FAILED ?? 0) + (summary.paymentLinkPayments.FAILED ?? 0),
   })) {
     const result = await requestJson(`/payments?status=${status}&limit=1`, {
       headers: apiKeyHeaders(apiKey),
     });
-    assert(result?.total === count, `Payment status ${status} count mismatch. Expected ${count}, got ${result?.total}.`);
+    assert(
+      result?.total === count,
+      `Payment status ${status} count mismatch. Expected ${count}, got ${result?.total}.`,
+    );
   }
 
   const receiptList = await requestJson('/receipts?limit=100', { jwtCookie: true });
-  assert(receiptList?.total === expected.receipts, `Receipt count mismatch. Expected ${expected.receipts}, got ${receiptList?.total}.`);
+  assert(
+    receiptList?.total === expected.receipts,
+    `Receipt count mismatch. Expected ${expected.receipts}, got ${receiptList?.total}.`,
+  );
 
   const sampleReceiptPayment = [
-    ...directPayments.filter((payment) => ['confirmed', 'released', 'refunded_full', 'refunded_partial'].includes(payment.scenario)),
+    ...directPayments.filter((payment) =>
+      ['confirmed', 'released', 'refunded_full', 'refunded_partial'].includes(payment.scenario),
+    ),
     ...checkoutPayments,
     ...paymentLinkPayments.filter((payment) => payment.finalStatus === 'CONFIRMED'),
   ][0];
@@ -1178,21 +1271,36 @@ async function validateFinalState(apiKey) {
   const receiptByPayment = await requestJson(`/receipts/payment/${sampleReceiptPayment.id}`, {
     jwtCookie: true,
   });
-  assert(receiptByPayment?.receipt?.paymentId === sampleReceiptPayment.id, 'Receipt lookup by payment returned an unexpected payment id.');
+  assert(
+    receiptByPayment?.receipt?.paymentId === sampleReceiptPayment.id,
+    'Receipt lookup by payment returned an unexpected payment id.',
+  );
 
-  const receiptByNumber = await requestJson(`/receipts/number/${receiptByPayment.receipt.receiptNumber}`, {
-    jwtCookie: true,
-  });
-  assert(receiptByNumber?.receipt?.id === receiptByPayment.receipt.id, 'Receipt lookup by number returned an unexpected receipt.');
+  const receiptByNumber = await requestJson(
+    `/receipts/number/${receiptByPayment.receipt.receiptNumber}`,
+    {
+      jwtCookie: true,
+    },
+  );
+  assert(
+    receiptByNumber?.receipt?.id === receiptByPayment.receipt.id,
+    'Receipt lookup by number returned an unexpected receipt.',
+  );
 
   const receiptById = await requestJson(`/receipts/${receiptByPayment.receipt.id}`, {
     jwtCookie: true,
   });
-  assert(receiptById?.receipt?.id === receiptByPayment.receipt.id, 'Receipt lookup by id returned an unexpected receipt.');
+  assert(
+    receiptById?.receipt?.id === receiptByPayment.receipt.id,
+    'Receipt lookup by id returned an unexpected receipt.',
+  );
 
   for (const [type, count] of Object.entries(expected.transactions)) {
     const result = await requestJson(`/transactions?type=${type}&limit=1`, { jwtCookie: true });
-    assert(result?.meta?.total === count, `Transaction ${type} count mismatch. Expected ${count}, got ${result?.meta?.total}.`);
+    assert(
+      result?.meta?.total === count,
+      `Transaction ${type} count mismatch. Expected ${count}, got ${result?.meta?.total}.`,
+    );
   }
 
   const transactions = await requestJson('/transactions?limit=100', { jwtCookie: true });
@@ -1206,20 +1314,29 @@ async function validateFinalState(apiKey) {
   );
 
   const customers = await requestJson('/customers?limit=100', { headers: apiKeyHeaders(apiKey) });
-  assert(customers?.total >= CUSTOMER_COUNT, `Customer list returned too few customers. Expected at least ${CUSTOMER_COUNT}, got ${customers?.total}.`);
+  assert(
+    customers?.total >= CUSTOMER_COUNT,
+    `Customer list returned too few customers. Expected at least ${CUSTOMER_COUNT}, got ${customers?.total}.`,
+  );
 
   const historyCustomer = explicitCustomers[0];
   const historyPayments = await requestJson(
     `/customer-history/customers/${encodeURIComponent(historyCustomer.externalId)}/payments?limit=10`,
     { headers: apiKeyHeaders(apiKey) },
   );
-  assert(Array.isArray(historyPayments?.payments), 'Customer history payments did not return a payments array.');
+  assert(
+    Array.isArray(historyPayments?.payments),
+    'Customer history payments did not return a payments array.',
+  );
 
   const historyReceipts = await requestJson(
     `/customer-history/customers/${encodeURIComponent(historyCustomer.externalId)}/receipts?limit=10`,
     { headers: apiKeyHeaders(apiKey) },
   );
-  assert(Array.isArray(historyReceipts?.receipts), 'Customer history receipts did not return a receipts array.');
+  assert(
+    Array.isArray(historyReceipts?.receipts),
+    'Customer history receipts did not return a receipts array.',
+  );
 
   const startDate = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const endDate = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -1227,31 +1344,66 @@ async function validateFinalState(apiKey) {
     `/dashboard/overview?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
     { jwtCookie: true },
   );
-  assert(metrics?.balance?.pending === expected.account.pending, 'Dashboard pending balance did not match account.');
-  assert(metrics?.balance?.available === expected.account.available, 'Dashboard available balance did not match account.');
-  assert(metrics?.performance?.salesCount === expected.transactions.PAYMENT_RECEIVED, 'Dashboard sales count did not match received transactions.');
+  assert(
+    metrics?.balance?.pending === expected.account.pending,
+    'Dashboard pending balance did not match account.',
+  );
+  assert(
+    metrics?.balance?.available === expected.account.available,
+    'Dashboard available balance did not match account.',
+  );
+  assert(
+    metrics?.performance?.salesCount === expected.transactions.PAYMENT_RECEIVED,
+    'Dashboard sales count did not match received transactions.',
+  );
 
   const links = await requestJson('/payment-links?limit=100', { jwtCookie: true });
-  assert(links?.total === PAYMENT_LINK_COUNT || links?.stats?.total === PAYMENT_LINK_COUNT, 'Payment link list total did not match created links.');
+  assert(
+    links?.total === PAYMENT_LINK_COUNT || links?.stats?.total === PAYMENT_LINK_COUNT,
+    'Payment link list total did not match created links.',
+  );
 
   const apiKeys = await requestJson('/api-keys', { jwtCookie: true });
-  assert(apiKeys?.apiKeys?.some((key) => key.prefix === state.apiKeyPrefix), 'API key list did not include the smoke API key.');
+  assert(
+    apiKeys?.apiKeys?.some((key) => key.prefix === state.apiKeyPrefix),
+    'API key list did not include the smoke API key.',
+  );
 
   const bankAccounts = await requestJson('/bank-accounts', { jwtCookie: true });
-  assert(bankAccounts?.some((bankAccount) => bankAccount.id === state.bankAccountId), 'Bank account list did not include the smoke bank account.');
+  assert(
+    bankAccounts?.some((bankAccount) => bankAccount.id === state.bankAccountId),
+    'Bank account list did not include the smoke bank account.',
+  );
 
   const alerts = await requestJson('/alerts', { jwtCookie: true });
-  assert(alerts?.alerts?.some((alert) => alert.id === state.alertId), 'Alert list did not include the smoke alert.');
+  assert(
+    alerts?.alerts?.some((alert) => alert.id === state.alertId),
+    'Alert list did not include the smoke alert.',
+  );
 
-  const refundTimelinePayment = directPayments.find((payment) => payment.scenario === 'refunded_full');
+  const refundTimelinePayment = directPayments.find(
+    (payment) => payment.scenario === 'refunded_full',
+  );
   const timeline = await requestJson(`/payments/${refundTimelinePayment.id}/timeline`, {
     headers: apiKeyHeaders(apiKey),
   });
-  assert(timeline?.payment?.id === refundTimelinePayment.id, 'Payment timeline returned an unexpected payment.');
-  assert(timeline?.receipt?.paymentId === refundTimelinePayment.id, 'Payment timeline did not include the receipt.');
+  assert(
+    timeline?.payment?.id === refundTimelinePayment.id,
+    'Payment timeline returned an unexpected payment.',
+  );
+  assert(
+    timeline?.receipt?.paymentId === refundTimelinePayment.id,
+    'Payment timeline did not include the receipt.',
+  );
   assert(timeline?.refunds?.length >= 1, 'Payment timeline did not include refunds.');
-  assert(timeline?.transactions?.some((transaction) => transaction.type === 'REFUND_DEDUCTED'), 'Payment timeline did not include refund transactions.');
-  assert(timeline?.timeline?.some((event) => event.type === 'payment.refunded'), 'Payment timeline did not include a payment.refunded event.');
+  assert(
+    timeline?.transactions?.some((transaction) => transaction.type === 'REFUND_DEDUCTED'),
+    'Payment timeline did not include refund transactions.',
+  );
+  assert(
+    timeline?.timeline?.some((event) => event.type === 'payment.refunded'),
+    'Payment timeline did not include a payment.refunded event.',
+  );
 
   return {
     account: account.account,
@@ -1372,7 +1524,9 @@ async function run() {
   step('Creating and fulfilling checkout sessions');
   await createCheckoutSessions(apiKey);
 
-  step(`Creating ${PAYMENT_LINK_COUNT} payment links with paid, failed, open, and canceled outcomes`);
+  step(
+    `Creating ${PAYMENT_LINK_COUNT} payment links with paid, failed, open, and canceled outcomes`,
+  );
   await createPaymentLinks(apiKey);
 
   step('Validating lightweight withdrawals API and reserved ledger path');
