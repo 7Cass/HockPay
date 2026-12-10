@@ -1,4 +1,9 @@
-import { PaymentCard, PaymentMethod, PaymentObject } from '../../domain/entities/payment.entity';
+import {
+  isCardDecline,
+  PaymentCard,
+  PaymentMethod,
+  PaymentObject,
+} from '../../domain/entities/payment.entity';
 import { CardDeclineReason, isCardDeclineReason } from '../../domain/constants/test-cards';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { PixChargeObject, PixChargeStatus } from '../../domain/entities/pix-charge.entity';
@@ -80,9 +85,7 @@ export function toPublicPayment(payment: PaymentObject): PublicPayment {
     environment: payment.environment,
     paymentMethod: payment.paymentMethod,
     ...(payment.card ? { card: { ...payment.card } } : {}),
-    ...(payment.paymentMethod === PaymentMethod.CREDIT_CARD &&
-    payment.status === PaymentStatus.FAILED &&
-    isCardDeclineReason(payment.failedReason)
+    ...(isCardDecline(payment) && isCardDeclineReason(payment.failedReason)
       ? { declineReason: payment.failedReason }
       : {}),
     pixCharge: payment.pixCharge ? toPublicPixCharge(payment.pixCharge) : undefined,

@@ -10,8 +10,7 @@ import {
   CustomerCollectionMode,
   SessionStatus,
 } from '../../domain/entities/checkout-session.entity';
-import { PaymentMethod } from '../../domain/entities/payment.entity';
-import { PaymentStatus } from '../../domain/enums/payment-status.enum';
+import { isCardDecline, PaymentMethod } from '../../domain/entities/payment.entity';
 import { CardInput } from '../../domain/policies/card-authorization.policy';
 import { PaymentMethodNotAcceptedError } from '../../domain/errors/payment-method-not-accepted.error';
 import { PublicPayment, toPublicPayment } from '../services/public-payment-view';
@@ -27,8 +26,11 @@ export interface IFulfillCheckoutSessionInput {
   requestId?: string;
   customer?: PaymentCustomerInput;
   environment: Environment;
-  /** O metodo que o comprador escolheu. Sem ele, Pix, como antes do cartao. */
-  paymentMethod?: string;
+  /**
+   * O metodo que o comprador escolheu. Sem ele, Pix, como antes do cartao. Um
+   * metodo que a sessao nao aceita e `PAYMENT_METHOD_NOT_ACCEPTED`.
+   */
+  paymentMethod?: PaymentMethod;
   /** O cartao como o comprador digitou, obrigatorio em `CREDIT_CARD`. */
   card?: CardInput;
 }
@@ -129,7 +131,7 @@ export class FulfillCheckoutSessionUseCase {
 
       // Recusa nao fecha a sessao: a tentativa ja ficou gravada, ligada a ela,
       // e o comprador tenta de novo. Cartao aprovado ou Pix gerado fecham.
-      if (payment.status !== PaymentStatus.FAILED) {
+      if (!isCardDecline(payment)) {
         session.fulfill(payment.id);
         await repos.checkoutSessionRepository.save(session);
       }

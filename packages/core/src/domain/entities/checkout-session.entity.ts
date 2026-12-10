@@ -127,8 +127,8 @@ export class CheckoutSession {
   get paymentMethods(): CheckoutPaymentMethod[] {
     return [...this.props.paymentMethods];
   }
-  accepts(method: string): method is CheckoutPaymentMethod {
-    return (this.props.paymentMethods as string[]).includes(method);
+  accepts(method: PaymentMethod): method is CheckoutPaymentMethod {
+    return (this.props.paymentMethods as PaymentMethod[]).includes(method);
   }
   get paymentId(): string | null {
     return this.props.paymentId;

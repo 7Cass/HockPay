@@ -582,3 +582,14 @@ export interface PaymentObject {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/**
+ * Um cartao recusado na autorizacao: o `failedReason` dele e um motivo de
+ * Recusa, e nao o texto livre de uma falha simulada de Pix. A Recusa nao fecha
+ * a checkout session; o comprador tenta de novo.
+ */
+export function isCardDecline(payment: Pick<PaymentObject, 'paymentMethod' | 'status'>): boolean {
+  return (
+    payment.paymentMethod === PaymentMethod.CREDIT_CARD && payment.status === PaymentStatus.FAILED
+  );
+}

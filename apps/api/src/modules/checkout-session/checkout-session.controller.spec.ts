@@ -5,6 +5,7 @@ import {
   Environment,
   FulfillCheckoutSessionUseCase,
   GetCheckoutSessionUseCase,
+  PaymentMethod,
 } from '@hockpay/core';
 import { CheckoutSessionController } from './checkout-session.controller';
 import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
@@ -210,7 +211,11 @@ describe('CheckoutSessionController', () => {
 
     await controller.fulfillSession(
       'token',
-      { customer: { name: 'Ana' }, paymentMethod: 'CREDIT_CARD', card },
+      {
+        customer: { name: 'Ana' },
+        paymentMethod: PaymentMethod.CREDIT_CARD,
+        card,
+      },
       {} as any,
     );
 

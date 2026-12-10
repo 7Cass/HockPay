@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import type { CardInput } from '@hockpay/core';
+import type { CardInput, PaymentMethod } from '@hockpay/core';
 import {
   Allow,
   IsObject,
@@ -42,7 +42,7 @@ export class FulfillCheckoutSessionDto {
   @IsOptional()
   @IsString()
   @MaxLength(50)
-  paymentMethod?: string;
+  paymentMethod?: PaymentMethod;
 
   /**
    * Obrigatorio em `CREDIT_CARD`, no mesmo formato do `POST /payments`. Passa
