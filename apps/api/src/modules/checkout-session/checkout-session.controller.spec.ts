@@ -181,7 +181,7 @@ describe('CheckoutSessionController', () => {
     createUseCase.executeInTransaction.mockResolvedValue({ id: 'session-1' });
 
     await controller.createSession(
-      { amount: 7990, paymentMethods: ['PIX', 'CREDIT_CARD'] } as any,
+      { amount: 7990, paymentMethods: ['PIX', 'CREDIT_CARD'] },
       'store-1',
       Environment.TEST,
       {
@@ -210,7 +210,7 @@ describe('CheckoutSessionController', () => {
 
     await controller.fulfillSession(
       'token',
-      { customer: { name: 'Ana' }, paymentMethod: 'CREDIT_CARD', card } as any,
+      { customer: { name: 'Ana' }, paymentMethod: 'CREDIT_CARD', card },
       {} as any,
     );
 
