@@ -1,5 +1,4 @@
 import { PaymentObject } from '../../domain/entities/payment.entity';
-import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { CardPaymentAlreadyDecidedError } from '../../domain/errors/card-payment-already-decided.error';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
@@ -7,7 +6,7 @@ import { IExpirationQueuePort } from '../ports/expiration-queue.port';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
 import { Environment } from '../../domain/value-objects/environment.vo';
-import { paymentEventPayload } from '../services/payment-attempt-context.service';
+import { emitPaymentFailed } from './emit-payment-failed';
 
 /**
  * Input DTO for FailPaymentUseCase.
@@ -107,21 +106,8 @@ export class FailPaymentUseCase {
         pixCharge: pixChargeObject,
       };
 
-      // Create outbox event for webhook notification
-      // Note: The failedReason is already set on the payment entity via payment.fail(reason)
-      const outboxEvent = OutboxEvent.create({
-        aggregateType: 'Payment',
-        aggregateId: payment.id,
-        eventType: 'payment.failed',
-        requestId: input.requestId,
-        storeId: payment.storeId,
-        environment: payment.environment,
-        payload: (await paymentEventPayload(
-          repos.paymentRepository,
-          paymentPayload,
-        )) as unknown as Record<string, unknown>,
-      });
-      await repos.outboxWriter.save(outboxEvent);
+      // The failedReason is already set on the payment entity via payment.fail(reason)
+      await emitPaymentFailed(repos, paymentPayload, input.requestId);
 
       return {
         payment: paymentPayload,

@@ -28,7 +28,7 @@ import {
   CardInput,
 } from '../../domain/policies/card-authorization.policy';
 import { settleConfirmedPayment } from './settle-confirmed-payment';
-import { paymentEventPayload } from '../services/payment-attempt-context.service';
+import { emitPaymentFailed } from './emit-payment-failed';
 
 /**
  * Customer data provided in the payment creation payload.
@@ -330,19 +330,7 @@ export class CreatePaymentUseCase {
       });
     }
 
-    const payload = await paymentEventPayload(repos.paymentRepository, payment.toObject());
-    await repos.outboxWriter.save(
-      OutboxEvent.create({
-        aggregateType: 'Payment',
-        aggregateId: payment.id,
-        eventType: 'payment.failed',
-        requestId,
-        storeId: payment.storeId,
-        environment: payment.environment,
-        payload: payload as unknown as Record<string, unknown>,
-      }),
-    );
-    return payload;
+    return emitPaymentFailed(repos, payment.toObject(), requestId);
   }
 
   private async createPixPayment(
