@@ -194,23 +194,24 @@ HOCKPAY_SMOKE_MIGRATE_MODE=deploy pnpm run smoke:docker
 HOCKPAY_SMOKE_MIGRATE_MODE=dev pnpm run smoke:docker
 ```
 
-Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studycase`, `system`, `withdrawals`, `idempotency`, `idempotency-redis-unavailable`, `db-concurrency` e `webhook-isolation`. Quando a suite contem apenas `idempotency`, `idempotency-redis-unavailable` e/ou `db-concurrency`, o runner sobe somente API, Postgres e Redis; com `webhook-isolation` (e no maximo essas), sobe tambem o worker, mas nao o checkout.
+Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studycase`, `system`, `withdrawals`, `idempotency`, `idempotency-redis-unavailable`, `db-concurrency`, `environment`, `webhook-isolation`, `operator` e `card`. Quando a suite contem apenas `idempotency`, `idempotency-redis-unavailable`, `db-concurrency` e/ou `environment`, o runner sobe somente API, Postgres e Redis; com `webhook-isolation`, `operator` ou `card` (e no maximo essas), sobe tambem o worker, mas nao o checkout.
 
 ## Smokes
 
-| Script                                         | Valida                                                                                                                                 |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST e webhook entregue pelo worker.                                             |
-| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                            |
-| `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker. |
-| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                  |
-| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                   |
-| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                              |
-| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                |
-| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                 |
-| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                         |
-| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                        |
-| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                     |
+| Script                                         | Valida                                                                                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST e webhook entregue pelo worker.                                                                                                                       |
+| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                      |
+| `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                           |
+| `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker. |
+| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                            |
+| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                             |
+| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                                                                                                        |
+| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                                                                                          |
+| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                                                                                           |
+| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                                                                                                   |
+| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                                                                                                  |
+| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                                                                                               |
 
 ## Smoke de Withdrawals
 
@@ -276,6 +277,90 @@ curl -X POST http://localhost:3000/api/v1/payments/PAYMENT_ID/simulate/confirm \
     "checkoutToken": "checkout_token_da_session"
   }'
 ```
+
+### Cobrar com cartao de credito
+
+Cartao de credito a vista, com captura automatica, em TEST e em LIVE para loja aprovada (`docs/adr/0013`). A resposta do `POST /payments` ja traz o resultado da autorizacao: aprovado volta `201` `CONFIRMED` com `paidAt`, recusado volta `201` `FAILED` com o motivo da Recusa em `failedReason` e o instante em `failedAt`. Nao ha QR code, copia-e-cola nem `expiresAt`, e os eventos sao os do Pix: `payment.confirmed` ou `payment.failed`.
+
+Quem decide o resultado e o **Cartao de teste**. O catalogo e publico, fechado e o mesmo em TEST e em LIVE, porque LIVE tambem e simulado:
+
+| Numero             | Bandeira   | Resultado                       |
+| ------------------ | ---------- | ------------------------------- |
+| `4242424242424242` | Visa       | aprova                          |
+| `5555555555554444` | Mastercard | aprova                          |
+| `4000000000009995` | Visa       | recusa com `insufficient_funds` |
+| `4000000000009979` | Visa       | recusa com `stolen_card`        |
+| `4000000000000127` | Visa       | recusa com `incorrect_cvc`      |
+| `4000000000000069` | Visa       | recusa com `expired_card`       |
+| `4000000000000002` | Visa       | recusa com `generic_decline`    |
+
+A ordem das checagens e o contrato:
+
+1. Formato: numero que passa no Luhn, `expMonth` de 1 a 12, `expYear` com 2 ou 4 digitos (`30` vira `2030`), `cvc` em texto com 3 digitos e `holderName` nao vazio. Se falhar, e `422` `INVALID_CARD`, e nenhum pagamento e criado.
+2. Numero fora do catalogo, mesmo valido no Luhn: `422` `UNKNOWN_TEST_CARD` ("use um Cartao de teste"). E a guarda de que nenhum cartao de verdade entra no simulador.
+3. Validade no passado (vale ate o fim do mes): recusa com `expired_card`, qualquer que seja o numero.
+4. O resultado do catalogo.
+
+Do cartao o Hockpay guarda e devolve so a Bandeira, os 4 ultimos digitos e a validade, em `card: { brand, last4, expMonth, expYear }`. O numero inteiro e o CVV nunca sao gravados, logados nem devolvidos. Boleto e debito continuam `422` `UNSUPPORTED_PAYMENT_METHOD`.
+
+Aprovado:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/payments \
+  -H "Authorization: Bearer hk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cartao-aprovado-$(date +%s)" \
+  -d '{
+    "amount": 10000,
+    "paymentMethod": "CREDIT_CARD",
+    "card": {
+      "number": "4242424242424242",
+      "expMonth": 12,
+      "expYear": 2030,
+      "cvc": "123",
+      "holderName": "ANA RIBEIRO"
+    },
+    "customer": { "name": "Ana Ribeiro", "email": "ana@exemplo.dev" }
+  }'
+```
+
+O liquido entra no saldo a liberar com a taxa da condicao comercial da loja e e liberado no prazo dela, como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
+
+```bash
+for NUMBER in 4000000000009995 4000000000009979 4000000000000127 4000000000000069 4000000000000002; do
+  curl -s -X POST http://localhost:3000/api/v1/payments \
+    -H "Authorization: Bearer hk_test_xxx" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: cartao-recusa-$NUMBER-$(date +%s)" \
+    -d "{\"amount\":10000,\"paymentMethod\":\"CREDIT_CARD\",\"card\":{\"number\":\"$NUMBER\",\"expMonth\":12,\"expYear\":2030,\"cvc\":\"123\",\"holderName\":\"ANA RIBEIRO\"},\"customer\":{\"name\":\"Ana Ribeiro\"}}" \
+    | node -pe 'const p = JSON.parse(require("fs").readFileSync(0)).payment; `${p.status} ${p.failedReason}`'
+done
+```
+
+Vencido pela data, com um numero que aprovaria: troque `"expMonth": 12, "expYear": 2030` por `"expMonth": 1, "expYear": 2020` no exemplo do aprovado. Volta `FAILED` com `expired_card`.
+
+Os dois `422`: `"number": "4242424242424241"` (falha no Luhn) volta `INVALID_CARD`, e `"number": "4111111111111111"` (valido, fora do catalogo) volta `UNKNOWN_TEST_CARD`.
+
+A mesma `Idempotency-Key` devolve o mesmo pagamento, com `x-idempotency-replayed: true`, sem autorizar de novo.
+
+O resultado do cartao foi decidido na autorizacao, entao `confirm`, `fail` e `expire` em `/dev/simulate/:id/...` voltam `409` `CARD_PAYMENT_ALREADY_DECIDED`. `release` vale, para antecipar o settlement como no Pix:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/dev/simulate/PAYMENT_ID/release \
+  -H "Authorization: Bearer hk_test_xxx"
+```
+
+O estorno de um cartao aprovado e o de sempre, pela sessao do dashboard (ver **Abrir sessao de dashboard** abaixo):
+
+```bash
+curl -X POST http://localhost:3000/api/v1/refunds \
+  -b /tmp/hockpay.cookies \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: estorno-cartao-$(date +%s)" \
+  -d '{"paymentId":"PAYMENT_ID","amount":10000,"reason":"Cliente desistiu"}'
+```
+
+Em LIVE, a mesma chamada com uma key `hk_live_` de loja aprovada pela mesa usa os mesmos Cartoes de teste e credita o ledger LIVE. Numa loja nao aprovada, volta a recusa de LIVE de sempre, `422` `STORE_LIVE_NOT_ENABLED`. Um cartao LIVE aprovado de R$ 3.000 numa loja sem historico levanta a Suspeita de Valor atipico como o Pix da receita mais abaixo: o motor nao olha o metodo. `pnpm smoke:card` executa estas receitas na CI.
 
 ### Abrir sessao de dashboard
 
