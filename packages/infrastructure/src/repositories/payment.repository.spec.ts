@@ -161,6 +161,57 @@ describe('PaymentRepository', () => {
     expect(payment?.paymentDetails).toEqual(paymentDetails);
     expect(payment?.acquirerId).toBe('acquirer-1');
   });
+
+  describe('card attempts of the Taxa de Recusa', () => {
+    const range = {
+      from: new Date('2026-12-06T14:00:00.000Z'),
+      to: new Date('2026-12-06T15:00:00.000Z'),
+    };
+    // LIVE credit cards only: Pix (failed or expired) and TEST never count.
+    const cardWhere = {
+      storeId: 'store-1',
+      environment: Environment.LIVE,
+      createdAt: { gte: range.from, lt: range.to },
+      paymentMethod: PaymentMethod.CREDIT_CARD,
+    };
+
+    it('counts the attempts and lists the Recusas oldest first', async () => {
+      const prisma = {
+        payment: {
+          count: vi.fn().mockResolvedValue(10),
+          findMany: vi.fn().mockResolvedValue([{ id: 'payment-1' }, { id: 'payment-2' }]),
+        },
+      };
+      const repository = new PaymentRepository(prisma as never);
+
+      await expect(repository.liveCardAttemptsBetween('store-1', range)).resolves.toEqual({
+        attempts: 10,
+        declinedIds: ['payment-1', 'payment-2'],
+      });
+      expect(prisma.payment.count).toHaveBeenCalledWith({ where: cardWhere });
+      expect(prisma.payment.findMany).toHaveBeenCalledWith({
+        where: { ...cardWhere, status: PaymentStatus.FAILED },
+        select: { id: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+    });
+
+    it('counts the attempts and the Recusas of the history', async () => {
+      const prisma = {
+        payment: { count: vi.fn().mockResolvedValueOnce(40).mockResolvedValueOnce(4) },
+      };
+      const repository = new PaymentRepository(prisma as never);
+
+      await expect(repository.liveCardAttemptSummaryBetween('store-1', range)).resolves.toEqual({
+        attempts: 40,
+        declined: 4,
+      });
+      expect(prisma.payment.count).toHaveBeenNthCalledWith(1, { where: cardWhere });
+      expect(prisma.payment.count).toHaveBeenNthCalledWith(2, {
+        where: { ...cardWhere, status: PaymentStatus.FAILED },
+      });
+    });
+  });
 });
 
 function makePaymentRow() {
