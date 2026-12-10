@@ -929,7 +929,8 @@ async function scenarioLogout(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Motor de risco: as receitas de Volume, Valor atipico e Transacoes rapidas
+// 8. Motor de risco: as receitas de Volume, Valor atipico, Transacoes rapidas e
+//    Taxa de Recusa
 // ---------------------------------------------------------------------------
 
 /** Quanto o smoke espera a varredura do worker, que na stack roda a cada segundo. */
@@ -977,9 +978,101 @@ async function twentyPixUnconfirmed(apiKey, label) {
   return ids;
 }
 
-/** As abertas de uma loja, todos os tipos; `ofType` filtra um tipo. */
+/** Os Cartoes de teste da receita de Taxa de Recusa, como o RUNBOOK os publica. */
+const APPROVING_CARDS = ['4242424242424242', '5555555555554444'];
+const DECLINING_CARDS = [
+  '4000000000009995',
+  '4000000000009979',
+  '4000000000000127',
+  '4000000000000069',
+  '4000000000000002',
+];
+
+/** Cobranca de cartao pela API key: aprovada ou recusada na hora (docs/adr/0013). */
+async function chargeCard(apiKey, label, number) {
+  return new Client(`card ${label}`).request('/payments', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Idempotency-Key': `op-${label}-${runId}` },
+    body: {
+      amount: 10000,
+      description: `Operator smoke ${label}`,
+      paymentMethod: 'CREDIT_CARD',
+      card: {
+        number,
+        expMonth: 12,
+        expYear: new Date().getUTCFullYear() + 3,
+        cvc: '123',
+        holderName: 'OPERATOR PAYER',
+      },
+      customer: {
+        name: `Operator Payer ${label}`,
+        email: `op-payer-${label}-${runId}@hockpay.local`,
+      },
+    },
+  });
+}
+
+/**
+ * A receita de Taxa de Recusa: `declined` cartoes de R$ 100 com os Cartoes de
+ * teste que recusam, girando pelos cinco motivos, e depois `approved` com os
+ * que aprovam. Uma chamada por cartao. Devolve os ids das Recusas.
+ */
+async function cardAttempts(apiKey, label, { declined, approved = 0 }) {
+  const declinedIds = [];
+  for (let index = 0; index < declined; index += 1) {
+    const response = await chargeCard(
+      apiKey,
+      `${label}-declined-${index + 1}`,
+      DECLINING_CARDS[index % DECLINING_CARDS.length],
+    );
+    check(
+      response.status === 201 && response.body?.payment?.status === 'FAILED',
+      `${label} declining card ${index + 1} answered ${describe(response)}; expected 201 FAILED.`,
+    );
+    declinedIds.push(response.body.payment.id);
+  }
+  for (let index = 0; index < approved; index += 1) {
+    const response = await chargeCard(
+      apiKey,
+      `${label}-approved-${index + 1}`,
+      APPROVING_CARDS[index % APPROVING_CARDS.length],
+    );
+    check(
+      response.status === 201 && response.body?.payment?.status === 'CONFIRMED',
+      `${label} approving card ${index + 1} answered ${describe(response)}; expected 201 CONFIRMED.`,
+    );
+  }
+  return declinedIds;
+}
+
+/** Cria um Pix e o falha por /dev/simulate: 2 chamadas. */
+async function failedPix(apiKey, label) {
+  const created = await charge(apiKey, label, 10000);
+  check(created.status === 201, `${label} charge answered ${describe(created)}.`);
+  const failed = await new Client(`fail ${label}`).request(
+    `/dev/simulate/${created.body.payment.id}/fail`,
+    { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` } },
+  );
+  check(
+    failed.status === 200 && failed.body?.payment?.status === 'FAILED',
+    `${label} fail answered ${describe(failed)}; expected 200 FAILED.`,
+  );
+}
+
+/**
+ * As abertas de uma loja, todos os tipos; `ofType` filtra um tipo.
+ *
+ * A varredura roda a cada segundo enquanto o smoke le: uma Suspeita levantada
+ * entre a pagina e a contagem faz o `total` passar dos itens uma vez. Le de
+ * novo antes de cobrar a contagem; uma diferenca que persiste e defeito.
+ */
 async function openSuspicionsOf(desk, storeId) {
-  const walk = await collectPages(desk, '/operator/suspicions', {}, 100);
+  let walk;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    walk = await collectPages(desk, '/operator/suspicions', {}, 100);
+    if (walk.totals.every((total) => total === walk.items.length)) break;
+    await sleep(300);
+  }
   checkWalk('Open Suspicions', walk, 100);
   const mine = walk.items.filter((item) => item.store?.id === storeId);
   return { walk, mine, ofType: (type) => mine.filter((item) => item.type === type) };
@@ -1004,7 +1097,7 @@ async function waitForOpen(desk, storeId, type) {
 
 async function scenarioRisk() {
   step(
-    '8. Risk: a desk of its own and six stores approved for LIVE, one per recipe and environment',
+    '8. Risk: a desk of its own and nine stores approved for LIVE, one per recipe and environment and one under the sample',
   );
   // Operador proprio: a trilha do operador A e contada linha a linha acima.
   const operator = await createOperator('risk');
@@ -1057,6 +1150,20 @@ async function scenarioRisk() {
     'risk-rapid-live',
     'LIVE',
   );
+  // Taxa de Recusa: uma loja por ambiente, e uma terceira que fica uma
+  // tentativa de cartao abaixo da amostra minima.
+  const { storeId: declineTestStoreId, apiKey: declineTestKey } = await approvedStore(
+    'risk-decline-test',
+    'TEST',
+  );
+  const { storeId: declineStoreId, apiKey: declineKey } = await approvedStore(
+    'risk-decline-live',
+    'LIVE',
+  );
+  const { storeId: declineShortStoreId, apiKey: declineShortKey } = await approvedStore(
+    'risk-decline-short',
+    'LIVE',
+  );
 
   step('8. Risk: the TEST store confirms 5 Pix of R$ 1.000 in TEST');
   await fivePixOfOneThousand(testStoreKey, `risk-test-${runId}`);
@@ -1080,6 +1187,22 @@ async function scenarioRisk() {
     '8. Risk: another LIVE store creates 20 Pix in LIVE and confirms none (the rapid payments recipe)',
   );
   const rapidPaymentIds = await twentyPixUnconfirmed(rapidKey, `risk-rapid-live-${runId}`);
+
+  step('8. Risk: another TEST store makes 10 cards in TEST, 7 of them declined');
+  await cardAttempts(declineTestKey, `risk-decline-test-${runId}`, { declined: 7, approved: 3 });
+
+  step(
+    '8. Risk: another LIVE store makes 10 cards in LIVE, 7 declined and 3 approved (the decline rate recipe)',
+  );
+  const declinedPaymentIds = await cardAttempts(declineKey, `risk-decline-live-${runId}`, {
+    declined: 7,
+    approved: 3,
+  });
+
+  step('8. Risk: another LIVE store makes 9 cards in LIVE, all declined, and fails one Pix');
+  await cardAttempts(declineShortKey, `risk-decline-short-${runId}`, { declined: 9 });
+  // Se o Pix contasse como tentativa, seriam 10 de 10.
+  await failedPix(declineShortKey, `risk-decline-short-pix-${runId}`);
 
   step('8. Risk: the sweep raises a volume Suspicion against the floor');
   const found = await waitForOpen(desk, liveStoreId, 'VOLUME');
@@ -1105,8 +1228,9 @@ async function scenarioRisk() {
       evidence.storeAverage === 0 &&
       evidence.floor === 500000 &&
       evidence.threshold === 500000 &&
-      evidence.reference === 'FLOOR',
-    `The evidence is ${JSON.stringify(evidence)}; expected 500000 against the FLOOR of 500000.`,
+      evidence.reference === 'FLOOR' &&
+      evidence.sampleSize === null,
+    `The evidence is ${JSON.stringify(evidence)}; expected 500000 against the FLOOR of 500000, with no sampleSize.`,
   );
   check(
     JSON.stringify([...evidence.paymentIds].sort()) === JSON.stringify([...livePaymentIds].sort()),
@@ -1149,6 +1273,7 @@ async function scenarioRisk() {
       atypical.evidence.floor === 300000 &&
       atypical.evidence.threshold === 300000 &&
       atypical.evidence.reference === 'FLOOR' &&
+      atypical.evidence.sampleSize === null &&
       JSON.stringify(atypical.evidence.paymentIds) === JSON.stringify([atypicalPaymentId]),
     `The atypical evidence is ${JSON.stringify(atypical.evidence)}; expected 300000 against the FLOOR of 300000 with ${atypicalPaymentId}.`,
   );
@@ -1174,8 +1299,9 @@ async function scenarioRisk() {
       rapid.evidence.storeAverage === 0 &&
       rapid.evidence.floor === 2000 &&
       rapid.evidence.threshold === 2000 &&
-      rapid.evidence.reference === 'FLOOR',
-    `The rapid payments evidence is ${JSON.stringify(rapid.evidence)}; expected 2000 against the FLOOR of 2000.`,
+      rapid.evidence.reference === 'FLOOR' &&
+      rapid.evidence.sampleSize === null,
+    `The rapid payments evidence is ${JSON.stringify(rapid.evidence)}; expected 2000 against the FLOOR of 2000, with no sampleSize.`,
   );
   check(
     JSON.stringify([...rapid.evidence.paymentIds].sort()) ===
@@ -1186,6 +1312,54 @@ async function scenarioRisk() {
     Date.parse(rapid.evidence.windowEnd) - Date.parse(rapid.evidence.windowStart) ===
       10 * 60 * 1000,
     `The rapid payments window is ${rapid.evidence.windowStart} to ${rapid.evidence.windowEnd}; expected 10 minutes.`,
+  );
+
+  step('8. Risk: the sweep raises a decline rate Suspicion against the floor');
+  const foundDecline = await waitForOpen(desk, declineStoreId, 'DECLINE_RATE');
+  const [decline] = foundDecline.ofType('DECLINE_RATE');
+  check(
+    decline.status === 'OPEN' &&
+      decline.storeId === declineStoreId &&
+      decline.store.name === `Operator risk-decline-live ${runId}`,
+    `The decline rate Suspicion is ${JSON.stringify({ ...decline, evidence: undefined })}.`,
+  );
+  // Pontos-base (docs/adr/0014): 7 Recusas em 10 tentativas sao 7000. Loja sem
+  // historico: taxa 0, e o piso de 5000 (50%) vence. A amostra vai junto.
+  check(
+    decline.evidence.measure === 7000 &&
+      decline.evidence.storeAverage === 0 &&
+      decline.evidence.floor === 5000 &&
+      decline.evidence.threshold === 5000 &&
+      decline.evidence.reference === 'FLOOR' &&
+      decline.evidence.sampleSize === 10,
+    `The decline rate evidence is ${JSON.stringify(decline.evidence)}; expected 7000 of a sample of 10 against the FLOOR of 5000.`,
+  );
+  check(
+    JSON.stringify([...decline.evidence.paymentIds].sort()) ===
+      JSON.stringify([...declinedPaymentIds].sort()),
+    `The decline rate evidence holds ${JSON.stringify(decline.evidence.paymentIds)}; expected the 7 Recusas ${JSON.stringify(declinedPaymentIds)}.`,
+  );
+  check(
+    Date.parse(decline.evidence.windowEnd) - Date.parse(decline.evidence.windowStart) ===
+      60 * 60 * 1000,
+    `The decline rate window is ${decline.evidence.windowStart} to ${decline.evidence.windowEnd}; expected one hour.`,
+  );
+  // A mesa abre as Recusas da evidencia pelos pagamentos LIVE da loja, com o
+  // metodo, o final e o codigo cru do motivo.
+  const failedOfStore = await desk.ok(
+    `/operator/stores/${declineStoreId}/payments?environment=LIVE&status=FAILED&limit=100`,
+  );
+  const failedById = new Map(failedOfStore.payments.map((payment) => [payment.id, payment]));
+  check(
+    decline.evidence.paymentIds.every((id) => {
+      const payment = failedById.get(id);
+      return (
+        payment?.paymentMethod === 'CREDIT_CARD' &&
+        typeof payment.card?.last4 === 'string' &&
+        typeof payment.failedReason === 'string'
+      );
+    }),
+    `The store's LIVE FAILED payments are ${JSON.stringify(failedOfStore.payments.map((payment) => [payment.id, payment.paymentMethod, payment.failedReason]))}; expected every Recusa of the evidence as a card with its reason.`,
   );
 
   step('8. Risk: sweeps keep running, and each recipe raised only its own type');
@@ -1205,15 +1379,26 @@ async function scenarioRisk() {
     laterRapid.mine.length === 1 && laterRapid.mine[0].id === rapid.id,
     `After more sweeps the rapid payments store has ${JSON.stringify(laterRapid.mine.map((item) => [item.type, item.id]))}; expected only RAPID_PAYMENTS ${rapid.id} (the 20 Pix are not paid, so no volume nor atypical amount).`,
   );
+  const laterDecline = await openSuspicionsOf(desk, declineStoreId);
+  check(
+    laterDecline.mine.length === 1 && laterDecline.mine[0].id === decline.id,
+    `After more sweeps the decline rate store has ${JSON.stringify(laterDecline.mine.map((item) => [item.type, item.id]))}; expected only DECLINE_RATE ${decline.id} (10 cards are under the 20 of rapid payments, and the 3 approved of R$ 100 under volume and atypical amount).`,
+  );
+  check(
+    !laterDecline.walk.items.some((item) => item.store?.id === declineShortStoreId),
+    'After more sweeps the store with 9 declined cards and a failed Pix has an open Suspicion; 9 attempts are under the sample of 10, and the Pix is not an attempt.',
+  );
   for (const [label, storeId] of [
     ['volume', testStoreId],
     ['atypical amount', atypicalTestStoreId],
     ['rapid payments', rapidTestStoreId],
+    ['decline rate', declineTestStoreId],
   ]) {
     check(
       !later.walk.items.some((item) => item.store?.id === storeId) &&
         !laterAtypical.walk.items.some((item) => item.store?.id === storeId) &&
-        !laterRapid.walk.items.some((item) => item.store?.id === storeId),
+        !laterRapid.walk.items.some((item) => item.store?.id === storeId) &&
+        !laterDecline.walk.items.some((item) => item.store?.id === storeId),
       `After more sweeps the store that ran the ${label} recipe in TEST has an open Suspicion.`,
     );
   }
@@ -1248,11 +1433,27 @@ async function scenarioRisk() {
       ofRapidStore.data[0].evidence.paymentIds.length === 20,
     `The rapid payments store lists ${JSON.stringify(ofRapidStore.data.map((item) => [item.type, item.id, item.status]))}; expected only ${rapid.id}, RAPID_PAYMENTS, OPEN.`,
   );
-  for (const storeId of [testStoreId, atypicalTestStoreId, rapidTestStoreId]) {
-    const ofTestStore = await desk.ok(`/operator/stores/${storeId}/suspicions`);
+  const ofDeclineStore = await desk.ok(`/operator/stores/${declineStoreId}/suspicions`);
+  check(
+    ofDeclineStore.total === 1 &&
+      ofDeclineStore.data[0]?.id === decline.id &&
+      ofDeclineStore.data[0].type === 'DECLINE_RATE' &&
+      ofDeclineStore.data[0].status === 'OPEN' &&
+      ofDeclineStore.data[0].evidence.sampleSize === 10 &&
+      ofDeclineStore.data[0].evidence.paymentIds.length === 7,
+    `The decline rate store lists ${JSON.stringify(ofDeclineStore.data.map((item) => [item.type, item.id, item.status, item.evidence?.sampleSize]))}; expected only ${decline.id}, DECLINE_RATE, OPEN, sample 10.`,
+  );
+  for (const storeId of [
+    testStoreId,
+    atypicalTestStoreId,
+    rapidTestStoreId,
+    declineTestStoreId,
+    declineShortStoreId,
+  ]) {
+    const ofQuietStore = await desk.ok(`/operator/stores/${storeId}/suspicions`);
     check(
-      ofTestStore.total === 0 && ofTestStore.data.length === 0,
-      `The TEST-only store ${storeId} lists ${ofTestStore.total} Suspicion(s); expected 0.`,
+      ofQuietStore.total === 0 && ofQuietStore.data.length === 0,
+      `The store ${storeId} lists ${ofQuietStore.total} Suspicion(s); expected 0 (TEST only, or under the sample).`,
     );
   }
 
@@ -1260,6 +1461,9 @@ async function scenarioRisk() {
   const trail = await collectPages(desk, '/operator/audit-logs', { operatorId }, 100);
   const actions = trail.items.map((line) => [line.action, line.targetId]);
   const expected = [
+    ['store.live_approved', declineShortStoreId],
+    ['store.live_approved', declineStoreId],
+    ['store.live_approved', declineTestStoreId],
     ['store.live_approved', rapidStoreId],
     ['store.live_approved', rapidTestStoreId],
     ['store.live_approved', atypicalStoreId],
@@ -1480,6 +1684,53 @@ async function scenarioRisk() {
       rapidConfirmations[0].after?.verdict === 'CONFIRMED' &&
       rapidConfirmations[0].reason === rapidReason,
     `The rapid payments confirmation lines are ${JSON.stringify(rapidConfirmations)}; expected one for ${rapid.id} with type RAPID_PAYMENTS.`,
+  );
+
+  step('8. Risk: the decline rate is dismissed by the same route, reason required');
+  const declineDecision = `/operator/suspicions/${decline.id}/decision`;
+  const declineWithoutReason = await desk.request(declineDecision, {
+    method: 'POST',
+    body: { verdict: 'dismissed' },
+  });
+  check(
+    declineWithoutReason.status === 422 &&
+      declineWithoutReason.body?.error?.code === 'OPERATOR_DECISION_REASON_REQUIRED',
+    `Dismissing the decline rate without a reason answered ${describe(declineWithoutReason)}; expected 422 OPERATOR_DECISION_REASON_REQUIRED.`,
+  );
+  const declineReason = `smoke risk dismiss decline ${runId}`;
+  const declineDismissed = await desk.ok(declineDecision, {
+    method: 'POST',
+    body: { verdict: 'dismissed', reason: declineReason },
+  });
+  check(
+    declineDismissed.suspicion?.id === decline.id &&
+      declineDismissed.suspicion.type === 'DECLINE_RATE' &&
+      declineDismissed.suspicion.status === 'DISMISSED' &&
+      declineDismissed.suspicion.reason === declineReason &&
+      declineDismissed.suspicion.resolvedBy === operatorId &&
+      declineDismissed.suspicion.evidence?.sampleSize === 10,
+    `The decline rate decision answered ${JSON.stringify(declineDismissed)}.`,
+  );
+  const afterDecline = await openSuspicionsOf(desk, declineStoreId);
+  check(
+    afterDecline.mine.length === 0,
+    `After dismissing, the decline rate store still has ${afterDecline.mine.length} open Suspicion(s).`,
+  );
+
+  step('8. Risk: the trail has store.suspicion_dismissed with the type DECLINE_RATE');
+  const declineDismissals = (
+    await collectPages(desk, '/operator/audit-logs', { operatorId }, 100)
+  ).items.filter(
+    (entry) => entry.action === 'store.suspicion_dismissed' && entry.targetId === declineStoreId,
+  );
+  check(
+    declineDismissals.length === 1 &&
+      declineDismissals[0].targetType === 'store' &&
+      declineDismissals[0].after?.suspicionId === decline.id &&
+      declineDismissals[0].after?.type === 'DECLINE_RATE' &&
+      declineDismissals[0].after?.verdict === 'DISMISSED' &&
+      declineDismissals[0].reason === declineReason,
+    `The decline rate dismissal lines are ${JSON.stringify(declineDismissals)}; expected one for ${decline.id} with type DECLINE_RATE.`,
   );
 
   step('8. Risk: the list is a desk route, a merchant does not read it');

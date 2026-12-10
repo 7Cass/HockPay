@@ -522,8 +522,8 @@ async function main() {
   // Precisam de worker, mas nao do checkout. Subir um Next dev server so para
   // nao usa-lo custa dezenas de segundos em todo PR. O isolamento precisa da
   // entrega de webhook; a mesa, da varredura do motor de risco, que levanta as
-  // Suspeitas (Volume, Valor atipico e Transacoes rapidas) que o smoke dela
-  // espera ver na lista. O cartao precisa dos dois: os webhooks de
+  // Suspeitas (Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa)
+  // que o smoke dela espera ver na lista. O cartao precisa dos dois: os webhooks de
   // payment.confirmed e payment.failed e a Suspeita de Valor atipico.
   const workerSuites = new Set(["webhook-isolation", "operator", "card"]);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
