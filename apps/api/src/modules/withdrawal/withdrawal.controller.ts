@@ -164,7 +164,7 @@ export class WithdrawalController {
     return {
       withdrawal: WithdrawalResponseDto.fromObject(result.withdrawal),
       bankAccount: result.bankAccount
-        ? BankAccountResponseDto.fromObject(result.bankAccount as any)
+        ? BankAccountResponseDto.fromObject(result.bankAccount)
         : null,
       transactions: result.transactions,
       timeline: result.timeline,
