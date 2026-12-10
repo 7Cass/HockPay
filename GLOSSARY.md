@@ -31,11 +31,15 @@ O que o **Motor de risco** levanta sobre uma loja, com a evidencia como estava n
 _Avoid_: alerta, anomalia, flag, caso
 
 **Tipo de Suspeita**:
-O padrao que uma **Suspeita** aponta: **Volume** (dinheiro demais pago na janela), **Valor atipico** (um pagamento muito acima do ticket medio da loja) ou **Transacoes rapidas** (pagamentos demais criados em pouco tempo). Os tipos sao independentes: o mesmo movimento pode levantar uma **Suspeita** de cada.
+O padrao que uma **Suspeita** aponta: **Volume** (dinheiro demais pago na janela), **Valor atipico** (um pagamento muito acima do ticket medio da loja), **Transacoes rapidas** (pagamentos demais criados em pouco tempo) ou **Taxa de Recusa** (cartoes demais recusados na janela). Os tipos sao independentes: o mesmo movimento pode levantar uma **Suspeita** de cada.
 _Avoid_: velocity, ticket alto, rajada
 
+**Taxa de Recusa**:
+O **Tipo de Suspeita** do teste de cartao: a parte das tentativas de cartao LIVE da ultima hora que terminou em **Recusa**, de qualquer motivo e de qualquer origem (API ou tentativa do checkout). Tentativa e todo cartao LIVE criado na janela, aprovado ou recusado; Pix falho ou expirado nao conta. So e julgada com ao menos 10 tentativas na janela, e a **Suspeita** guarda quantas foram: "70% (7 de 10 tentativas)".
+_Avoid_: taxa de falha, taxa de erro, decline rate (na conversa)
+
 **Media da loja**:
-A linha de base de uma loja para um **Tipo de Suspeita**, tirada do movimento LIVE anterior a janela, na unidade do tipo: dinheiro por hora no **Volume**, ticket medio no **Valor atipico**, pagamentos por 10 minutos nas **Transacoes rapidas**.
+A linha de base de uma loja para um **Tipo de Suspeita**, tirada do movimento LIVE anterior a janela, na unidade do tipo: dinheiro por hora no **Volume**, ticket medio no **Valor atipico**, pagamentos por 10 minutos nas **Transacoes rapidas**, a taxa de **Recusa** historica, em pontos-base, na **Taxa de Recusa** (zero quando a historia tem menos de 10 tentativas).
 _Avoid_: referencia da loja, baseline
 
 **Limiar**:
