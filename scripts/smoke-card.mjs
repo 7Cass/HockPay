@@ -1,8 +1,12 @@
-import { spawn } from 'node:child_process';
-import { randomBytes, randomInt } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildCpf, startWebhookReceiver } from './smoke/lib/smoke-utils.mjs';
+import { randomInt } from 'node:crypto';
+import {
+  createSmokeKit,
+  describeResponse as describe,
+  errorCode,
+  formatError,
+  sleep,
+  startWebhookReceiver,
+} from './smoke/lib/smoke-utils.mjs';
 
 /**
  * Cartao de credito pela API, ponta a ponta, contra a API, o worker e o banco
@@ -29,14 +33,22 @@ const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
 const WEBHOOK_PORT = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_PORT ?? 3999);
 const WEBHOOK_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_WAIT_MS ?? 30000);
 const RISK_SWEEP_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_RISK_SWEEP_WAIT_MS ?? 30000);
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const runId = `${Date.now()}-${randomInt(1000, 9999)}`;
+const {
+  step,
+  check,
+  assertions,
+  Client,
+  createMerchant,
+  createStore,
+  createApiKey,
+  createOperator,
+} = createSmokeKit({ suite: 'card', apiUrl: API_URL, runId, title: 'Card', slug: 'card' });
 const FUTURE_YEAR = new Date().getUTCFullYear() + 3;
 const CVC = '123';
 // Em caixa alta de proposito: o pagador e "Ana Ribeiro", e o titular nao pode vazar.
 const HOLDER_NAME = 'ANA RIBEIRO';
-let assertions = 0;
 
 /** O catalogo publico, como o RUNBOOK o publica. */
 const APPROVING_CARDS = [
@@ -51,180 +63,6 @@ const DECLINING_CARDS = [
   { number: '4000000000000002', brand: 'VISA', reason: 'generic_decline' },
 ];
 const ALL_NUMBERS = [...APPROVING_CARDS, ...DECLINING_CARDS].map((card) => card.number);
-
-class SmokeError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'SmokeError';
-  }
-}
-
-function step(message) {
-  console.log(`[smoke:card] ${message}`);
-}
-
-function check(condition, message) {
-  assertions += 1;
-  if (!condition) {
-    throw new SmokeError(message);
-  }
-}
-
-function formatError(error) {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function errorCode(response) {
-  return response.body?.error?.code;
-}
-
-function describe(response) {
-  return `${response.status} ${JSON.stringify(response.body)}`;
-}
-
-function randomPassword() {
-  return randomBytes(18).toString('base64url');
-}
-
-function sleep(ms) {
-  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
-}
-
-/** Um cliente HTTP com o proprio pote de cookies, como no smoke:operator. */
-class Client {
-  constructor(label) {
-    this.label = label;
-    this.cookies = new Map();
-  }
-
-  cookieHeader() {
-    return [...this.cookies.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
-  }
-
-  async request(path, { method = 'GET', body, headers = {} } = {}) {
-    const cookie = this.cookieHeader();
-    let response;
-    try {
-      response = await fetch(`${API_URL.replace(/\/$/, '')}${path}`, {
-        method,
-        headers: {
-          Accept: 'application/json',
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-          ...(cookie ? { Cookie: cookie } : {}),
-          ...headers,
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-    } catch (error) {
-      throw new SmokeError(
-        `Could not reach ${API_URL}${path}. Is the API up? ${formatError(error)}`,
-      );
-    }
-
-    for (const setCookie of response.headers.getSetCookie()) {
-      const [pair] = setCookie.split(';');
-      const separator = pair.indexOf('=');
-      if (separator <= 0) continue;
-      const name = pair.slice(0, separator).trim();
-      const value = pair.slice(separator + 1).trim();
-      if (value) this.cookies.set(name, value);
-      else this.cookies.delete(name);
-    }
-
-    const text = await response.text();
-    let parsed;
-    try {
-      parsed = text ? JSON.parse(text) : undefined;
-    } catch {
-      parsed = { nonJson: text.slice(0, 200) };
-    }
-    return { status: response.status, body: parsed, text, headers: response.headers };
-  }
-
-  async ok(path, options) {
-    const response = await this.request(path, options);
-    if (response.status < 200 || response.status >= 300) {
-      throw new SmokeError(
-        `[${this.label}] ${options?.method ?? 'GET'} ${path} failed with ${describe(response)}`,
-      );
-    }
-    return response.body;
-  }
-}
-
-async function createMerchant(label) {
-  const client = new Client(`merchant ${label}`);
-  const email = `card-smoke-${label}-${runId}@hockpay.local`;
-  const password = randomPassword();
-  const document = buildCpf(`${Date.now()}${randomInt(1000, 9999)}`);
-
-  await client.ok('/merchants', {
-    method: 'POST',
-    body: { name: `Card Smoke ${label} ${runId}`, email, password, document },
-  });
-  await client.ok('/auth/login', { method: 'POST', body: { email, password } });
-  return { client, document };
-}
-
-/** Cria uma loja do lojista; o cookie novo ja vem escopado nela. */
-async function createStore(merchant, label) {
-  const slug = `card-${label}-${runId}`.replace(/[^a-z0-9-]/g, '-').slice(0, 50);
-  const result = await merchant.client.ok('/stores', {
-    method: 'POST',
-    body: { name: `Card ${label} ${runId}`, slug },
-  });
-  const storeId = result?.store?.id;
-  if (!storeId) throw new SmokeError(`Store creation for ${label} did not return an id.`);
-  return storeId;
-}
-
-async function createApiKey(merchant, environment) {
-  const apiKey = await merchant.client.ok('/api-keys', {
-    method: 'POST',
-    body: { name: `Card smoke ${environment} ${runId}`, environment },
-  });
-  if (!apiKey?.plainKey) throw new SmokeError(`API key (${environment}) did not return plainKey.`);
-  return apiKey.plainKey;
-}
-
-/** Provisiona um operador pelo script do repo, no `DATABASE_URL` da stack. */
-async function createOperator(label) {
-  const email = `card-desk-${label}-${runId}@hockpay.local`;
-  const password = randomPassword();
-
-  await new Promise((resolvePromise, reject) => {
-    const child = spawn(
-      process.execPath,
-      [
-        '--env-file-if-exists=.env',
-        'scripts/operator-create.mjs',
-        '--email',
-        email,
-        '--name',
-        `Card Smoke Desk ${label} ${runId}`,
-      ],
-      { cwd: REPO_ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] },
-    );
-    let output = '';
-    child.stdout.on('data', (chunk) => (output += chunk));
-    child.stderr.on('data', (chunk) => (output += chunk));
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolvePromise();
-      else
-        reject(
-          new SmokeError(
-            `operator-create exited with ${code}: ${output.trim()}. It writes to DATABASE_URL; run this smoke with the stack's database env.`,
-          ),
-        );
-    });
-    child.stdin.end(`${password}\n`);
-  });
-
-  const client = new Client(`operator ${label}`);
-  await client.ok('/operator/auth/login', { method: 'POST', body: { email, password } });
-  return client;
-}
 
 function cardBody(number, overrides = {}) {
   return {
@@ -831,7 +669,12 @@ async function scenarioWebhooks(ctx) {
 
 async function scenarioLive() {
   step('7. LIVE: a desk and a merchant with LIVE keys');
-  const desk = await createOperator('live');
+  const operator = await createOperator('live');
+  const desk = operator.client;
+  await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
   const owner = await createMerchant('live');
   const approve = async (storeId) => {
     await owner.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
@@ -936,12 +779,12 @@ async function run() {
     await receiver.close();
   }
 
-  step(`Smoke flow completed: ${assertions} assertions in ${Date.now() - startedAt}ms`);
+  step(`Smoke flow completed: ${assertions()} assertions in ${Date.now() - startedAt}ms`);
 }
 
 try {
   await run();
 } catch (error) {
-  console.error(`[smoke:card] FAILED after ${assertions} assertions: ${formatError(error)}`);
+  console.error(`[smoke:card] FAILED after ${assertions()} assertions: ${formatError(error)}`);
   process.exitCode = 1;
 }

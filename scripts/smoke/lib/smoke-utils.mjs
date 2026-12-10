@@ -1,5 +1,10 @@
-import { randomInt } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
 import { createServer } from 'node:http';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export class SmokeError extends Error {
   constructor(message, details) {
@@ -195,6 +200,203 @@ export async function startWebhookReceiver({ port, path = '/webhook', label = 'w
         });
       }),
   };
+}
+
+export function randomPassword() {
+  return randomBytes(18).toString('base64url');
+}
+
+/**
+ * O que os smokes de ponta a ponta (smoke:operator, smoke:card) dividem: o
+ * log com o nome do smoke, o `check` que conta assercoes, um cliente HTTP por
+ * principal e o setup de lojista, loja, API key e operador pela API.
+ *
+ * `title` entra nos nomes criados (`<title> <label> <runId>` na loja, que o
+ * smoke:operator procura na fila da mesa), `slug` no comeco do slug da loja.
+ */
+export function createSmokeKit({ suite, apiUrl, runId, title, slug }) {
+  let assertions = 0;
+
+  function step(message) {
+    console.log(`[smoke:${suite}] ${message}`);
+  }
+
+  function check(condition, message) {
+    assertions += 1;
+    if (!condition) {
+      throw new SmokeError(message);
+    }
+  }
+
+  /**
+   * Um cliente HTTP com o proprio pote de cookies. Lojista e operador sao
+   * principais diferentes, e mistura-los num pote so esconderia exatamente o
+   * que a fronteira de autenticacao precisa provar. Devolve status e corpo em
+   * vez de lancar: os smokes afirmam sobre os 4xx.
+   */
+  class Client {
+    constructor(label) {
+      this.label = label;
+      this.cookies = new Map();
+    }
+
+    cookieHeader() {
+      return [...this.cookies.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
+    }
+
+    async request(path, { method = 'GET', body, headers = {}, cookies = true } = {}) {
+      const cookie = cookies ? this.cookieHeader() : '';
+      let response;
+      try {
+        response = await fetch(`${apiUrl.replace(/\/$/, '')}${path}`, {
+          method,
+          headers: {
+            Accept: 'application/json',
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+            ...(cookie ? { Cookie: cookie } : {}),
+            ...headers,
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (error) {
+        throw new SmokeError(
+          `Could not reach ${apiUrl}${path}. Is the API up? ${formatError(error)}`,
+        );
+      }
+
+      for (const setCookie of response.headers.getSetCookie()) {
+        const [pair] = setCookie.split(';');
+        const separator = pair.indexOf('=');
+        if (separator <= 0) continue;
+        const name = pair.slice(0, separator).trim();
+        const value = pair.slice(separator + 1).trim();
+        if (value) this.cookies.set(name, value);
+        else this.cookies.delete(name);
+      }
+
+      const text = await response.text();
+      let parsed;
+      try {
+        parsed = text ? JSON.parse(text) : undefined;
+      } catch {
+        parsed = { nonJson: text.slice(0, 200) };
+      }
+      return { status: response.status, body: parsed, text, headers: response.headers };
+    }
+
+    /** Como `request`, mas so aceita 2xx: e o caminho feliz do setup. */
+    async ok(path, options) {
+      const response = await this.request(path, options);
+      if (response.status < 200 || response.status >= 300) {
+        throw new SmokeError(
+          `[${this.label}] ${options?.method ?? 'GET'} ${path} failed with ${describeResponse(response)}`,
+        );
+      }
+      return response.body;
+    }
+  }
+
+  async function createMerchant(label) {
+    const client = new Client(`merchant ${label}`);
+    const email = `${suite}-smoke-${label}-${runId}@hockpay.local`;
+    const password = randomPassword();
+    const document = buildCpf(`${Date.now()}${randomInt(1000, 9999)}`);
+
+    await client.ok('/merchants', {
+      method: 'POST',
+      body: { name: `${title} Smoke ${label} ${runId}`, email, password, document },
+    });
+    await client.ok('/auth/login', { method: 'POST', body: { email, password } });
+    if (!client.cookies.has('hockpay_at')) {
+      throw new SmokeError('Merchant login did not set the hockpay_at cookie.');
+    }
+
+    return { client, document };
+  }
+
+  /** Cria uma loja do lojista; o hockpay_at novo ja vem escopado nela. */
+  async function createStore(merchant, label) {
+    const storeSlug = `${slug}-${label}-${runId}`.replace(/[^a-z0-9-]/g, '-').slice(0, 50);
+    const result = await merchant.client.ok('/stores', {
+      method: 'POST',
+      body: { name: `${title} ${label} ${runId}`, slug: storeSlug },
+    });
+    const storeId = result?.store?.id;
+    if (!storeId) throw new SmokeError(`Store creation for ${label} did not return an id.`);
+    return storeId;
+  }
+
+  async function createApiKey(merchant, environment) {
+    const apiKey = await merchant.client.ok('/api-keys', {
+      method: 'POST',
+      body: { name: `${title} smoke ${environment} ${runId}`, environment },
+    });
+    if (!apiKey?.plainKey) {
+      throw new SmokeError(`API key (${environment}) did not return plainKey.`);
+    }
+    return apiKey.plainKey;
+  }
+
+  /**
+   * Provisiona um operador pelo script do repo, que grava no `DATABASE_URL` --
+   * o mesmo banco da stack do smoke. Volta sem login: o smoke:operator afirma
+   * sobre o proprio login.
+   */
+  async function createOperator(label) {
+    const email = `${suite}-desk-${label}-${runId}@hockpay.local`;
+    const password = randomPassword();
+
+    await new Promise((resolvePromise, reject) => {
+      const child = spawn(
+        process.execPath,
+        [
+          '--env-file-if-exists=.env',
+          'scripts/operator-create.mjs',
+          '--email',
+          email,
+          '--name',
+          `${title} Smoke Desk ${label} ${runId}`,
+        ],
+        { cwd: REPO_ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] },
+      );
+      let output = '';
+      child.stdout.on('data', (chunk) => (output += chunk));
+      child.stderr.on('data', (chunk) => (output += chunk));
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolvePromise();
+        else
+          reject(
+            new SmokeError(
+              `operator-create exited with ${code}: ${output.trim()}. It writes to DATABASE_URL; run this smoke with the stack's database env.`,
+            ),
+          );
+      });
+      child.stdin.end(`${password}\n`);
+    });
+
+    return { email, password, client: new Client(`operator ${label}`) };
+  }
+
+  return {
+    step,
+    check,
+    assertions: () => assertions,
+    Client,
+    createMerchant,
+    createStore,
+    createApiKey,
+    createOperator,
+  };
+}
+
+/** `201 {"id":...}`: o status e o corpo de uma resposta do `Client`, para mensagem de erro. */
+export function describeResponse(response) {
+  return `${response.status} ${JSON.stringify(response.body)}`;
+}
+
+export function errorCode(response) {
+  return response.body?.error?.code;
 }
 
 export function buildCpf(seed) {
