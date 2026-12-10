@@ -140,12 +140,6 @@ export class CreatePaymentUseCase {
       throw new UnsupportedPaymentMethodError(paymentMethod);
     }
 
-    // Formato e catalogo sao erro de requisicao: decididos antes de ler
-    // qualquer coisa, sem criar nada. A autorizacao e pura e nao se repete
-    // num replay, que devolve a resposta guardada pela idempotencia.
-    const cardAuthorization =
-      paymentMethod === PaymentMethod.CREDIT_CARD ? authorizeCard(input.card, new Date()) : null;
-
     const store = await storeRepository.findById(input.storeId);
 
     if (!store) {
@@ -157,6 +151,13 @@ export class CreatePaymentUseCase {
     }
 
     assertLiveEnvironmentEnabled(store, input.environment);
+
+    // O gate de LIVE vale para o cartao como para o Pix, entao vem antes. Depois
+    // dele, formato e catalogo sao erro de requisicao: decididos antes de gravar
+    // qualquer coisa. A autorizacao e pura e nao se repete num replay, que
+    // devolve a resposta guardada pela idempotencia.
+    const cardAuthorization =
+      paymentMethod === PaymentMethod.CREDIT_CARD ? authorizeCard(input.card, new Date()) : null;
 
     // 2. Check externalId uniqueness (if provided)
     if (input.externalId) {

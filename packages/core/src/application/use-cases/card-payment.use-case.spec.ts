@@ -460,6 +460,24 @@ describe('cartao de credito pela API', () => {
       expect(h.accounts.get(Environment.LIVE)?.pending).toBe(0);
     });
 
+    it.each([
+      ['malformado', { number: '4242424242424241' }],
+      ['fora do catalogo', { number: '4111111111111111' }],
+    ])(
+      'a recusa de LIVE vem antes do cartao: loja nao aprovada com cartao %s recebe STORE_LIVE_NOT_ENABLED',
+      async (_label, card) => {
+        const h = makeHarness(StoreLiveStatus.PENDING);
+
+        await expect(
+          h.charge({
+            environment: Environment.LIVE,
+            card: { expMonth: 12, expYear: FUTURE_YEAR, cvc: CVC, holderName: 'Ana', ...card },
+          }),
+        ).rejects.toMatchObject({ code: 'STORE_LIVE_NOT_ENABLED' });
+        expect(h.payments.size).toBe(0);
+      },
+    );
+
     it('em TEST nunca consulta a habilitacao da loja', async () => {
       const h = makeHarness(StoreLiveStatus.SUSPENDED);
 
