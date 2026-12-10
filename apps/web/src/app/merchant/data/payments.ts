@@ -1,8 +1,12 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
-import type { ListPaymentsResponseDto, PaymentObject } from '../domain/api-contracts';
-import { cardBrandLabel, cardTailLabel, paymentMethodLabel } from '../domain/charge-outcomes';
+import {
+  type ListPaymentsResponseDto,
+  type PaymentObject,
+  cardLabel,
+  paymentMethodLabel,
+} from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { endOfDayIso, startOfDayIso } from '../domain/period';
 import { MerchantApi } from './api';
@@ -78,7 +82,7 @@ export function paymentMethodCell(source: {
 }): PaymentMethodCell {
   return {
     method: paymentMethodLabel(source.paymentMethod),
-    card: source.card ? `${cardBrandLabel(source.card.brand)} ${cardTailLabel(source.card)}` : null,
+    card: source.card ? cardLabel(source.card) : null,
   };
 }
 

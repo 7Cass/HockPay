@@ -1,5 +1,4 @@
 import {
-  cardBrandLabel,
   cardExpiryLabel,
   cardTailLabel,
   canSimulateLink,
@@ -8,7 +7,6 @@ import {
   linkSimulationBlocker,
   linkTone,
   outcomesFor,
-  paymentMethodLabel,
   refundBlocker,
   refundableAmount,
 } from './charge-outcomes';
@@ -60,18 +58,9 @@ describe('cartão de crédito', () => {
     ]);
   });
 
-  it('nomeia o método do pagamento', () => {
-    expect(paymentMethodLabel('PIX')).toBe('Pix');
-    expect(paymentMethodLabel('CREDIT_CARD')).toBe('Cartão de crédito');
-    // Pagamento de antes do campo existir era Pix: a API só aceitava Pix.
-    expect(paymentMethodLabel(undefined)).toBe('Pix');
-  });
+  it('mostra o final e a validade, nunca mais que isso', () => {
+    const card = { last4: '4242', expMonth: 7, expYear: 2029 };
 
-  it('mostra a Bandeira, o final e a validade, nunca mais que isso', () => {
-    const card = { brand: 'VISA', last4: '4242', expMonth: 7, expYear: 2029 };
-
-    expect(cardBrandLabel(card.brand)).toBe('Visa');
-    expect(cardBrandLabel('MASTERCARD')).toBe('Mastercard');
     expect(cardTailLabel(card)).toBe('•••• 4242');
     expect(cardExpiryLabel(card)).toBe('07/29');
   });

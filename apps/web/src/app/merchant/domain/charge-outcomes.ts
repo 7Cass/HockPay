@@ -77,34 +77,8 @@ export function outcomesFor(status: string, paymentMethod?: string): readonly Ou
 
 /* ── Método e cartão ──────────────────────────────────────────────────────── */
 
-const METHOD_LABELS: Readonly<Record<string, string>> = {
-  PIX: 'Pix',
-  CREDIT_CARD: 'Cartão de crédito',
-  BOLETO: 'Boleto',
-  DEBIT_CARD: 'Cartão de débito',
-};
-
 export function isCard(paymentMethod?: string | null): boolean {
   return paymentMethod?.toUpperCase() === 'CREDIT_CARD';
-}
-
-/**
- * O método, como o lojista fala. Pagamento sem o campo é de antes dele
- * existir, quando a API só aceitava Pix.
- */
-export function paymentMethodLabel(paymentMethod?: string | null): string {
-  if (!paymentMethod) return METHOD_LABELS['PIX'];
-  return METHOD_LABELS[paymentMethod.toUpperCase()] ?? paymentMethod;
-}
-
-const BRAND_LABELS: Readonly<Record<string, string>> = {
-  VISA: 'Visa',
-  MASTERCARD: 'Mastercard',
-};
-
-export function cardBrandLabel(brand?: string | null): string {
-  if (!brand) return '—';
-  return BRAND_LABELS[brand.toUpperCase()] ?? brand;
 }
 
 /** O final do cartão. O Hockpay não tem o resto para mostrar. */

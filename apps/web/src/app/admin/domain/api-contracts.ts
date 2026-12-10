@@ -35,6 +35,13 @@ export type {
 } from '../../core/models/payment';
 // Valor, e não só tipo: é um enum, e comparar status pede os membros.
 export { PaymentStatus } from '../../core/models/payment';
+// O método e a Bandeira com as mesmas palavras do console do lojista.
+export {
+  cardLabel,
+  paymentMethodLabel,
+  type CardBrand,
+  type PaymentMethod,
+} from '../../core/models/payment-method';
 export type { WebhookConfig, WebhookLog } from '../../core/models/webhook';
 export type { TransactionObject } from '../../core/models/transaction';
 export type { BankAccount } from '../../core/models/bank-account';

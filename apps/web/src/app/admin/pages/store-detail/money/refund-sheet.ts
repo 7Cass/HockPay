@@ -4,6 +4,8 @@ import { Component, OnInit, computed, inject, input, output, signal } from '@ang
 
 import {
   PaymentStatus,
+  cardLabel,
+  paymentMethodLabel,
   type PaymentObject,
   type RefundObject,
 } from '../../../domain/api-contracts';
@@ -17,7 +19,6 @@ import {
   OperatorMoneyService,
   type OperatorRefundResult,
 } from '../../../services/operator-money.service';
-import { cardLabel, paymentMethodLabel } from '../../../domain/payment-method';
 import type { OperatorEnvironment } from '../../../services/operator-investigation.service';
 import { AdmButton, AdmFact, AdmFacts, AdmField, AdmNotice, AdmSheet } from '../../../ui';
 import { sendErrorMessage } from './send-error';

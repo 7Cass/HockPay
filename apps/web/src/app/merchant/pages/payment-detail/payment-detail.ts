@@ -6,18 +6,16 @@ import { map } from 'rxjs';
 
 import { chargeCommands, paymentTimelineResource } from '../../data/charges';
 import { ledgerLabel } from '../../data/money';
-import { parseReaisToCents } from '../../domain/api-contracts';
+import { cardBrandLabel, paymentMethodLabel, parseReaisToCents } from '../../domain/api-contracts';
 import { toApiFailure } from '../../domain/api-error';
 import {
   DEFAULT_FAIL_REASON,
   type Outcome,
   type OutcomeAction,
-  cardBrandLabel,
   cardExpiryLabel,
   cardTailLabel,
   declineLabel,
   outcomesFor,
-  paymentMethodLabel,
   refundBlocker,
   refundableAmount,
 } from '../../domain/charge-outcomes';

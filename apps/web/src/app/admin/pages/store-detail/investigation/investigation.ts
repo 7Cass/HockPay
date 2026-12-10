@@ -15,11 +15,13 @@ import type {
 } from '../../../services/operator-money.service';
 import {
   PaymentStatus,
+  cardLabel,
+  paymentMethodLabel,
   type GetPaymentTimelineResponseDto,
   type PaymentObject,
 } from '../../../domain/api-contracts';
 import { formatCents, withdrawalUnavailable } from '../../../domain/money';
-import { cardLabel, declineCode, paymentMethodLabel } from '../../../domain/payment-method';
+import { declineCode } from '../../../domain/payment-method';
 import {
   AdmButton,
   AdmChip,
