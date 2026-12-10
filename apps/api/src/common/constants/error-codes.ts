@@ -278,3 +278,21 @@ export function getErrorCategory(code: string): string | undefined {
   }
   return 'server';
 }
+
+/**
+ * A mensagem que o integrador le, quando ela nao e a do erro de dominio. O
+ * dominio fala ingles; o contrato publico de alguns codigos pede outra frase.
+ */
+const PUBLIC_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  // A spec do cartao (#49) pede a frase que o RUNBOOK documenta.
+  UNKNOWN_TEST_CARD:
+    'Card number is not in the Test Card catalog: use um Cartao de teste. Hockpay is a simulator and only accepts its public Test Cards.',
+};
+
+/** A mensagem publica de um erro de dominio: a do contrato, ou a do proprio erro. */
+export function getPublicErrorMessage(
+  code: string,
+  domainMessage: string,
+): string {
+  return PUBLIC_ERROR_MESSAGES[code] ?? domainMessage;
+}

@@ -1,4 +1,4 @@
-import { PaymentExpiredError } from '@hockpay/core';
+import { PaymentExpiredError, UnknownTestCardError } from '@hockpay/core';
 import { DomainExceptionFilter } from './domain-exception.filter';
 
 describe('DomainExceptionFilter', () => {
@@ -30,5 +30,28 @@ describe('DomainExceptionFilter', () => {
         }),
       }),
     );
+  });
+
+  it('tells the integrator to use a Test Card when the number is not in the catalog', () => {
+    const filter = new DomainExceptionFilter();
+    const json = jest.fn();
+    const status = jest.fn().mockReturnValue({ json });
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status }),
+        getRequest: () => ({
+          url: '/api/v1/payments',
+          method: 'POST',
+          headers: {},
+        }),
+      }),
+    };
+
+    filter.catch(new UnknownTestCardError(), host as never);
+
+    expect(status).toHaveBeenCalledWith(422);
+    const body = json.mock.calls[0][0];
+    expect(body.error.code).toBe('UNKNOWN_TEST_CARD');
+    expect(body.error.message).toContain('use um Cartao de teste');
   });
 });

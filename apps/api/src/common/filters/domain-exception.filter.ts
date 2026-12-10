@@ -11,6 +11,7 @@ import { DomainError } from '@hockpay/core';
 import {
   getStatusCodeForError,
   getErrorCategory,
+  getPublicErrorMessage,
 } from '../constants/error-codes';
 import type { ErrorResponseDto } from '../dto/error-response.dto';
 
@@ -39,7 +40,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     const errorResponse: ErrorResponseDto = {
       error: {
         code: exception.code,
-        message: exception.message,
+        message: getPublicErrorMessage(exception.code, exception.message),
         statusCode,
         timestamp: new Date().toISOString(),
         path: request.url,

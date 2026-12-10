@@ -383,7 +383,7 @@ describe('cartao de credito pela API', () => {
       expect(h.outbox).toHaveLength(0);
     });
 
-    it('numero valido fora do catalogo e UNKNOWN_TEST_CARD, com a mensagem de usar um Cartao de teste', async () => {
+    it('numero valido fora do catalogo e UNKNOWN_TEST_CARD, sem repetir o numero', async () => {
       const h = makeHarness();
 
       const error = await h
@@ -391,7 +391,6 @@ describe('cartao de credito pela API', () => {
         .catch((caught) => caught);
 
       expect(error).toMatchObject({ code: 'UNKNOWN_TEST_CARD' });
-      expect(error.message).toContain('use um Cartao de teste');
       expect(error.message).not.toContain('4111111111111111');
       expect(h.payments.size).toBe(0);
       expect(h.outbox).toHaveLength(0);
