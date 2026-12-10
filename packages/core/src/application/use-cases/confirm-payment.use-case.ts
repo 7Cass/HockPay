@@ -1,5 +1,6 @@
 import { PaymentObject } from '../../domain/entities/payment.entity';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
+import { CardPaymentAlreadyDecidedError } from '../../domain/errors/card-payment-already-decided.error';
 import { PaymentExpiredError } from '../../domain/errors/payment-expired.error';
 import { PixChargeNotOpenError } from '../../domain/errors/pix-charge-not-open.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
@@ -72,6 +73,10 @@ export class ConfirmPaymentUseCase {
           payment.environment,
           input.callerEnvironment,
         );
+
+        if (payment.isCard()) {
+          throw new CardPaymentAlreadyDecidedError(payment.id, 'confirm');
+        }
 
         // Check if expired (lazy check)
         if (payment.isPending() && payment.hasExpired()) {

@@ -28,6 +28,8 @@ export * from './domain/entities/withdrawal.entity';
 export * from './domain/entities/suspicion.entity';
 
 // Domain - Policies: the risk rules are read only inside core, by the sweep.
+// The card authorization runs inside create payment; only its shapes leave.
+export type { CardInput } from './domain/policies/card-authorization.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
@@ -48,6 +50,7 @@ export * from './domain/constants/webhook-events';
 export * from './domain/constants/alert-events';
 export * from './domain/constants/receipt-events';
 export * from './domain/constants/money-limits';
+export * from './domain/constants/test-cards';
 
 // Domain - Errors
 export * from './domain/errors/domain-error';
@@ -86,6 +89,9 @@ export * from './domain/errors/document-already-in-use.error';
 export * from './domain/errors/customer-identity-conflict.error';
 export * from './domain/errors/invalid-payment-amount.error';
 export * from './domain/errors/unsupported-payment-method.error';
+export * from './domain/errors/invalid-card.error';
+export * from './domain/errors/unknown-test-card.error';
+export * from './domain/errors/card-payment-already-decided.error';
 export * from './domain/errors/invalid-payment-status.error';
 export * from './domain/errors/payment-not-found.error';
 export * from './domain/errors/payment-expired.error';

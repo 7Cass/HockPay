@@ -40,7 +40,8 @@ export interface PublicPayment {
   status: PaymentStatus;
   environment: Environment;
   pixCharge?: PublicPixCharge;
-  expiresAt: Date;
+  /** Ausente no cartao, que nasce decidido e nao expira. */
+  expiresAt?: Date;
   paidAt?: Date;
   createdAt: Date;
 }

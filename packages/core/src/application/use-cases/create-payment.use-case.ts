@@ -18,9 +18,17 @@ import { assertLiveEnvironmentEnabled } from '../services/live-environment-guard
 import { ExternalIdAlreadyExistsError } from '../../domain/errors/external-id-already-exists.error';
 import { UnsupportedPaymentMethodError } from '../../domain/errors/unsupported-payment-method.error';
 import { Customer } from '../../domain/entities/customer.entity';
+import { Store } from '../../domain/entities/store.entity';
 import { CustomerIdentityConflictError } from '../../domain/errors/customer-identity-conflict.error';
 import { enrichPaymentAttempt } from '../services/payment-attempt-context.service';
 import { withoutPaymentLinkMarkers } from '../services/payment-link-event.service';
+import {
+  authorizeCard,
+  CardAuthorization,
+  CardInput,
+} from '../../domain/policies/card-authorization.policy';
+import { settleConfirmedPayment } from './settle-confirmed-payment';
+import { paymentEventPayload } from '../services/payment-attempt-context.service';
 
 /**
  * Customer data provided in the payment creation payload.
@@ -59,8 +67,15 @@ export interface ICreatePaymentInput {
   customerPromotionPolicy?: CustomerPromotionPolicy;
   environment: Environment;
   paymentMethod?: PaymentMethod;
+  /**
+   * O cartao como veio na requisicao, obrigatorio em `CREDIT_CARD`. O caso de
+   * uso valida o formato, autoriza pelo catalogo de Cartoes de teste e guarda
+   * so a Bandeira, o final e a validade.
+   */
+  card?: CardInput;
   paymentDetails?: Record<string, unknown>;
   acquirerId?: string;
+  /** So Pix: o cartao nasce decidido e nao expira. */
   expiresAt?: Date;
   metadata?: Record<string, unknown>;
   items?: LineItemObject[];
@@ -87,6 +102,10 @@ export interface ICreatePaymentOutput {
  * - Fees are calculated based on store's fee configuration
  * - Pix QR Code is generated following EMV standard
  * - Expiration job is scheduled via BullMQ
+ * - A credit card is authorized on the spot by the Test Card catalog (ADR
+ *   0013): approved is born CONFIRMED and settled like a confirmed Pix,
+ *   declined is born FAILED with the decline reason. No Pix charge, no
+ *   expiration, and only brand, last 4 and expiry are kept.
  */
 export class CreatePaymentUseCase {
   constructor(
@@ -112,18 +131,18 @@ export class CreatePaymentUseCase {
     input: ICreatePaymentInput,
     repos: ITransactedRepositories,
   ): Promise<ICreatePaymentOutput> {
-    const {
-      paymentRepository,
-      pixChargeRepository,
-      customerRepository,
-      storeRepository,
-      outboxWriter,
-    } = repos;
+    const { paymentRepository, customerRepository, storeRepository } = repos;
 
     const paymentMethod = input.paymentMethod ?? PaymentMethod.PIX;
-    if (paymentMethod !== PaymentMethod.PIX) {
+    if (paymentMethod !== PaymentMethod.PIX && paymentMethod !== PaymentMethod.CREDIT_CARD) {
       throw new UnsupportedPaymentMethodError(paymentMethod);
     }
+
+    // Formato e catalogo sao erro de requisicao: decididos antes de ler
+    // qualquer coisa, sem criar nada. A autorizacao e pura e nao se repete
+    // num replay, que devolve a resposta guardada pela idempotencia.
+    const cardAuthorization =
+      paymentMethod === PaymentMethod.CREDIT_CARD ? authorizeCard(input.card, new Date()) : null;
 
     const store = await storeRepository.findById(input.storeId);
 
@@ -243,6 +262,93 @@ export class CreatePaymentUseCase {
       feeFixed: store.feeFixed,
     });
 
+    const draft: PaymentDraft = {
+      storeId: input.storeId,
+      customerId: customer?.id,
+      externalId: input.externalId,
+      amount: input.amount,
+      fee: feeResult.feeInCents,
+      netAmount: feeResult.netAmountInCents,
+      description: input.description,
+      payerName,
+      payerEmail,
+      payerDocument,
+      environment: input.environment,
+      paymentDetails: input.paymentDetails,
+      acquirerId: input.acquirerId,
+      items: input.items ?? [],
+      metadata: withoutPaymentLinkMarkers(input.metadata),
+    };
+
+    const payment = cardAuthorization
+      ? await this.createCardPayment(repos, draft, cardAuthorization, input.requestId)
+      : await this.createPixPayment(repos, draft, store, input);
+
+    return {
+      payment,
+      customerCreated,
+    };
+  }
+
+  /**
+   * O cartao nasce decidido. Aprovado passa pelo mesmo acerto do Pix
+   * confirmado (saldo a liberar, ledger, recibo e `payment.confirmed`);
+   * recusado nasce FAILED com o motivo da Recusa e so emite `payment.failed`.
+   */
+  private async createCardPayment(
+    repos: ITransactedRepositories,
+    draft: PaymentDraft,
+    authorization: CardAuthorization,
+    requestId?: string,
+  ): Promise<PaymentObject> {
+    const payment = Payment.create({
+      ...draft,
+      paymentMethod: PaymentMethod.CREDIT_CARD,
+      card: authorization.card,
+    });
+
+    if (authorization.approved) {
+      payment.confirm();
+    } else {
+      payment.fail(authorization.declineReason);
+    }
+
+    await repos.paymentRepository.save(payment);
+    if (draft.items.length) {
+      await repos.paymentRepository.saveItems(payment.id, draft.items);
+    }
+
+    if (authorization.approved) {
+      return settleConfirmedPayment(repos, {
+        payment,
+        storeId: draft.storeId,
+        requestId,
+      });
+    }
+
+    const payload = await paymentEventPayload(repos.paymentRepository, payment.toObject());
+    await repos.outboxWriter.save(
+      OutboxEvent.create({
+        aggregateType: 'Payment',
+        aggregateId: payment.id,
+        eventType: 'payment.failed',
+        requestId,
+        storeId: payment.storeId,
+        environment: payment.environment,
+        payload: payload as unknown as Record<string, unknown>,
+      }),
+    );
+    return payload;
+  }
+
+  private async createPixPayment(
+    repos: ITransactedRepositories,
+    draft: PaymentDraft,
+    store: Store,
+    input: ICreatePaymentInput,
+  ): Promise<PaymentObject> {
+    const { paymentRepository, pixChargeRepository, outboxWriter } = repos;
+
     // 5. Generate EMV Pix QR Code
     const txId = this.generateTxId();
     const qrCodeResult = await this.pixQrCodeGenerator.generate({
@@ -270,25 +376,11 @@ export class CreatePaymentUseCase {
 
     // 7. Create Payment entity
     const payment = Payment.create({
-      storeId: input.storeId,
-      customerId: customer?.id,
+      ...draft,
       pixChargeId: pixCharge.id,
-      externalId: input.externalId,
-      amount: input.amount,
-      fee: feeResult.feeInCents,
-      netAmount: feeResult.netAmountInCents,
-      description: input.description,
-      payerName,
-      payerEmail,
-      payerDocument,
-      environment: input.environment,
-      paymentMethod,
-      paymentDetails: input.paymentDetails,
-      acquirerId: input.acquirerId,
+      paymentMethod: PaymentMethod.PIX,
       pixCharge: pixCharge.toObject(),
-      items: input.items ?? [],
       expiresAt,
-      metadata: withoutPaymentLinkMarkers(input.metadata),
     });
 
     // 8. Persist Payment
@@ -310,16 +402,18 @@ export class CreatePaymentUseCase {
     });
     await outboxWriter.save(outboxEvent);
 
-    return {
-      payment: payment.toObject(),
-      customerCreated,
-    };
+    return payment.toObject();
   }
 
   async scheduleExpirationAfterCommit(
     input: ICreatePaymentInput,
     output: ICreatePaymentOutput,
   ): Promise<void> {
+    // Cartao nao expira: nada a agendar.
+    if (!output.payment.expiresAt) {
+      return;
+    }
+
     // The periodic expiration job is the operational fallback if BullMQ enqueue fails.
     try {
       await this.expirationQueue.scheduleExpiration(
@@ -341,6 +435,25 @@ export class CreatePaymentUseCase {
     const random = crypto.randomUUID().split('-')[0];
     return `HP${timestamp}${random}`.substring(0, 35);
   }
+}
+
+/** O que o pagamento tem igual em Pix e cartao, ja resolvido. */
+interface PaymentDraft {
+  storeId: string;
+  customerId?: string;
+  externalId?: string;
+  amount: number;
+  fee: number;
+  netAmount: number;
+  description?: string;
+  payerName?: string;
+  payerEmail?: string;
+  payerDocument?: string;
+  environment: Environment;
+  paymentDetails?: Record<string, unknown>;
+  acquirerId?: string;
+  items: LineItemObject[];
+  metadata?: Record<string, unknown>;
 }
 
 function shouldCreateCustomer(

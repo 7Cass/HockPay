@@ -1,5 +1,6 @@
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
 import { PaymentMethod } from '../../domain/entities/payment.entity';
+import { CardBrand } from '../../domain/constants/test-cards';
 import { PixChargeObject, PixChargeStatus } from '../../domain/entities/pix-charge.entity';
 import { WithdrawalObject, WithdrawalStatus } from '../../domain/entities/withdrawal.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
@@ -77,6 +78,33 @@ const confirmedPayment: PaymentWithAttemptContext = {
   pixCharge: { ...pixCharge, status: PixChargeStatus.PAID, updatedAt: paidAt },
 };
 
+/**
+ * Um cartao recusado: nasce FAILED, sem cobranca Pix e sem expiracao. Do
+ * cartao so vem a Bandeira, o final e a validade.
+ */
+const declinedCardPayment: PaymentWithAttemptContext = {
+  id: 'pay_5a7c02de',
+  storeId: EXAMPLE_STORE_ID,
+  customerId: 'cus_6e40b2df',
+  amount: 12990,
+  fee: 379,
+  netAmount: 12611,
+  currency: 'BRL',
+  description: 'Camiseta Hockpay P',
+  payerName: 'Ana Ribeiro',
+  payerDocument: '529.982.247-25',
+  payerEmail: 'ana@example.com',
+  status: PaymentStatus.FAILED,
+  environment: Environment.TEST,
+  paymentMethod: PaymentMethod.CREDIT_CARD,
+  card: { brand: CardBrand.VISA, last4: '9995', expMonth: 12, expYear: 2030 },
+  totalRefunded: 0,
+  failedReason: 'insufficient_funds',
+  failedAt: createdAt,
+  createdAt,
+  updatedAt: createdAt,
+};
+
 const linkData: PaymentLinkEventData = {
   id: EXAMPLE_LINK_ID,
   status: 'ACTIVE',
@@ -142,13 +170,7 @@ function withStoreId(data: object): Record<string, unknown> {
 export const EVENT_EXAMPLES: Record<PublicEventType, Record<string, unknown>> = {
   'payment.created': withStoreId(basePayment),
   'payment.confirmed': withStoreId(confirmedPayment),
-  'payment.failed': withStoreId({
-    ...basePayment,
-    status: PaymentStatus.FAILED,
-    failedReason: 'card_declined',
-    attemptNumber: 2,
-    attemptCount: 2,
-  }),
+  'payment.failed': withStoreId(declinedCardPayment),
   'payment.expired': withStoreId({
     ...basePayment,
     status: PaymentStatus.EXPIRED,

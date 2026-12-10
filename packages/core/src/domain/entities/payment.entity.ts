@@ -9,6 +9,9 @@ import { InvalidRefundAmountError } from '../errors/invalid-refund-amount.error'
 import { InvalidPaymentAmountError } from '../errors/invalid-payment-amount.error';
 import { PixChargeObject } from './pix-charge.entity';
 import { LineItemObject } from './line-item.entity';
+import { PaymentCard } from '../policies/card-authorization.policy';
+
+export type { PaymentCard } from '../policies/card-authorization.policy';
 
 export enum PaymentMethod {
   PIX = 'PIX',
@@ -20,7 +23,8 @@ export enum PaymentMethod {
 /**
  * Domain Entity: Payment
  *
- * Aggregate root representing a Pix payment transaction.
+ * Aggregate root representing a payment: a Pix charge, or a credit card
+ * authorized on creation by the Test Card catalog (ADR 0013).
  * Contains business logic for status transitions and validation.
  */
 export class Payment {
@@ -45,10 +49,12 @@ export class Payment {
   private _totalRefunded: number;
   private readonly _pixCharge?: PixChargeObject;
   private readonly _items: LineItemObject[];
-  private readonly _expiresAt: Date;
+  private readonly _card?: PaymentCard;
+  private readonly _expiresAt?: Date;
   private _paidAt?: Date;
   private _releasedAt?: Date;
   private _failedReason?: string;
+  private _failedAt?: Date;
   private readonly _metadata?: Record<string, unknown>;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
@@ -75,10 +81,12 @@ export class Payment {
     this._totalRefunded = props.totalRefunded ?? 0;
     this._pixCharge = props.pixCharge;
     this._items = props.items ?? [];
+    this._card = props.card;
     this._expiresAt = props.expiresAt;
     this._paidAt = props.paidAt;
     this._releasedAt = props.releasedAt;
     this._failedReason = props.failedReason;
+    this._failedAt = props.failedAt;
     this._metadata = props.metadata;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
@@ -113,6 +121,7 @@ export class Payment {
       totalRefunded: 0,
       pixCharge: props.pixCharge,
       items: props.items,
+      card: props.card,
       expiresAt: props.expiresAt,
       metadata: props.metadata,
       createdAt: new Date(),
@@ -214,7 +223,13 @@ export class Payment {
     return this._items;
   }
 
-  get expiresAt(): Date {
+  /** Bandeira, final e validade; so num pagamento de cartao. */
+  get card(): PaymentCard | undefined {
+    return this._card;
+  }
+
+  /** Pagamento sem prazo (cartao) nao expira. */
+  get expiresAt(): Date | undefined {
     return this._expiresAt;
   }
 
@@ -228,6 +243,10 @@ export class Payment {
 
   get failedReason(): string | undefined {
     return this._failedReason;
+  }
+
+  get failedAt(): Date | undefined {
+    return this._failedAt;
   }
 
   get metadata(): Record<string, unknown> | undefined {
@@ -274,7 +293,19 @@ export class Payment {
    * This is used for lazy expiration checks.
    */
   hasExpired(): boolean {
-    return this._status === PaymentStatus.PENDING && new Date() > this._expiresAt;
+    return (
+      this._status === PaymentStatus.PENDING &&
+      this._expiresAt !== undefined &&
+      new Date() > this._expiresAt
+    );
+  }
+
+  /**
+   * Cartao e decidido na autorizacao, quando nasce: nao passa pelas
+   * simulacoes de confirmar, falhar ou expirar.
+   */
+  isCard(): boolean {
+    return this._paymentMethod === PaymentMethod.CREDIT_CARD;
   }
 
   // Business methods
@@ -311,7 +342,8 @@ export class Payment {
 
     this._status = PaymentStatus.FAILED;
     this._failedReason = reason;
-    this._updatedAt = new Date();
+    this._failedAt = new Date();
+    this._updatedAt = this._failedAt;
   }
 
   /**
@@ -394,10 +426,12 @@ export class Payment {
       totalRefunded: this._totalRefunded,
       pixCharge: this._pixCharge,
       items: this._items,
+      card: this._card,
       expiresAt: this._expiresAt,
       paidAt: this._paidAt,
       releasedAt: this._releasedAt,
       failedReason: this._failedReason,
+      failedAt: this._failedAt,
       metadata: this._metadata,
       createdAt: this._createdAt,
       updatedAt: this._updatedAt,
@@ -445,7 +479,8 @@ export interface CreatePaymentProps {
   acquirerId?: string;
   pixCharge?: PixChargeObject;
   items?: LineItemObject[];
-  expiresAt: Date;
+  card?: PaymentCard;
+  expiresAt?: Date;
   metadata?: Record<string, unknown>;
 }
 
@@ -474,10 +509,12 @@ export interface PaymentProps {
   totalRefunded?: number;
   pixCharge?: PixChargeObject;
   items?: LineItemObject[];
-  expiresAt: Date;
+  card?: PaymentCard;
+  expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;
   failedReason?: string;
+  failedAt?: Date;
   metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
@@ -508,10 +545,12 @@ export interface PaymentObject {
   totalRefunded: number;
   pixCharge?: PixChargeObject;
   items?: LineItemObject[];
-  expiresAt: Date;
+  card?: PaymentCard;
+  expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;
   failedReason?: string;
+  failedAt?: Date;
   metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;

@@ -4,6 +4,7 @@ import {
   ITransactedRepositories,
   IUnitOfWork,
 } from '../../domain/repositories/unit-of-work.interface';
+import { CardPaymentAlreadyDecidedError } from '../../domain/errors/card-payment-already-decided.error';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
 import { IExpirationQueuePort } from '../ports/expiration-queue.port';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
@@ -79,6 +80,10 @@ export class ExpirePaymentUseCase {
           payment.environment,
           input.callerEnvironment,
         );
+
+        if (payment.isCard()) {
+          throw new CardPaymentAlreadyDecidedError(payment.id, 'expire');
+        }
       }
 
       // Exact repeated expirations remain idempotent for queue retries.

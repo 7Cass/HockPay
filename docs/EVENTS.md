@@ -41,6 +41,26 @@ A versao sobe quando a forma de `data` muda de um jeito que quebra quem ja
 consome: campo removido, renomeado, ou com o tipo trocado. Campo novo e
 opcional nao sobe versao — trate `data` como aberto para extensao.
 
+## Metodo e cartao
+
+Todo evento `payment.*` traz `paymentMethod`: `PIX` ou `CREDIT_CARD`. No cartao,
+`card` traz so a Bandeira, o final e a validade:
+
+```json
+{
+  "brand": "VISA",
+  "last4": "4242",
+  "expMonth": 12,
+  "expYear": 2030
+}
+```
+
+O numero inteiro e o CVV nunca saem do Hockpay: nao sao gravados e nao entram em
+evento nenhum. O cartao nasce decidido, sem `pixCharge` e sem `expiresAt`: aprovado
+sai `payment.confirmed`, recusado sai `payment.failed` com o motivo da Recusa em
+`failedReason` e o instante em `failedAt` (o exemplo de `payment.failed` abaixo e
+uma Recusa). Nao existe evento so de cartao.
+
 ## Cabecalhos
 
 | Cabecalho | Conteudo |
@@ -56,7 +76,7 @@ opcional nao sobe versao — trate `data` como aberto para extensao.
 | --- | --- | --- | --- |
 | `payment.created` | v1 | `Payment` | Uma cobranca Pix foi criada e o QR code ja pode ser apresentado ao pagador. |
 | `payment.confirmed` | v1 | `Payment` | O pagamento foi confirmado e o valor liquido entrou no saldo pendente da loja. |
-| `payment.failed` | v1 | `Payment` | Uma tentativa de pagamento falhou. A cobranca segue aberta para nova tentativa. |
+| `payment.failed` | v1 | `Payment` | Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartao recusado com o motivo em `failedReason`. |
 | `payment.expired` | v1 | `Payment` | A cobranca expirou sem pagamento e nao aceita mais tentativas. |
 | `payment.released` | v1 | `Payment` | O valor saiu do saldo pendente e virou saldo disponivel para saque. |
 | `payment.refunded` | v1 | `Payment` | O pagamento foi estornado, total ou parcialmente. |
@@ -77,7 +97,7 @@ opcional nao sobe versao — trate `data` como aberto para extensao.
 
 Uma cobranca Pix foi criada e o QR code ja pode ser apresentado ao pagador.
 
-_Quando:_ Na criacao do pagamento, seja por API, checkout session ou Payment Link.
+_Quando:_ Na criacao do pagamento Pix, seja por API, checkout session ou Payment Link. O cartao nao emite: ele nasce decidido e sai direto `payment.confirmed` ou `payment.failed`.
 
 ```json
 {
@@ -131,7 +151,7 @@ _Quando:_ Na criacao do pagamento, seja por API, checkout session ou Payment Lin
 
 O pagamento foi confirmado e o valor liquido entrou no saldo pendente da loja.
 
-_Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento no ledger.
+_Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento no ledger. No cartao, na propria criacao, quando o Cartao de teste aprova.
 
 ```json
 {
@@ -184,9 +204,9 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
 
 **v1** · agregado `Payment`
 
-Uma tentativa de pagamento falhou. A cobranca segue aberta para nova tentativa.
+Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartao recusado com o motivo em `failedReason`.
 
-_Quando:_ Quando a tentativa e marcada como falha, por simulacao TEST ou por recusa.
+_Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou na propria criacao do cartao, quando o Cartao de teste recusa. Cada Recusa traz `failedReason` com o motivo (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`) e `failedAt`.
 
 ```json
 {
@@ -195,10 +215,9 @@ _Quando:_ Quando a tentativa e marcada como falha, por simulacao TEST ou por rec
   "version": 1,
   "created_at": "2026-05-15T12:00:00.000Z",
   "data": {
-    "id": "pay_9c3e51ab",
+    "id": "pay_5a7c02de",
     "storeId": "sto_2f8a91c4",
     "customerId": "cus_6e40b2df",
-    "pixChargeId": "pch_4b1d77e0",
     "amount": 12990,
     "fee": 379,
     "netAmount": 12611,
@@ -209,28 +228,18 @@ _Quando:_ Quando a tentativa e marcada como falha, por simulacao TEST ou por rec
     "payerEmail": "ana@example.com",
     "status": "FAILED",
     "environment": "TEST",
-    "paymentMethod": "PIX",
-    "totalRefunded": 0,
-    "pixCharge": {
-      "id": "pch_4b1d77e0",
-      "storeId": "sto_2f8a91c4",
-      "amount": 12990,
-      "currency": "BRL",
-      "status": "OPEN",
-      "pixQrCode": "data:image/png;base64,<qr omitido no exemplo>",
-      "pixCopyPaste": "00020126580014BR.GOV.BCB.PIX...",
-      "pixTxId": "HPL9c3e51ab",
-      "expiresAt": "2026-05-15T12:30:00.000Z",
-      "createdAt": "2026-05-15T12:00:00.000Z",
-      "updatedAt": "2026-05-15T12:00:00.000Z"
+    "paymentMethod": "CREDIT_CARD",
+    "card": {
+      "brand": "VISA",
+      "last4": "9995",
+      "expMonth": 12,
+      "expYear": 2030
     },
-    "expiresAt": "2026-05-15T12:30:00.000Z",
+    "totalRefunded": 0,
+    "failedReason": "insufficient_funds",
+    "failedAt": "2026-05-15T12:00:00.000Z",
     "createdAt": "2026-05-15T12:00:00.000Z",
-    "updatedAt": "2026-05-15T12:00:00.000Z",
-    "attemptNumber": 2,
-    "attemptCount": 2,
-    "isLatestAttempt": true,
-    "failedReason": "card_declined"
+    "updatedAt": "2026-05-15T12:00:00.000Z"
   }
 }
 ```

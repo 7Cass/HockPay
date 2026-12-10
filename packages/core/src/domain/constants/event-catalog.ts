@@ -44,21 +44,30 @@ export const EVENT_CATALOG = {
     version: 1,
     aggregateType: 'Payment',
     summary: 'Uma cobranca Pix foi criada e o QR code ja pode ser apresentado ao pagador.',
-    emittedWhen: 'Na criacao do pagamento, seja por API, checkout session ou Payment Link.',
+    emittedWhen:
+      'Na criacao do pagamento Pix, seja por API, checkout session ou Payment Link. O cartao ' +
+      'nao emite: ele nasce decidido e sai direto `payment.confirmed` ou `payment.failed`.',
     delivery: 'subscribable',
   },
   'payment.confirmed': {
     version: 1,
     aggregateType: 'Payment',
     summary: 'O pagamento foi confirmado e o valor liquido entrou no saldo pendente da loja.',
-    emittedWhen: 'Na liquidacao da cobranca, junto da emissao do recibo e do lancamento no ledger.',
+    emittedWhen:
+      'Na liquidacao da cobranca, junto da emissao do recibo e do lancamento no ledger. No ' +
+      'cartao, na propria criacao, quando o Cartao de teste aprova.',
     delivery: 'subscribable',
   },
   'payment.failed': {
     version: 1,
     aggregateType: 'Payment',
-    summary: 'Uma tentativa de pagamento falhou. A cobranca segue aberta para nova tentativa.',
-    emittedWhen: 'Quando a tentativa e marcada como falha, por simulacao TEST ou por recusa.',
+    summary:
+      'Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartao recusado com o motivo em `failedReason`.',
+    emittedWhen:
+      'Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou na propria criacao ' +
+      'do cartao, quando o Cartao de teste recusa. Cada Recusa traz `failedReason` com o motivo ' +
+      '(`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`) ' +
+      'e `failedAt`.',
     delivery: 'subscribable',
   },
   'payment.expired': {

@@ -122,6 +122,28 @@ describe('FailPaymentUseCase', () => {
     expect(expirationQueue.cancelExpiration).toHaveBeenCalledWith(payment.id);
   });
 
+  it('records failedAt on a failed Pix, in the response and in payment.failed', async () => {
+    const pixCharge = makePixCharge();
+    const payment = makePayment(pixCharge);
+    const { useCase, repos } = makeUseCase(payment, pixCharge);
+    const before = Date.now();
+
+    const result = await useCase.execute({
+      storeId: 'store-1',
+      paymentId: payment.id,
+      callerEnvironment: Environment.TEST,
+    });
+
+    expect(result.payment.failedAt).toBeInstanceOf(Date);
+    expect(result.payment.failedAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(repos.paymentRepository.update.mock.calls[0][0].failedAt).toEqual(
+      result.payment.failedAt,
+    );
+    expect(repos.outboxWriter.save.mock.calls[0][0].payload.failedAt).toEqual(
+      result.payment.failedAt,
+    );
+  });
+
   it('returns an already failed payment without duplicating persistence or outbox', async () => {
     const payment = makePayment();
     payment.fail('Payment declined');

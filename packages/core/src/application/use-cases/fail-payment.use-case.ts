@@ -1,6 +1,7 @@
 import { PaymentObject } from '../../domain/entities/payment.entity';
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
+import { CardPaymentAlreadyDecidedError } from '../../domain/errors/card-payment-already-decided.error';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
 import { IExpirationQueuePort } from '../ports/expiration-queue.port';
 import { PaymentStatus } from '../../domain/enums/payment-status.enum';
@@ -68,6 +69,12 @@ export class FailPaymentUseCase {
         payment.environment,
         input.callerEnvironment,
       );
+
+      // Antes do "ja falhou": um cartao recusado nasce FAILED, e devolver 200
+      // diria ao integrador que a simulacao valeu.
+      if (payment.isCard()) {
+        throw new CardPaymentAlreadyDecidedError(payment.id, 'fail');
+      }
 
       if (payment.status === PaymentStatus.FAILED) {
         return {
