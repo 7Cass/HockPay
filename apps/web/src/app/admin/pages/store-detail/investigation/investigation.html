@@ -346,7 +346,7 @@
     [open]="true"
     size="wide"
     eyebrow="Linha do tempo"
-    [heading]="payment.description || methodLabel(payment)"
+    [heading]="payment.description || 'Sem descrição'"
     [description]="payment.id + ' · ' + environment()"
     (closed)="closeTimeline()"
   >

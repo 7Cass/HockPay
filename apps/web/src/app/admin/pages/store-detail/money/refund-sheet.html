@@ -9,7 +9,7 @@
   @if (step() === 'fill') {
     <div class="form" data-testid="refund-fill">
       <p class="lead">
-        {{ payment().description || 'Pagamento' }} ({{ method() }}) de
+        {{ payment().description || 'Sem descrição' }} ({{ method() }}) de
         <strong>{{ payment().amount / 100 | currency: 'BRL' }}</strong> em
         <strong>{{ environment() }}</strong>. Já estornado
         {{ (payment().totalRefunded ?? 0) / 100 | currency: 'BRL' }}; estornável
@@ -51,7 +51,7 @@
     <div class="form" data-testid="refund-confirm">
       <p class="lead">
         Estornar <strong>{{ amount()! / 100 | currency: 'BRL' }}</strong> de
-        {{ payment().description || 'Pagamento' }} ({{ method() }}) (<span class="adm-mono">{{
+        {{ payment().description || 'Sem descrição' }} ({{ method() }}) (<span class="adm-mono">{{
           payment().id
         }}</span
         >), no ledger <strong>{{ environment() }}</strong> de {{ storeName() }}.
