@@ -214,6 +214,26 @@ describe('cartao de credito pela API', () => {
     });
   });
 
+  it('o recibo do cartao aprovado traz o metodo, a Bandeira e o final, e nada mais do cartao', async () => {
+    const h = makeHarness();
+
+    const { payment } = await h.charge({
+      card: {
+        number: '5555555555554444',
+        expMonth: 7,
+        expYear: FUTURE_YEAR,
+        cvc: '987',
+        holderName: 'Ana Ribeiro',
+      },
+    });
+
+    expect(h.receipts).toHaveLength(1);
+    const receipt = h.receipts[0].toObject();
+    expect(receipt.paymentId).toBe(payment.id);
+    expect(receipt.paymentMethod).toBe('CREDIT_CARD');
+    expect(receipt.card).toEqual({ brand: 'MASTERCARD', last4: '4444' });
+  });
+
   it('nao cria cobranca Pix, nao tem expiracao e nao agenda expiracao', async () => {
     const h = makeHarness();
 

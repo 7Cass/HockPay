@@ -1,4 +1,5 @@
-import { Receipt, ReceiptObject } from '../../domain/entities/receipt.entity';
+import { PaymentMethod } from '../../domain/entities/payment.entity';
+import { Receipt, ReceiptCard, ReceiptObject } from '../../domain/entities/receipt.entity';
 import { IReceiptRepository } from '../../domain/repositories/receipt.repository.interface';
 import { buildReceiptNumber } from './receipt-number';
 
@@ -19,6 +20,8 @@ export interface ICreateReceiptInput {
   netAmount: number;
   currency?: string;
   description?: string;
+  paymentMethod: PaymentMethod;
+  card?: ReceiptCard;
 }
 
 /**
@@ -64,6 +67,8 @@ export class CreateReceiptUseCase {
       netAmount: input.netAmount,
       currency: input.currency,
       description: input.description,
+      paymentMethod: input.paymentMethod,
+      card: input.card,
     });
 
     await this.receiptRepository.save(receipt);

@@ -128,6 +128,8 @@ export class ReceiptController {
       netAmount: receipt.netAmount,
       currency: receipt.currency,
       description: receipt.description,
+      paymentMethod: receipt.paymentMethod,
+      card: receipt.card,
       status: receipt.status,
       issuedAt: receipt.issuedAt,
       createdAt: receipt.createdAt,
