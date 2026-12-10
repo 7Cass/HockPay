@@ -6,7 +6,9 @@ import { buildCpf, startWebhookReceiver } from './smoke/lib/smoke-utils.mjs';
 
 /**
  * Cartao de credito pela API, ponta a ponta, contra a API, o worker e o banco
- * de verdade (spec #49, ticket #50).
+ * de verdade (spec #49, tickets #50 e #52). O checkout hospedado entra pela
+ * API: sessao com Pix e cartao, uma Recusa que deixa a sessao aberta, e um
+ * cartao aprovado que a fecha.
  *
  * O spec do core prova a autorizacao com o banco em memoria. Este smoke e o
  * unico lugar que passa pelo DTO, pelo mapa de erros, pela idempotencia, pela
@@ -574,13 +576,182 @@ async function scenarioRefund(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Webhooks
+// 5. Checkout hospedado pela API: tentativas na mesma sessao
+// ---------------------------------------------------------------------------
+
+/** O checkout publico, sem credencial, como o navegador do comprador. */
+function buyer(label) {
+  return new Client(`buyer ${label}`);
+}
+
+async function createCheckoutSession(apiKey, label, body) {
+  const response = await new Client(`checkout ${label}`).request('/checkout-sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Idempotency-Key': `checkout-${label}-${runId}`,
+    },
+    body: { amount: 10000, customerCollectionMode: 'GUEST', ...body },
+  });
+  check(
+    response.status === 201 && typeof response.body?.checkoutToken === 'string',
+    `Checkout session ${label} answered ${describe(response)}; expected 201 with a checkoutToken.`,
+  );
+  return response.body;
+}
+
+function fulfill(token, label, body) {
+  return buyer(label).request(`/checkout-sessions/${encodeURIComponent(token)}/fulfill`, {
+    method: 'POST',
+    body: { customer: { name: 'Ana Ribeiro' }, ...body },
+  });
+}
+
+async function scenarioCheckout(ctx) {
+  const { testKey, merchant } = ctx;
+
+  step('5. Checkout: a session without paymentMethods stays Pix only');
+  const pixOnly = await createCheckoutSession(testKey, 'pix-only', {});
+  check(
+    JSON.stringify(pixOnly.paymentMethods) === JSON.stringify(['PIX']),
+    `The session without paymentMethods accepts ${JSON.stringify(pixOnly.paymentMethods)}; expected ["PIX"].`,
+  );
+  const cardOnPixOnly = await fulfill(pixOnly.checkoutToken, 'pix-only', {
+    paymentMethod: 'CREDIT_CARD',
+    card: cardBody('4242424242424242'),
+  });
+  check(
+    cardOnPixOnly.status === 422 && errorCode(cardOnPixOnly) === 'PAYMENT_METHOD_NOT_ACCEPTED',
+    `A card on a Pix only session answered ${describe(cardOnPixOnly)}; expected 422 PAYMENT_METHOD_NOT_ACCEPTED.`,
+  );
+  const pixOnlyRead = await buyer('pix-only').ok(`/checkout-sessions/${pixOnly.checkoutToken}`);
+  check(
+    pixOnlyRead.status === 'OPEN' && pixOnlyRead.paymentId === null,
+    `The Pix only session after the refused card is ${JSON.stringify(pixOnlyRead)}; expected OPEN without payment.`,
+  );
+
+  step('5. Checkout: paymentMethods outside PIX and CREDIT_CARD is 422');
+  const boleto = await new Client('checkout boleto').request('/checkout-sessions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${testKey}`, 'Idempotency-Key': `checkout-boleto-${runId}` },
+    body: { amount: 10000, paymentMethods: ['PIX', 'BOLETO'] },
+  });
+  check(
+    boleto.status === 422 && errorCode(boleto) === 'INVALID_CHECKOUT_PAYMENT_METHODS',
+    `paymentMethods with BOLETO answered ${describe(boleto)}; expected 422 INVALID_CHECKOUT_PAYMENT_METHODS.`,
+  );
+
+  step('5. Checkout: a session with Pix and card shows both to the buyer');
+  const before = await balance(merchant);
+  const session = await createCheckoutSession(testKey, 'both', {
+    paymentMethods: ['PIX', 'CREDIT_CARD'],
+  });
+  const opened = await buyer('both').ok(`/checkout-sessions/${session.checkoutToken}`);
+  check(
+    JSON.stringify(opened.paymentMethods) === JSON.stringify(['PIX', 'CREDIT_CARD']) &&
+      opened.environment === 'TEST' &&
+      opened.status === 'OPEN',
+    `The public session is ${JSON.stringify(opened)}; expected OPEN in TEST with PIX and CREDIT_CARD.`,
+  );
+
+  step('5. Checkout: a declined card is recorded, linked to the session, and leaves it OPEN');
+  const declined = await fulfill(session.checkoutToken, 'declined', {
+    paymentMethod: 'CREDIT_CARD',
+    card: cardBody('4000000000009995'),
+  });
+  const attempt = declined.body?.payment;
+  check(
+    declined.status === 200 &&
+      declined.body?.sessionStatus === 'OPEN' &&
+      attempt?.status === 'FAILED' &&
+      attempt.paymentMethod === 'CREDIT_CARD' &&
+      attempt.declineReason === 'insufficient_funds' &&
+      JSON.stringify(attempt.card) ===
+        JSON.stringify({ brand: 'VISA', last4: '9995', expMonth: 12, expYear: FUTURE_YEAR }),
+    `The declined checkout card answered ${describe(declined)}; expected 200, session OPEN, FAILED insufficient_funds, VISA 9995.`,
+  );
+  checkNoCardSecrets('The declined checkout answer', declined.text);
+  const afterDecline = await buyer('declined').ok(`/checkout-sessions/${session.checkoutToken}`);
+  check(
+    afterDecline.status === 'OPEN' && afterDecline.paymentId === null,
+    `After the decline the session is ${JSON.stringify(afterDecline)}; expected OPEN without paymentId.`,
+  );
+  const attemptRead = await new Client('read').ok(`/payments/${attempt.id}`, {
+    headers: { Authorization: `Bearer ${testKey}` },
+  });
+  check(
+    attemptRead.payment.status === 'FAILED' &&
+      attemptRead.payment.failedReason === 'insufficient_funds' &&
+      attemptRead.payment.checkoutSessionId === session.id,
+    `The declined attempt reads ${JSON.stringify(attemptRead.payment)}; expected FAILED, linked to ${session.id}.`,
+  );
+
+  step('5. Checkout: an approved card closes the session and paymentId points to it');
+  const approved = await fulfill(session.checkoutToken, 'approved', {
+    paymentMethod: 'CREDIT_CARD',
+    card: cardBody('4242424242424242'),
+  });
+  const closing = approved.body?.payment;
+  check(
+    approved.status === 200 &&
+      approved.body?.sessionStatus === 'COMPLETED' &&
+      closing?.status === 'CONFIRMED' &&
+      closing.id !== attempt.id &&
+      closing.card?.last4 === '4242' &&
+      closing.pixCharge === undefined &&
+      closing.expiresAt === undefined,
+    `The approved checkout card answered ${describe(approved)}; expected 200, session COMPLETED, CONFIRMED VISA 4242 without Pix.`,
+  );
+  checkNoCardSecrets('The approved checkout answer', approved.text);
+  const completed = await buyer('approved').ok(`/checkout-sessions/${session.checkoutToken}`);
+  check(
+    completed.status === 'COMPLETED' &&
+      completed.paymentId === closing.id &&
+      completed.payment?.status === 'CONFIRMED' &&
+      completed.payment?.paymentMethod === 'CREDIT_CARD' &&
+      completed.payment?.card?.last4 === '4242',
+    `The completed session is ${JSON.stringify(completed)}; expected COMPLETED pointing to ${closing.id}.`,
+  );
+  checkNoCardSecrets('The public completed session', JSON.stringify(completed));
+  const closingRead = await new Client('read').ok(`/payments/${closing.id}`, {
+    headers: { Authorization: `Bearer ${testKey}` },
+  });
+  check(
+    closingRead.payment.checkoutSessionId === session.id,
+    `The closing payment reads ${JSON.stringify(closingRead.payment)}; expected linked to ${session.id}.`,
+  );
+  const after = await balance(merchant);
+  check(
+    after.pending - before.pending === 9835 && after.available === before.available,
+    `Pending moved from ${before.pending} to ${after.pending}; expected +9835 only for the approved card.`,
+  );
+
+  step('5. Checkout: a second card on the closed session returns the same payment');
+  const again = await fulfill(session.checkoutToken, 'again', {
+    paymentMethod: 'CREDIT_CARD',
+    card: cardBody('5555555555554444'),
+  });
+  check(
+    again.status === 200 &&
+      again.body?.paymentId === closing.id &&
+      again.body?.sessionStatus === 'COMPLETED',
+    `A second card on the closed session answered ${describe(again)}; expected the same payment ${closing.id}.`,
+  );
+
+  ctx.declined.push(attempt);
+  ctx.approved.push(closing);
+  ctx.checkoutSessionId = session.id;
+  ctx.checkoutAttemptIds = [attempt.id, closing.id];
+}
+
+// ---------------------------------------------------------------------------
+// 6. Webhooks
 // ---------------------------------------------------------------------------
 
 async function scenarioWebhooks(ctx) {
   const { receiver } = ctx;
 
-  step('5. Webhooks: payment.confirmed and payment.failed carry paymentMethod and card');
+  step('6. Webhooks: payment.confirmed and payment.failed carry paymentMethod and card');
   const expected = [
     ...ctx.approved.map((payment) => ['payment.confirmed', payment.id]),
     ...ctx.declined.map((payment) => ['payment.failed', payment.id]),
@@ -628,17 +799,25 @@ async function scenarioWebhooks(ctx) {
     `The failed Pix webhook is ${JSON.stringify(pixFailed?.body)}; expected paymentMethod PIX.`,
   );
 
+  for (const id of ctx.checkoutAttemptIds) {
+    const delivery = receiver.deliveries.find((item) => item.body?.data?.id === id);
+    check(
+      delivery?.body?.data?.checkoutSessionId === ctx.checkoutSessionId,
+      `The ${delivery?.body?.type} of checkout attempt ${id} has checkoutSessionId ${delivery?.body?.data?.checkoutSessionId}; expected ${ctx.checkoutSessionId}.`,
+    );
+  }
+
   for (const delivery of receiver.deliveries) {
     checkNoCardSecrets(`Webhook ${delivery.body?.type}`, delivery.rawBody);
   }
 }
 
 // ---------------------------------------------------------------------------
-// 6. LIVE: loja nao aprovada, aprovada, e o Valor atipico
+// 7. LIVE: loja nao aprovada, aprovada, e o Valor atipico
 // ---------------------------------------------------------------------------
 
 async function scenarioLive() {
-  step('6. LIVE: a desk and a merchant with LIVE keys');
+  step('7. LIVE: a desk and a merchant with LIVE keys');
   const desk = await createOperator('live');
   const owner = await createMerchant('live');
   const approve = async (storeId) => {
@@ -652,7 +831,7 @@ async function scenarioLive() {
   const liveStoreId = await createStore(owner, 'live');
   const liveKey = await createApiKey(owner, 'LIVE');
 
-  step('6. LIVE: a card on a store not approved gets the usual LIVE refusal');
+  step('7. LIVE: a card on a store not approved gets the usual LIVE refusal');
   const refused = await chargeCard(liveKey, 'live-not-approved', {
     card: cardBody('4242424242424242'),
   });
@@ -661,7 +840,7 @@ async function scenarioLive() {
     `The LIVE card before approval answered ${describe(refused)}; expected 422 STORE_LIVE_NOT_ENABLED.`,
   );
 
-  step('6. LIVE: the same Test Card is approved once the desk opens LIVE');
+  step('7. LIVE: the same Test Card is approved once the desk opens LIVE');
   await approve(liveStoreId);
   const approved = await chargeCard(liveKey, 'live-approved', {
     card: cardBody('4242424242424242'),
@@ -679,7 +858,7 @@ async function scenarioLive() {
     `The LIVE declining card answered ${describe(declined)}; expected 201 FAILED generic_decline.`,
   );
 
-  step('6. Risk: a LIVE card of R$ 3.000 on an approved store without history');
+  step('7. Risk: a LIVE card of R$ 3.000 on an approved store without history');
   const atypicalStoreId = await createStore(owner, 'atypical');
   const atypicalKey = await createApiKey(owner, 'LIVE');
   await approve(atypicalStoreId);
@@ -693,7 +872,7 @@ async function scenarioLive() {
   );
   const atypicalPaymentId = atypical.body.payment.id;
 
-  step('6. Risk: the sweep raises an atypical amount Suspicion with the card payment');
+  step('7. Risk: the sweep raises an atypical amount Suspicion with the card payment');
   let suspicion;
   let polls = 0;
   for (const deadline = Date.now() + RISK_SWEEP_WAIT_MS; Date.now() < deadline;) {
@@ -737,6 +916,7 @@ async function run() {
     await scenarioReplayAndRead(ctx);
     await scenarioSimulation(ctx);
     await scenarioRefund(ctx);
+    await scenarioCheckout(ctx);
     await scenarioWebhooks(ctx);
     await scenarioLive();
   } finally {
