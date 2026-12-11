@@ -10,6 +10,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 | Negocio    | `Store`, `Customer`, `CheckoutSession`, `CheckoutSessionItem`, `PaymentLink`, `PaymentLinkItem` | Implementada.                                                                                                          |
 | Pagamento  | `Payment`, `PixCharge`, `PaymentItem`, `Product`                                                | Implementada para Pix e cartao de credito simulados, catalogo opcional e snapshots de itens.                           |
 | Financeiro | `Account`, `Transaction`, `Refund`, `Receipt`, `ReceiptCounter`, `BankAccount`, `Withdrawal`    | Implementada para saldos, ledger, receipts, refunds, bank accounts e withdrawals simulados.                            |
+| Disputa    | `Dispute`                                                                                       | Implementada pela API e pela simulacao em TEST (docs/adr/0015). O worker ainda nao abre nem perde no prazo.            |
 | Integracao | `WebhookConfig`, `WebhookLog`, `WebhookInboxEvent`, `OutboxEvent`                               | Implementada. `OutboxEvent.version` congela a versao do contrato na producao do evento; ver [EVENTS.md](EVENTS.md).    |
 | Alertas    | `AlertConfig`, `AlertDeliveryLog`                                                               | Implementada para alerta operacional.                                                                                  |
 | Operador   | `Operator`, `OperatorRefreshToken`, `OperatorAuditLog`                                          | Implementada: principal separado do merchant, com sessao propria e trilha append-only (docs/adr/0001, 0002).           |
@@ -24,6 +25,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - `Store.city` e opcional e alimenta o EMV Pix (`resolvePixMerchantCity`); sem cidade o fallback documentado e `SAO PAULO`.
 - Toda store recebe duas `Account`, uma por ambiente: `Account` e unica por `storeId + environment`.
 - `Account` guarda saldos `available`, `pending` e `blocked` do ambiente dela; saldo TEST e saldo LIVE nunca se misturam.
+- `available` pode ficar negativo, e so pela abertura de uma Disputa (retencao e Tarifa de Disputa); `pending` e `blocked` nunca (docs/adr/0015).
 - `Transaction` nao tem coluna de ambiente: ela pendura na conta, e a conta ja diz o ambiente.
 - `Transaction` registra o ledger financeiro com `referenceType` e `referenceId`.
 
@@ -38,6 +40,8 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - `expires_at` aceita nulo: o cartao nasce decidido e nao expira. Os jobs de expiracao filtram `expires_at < now()` em `PENDING`, que ja deixa o nulo de fora.
 - `failed_at` e gravado em toda transicao para `FAILED` desde o cartao, Pix incluido. Os `FAILED` antigos ficam nulos (sem backfill). No cartao recusado, `failed_reason` e o motivo da Recusa (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`).
 - `checkout_session_id` (FK opcional para `checkout_sessions`, `ON DELETE SET NULL`, com indice) liga o pagamento a checkout session que o originou. Toda tentativa do checkout hospedado tem a ligacao, inclusive o cartao recusado, que nao fecha a sessao. Pagamento pela API e pelo Payment Link fica nulo, e os anteriores a coluna tambem (sem backfill). Sai em `checkoutSessionId` na API e nos webhooks.
+- `dispute_scheduled_at` (nulo) e o marcador de quando abrir uma Disputa agendada. Criado com a tabela de Disputas e ainda sem uso: o Cartao de teste que o preenche e o job que o le vem depois.
+- O pagamento le o resumo da Disputa (`id`, `status`, `reason`, `amount`) pela relacao `dispute` e o devolve em `dispute` na API e nos webhooks, ou `null`. O status do pagamento nao muda com ela.
 - Indice parcial `payments_one_paid_per_pix_charge_idx` garante no maximo um payment `CONFIRMED`/`RELEASED` por `pixChargeId`. Tentativas `FAILED`/`PENDING`/`EXPIRED` na mesma charge continuam permitidas. A migration SQL e a fonte; o schema Prisma documenta o nome porque nao expressa `WHERE`.
 - Indice `payments(store_id, environment, paid_at)` serve a varredura de risco, que le o LIVE pago de uma loja por `paidAt`: a soma e os ids do Volume, a soma e a quantidade do historico, o maior pago e os ids a partir do limiar do Valor atipico.
 - Indice `payments(store_id, environment, created_at)` serve as Transacoes rapidas, que contam os pagamentos LIVE criados de uma loja por `createdAt`, em qualquer status: a quantidade e os ids da janela de 10 min e a quantidade do historico de 30 dias. A Taxa de Recusa usa o mesmo indice, so com os cartoes de credito (`payment_method = CREDIT_CARD`): quantas tentativas e quais Recusas (`FAILED`) na janela de 1 hora, e quantas tentativas e Recusas no historico de 30 dias.
@@ -94,6 +98,16 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
   - `WITHDRAWAL_SENT`
   - `WITHDRAWAL_REVERSED`
 
+### Dispute
+
+- `Dispute` (tabela `disputes`) e a contestacao de um pagamento de cartao confirmado (docs/adr/0015). `payment_id` e unico: uma Disputa por pagamento. Pertence a `store_id + environment`, que escopam toda leitura e acao.
+- `amount` e o bruto ainda nao estornado na abertura; `fee` e a Tarifa de Disputa (1500); `respondBy` e a abertura + 7 dias.
+- `status` (`DisputeStatus`): `OPEN` -> `UNDER_REVIEW` -> `WON` | `LOST`; `OPEN` tambem fecha direto. `reason` (`DisputeReason`) guarda o codigo em minusculas.
+- Evidencia em colunas: `evidence_text`, `evidence_tracking_code`, `evidence_delivered_at`, `evidence_order_url`, `evidence_submitted_at`, todas nulas ate a resposta.
+- Decisao: `decided_by` (`DisputeDecider`: `OPERATOR`, `SYSTEM`, `SIMULATION`), `decided_by_operator_id` (FK para `operators`), `decision_reason`, `decided_at` e `closed_at`.
+- Indices `(store_id, environment, created_at desc)` para a lista do lojista e `(status, respond_by)` para a perda no prazo.
+- Ledger: `DISPUTE_OPENED` (valor para o bloqueado) e `FEE_CHARGED` (tarifa) na abertura, `DISPUTE_WON` ou `DISPUTE_LOST` no desfecho, todos com `referenceType` `DISPUTE`.
+
 ### Receipts
 
 - `Receipt` e unico por `Payment`.
@@ -130,31 +144,34 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 Os valores sao os do schema:
 
-| Enum                     | Valores                                                                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Environment`            | `TEST`, `LIVE`                                                                                                                                                                  |
-| `PaymentStatus`          | `PENDING`, `CONFIRMED`, `RELEASED`, `EXPIRED`, `FAILED`, `REFUNDED`                                                                                                             |
-| `PaymentMethod`          | `PIX`, `CREDIT_CARD`, `BOLETO`, `DEBIT_CARD` (os dois ultimos so modelados; a API os recusa)                                                                                    |
-| `CardBrand`              | `VISA`, `MASTERCARD`                                                                                                                                                            |
-| `PixChargeStatus`        | `OPEN`, `PAID`, `EXPIRED`, `CANCELLED`                                                                                                                                          |
-| `SessionStatus`          | `OPEN`, `COMPLETED`, `EXPIRED` (da `CheckoutSession`)                                                                                                                           |
-| `CustomerCollectionMode` | `IDENTIFIED`, `GUEST`                                                                                                                                                           |
-| `RefundStatus`           | `PENDING`, `PROCESSED`, `FAILED`                                                                                                                                                |
-| `ReceiptStatus`          | `ISSUED`, `CANCELLED`                                                                                                                                                           |
-| `WithdrawalStatus`       | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`                                                                                                                                  |
-| `TransactionType`        | `PAYMENT_RECEIVED`, `PAYMENT_RELEASED`, `REFUND_DEDUCTED`, `NEGATIVE_COMPENSATED`, `WITHDRAWAL_RESERVED`, `WITHDRAWAL_SENT`, `WITHDRAWAL_REVERSED`, `FEE_CHARGED`, `ADJUSTMENT` |
-| `PixKeyType`             | `CPF`, `CNPJ`, `EMAIL`, `PHONE`, `RANDOM`                                                                                                                                       |
-| `StoreLiveStatus`        | `NOT_REQUESTED`, `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED`                                                                                                                 |
-| `SuspicionType`          | `VOLUME`, `ATYPICAL_AMOUNT`, `RAPID_PAYMENTS`, `DECLINE_RATE`                                                                                                                   |
-| `SuspicionStatus`        | `OPEN`, `CONFIRMED`, `DISMISSED`                                                                                                                                                |
-| `SuspicionReference`     | `STORE_AVERAGE`, `FLOOR`                                                                                                                                                        |
-| `OutboxStatus`           | `PENDING`, `DISPATCHED`, `PROCESSED`, `FAILED`                                                                                                                                  |
-| `WebhookDeliveryStatus`  | `PENDING`, `DELIVERED`, `FAILED_RETRYABLE`, `FAILED_FINAL`                                                                                                                      |
-| `AlertChannel`           | `DISCORD`                                                                                                                                                                       |
-| `AlertDeliveryStatus`    | `PENDING`, `DELIVERED`, `FAILED`                                                                                                                                                |
-| `IdempotencyKeyStatus`   | `PENDING`, `COMPLETED`                                                                                                                                                          |
+| Enum                     | Valores                                                                                                                                                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Environment`            | `TEST`, `LIVE`                                                                                                                                                                                                                   |
+| `PaymentStatus`          | `PENDING`, `CONFIRMED`, `RELEASED`, `EXPIRED`, `FAILED`, `REFUNDED`                                                                                                                                                              |
+| `PaymentMethod`          | `PIX`, `CREDIT_CARD`, `BOLETO`, `DEBIT_CARD` (os dois ultimos so modelados; a API os recusa)                                                                                                                                     |
+| `CardBrand`              | `VISA`, `MASTERCARD`                                                                                                                                                                                                             |
+| `PixChargeStatus`        | `OPEN`, `PAID`, `EXPIRED`, `CANCELLED`                                                                                                                                                                                           |
+| `SessionStatus`          | `OPEN`, `COMPLETED`, `EXPIRED` (da `CheckoutSession`)                                                                                                                                                                            |
+| `CustomerCollectionMode` | `IDENTIFIED`, `GUEST`                                                                                                                                                                                                            |
+| `RefundStatus`           | `PENDING`, `PROCESSED`, `FAILED`                                                                                                                                                                                                 |
+| `ReceiptStatus`          | `ISSUED`, `CANCELLED`                                                                                                                                                                                                            |
+| `WithdrawalStatus`       | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`                                                                                                                                                                                   |
+| `TransactionType`        | `PAYMENT_RECEIVED`, `PAYMENT_RELEASED`, `REFUND_DEDUCTED`, `NEGATIVE_COMPENSATED`, `WITHDRAWAL_RESERVED`, `WITHDRAWAL_SENT`, `WITHDRAWAL_REVERSED`, `FEE_CHARGED`, `ADJUSTMENT`, `DISPUTE_OPENED`, `DISPUTE_WON`, `DISPUTE_LOST` |
+| `DisputeStatus`          | `OPEN`, `UNDER_REVIEW`, `WON`, `LOST`                                                                                                                                                                                            |
+| `DisputeReason`          | `fraudulent`, `product_not_received`, `product_unacceptable`, `duplicate`                                                                                                                                                        |
+| `DisputeDecider`         | `OPERATOR`, `SYSTEM`, `SIMULATION`                                                                                                                                                                                               |
+| `PixKeyType`             | `CPF`, `CNPJ`, `EMAIL`, `PHONE`, `RANDOM`                                                                                                                                                                                        |
+| `StoreLiveStatus`        | `NOT_REQUESTED`, `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED`                                                                                                                                                                  |
+| `SuspicionType`          | `VOLUME`, `ATYPICAL_AMOUNT`, `RAPID_PAYMENTS`, `DECLINE_RATE`                                                                                                                                                                    |
+| `SuspicionStatus`        | `OPEN`, `CONFIRMED`, `DISMISSED`                                                                                                                                                                                                 |
+| `SuspicionReference`     | `STORE_AVERAGE`, `FLOOR`                                                                                                                                                                                                         |
+| `OutboxStatus`           | `PENDING`, `DISPATCHED`, `PROCESSED`, `FAILED`                                                                                                                                                                                   |
+| `WebhookDeliveryStatus`  | `PENDING`, `DELIVERED`, `FAILED_RETRYABLE`, `FAILED_FINAL`                                                                                                                                                                       |
+| `AlertChannel`           | `DISCORD`                                                                                                                                                                                                                        |
+| `AlertDeliveryStatus`    | `PENDING`, `DELIVERED`, `FAILED`                                                                                                                                                                                                 |
+| `IdempotencyKeyStatus`   | `PENDING`, `COMPLETED`                                                                                                                                                                                                           |
 
-`FEE_CHARGED` e `ADJUSTMENT` existem no enum, mas nenhum caminho os grava: a taxa do pagamento sai da coluna `fee` do `PAYMENT_RECEIVED`.
+`ADJUSTMENT` existe no enum, mas nenhum caminho o grava. `FEE_CHARGED` so e gravado pela Tarifa de Disputa: a taxa do pagamento sai da coluna `fee` do `PAYMENT_RECEIVED`. `NEGATIVE_COMPENSATED` e informativo e nao move saldo: a liberacao o grava quando cobre um disponivel negativo.
 
 ## Regras Financeiras Atuais
 
@@ -162,7 +179,9 @@ Os valores sao os do schema:
 - Criacao de pagamento calcula taxa a partir da configuracao da store.
 - Pagamento confirmado aumenta saldo `pending`; release move para `available`.
 - Refund ajusta saldos e ledger conforme valor estornado.
-- Withdrawal reserva saldo disponivel, deduz em sucesso ou devolve em falha.
+- Withdrawal reserva saldo disponivel, deduz em sucesso ou devolve em falha. Com o disponivel negativo, o saque e recusado.
+- Disputa: na abertura o bruto nao estornado vai de `available` para `blocked` e a Tarifa de Disputa sai de `available`, que pode ficar negativo; ganhar devolve o valor a `available`, perder o tira de `blocked`. A tarifa e a taxa do pagamento nunca voltam. O `pending` nao e tocado.
+- A liberacao que encontra o disponivel negativo grava, alem do `PAYMENT_RELEASED`, um `NEGATIVE_COMPENSATED` de `min(liberado, -disponivel anterior)`, sem mover saldo.
 - A taxa fixa v1 de saque e 199 centavos.
 - Limites v1 de saque:
   - minimo: 1000 centavos

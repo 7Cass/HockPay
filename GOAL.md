@@ -13,3 +13,18 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
   aplicacao nao deleta store.
 - **Dependencias de dev com aviso de seguranca.** Sem versao corrigida ainda;
   atualizar quando sair.
+
+## Disputa: o que falta e o que ficou de fora
+
+A Disputa existe pela API e pela simulacao em TEST (`docs/adr/0015`, spec #58). Proximos, nos tickets da spec: o Cartao de teste `4000000000000259` e o `DisputeJob` que abre as agendadas e perde as vencidas (#60), as telas do lojista (#61) e a decisao pela mesa (#62).
+
+Fora da spec, para depois:
+
+- Suspeita por taxa de Disputa no Motor de risco.
+- Upload de arquivo como Evidencia.
+- Disputa em Pix (MED).
+- Tarifa de Disputa por loja ou por metodo.
+- Segunda rodada de contestacao (pre-arbitration).
+- Aviso ao lojista alem do webhook e do Alerta (e-mail, push).
+- Disputa parcial.
+- Abertura de Disputa pela mesa.

@@ -69,3 +69,29 @@ _Avoid_: declinio, negativa, erro de cartao
 **Bandeira**:
 A rede do cartao, Visa ou Mastercard, tirada do inicio do numero. Com os 4 ultimos digitos e a validade, e tudo o que o Hockpay guarda do cartao.
 _Avoid_: brand (na conversa), emissor
+
+## Disputa
+
+**Disputa**:
+O emissor contestando uma compra de cartao ja confirmada. Uma por pagamento, sempre sobre o valor bruto ainda nao estornado. Abre `OPEN`, vai a `UNDER_REVIEW` com a **Evidencia** e fecha `WON` ou `LOST`. Retem o valor no bloqueado e cobra a **Tarifa de Disputa**; o status do pagamento nao muda (docs/adr/0015).
+_Avoid_: contestacao, chargeback, reclamacao
+
+**Motivo da Disputa**:
+Por que o emissor contestou, de um conjunto fechado guardado como codigo: `fraudulent`, `product_not_received`, `product_unacceptable`, `duplicate`. Quem mostra ao lojista traduz.
+_Avoid_: razao, motivo do chargeback
+
+**Evidencia**:
+A resposta unica do lojista a uma Disputa aberta: um texto de ate 2.000 caracteres e, se quiser, codigo de rastreio, data de entrega e URL do pedido. Enviada, nao se edita.
+_Avoid_: defesa, prova, documento
+
+**Prazo de resposta**:
+Ate quando o lojista pode enviar a Evidencia: 7 dias corridos depois da abertura (`respondBy`). Sem resposta no prazo, a Disputa e perdida.
+_Avoid_: deadline, vencimento
+
+**Tarifa de Disputa**:
+Os R$ 15,00 cobrados do disponivel quando a Disputa abre. Constante, fora da Condicao comercial, e nunca volta, nem quando o lojista ganha.
+_Avoid_: multa, taxa de chargeback
+
+**Saldo negativo**:
+O disponivel abaixo de zero, que so a abertura de uma Disputa produz. Enquanto dura, a loja nao saca, e as proximas liberacoes o cobrem primeiro (`NEGATIVE_COMPENSATED` no extrato). O pendente e o bloqueado nunca ficam negativos.
+_Avoid_: divida, saldo devedor

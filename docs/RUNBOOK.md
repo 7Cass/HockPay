@@ -195,26 +195,27 @@ HOCKPAY_SMOKE_MIGRATE_MODE=deploy pnpm run smoke:docker
 HOCKPAY_SMOKE_MIGRATE_MODE=dev pnpm run smoke:docker
 ```
 
-Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studycase`, `system`, `withdrawals`, `idempotency`, `idempotency-redis-unavailable`, `db-concurrency`, `environment`, `webhook-isolation`, `operator` e `card`. Quando a suite contem apenas `idempotency`, `idempotency-redis-unavailable`, `db-concurrency` e/ou `environment`, o runner sobe somente API, Postgres e Redis; com `webhook-isolation`, `operator` ou `card` (e no maximo essas), sobe tambem o worker, mas nao o checkout.
+Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studycase`, `system`, `withdrawals`, `idempotency`, `idempotency-redis-unavailable`, `db-concurrency`, `environment`, `webhook-isolation`, `operator`, `card` e `dispute`. Quando a suite contem apenas `idempotency`, `idempotency-redis-unavailable`, `db-concurrency` e/ou `environment`, o runner sobe somente API, Postgres e Redis; com `webhook-isolation`, `operator`, `card` ou `dispute` (e no maximo essas), sobe tambem o worker, mas nao o checkout.
 
 ## Smokes
 
-| Script                                         | Valida                                                                                                                                                                                                                                                                                         |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST, webhook entregue pelo worker, e o lojista editando pelo id o cliente sem `externalId` que o pagamento criou (troca o e-mail, limpa o telefone com `null`) sem mudar o pagador do pagamento.                                        |
-| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                    |
-| `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                         |
-| `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker. |
-| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                     |
-| `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                 |
-| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                          |
-| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                                                                                                           |
-| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                                                                                                                                                                                      |
-| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                                                                                                                                                                        |
-| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                                                                                                                                                                         |
-| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                                                                                                                                                                                 |
-| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                                                                                                                                                                                |
-| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                                                                                                                                                                             |
+| Script                                         | Valida                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST, webhook entregue pelo worker, e o lojista editando pelo id o cliente sem `externalId` que o pagamento criou (troca o e-mail, limpa o telefone com `null`) sem mudar o pagador do pagamento.                                                                                                          |
+| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                                                                                      |
+| `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                                                                                           |
+| `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker.                                                                   |
+| `pnpm run smoke:dispute`                       | Disputa pela API em TEST: abertura num cartao parcialmente estornado (valor, tarifa, disponivel negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda simulados com saldo e extrato, estorno depois de cada desfecho, saque recusado e `NEGATIVE_COMPENSATED` nas liberacoes, os webhooks `dispute.*` e o isolamento TEST/LIVE. Precisa de worker. |
+| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                                                                                       |
+| `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                                                                                   |
+| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                                                                                            |
+| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                                                                                                                                                                             |
+| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                                                                                                                                                                                                                                                        |
+| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                                                                                                                                                                                                                                          |
+| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                                                                                                                                                                                                                                           |
+| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                                                                                                                                                                                                                                                   |
+| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                                                                                                                                                                                                                                                  |
+| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                                                                                                                                                                                                                                               |
 
 ## Smoke de Withdrawals
 
@@ -364,6 +365,38 @@ curl -X POST http://localhost:3000/api/v1/refunds \
 ```
 
 Em LIVE, a mesma chamada com uma key `hk_live_` de loja aprovada pela mesa usa os mesmos Cartoes de teste e credita o ledger LIVE. Numa loja nao aprovada, volta a recusa de LIVE de sempre, `422` `STORE_LIVE_NOT_ENABLED`. Um cartao LIVE aprovado de R$ 3.000 numa loja sem historico levanta a Suspeita de Valor atipico como o Pix da receita mais abaixo: o motor nao olha o metodo. `pnpm smoke:card` executa estas receitas na CI.
+
+### Simular uma Disputa
+
+A Disputa e o emissor contestando um cartao ja confirmado (`docs/adr/0015`). Em TEST ela nasce pela simulacao, com a API key ou a sessao do dashboard; em LIVE as tres rotas de simulacao voltam `422` `LIVE_ENVIRONMENT_NOT_ALLOWED`. So disputa cartao `CONFIRMED`, sem Disputa e nao totalmente estornado (senao `409` `PAYMENT_NOT_DISPUTABLE` ou `PAYMENT_ALREADY_DISPUTED`). O `reason` e opcional: `fraudulent` (padrao), `product_not_received`, `product_unacceptable` ou `duplicate`.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/payments/PAYMENT_ID/simulate/dispute \
+  -H "Authorization: Bearer hk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"product_not_received"}'
+```
+
+A resposta e `{ dispute, payment }`. O valor e o bruto nao estornado: sai do disponivel para o bloqueado, e a Tarifa de Disputa de R$ 15,00 sai do disponivel, que pode ficar negativo. O pagamento continua `CONFIRMED` e ganha `dispute { id, status, reason, amount }`. Enquanto a Disputa estiver aberta ou em analise, o estorno volta `409` `PAYMENT_DISPUTED`; com o disponivel negativo, o saque e recusado.
+
+A resposta do lojista, uma so, passa a Disputa a `UNDER_REVIEW`. A mesma `Idempotency-Key` devolve a mesma resposta; uma segunda resposta e `409` `DISPUTE_NOT_OPEN`:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/disputes/DISPUTE_ID/evidence \
+  -H "Authorization: Bearer hk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: evidencia-$(date +%s)" \
+  -d '{"text":"Pedido entregue com assinatura.","trackingCode":"BR123456789","deliveredAt":"2026-12-01T15:00:00Z","orderUrl":"https://loja.example.com/pedidos/1"}'
+```
+
+O desfecho, de uma Disputa `OPEN` ou `UNDER_REVIEW`: `win` devolve o valor ao disponivel, `lose` o tira do bloqueado. A tarifa nao volta em nenhum dos dois.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/disputes/DISPUTE_ID/simulate/lose \
+  -H "Authorization: Bearer hk_test_xxx"
+```
+
+Leitura: `GET /api/v1/disputes?status=OPEN&page=1&limit=20` e `GET /api/v1/disputes/DISPUTE_ID`, so do ambiente da key. A proxima liberacao (`/dev/simulate/PAYMENT_ID/release` ou o settlement) cobre o disponivel negativo e grava um `NEGATIVE_COMPENSATED` no extrato. `pnpm smoke:dispute` executa estas receitas na CI.
 
 ### Checkout hospedado com cartao
 
