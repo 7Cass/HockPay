@@ -744,10 +744,10 @@ _Quando:_ Na falha do processamento, apos a devolucao da reserva.
     "netAmount": 49801,
     "environment": "TEST",
     "status": "FAILED",
-    "processingAttempts": 0,
+    "processingAttempts": 3,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:00:00.000Z",
-    "failedReason": "bank_rejected",
+    "failedReason": "Simulated withdrawal processor failure",
     "storeId": "sto_2f8a91c4"
   }
 }

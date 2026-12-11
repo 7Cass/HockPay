@@ -1,4 +1,4 @@
-import { Withdrawal, WithdrawalObject, WithdrawalStatus } from '@hockpay/core';
+import { EVENT_EXAMPLES, Withdrawal, WithdrawalObject, WithdrawalStatus } from '@hockpay/core';
 import { WithdrawalProcessingJob } from './withdrawal-processing.job';
 
 describe('WithdrawalProcessingJob', () => {
@@ -95,6 +95,43 @@ describe('WithdrawalProcessingJob', () => {
         reason: 'processor unavailable',
       }),
     );
+  });
+
+  // docs/EVENTS.md sai do EVENT_CATALOG: o exemplo de `withdrawal.failed`
+  // mostra o que este job grava, a mensagem do simulador na terceira tentativa.
+  it('fails with the reason the withdrawal.failed example in the event catalog shows', async () => {
+    const example = EVENT_EXAMPLES['withdrawal.failed'] as {
+      failedReason: string;
+      processingAttempts: number;
+    };
+    const saved = process.env.WITHDRAWAL_SIMULATOR_FORCE_FAILURE;
+    process.env.WITHDRAWAL_SIMULATOR_FORCE_FAILURE = 'true';
+    try {
+      const withdrawal = makeWithdrawal();
+      const deps = makeDeps([withdrawal], {
+        claimedAttempts: example.processingAttempts,
+      });
+      const job = new WithdrawalProcessingJob(
+        deps.claim as any,
+        deps.markProcessing as any,
+        deps.complete as any,
+        deps.fail as any,
+        deps.recordRetry as any,
+      );
+
+      await job.processPendingWithdrawals();
+
+      expect(deps.recordRetry.execute).not.toHaveBeenCalled();
+      expect(deps.fail.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: example.failedReason }),
+      );
+    } finally {
+      if (saved === undefined) {
+        delete process.env.WITHDRAWAL_SIMULATOR_FORCE_FAILURE;
+      } else {
+        process.env.WITHDRAWAL_SIMULATOR_FORCE_FAILURE = saved;
+      }
+    }
   });
 
   it('does not payout or complete when legacy mark returns alreadyProcessing', async () => {

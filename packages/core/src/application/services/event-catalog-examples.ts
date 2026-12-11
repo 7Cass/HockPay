@@ -214,9 +214,12 @@ export const EVENT_EXAMPLES: Record<PublicEventType, Record<string, unknown>> = 
     paidAt: new Date('2026-05-15T12:20:00.000Z'),
     pixE2eId: 'E1234567820260515122000abcdef123',
   }),
+  // O worker falha o saque na terceira tentativa, e o motivo e a mensagem do
+  // erro do payout: no simulador, a falha forcada.
   'withdrawal.failed': withdrawalData({
     status: WithdrawalStatus.FAILED,
-    failedReason: 'bank_rejected',
+    processingAttempts: 3,
+    failedReason: 'Simulated withdrawal processor failure',
   }),
 
   'webhook.test': {
