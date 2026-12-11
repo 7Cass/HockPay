@@ -18,32 +18,17 @@ export interface ICancelPaymentLinkInput {
 }
 
 export class CancelPaymentLinkUseCase {
-  constructor(
-    private readonly paymentLinkRepository: IPaymentLinkRepository,
-    private readonly pixChargeRepository: IPixChargeRepository,
-    private readonly unitOfWork?: IUnitOfWork,
-    private readonly outboxWriter?: IOutboxWriter,
-  ) {}
+  constructor(private readonly unitOfWork: IUnitOfWork) {}
 
   async execute(input: ICancelPaymentLinkInput): Promise<void> {
-    if (this.unitOfWork) {
-      await this.unitOfWork.execute(async (repos) => {
-        await this.cancelWithRepositories(
-          input,
-          repos.paymentLinkRepository,
-          repos.pixChargeRepository,
-          repos.outboxWriter,
-        );
-      });
-      return;
-    }
-
-    await this.cancelWithRepositories(
-      input,
-      this.paymentLinkRepository,
-      this.pixChargeRepository,
-      this.outboxWriter ?? unwiredOutboxWriter(),
-    );
+    await this.unitOfWork.execute(async (repos) => {
+      await this.cancelWithRepositories(
+        input,
+        repos.paymentLinkRepository,
+        repos.pixChargeRepository,
+        repos.outboxWriter,
+      );
+    });
   }
 
   private async cancelWithRepositories(
@@ -117,20 +102,4 @@ export class CancelPaymentLinkUseCase {
     }
     return repository.findByIdAndStoreId(id, storeId);
   }
-}
-
-/**
- * Mesmo padrao de `CreatePaymentLinkUseCase`: o caminho sem UnitOfWork existe
- * para wiring legado, e la nao ha transacao onde gravar o outbox. Cancelar sem
- * emitir o evento seria pior do que falhar — o integrador ficaria sem saber que
- * o link morreu. Falha alto, porque isso e erro de configuracao.
- */
-function unwiredOutboxWriter(): IOutboxWriter {
-  return {
-    save: () => {
-      throw new Error(
-        'CancelPaymentLinkUseCase: emitting payment_link.cancelled requires an IUnitOfWork',
-      );
-    },
-  };
 }

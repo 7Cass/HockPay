@@ -48,16 +48,16 @@ describe('PaymentLink use cases', () => {
     };
 
     const useCase = new CreatePaymentLinkUseCase(
-      paymentLinkRepository as any,
-      pixChargeRepository as any,
-      storeRepository as any,
+      transaction({
+        paymentLinkRepository: paymentLinkRepository,
+        pixChargeRepository: pixChargeRepository,
+        storeRepository: storeRepository,
+        outboxWriter: outboxWriter,
+      }),
       tokenGenerator as any,
       pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      undefined,
-      outboxWriter,
     );
 
     const result = await useCase.execute({
@@ -93,47 +93,17 @@ describe('PaymentLink use cases', () => {
     expect(created.payload).not.toHaveProperty('pixCharge');
   });
 
-  it('persists PixCharge and PaymentLink through UnitOfWork when configured', async () => {
-    const directPaymentLinkRepository = {
-      save: vi.fn(),
-    };
-    const directPixChargeRepository = {
-      save: vi.fn(),
-    };
-    const transactionalPaymentLinkRepository = {
-      save: vi.fn(),
-    };
-    const transactionalPixChargeRepository = {
-      save: vi.fn(),
-    };
-    const unitOfWork = {
-      execute: vi.fn((handler) =>
-        handler({
-          paymentLinkRepository: transactionalPaymentLinkRepository,
-          pixChargeRepository: transactionalPixChargeRepository,
-          outboxWriter: { save: vi.fn() },
-          storeRepository: {
-            findById: vi.fn().mockResolvedValue({
-              id: 'store-1',
-              name: 'Hockpay Store',
-              isActive: true,
-              isLiveEnabled: () => true,
-            }),
-          },
-        }),
-      ),
-    };
+  it('creates the link only inside the UnitOfWork, so a failed event rolls back link and charge', async () => {
+    const paymentLinkRepository = { save: vi.fn() };
+    const pixChargeRepository = { save: vi.fn() };
+    const unitOfWork = rollbackOnThrow({
+      paymentLinkRepository,
+      pixChargeRepository,
+      outboxWriter: { save: vi.fn().mockRejectedValue(new Error('outbox down')) },
+      storeRepository: { findById: vi.fn().mockResolvedValue(makeStore()) },
+    });
     const useCase = new CreatePaymentLinkUseCase(
-      directPaymentLinkRepository as any,
-      directPixChargeRepository as any,
-      {
-        findById: vi.fn().mockResolvedValue({
-          id: 'store-1',
-          name: 'Hockpay Store',
-          isActive: true,
-          isLiveEnabled: () => true,
-        }),
-      } as any,
+      unitOfWork,
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
       {
         generate: vi.fn().mockResolvedValue({
@@ -144,19 +114,16 @@ describe('PaymentLink use cases', () => {
       },
       'http://localhost:3333',
       'test@hockpay.com',
-      unitOfWork,
     );
 
-    await useCase.execute({
-      storeId: 'store-1',
-      amount: 12990,
-    });
+    await expect(useCase.execute({ storeId: 'store-1', amount: 12990 })).rejects.toThrow(
+      'outbox down',
+    );
 
-    expect(unitOfWork.execute).toHaveBeenCalledTimes(1);
-    expect(transactionalPixChargeRepository.save).toHaveBeenCalledOnce();
-    expect(transactionalPaymentLinkRepository.save).toHaveBeenCalledOnce();
-    expect(directPixChargeRepository.save).not.toHaveBeenCalled();
-    expect(directPaymentLinkRepository.save).not.toHaveBeenCalled();
+    // Gravou link e cobranca, mas dentro da transacao que nao comitou.
+    expect(paymentLinkRepository.save).toHaveBeenCalledOnce();
+    expect(pixChargeRepository.save).toHaveBeenCalledOnce();
+    expect(unitOfWork.committed()).toBe(false);
   });
 
   it('rejects a payment link that provides both amount and items', async () => {
@@ -164,23 +131,24 @@ describe('PaymentLink use cases', () => {
       generate: vi.fn(),
     };
     const useCase = new CreatePaymentLinkUseCase(
-      { save: vi.fn() } as any,
-      { save: vi.fn() } as any,
-      {
-        findById: vi.fn().mockResolvedValue({
-          id: 'store-1',
-          name: 'Hockpay Store',
-          isActive: true,
-          isLiveEnabled: () => true,
-        }),
-      } as any,
+      transaction({
+        paymentLinkRepository: { save: vi.fn() },
+        pixChargeRepository: { save: vi.fn() },
+        storeRepository: {
+          findById: vi.fn().mockResolvedValue({
+            id: 'store-1',
+            name: 'Hockpay Store',
+            isActive: true,
+            isLiveEnabled: () => true,
+          }),
+        },
+        productRepository: { findByIdAndStoreId: vi.fn() },
+        outboxWriter: { save: vi.fn() },
+      }),
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
       pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      { findByIdAndStoreId: vi.fn() } as any,
-      { save: vi.fn() },
     );
 
     await expect(
@@ -216,23 +184,24 @@ describe('PaymentLink use cases', () => {
     };
 
     const useCase = new CreatePaymentLinkUseCase(
-      paymentLinkRepository as any,
-      pixChargeRepository as any,
-      {
-        findById: vi.fn().mockResolvedValue({
-          id: 'store-1',
-          name: 'Hockpay Store',
-          isActive: true,
-          isLiveEnabled: () => true,
-        }),
-      } as any,
+      transaction({
+        paymentLinkRepository: paymentLinkRepository,
+        pixChargeRepository: pixChargeRepository,
+        storeRepository: {
+          findById: vi.fn().mockResolvedValue({
+            id: 'store-1',
+            name: 'Hockpay Store',
+            isActive: true,
+            isLiveEnabled: () => true,
+          }),
+        },
+        productRepository: productRepository,
+        outboxWriter: { save: vi.fn() },
+      }),
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
       pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      productRepository as any,
-      { save: vi.fn() },
     );
 
     const result = await useCase.execute({
@@ -274,23 +243,24 @@ describe('PaymentLink use cases', () => {
     };
 
     const useCase = new CreatePaymentLinkUseCase(
-      { save: vi.fn() } as any,
-      { save: vi.fn() } as any,
-      {
-        findById: vi.fn().mockResolvedValue({
-          id: 'store-1',
-          name: 'Hockpay Store',
-          isActive: true,
-          isLiveEnabled: () => true,
-        }),
-      } as any,
+      transaction({
+        paymentLinkRepository: { save: vi.fn() },
+        pixChargeRepository: { save: vi.fn() },
+        storeRepository: {
+          findById: vi.fn().mockResolvedValue({
+            id: 'store-1',
+            name: 'Hockpay Store',
+            isActive: true,
+            isLiveEnabled: () => true,
+          }),
+        },
+        productRepository: productRepository,
+        outboxWriter: { save: vi.fn() },
+      }),
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
       pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      productRepository as any,
-      { save: vi.fn() },
     );
 
     await expect(
@@ -304,25 +274,25 @@ describe('PaymentLink use cases', () => {
     const pixChargeRepository = { save: vi.fn() };
     const outboxWriter = { save: vi.fn() };
     const useCase = new CreatePaymentLinkUseCase(
-      paymentLinkRepository as any,
-      pixChargeRepository as any,
-      {
-        findById: vi.fn().mockResolvedValue({
-          id: 'store-1',
-          name: 'Hockpay Store',
-          isActive: true,
-          isLiveEnabled: () => true,
-          feePercent: 1.5,
-          feeFixed: 15,
-        }),
-      } as any,
+      transaction({
+        paymentLinkRepository: paymentLinkRepository,
+        pixChargeRepository: pixChargeRepository,
+        storeRepository: {
+          findById: vi.fn().mockResolvedValue({
+            id: 'store-1',
+            name: 'Hockpay Store',
+            isActive: true,
+            isLiveEnabled: () => true,
+            feePercent: 1.5,
+            feeFixed: 15,
+          }),
+        },
+        outboxWriter: outboxWriter,
+      }),
       { generateBase64: vi.fn().mockReturnValue('public-token') } as any,
       { generate: vi.fn() },
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      undefined,
-      outboxWriter,
     );
 
     // R$0,10 com 1,5% + 15 centavos: o link nascia ACTIVE e todo pagamento
@@ -362,16 +332,16 @@ describe('PaymentLink use cases', () => {
     };
 
     const useCase = new CreatePaymentLinkUseCase(
-      paymentLinkRepository as any,
-      pixChargeRepository as any,
-      storeRepository as any,
+      transaction({
+        paymentLinkRepository: paymentLinkRepository,
+        pixChargeRepository: pixChargeRepository,
+        storeRepository: storeRepository,
+        outboxWriter: { save: vi.fn() },
+      }),
       tokenGenerator as any,
       pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      undefined,
-      { save: vi.fn() },
     );
     const expiresAt = new Date(Date.now() + 60_000);
 
@@ -410,16 +380,16 @@ describe('PaymentLink use cases', () => {
     };
 
     const useCase = new CreatePaymentLinkUseCase(
-      paymentLinkRepository as any,
-      pixChargeRepository as any,
-      storeRepository as any,
+      transaction({
+        paymentLinkRepository: paymentLinkRepository,
+        pixChargeRepository: pixChargeRepository,
+        storeRepository: storeRepository,
+        outboxWriter: { save: vi.fn() },
+      }),
       tokenGenerator as any,
       pixQrCodeGenerator,
       'http://localhost:3333',
       'test@hockpay.com',
-      undefined,
-      undefined,
-      { save: vi.fn() },
     );
 
     await expect(
@@ -744,6 +714,25 @@ describe('PaymentLink use cases', () => {
     expect(cancelled.eventType).toBe('payment_link.cancelled');
     expect(cancelled.aggregateType).toBe('PaymentLink');
     expect(cancelled.payload).toMatchObject({ status: 'CANCELLED' });
+  });
+
+  it('cancels only inside the UnitOfWork, so a failed event rolls back link and charge', async () => {
+    const { useCase, paymentLinkRepository, pixChargeRepository, outboxWriter, unitOfWork } =
+      makeCancelPaymentLinkSut({ linkEnvironment: Environment.TEST });
+    outboxWriter.save.mockRejectedValueOnce(new Error('outbox down'));
+
+    await expect(
+      useCase.execute({
+        storeId: 'store-1',
+        paymentLinkId: 'link-1',
+        environment: Environment.TEST,
+      }),
+    ).rejects.toThrow('outbox down');
+
+    // Sem UnitOfWork o cancel salvava link e cobranca e so entao lancava.
+    expect(paymentLinkRepository.update).toHaveBeenCalledOnce();
+    expect(pixChargeRepository.update).toHaveBeenCalledOnce();
+    expect(unitOfWork.committed()).toBe(false);
   });
 
   it('refuses a TEST caller cancelling a LIVE payment link without touching the charge', async () => {
@@ -1256,25 +1245,43 @@ function makeCancelPaymentLinkSut(options: {
     findByIdAndStoreIdForUpdate: vi.fn().mockResolvedValue(charge),
     update: vi.fn(),
   };
-  const unitOfWork = {
-    execute: vi.fn((handler) =>
-      handler({
-        paymentLinkRepository,
-        pixChargeRepository,
-        outboxWriter,
-      }),
-    ),
-  };
-  const useCase = new CancelPaymentLinkUseCase({} as never, {} as never, unitOfWork);
+  const unitOfWork = rollbackOnThrow({
+    paymentLinkRepository,
+    pixChargeRepository,
+    outboxWriter,
+  });
+  const useCase = new CancelPaymentLinkUseCase(unitOfWork);
 
   return {
     useCase,
+    unitOfWork,
     link,
     charge,
     paymentLinkRepository,
     pixChargeRepository,
     outboxWriter,
   };
+}
+
+/**
+ * UnitOfWork de teste com rollback em throw, como o $transaction do Prisma:
+ * `committed()` so vira true quando o trabalho termina sem lancar.
+ */
+function rollbackOnThrow(repos: Record<string, unknown>) {
+  let committed = false;
+  return {
+    execute: vi.fn(async (work: any) => {
+      const result = await work(repos);
+      committed = true;
+      return result;
+    }),
+    committed: () => committed,
+  };
+}
+
+/** UnitOfWork de teste que so repassa os repositorios. */
+function transaction(repos: Record<string, unknown>): any {
+  return { execute: vi.fn(async (work: any) => work(repos)) };
 }
 
 function makeStore() {
