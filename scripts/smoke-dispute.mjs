@@ -1,0 +1,702 @@
+import { randomInt } from 'node:crypto';
+import {
+  createSmokeKit,
+  describeResponse as describe,
+  errorCode,
+  formatError,
+  sleep,
+  startWebhookReceiver,
+} from './smoke/lib/smoke-utils.mjs';
+
+/**
+ * Disputa de cartao pela API, ponta a ponta, contra a API, o worker e o banco
+ * de verdade (spec #58, ticket #59): a abertura pela simulacao em TEST, as
+ * 409, a Evidencia com replay, o ganho e a perda simulados com saldo,
+ * extrato e eventos, o estorno depois de cada desfecho, o negativo compensado
+ * numa liberacao com o saque recusado antes, e o isolamento entre TEST e
+ * LIVE.
+ *
+ * O spec do core prova as regras com o banco em memoria. Este smoke e o
+ * unico lugar que passa pela rota, pelo DTO, pelo mapa de erros, pela
+ * idempotencia, pela tabela do Prisma e pela entrega de webhook juntos.
+ *
+ * Os valores sao literais: a condicao default da loja e 1,5% + 15 centavos,
+ * entao um cartao de 10.000 deixa 165 de taxa e 9.835 de liquido, e a Tarifa
+ * de Disputa e 1.500. Um estorno de 2.500 devolve 41 da taxa (sai 2.459 do
+ * pendente); um de 4.000 devolve 66 (sai 3.934).
+ *
+ * Nada aqui escreve direto no banco. O unico atalho e `operator-create.mjs`,
+ * para a mesa aprovar a loja em LIVE, como nos smokes do cartao e da mesa.
+ */
+
+const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
+const WEBHOOK_PORT = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_PORT ?? 3999);
+const WEBHOOK_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_WAIT_MS ?? 30000);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const runId = `${Date.now()}-${randomInt(1000, 9999)}`;
+const {
+  step,
+  check,
+  assertions,
+  Client,
+  createMerchant,
+  createStore,
+  createApiKey,
+  createOperator,
+} = createSmokeKit({ suite: 'dispute', apiUrl: API_URL, runId, title: 'Dispute', slug: 'dispute' });
+const FUTURE_YEAR = new Date().getUTCFullYear() + 3;
+const DISPUTE_EVENTS = [
+  'dispute.opened',
+  'dispute.evidence_submitted',
+  'dispute.won',
+  'dispute.lost',
+];
+
+function cardBody(number) {
+  return { number, expMonth: 12, expYear: FUTURE_YEAR, cvc: '123', holderName: 'ANA RIBEIRO' };
+}
+
+function withKey(apiKey) {
+  return { Authorization: `Bearer ${apiKey}` };
+}
+
+/** Cobranca pela API key; devolve o pagamento criado. */
+async function charge(apiKey, label, { number = '4242424242424242', paymentMethod } = {}) {
+  const response = await new Client(`charge ${label}`).request('/payments', {
+    method: 'POST',
+    headers: { ...withKey(apiKey), 'Idempotency-Key': `dispute-${label}-${runId}` },
+    body: {
+      amount: 10000,
+      description: `Dispute smoke ${label}`,
+      paymentMethod: paymentMethod ?? 'CREDIT_CARD',
+      ...(paymentMethod === 'PIX' ? {} : { card: cardBody(number) }),
+      customer: { name: 'Ana Ribeiro', email: `dispute-payer-${label}-${runId}@hockpay.local` },
+    },
+  });
+  check(response.status === 201, `Charge ${label} answered ${describe(response)}.`);
+  return response.body.payment;
+}
+
+function openDispute(apiKey, paymentId, body = {}) {
+  return new Client('simulate dispute').request(`/payments/${paymentId}/simulate/dispute`, {
+    method: 'POST',
+    headers: withKey(apiKey),
+    body,
+  });
+}
+
+function decide(apiKey, disputeId, outcome) {
+  return new Client(`simulate ${outcome}`).request(`/disputes/${disputeId}/simulate/${outcome}`, {
+    method: 'POST',
+    headers: withKey(apiKey),
+  });
+}
+
+function submitEvidence(apiKey, disputeId, body, key) {
+  return new Client('evidence').request(`/disputes/${disputeId}/evidence`, {
+    method: 'POST',
+    headers: { ...withKey(apiKey), ...(key ? { 'Idempotency-Key': key } : {}) },
+    body,
+  });
+}
+
+function refund(merchant, paymentId, amount, label) {
+  return merchant.client.request('/refunds', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `dispute-refund-${label}-${runId}` },
+    body: { paymentId, amount, reason: `smoke dispute ${label}` },
+  });
+}
+
+async function balance(merchant) {
+  const { account } = await merchant.client.ok('/accounts/me');
+  return { available: account.available, pending: account.pending, blocked: account.blocked };
+}
+
+async function checkBalance(merchant, expected, label) {
+  const actual = await balance(merchant);
+  check(
+    JSON.stringify(actual) === JSON.stringify(expected),
+    `${label}: balance is ${JSON.stringify(actual)}; expected ${JSON.stringify(expected)}.`,
+  );
+}
+
+/** Os lancamentos do extrato de um tipo, mais recentes primeiro. */
+async function ledger(merchant, type) {
+  const page = await merchant.client.ok(`/transactions?type=${type}&limit=100`);
+  return page.data;
+}
+
+async function readPayment(apiKey, paymentId) {
+  const { payment } = await new Client('read payment').ok(`/payments/${paymentId}`, {
+    headers: withKey(apiKey),
+  });
+  return payment;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Abertura num pagamento parcialmente estornado
+// ---------------------------------------------------------------------------
+
+async function scenarioOpen(ctx) {
+  const { merchant, testKey } = ctx;
+
+  step('1. Open: a card of 10.000 with 2.500 refunded');
+  const card = await charge(testKey, 'partial');
+  const refunded = await refund(merchant, card.id, 2500, 'partial');
+  check(refunded.status === 201, `The partial refund answered ${describe(refunded)}.`);
+  await checkBalance(merchant, { available: 0, pending: 7376, blocked: 0 }, 'Before the dispute');
+
+  step('1. Open: simulate/dispute opens an OPEN Disputa on the gross not refunded');
+  const opened = await openDispute(testKey, card.id);
+  const dispute = opened.body?.dispute;
+  check(
+    opened.status === 200 &&
+      dispute?.status === 'OPEN' &&
+      dispute.amount === 7500 &&
+      dispute.fee === 1500 &&
+      dispute.reason === 'fraudulent' &&
+      dispute.paymentId === card.id &&
+      dispute.environment === 'TEST' &&
+      dispute.evidence === null &&
+      dispute.decision === null &&
+      new Date(dispute.respondBy).getTime() - new Date(dispute.openedAt).getTime() === 7 * DAY_MS,
+    `simulate/dispute answered ${describe(opened)}; expected 200 OPEN 7500, fee 1500, fraudulent, respondBy in 7 days.`,
+  );
+  check(
+    opened.body.payment?.status === 'CONFIRMED' &&
+      JSON.stringify(opened.body.payment.dispute) ===
+        JSON.stringify({ id: dispute.id, status: 'OPEN', reason: 'fraudulent', amount: 7500 }),
+    `The payment in the answer is ${JSON.stringify(opened.body.payment)}; expected CONFIRMED with the dispute summary.`,
+  );
+
+  step('1. Open: available pays the amount and the fee, and goes negative; blocked holds');
+  await checkBalance(merchant, { available: -9000, pending: 7376, blocked: 7500 }, 'After opening');
+  const [openedEntry] = await ledger(merchant, 'DISPUTE_OPENED');
+  const [feeEntry] = await ledger(merchant, 'FEE_CHARGED');
+  check(
+    openedEntry?.amount === 7500 &&
+      openedEntry.referenceType === 'DISPUTE' &&
+      openedEntry.referenceId === dispute.id &&
+      feeEntry?.amount === 1500 &&
+      feeEntry.referenceType === 'DISPUTE' &&
+      feeEntry.referenceId === dispute.id,
+    `The statement has ${JSON.stringify({ openedEntry, feeEntry })}; expected DISPUTE_OPENED 7500 and FEE_CHARGED 1500 on ${dispute.id}.`,
+  );
+
+  step('1. Open: the payment keeps its status and reads the dispute summary');
+  const read = await readPayment(testKey, card.id);
+  check(
+    read.status === 'CONFIRMED' &&
+      read.dispute?.id === dispute.id &&
+      read.dispute.status === 'OPEN',
+    `GET /payments/:id reads ${JSON.stringify(read)}; expected CONFIRMED with dispute OPEN.`,
+  );
+  const plain = await readPayment(testKey, (await charge(testKey, 'plain')).id);
+  check(plain.dispute === null, `A payment without dispute reads dispute ${plain.dispute}.`);
+  ctx.extraPending = 9835;
+
+  ctx.partial = { payment: card, dispute };
+}
+
+// ---------------------------------------------------------------------------
+// 2. As 409
+// ---------------------------------------------------------------------------
+
+async function scenarioConflicts(ctx) {
+  const { merchant, testKey } = ctx;
+  const before = await balance(merchant);
+
+  step('2. Conflicts: disputing the same payment again is 409');
+  const again = await openDispute(testKey, ctx.partial.payment.id);
+  check(
+    again.status === 409 && errorCode(again) === 'PAYMENT_ALREADY_DISPUTED',
+    `A second dispute answered ${describe(again)}; expected 409 PAYMENT_ALREADY_DISPUTED.`,
+  );
+
+  step('2. Conflicts: Pix, a declined card and a fully refunded card are not disputable');
+  const pix = await charge(testKey, 'pix', { paymentMethod: 'PIX' });
+  const declined = await charge(testKey, 'declined', { number: '4000000000000002' });
+  const full = await charge(testKey, 'full');
+  const fullRefund = await refund(merchant, full.id, 10000, 'full');
+  check(fullRefund.status === 201, `The full refund answered ${describe(fullRefund)}.`);
+  for (const [label, payment] of [
+    ['Pix', pix],
+    ['declined card', declined],
+    ['fully refunded card', full],
+  ]) {
+    const response = await openDispute(testKey, payment.id);
+    check(
+      response.status === 409 && errorCode(response) === 'PAYMENT_NOT_DISPUTABLE',
+      `Disputing a ${label} answered ${describe(response)}; expected 409 PAYMENT_NOT_DISPUTABLE.`,
+    );
+  }
+
+  step('2. Conflicts: a reason outside the set is 400');
+  const plain = await charge(testKey, 'bad-reason');
+  const badReason = await openDispute(testKey, plain.id, { reason: 'chargeback' });
+  check(
+    badReason.status === 400 && errorCode(badReason) === 'INVALID_DISPUTE_REASON',
+    `An unknown reason answered ${describe(badReason)}; expected 400 INVALID_DISPUTE_REASON.`,
+  );
+  ctx.extraPending += 9835;
+
+  step('2. Conflicts: refunding a payment with an OPEN Disputa is 409');
+  const blocked = await refund(merchant, ctx.partial.payment.id, 1000, 'open');
+  check(
+    blocked.status === 409 && errorCode(blocked) === 'PAYMENT_DISPUTED',
+    `Refunding during the dispute answered ${describe(blocked)}; expected 409 PAYMENT_DISPUTED.`,
+  );
+
+  const after = await balance(merchant);
+  check(
+    after.available === before.available &&
+      after.blocked === before.blocked &&
+      after.pending === before.pending + 9835,
+    `The refused requests moved money: ${JSON.stringify(before)} -> ${JSON.stringify(after)}.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Evidencia, com replay
+// ---------------------------------------------------------------------------
+
+async function scenarioEvidence(ctx) {
+  const { merchant, testKey } = ctx;
+  const { dispute } = ctx.partial;
+  const body = {
+    text: 'Pedido entregue com assinatura do comprador.',
+    trackingCode: 'BR123456789',
+    deliveredAt: '2026-12-01T15:00:00.000Z',
+    orderUrl: 'https://loja.example.com/pedidos/4471',
+  };
+  const key = `dispute-evidence-${runId}`;
+
+  step('3. Evidence: the answer moves the Disputa to UNDER_REVIEW');
+  const first = await submitEvidence(testKey, dispute.id, body, key);
+  check(
+    first.status === 200 &&
+      first.body?.dispute?.status === 'UNDER_REVIEW' &&
+      first.body.dispute.evidence?.text === body.text &&
+      first.body.dispute.evidence.trackingCode === body.trackingCode &&
+      first.body.dispute.evidence.deliveredAt === body.deliveredAt &&
+      first.body.dispute.evidence.orderUrl === body.orderUrl &&
+      typeof first.body.dispute.evidence.submittedAt === 'string',
+    `The evidence answered ${describe(first)}; expected 200 UNDER_REVIEW with the evidence.`,
+  );
+
+  step('3. Evidence: a replay with the same Idempotency-Key returns the same answer');
+  const replay = await submitEvidence(testKey, dispute.id, body, key);
+  check(
+    replay.status === 200 &&
+      replay.headers.get('x-idempotency-replayed') === 'true' &&
+      JSON.stringify(replay.body) === JSON.stringify(first.body),
+    `The replay answered ${describe(replay)} (replayed=${replay.headers.get('x-idempotency-replayed')}); expected the first answer.`,
+  );
+
+  step('3. Evidence: a second answer is 409 DISPUTE_NOT_OPEN');
+  const second = await submitEvidence(testKey, dispute.id, { text: 'Outra resposta.' });
+  check(
+    second.status === 409 && errorCode(second) === 'DISPUTE_NOT_OPEN',
+    `A second evidence answered ${describe(second)}; expected 409 DISPUTE_NOT_OPEN.`,
+  );
+
+  step('3. Evidence: refunding a payment UNDER_REVIEW is 409');
+  const blocked = await refund(merchant, ctx.partial.payment.id, 1000, 'review');
+  check(
+    blocked.status === 409 && errorCode(blocked) === 'PAYMENT_DISPUTED',
+    `Refunding under review answered ${describe(blocked)}; expected 409 PAYMENT_DISPUTED.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Perda e ganho
+// ---------------------------------------------------------------------------
+
+async function scenarioOutcomes(ctx) {
+  const { merchant, testKey } = ctx;
+  const pending = 7376 + ctx.extraPending;
+
+  step('4. Lose: the held amount leaves blocked for good, and the fee stays charged');
+  const lost = await decide(testKey, ctx.partial.dispute.id, 'lose');
+  check(
+    lost.status === 200 &&
+      lost.body?.dispute?.status === 'LOST' &&
+      lost.body.dispute.decision?.by === 'SIMULATION' &&
+      typeof lost.body.dispute.closedAt === 'string' &&
+      lost.body.payment?.status === 'CONFIRMED' &&
+      lost.body.payment.dispute?.status === 'LOST',
+    `simulate/lose answered ${describe(lost)}; expected 200 LOST by SIMULATION, payment CONFIRMED.`,
+  );
+  await checkBalance(merchant, { available: -9000, pending, blocked: 0 }, 'After losing');
+  const [lostEntry] = await ledger(merchant, 'DISPUTE_LOST');
+  check(
+    lostEntry?.amount === 7500 && lostEntry.referenceId === ctx.partial.dispute.id,
+    `The statement has DISPUTE_LOST ${JSON.stringify(lostEntry)}; expected 7500.`,
+  );
+
+  step('4. Lose: a closed Disputa refuses another outcome, and the payment refuses a refund');
+  for (const outcome of ['win', 'lose']) {
+    const response = await decide(testKey, ctx.partial.dispute.id, outcome);
+    check(
+      response.status === 409 && errorCode(response) === 'INVALID_DISPUTE_TRANSITION',
+      `${outcome} on a LOST dispute answered ${describe(response)}; expected 409 INVALID_DISPUTE_TRANSITION.`,
+    );
+  }
+  const afterLost = await refund(merchant, ctx.partial.payment.id, 1000, 'lost');
+  check(
+    afterLost.status === 409 && errorCode(afterLost) === 'PAYMENT_DISPUTED',
+    `Refunding after losing answered ${describe(afterLost)}; expected 409 PAYMENT_DISPUTED.`,
+  );
+
+  step('4. Win: a second card disputed with product_not_received');
+  const card = await charge(testKey, 'win');
+  const opened = await openDispute(testKey, card.id, { reason: 'product_not_received' });
+  const dispute = opened.body?.dispute;
+  check(
+    opened.status === 200 && dispute?.reason === 'product_not_received' && dispute.amount === 10000,
+    `The second dispute answered ${describe(opened)}; expected product_not_received on 10000.`,
+  );
+  await checkBalance(
+    merchant,
+    { available: -20500, pending: pending + 9835, blocked: 10000 },
+    'After the second opening',
+  );
+
+  step('4. Win: evidence text over 2.000 characters is 400');
+  const tooLong = await submitEvidence(testKey, dispute.id, { text: 'x'.repeat(2001) });
+  check(
+    tooLong.status === 400 && errorCode(tooLong) === 'INVALID_DISPUTE_EVIDENCE',
+    `Evidence of 2001 characters answered ${describe(tooLong)}; expected 400 INVALID_DISPUTE_EVIDENCE.`,
+  );
+
+  step('4. Win: winning straight from OPEN gives the amount back, not the fee');
+  const won = await decide(testKey, dispute.id, 'win');
+  check(
+    won.status === 200 && won.body?.dispute?.status === 'WON' && won.body.dispute.evidence === null,
+    `simulate/win answered ${describe(won)}; expected 200 WON.`,
+  );
+  await checkBalance(
+    merchant,
+    { available: -10500, pending: pending + 9835, blocked: 0 },
+    'After winning',
+  );
+  const [wonEntry] = await ledger(merchant, 'DISPUTE_WON');
+  check(
+    wonEntry?.amount === 10000 && wonEntry.referenceId === dispute.id,
+    `The statement has DISPUTE_WON ${JSON.stringify(wonEntry)}; expected 10000.`,
+  );
+
+  step('4. Win: the payment can be refunded again');
+  const refundAfterWin = await refund(merchant, card.id, 4000, 'won');
+  check(
+    refundAfterWin.status === 201 &&
+      refundAfterWin.body?.payment?.totalRefunded === 4000 &&
+      refundAfterWin.body.payment.dispute?.status === 'WON',
+    `Refunding after winning answered ${describe(refundAfterWin)}; expected 201 with dispute WON.`,
+  );
+  await checkBalance(
+    merchant,
+    { available: -10500, pending: pending + 9835 - 3934, blocked: 0 },
+    'After the refund of the won payment',
+  );
+
+  ctx.won = { payment: card, dispute };
+}
+
+// ---------------------------------------------------------------------------
+// 5. Saque barrado e negativo compensado
+// ---------------------------------------------------------------------------
+
+async function scenarioCompensation(ctx) {
+  const { merchant, testKey } = ctx;
+
+  step('5. Negative: a withdrawal is refused while available is negative');
+  const bankAccount = await merchant.client.ok('/bank-accounts', {
+    method: 'POST',
+    body: {
+      pixKey: merchant.document,
+      pixKeyType: 'CPF',
+      holderName: `Dispute Smoke main ${runId}`,
+      holderDocument: merchant.document,
+      isDefault: true,
+    },
+  });
+  const withdraw = (label) =>
+    merchant.client.request('/withdrawals', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': `dispute-withdrawal-${label}-${runId}` },
+      body: { bankAccountId: bankAccount.id, amount: 1000 },
+    });
+  const refused = await withdraw('negative');
+  check(
+    refused.status === 422 && errorCode(refused) === 'INSUFFICIENT_WITHDRAWAL_BALANCE',
+    `The withdrawal with available negative answered ${describe(refused)}; expected 422 INSUFFICIENT_WITHDRAWAL_BALANCE.`,
+  );
+
+  const release = (paymentId) =>
+    new Client('release').ok(`/dev/simulate/${paymentId}/release`, {
+      method: 'POST',
+      headers: withKey(testKey),
+    });
+
+  step('5. Negative: a release smaller than the negative covers part of it');
+  // O pagamento da Disputa perdida libera o liquido que restou: 7.500 - 124.
+  await release(ctx.partial.payment.id);
+  const before = await balance(merchant);
+  check(
+    before.available === -10500 + 7376,
+    `After the first release available is ${before.available}; expected ${-10500 + 7376}.`,
+  );
+  let compensations = await ledger(merchant, 'NEGATIVE_COMPENSATED');
+  check(
+    compensations.length === 1 &&
+      compensations[0].amount === 7376 &&
+      compensations[0].referenceId === ctx.partial.payment.id,
+    `NEGATIVE_COMPENSATED is ${JSON.stringify(compensations)}; expected one of 7376.`,
+  );
+
+  step('5. Negative: the next release covers the rest, and only the rest is compensated');
+  // O pagamento da Disputa ganha libera 6.000 - 99 = 5.901; o negativo era 3.124.
+  await release(ctx.won.payment.id);
+  const after = await balance(merchant);
+  check(
+    after.available === -3124 + 5901 && after.blocked === 0,
+    `After the second release the balance is ${JSON.stringify(after)}; expected available 2777.`,
+  );
+  compensations = await ledger(merchant, 'NEGATIVE_COMPENSATED');
+  check(
+    compensations.length === 2 &&
+      compensations[0].amount === 3124 &&
+      compensations[0].referenceId === ctx.won.payment.id,
+    `NEGATIVE_COMPENSATED is ${JSON.stringify(compensations)}; expected 3124 on top.`,
+  );
+
+  step('5. Negative: with available positive again the withdrawal goes through');
+  const accepted = await withdraw('positive');
+  check(accepted.status === 201, `The withdrawal answered ${describe(accepted)}; expected 201.`);
+}
+
+// ---------------------------------------------------------------------------
+// 6. Leitura
+// ---------------------------------------------------------------------------
+
+async function scenarioRead(ctx) {
+  const { testKey } = ctx;
+  const read = (path) => new Client('read disputes').request(path, { headers: withKey(testKey) });
+
+  step('6. Read: the list shows both Disputas, newest first, and filters by status');
+  const all = await read('/disputes');
+  check(
+    all.status === 200 &&
+      all.body.total === 2 &&
+      all.body.page === 1 &&
+      all.body.totalPages === 1 &&
+      all.body.disputes.map((dispute) => dispute.id).join() ===
+        [ctx.won.dispute.id, ctx.partial.dispute.id].join(),
+    `GET /disputes answered ${describe(all)}; expected the two disputes, newest first.`,
+  );
+  const lost = await read('/disputes?status=LOST');
+  check(
+    lost.status === 200 &&
+      lost.body.total === 1 &&
+      lost.body.disputes[0]?.id === ctx.partial.dispute.id &&
+      lost.body.disputes[0].payment?.id === ctx.partial.payment.id,
+    `GET /disputes?status=LOST answered ${describe(lost)}; expected the lost one with its payment.`,
+  );
+  const page = await read('/disputes?limit=1&page=2');
+  check(
+    page.status === 200 &&
+      page.body.totalPages === 2 &&
+      page.body.disputes.length === 1 &&
+      page.body.disputes[0].id === ctx.partial.dispute.id,
+    `GET /disputes?limit=1&page=2 answered ${describe(page)}; expected the older dispute.`,
+  );
+  const one = await read(`/disputes/${ctx.won.dispute.id}`);
+  check(
+    one.status === 200 &&
+      one.body.dispute?.status === 'WON' &&
+      one.body.dispute.payment?.totalRefunded === 4000,
+    `GET /disputes/:id answered ${describe(one)}; expected WON with the payment summary.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7. Webhooks
+// ---------------------------------------------------------------------------
+
+async function scenarioWebhooks(ctx) {
+  const { receiver } = ctx;
+  const expected = [
+    ['dispute.opened', ctx.partial.dispute.id, 'OPEN'],
+    ['dispute.evidence_submitted', ctx.partial.dispute.id, 'UNDER_REVIEW'],
+    ['dispute.lost', ctx.partial.dispute.id, 'LOST'],
+    ['dispute.opened', ctx.won.dispute.id, 'OPEN'],
+    ['dispute.won', ctx.won.dispute.id, 'WON'],
+  ];
+  const find = (type, id) =>
+    receiver.deliveries.find((item) => item.body?.type === type && item.body?.data?.id === id);
+
+  step('7. Webhooks: the four dispute.* events arrive with the Disputa and its payment');
+  const deadline = Date.now() + WEBHOOK_WAIT_MS;
+  const missing = () => expected.filter(([type, id]) => !find(type, id));
+  while (missing().length > 0 && Date.now() < deadline) {
+    await sleep(500);
+  }
+  check(
+    missing().length === 0,
+    `After ${WEBHOOK_WAIT_MS}ms these dispute webhooks did not arrive: ${JSON.stringify(missing())}. Got ${JSON.stringify(receiver.deliveries.map((d) => [d.body?.type, d.body?.data?.id]))}.`,
+  );
+  for (const [type, id, status] of expected) {
+    const { body } = find(type, id);
+    check(
+      body.version === 1 &&
+        body.data.status === status &&
+        body.data.environment === 'TEST' &&
+        typeof body.data.storeId === 'string' &&
+        body.data.payment?.paymentMethod === 'CREDIT_CARD' &&
+        typeof body.data.respondBy === 'string',
+      `${type} for ${id} is ${JSON.stringify(body)}; expected version 1, status ${status}, the payment summary.`,
+    );
+  }
+
+  step('7. Webhooks: the payment webhooks carry the dispute summary');
+  const released = receiver.deliveries.find(
+    (item) =>
+      item.body?.type === 'payment.released' && item.body?.data?.id === ctx.partial.payment.id,
+  );
+  check(
+    released?.body?.data?.status === 'RELEASED' &&
+      released.body.data.dispute?.id === ctx.partial.dispute.id &&
+      released.body.data.dispute.status === 'LOST',
+    `payment.released of the lost payment is ${JSON.stringify(released?.body)}; expected dispute LOST.`,
+  );
+  const refunded = receiver.deliveries.find(
+    (item) => item.body?.type === 'payment.refunded' && item.body?.data?.id === ctx.won.payment.id,
+  );
+  check(
+    refunded?.body?.data?.dispute?.status === 'WON',
+    `payment.refunded of the won payment is ${JSON.stringify(refunded?.body)}; expected dispute WON.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 8. Isolamento entre TEST e LIVE, e entre lojas
+// ---------------------------------------------------------------------------
+
+async function scenarioIsolation(ctx) {
+  const { merchant, storeId, testKey } = ctx;
+
+  step('8. Isolation: the desk approves the store in LIVE');
+  const operator = await createOperator('live');
+  const desk = operator.client;
+  await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  await merchant.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
+  await desk.ok(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'approve', reason: `smoke dispute approve ${runId}` },
+  });
+  const liveKey = await createApiKey(merchant, 'LIVE');
+
+  step('8. Isolation: a LIVE key does not see the TEST Disputas');
+  const liveList = await new Client('live list').request('/disputes', {
+    headers: withKey(liveKey),
+  });
+  check(
+    liveList.status === 200 && liveList.body.total === 0,
+    `GET /disputes with the LIVE key answered ${describe(liveList)}; expected an empty list.`,
+  );
+  const liveRead = await new Client('live read').request(`/disputes/${ctx.won.dispute.id}`, {
+    headers: withKey(liveKey),
+  });
+  check(
+    liveRead.status === 404 && errorCode(liveRead) === 'DISPUTE_NOT_FOUND',
+    `GET /disputes/:id of a TEST dispute with the LIVE key answered ${describe(liveRead)}; expected 404.`,
+  );
+  const liveDecide = await decide(liveKey, ctx.won.dispute.id, 'lose');
+  check(
+    liveDecide.status === 404 && errorCode(liveDecide) === 'DISPUTE_NOT_FOUND',
+    `simulate/lose on a TEST dispute with the LIVE key answered ${describe(liveDecide)}; expected 404.`,
+  );
+
+  step('8. Isolation: the dispute simulation is refused in LIVE, and across environments');
+  const liveCard = await charge(liveKey, 'live');
+  check(liveCard.environment === 'LIVE', `The LIVE card was created in ${liveCard.environment}.`);
+  const inLive = await openDispute(liveKey, liveCard.id);
+  check(
+    inLive.status === 422 && errorCode(inLive) === 'LIVE_ENVIRONMENT_NOT_ALLOWED',
+    `simulate/dispute in LIVE answered ${describe(inLive)}; expected 422 LIVE_ENVIRONMENT_NOT_ALLOWED.`,
+  );
+  const crossed = await openDispute(testKey, liveCard.id);
+  check(
+    crossed.status === 422 && errorCode(crossed) === 'LIVE_ENVIRONMENT_NOT_ALLOWED',
+    `simulate/dispute with the TEST key on a LIVE card answered ${describe(crossed)}; expected 422.`,
+  );
+  const liveBalance = await new Client('live account').ok('/accounts/me', {
+    headers: withKey(liveKey),
+  });
+  check(
+    liveBalance.account.blocked === 0 && liveBalance.account.available === 0,
+    `The LIVE balance moved: ${JSON.stringify(liveBalance.account)}.`,
+  );
+
+  step('8. Isolation: another store does not see this store Disputas');
+  const other = await createMerchant('other');
+  await createStore(other, 'other');
+  const otherKey = await createApiKey(other, 'TEST');
+  const otherRead = await new Client('other read').request(`/disputes/${ctx.won.dispute.id}`, {
+    headers: withKey(otherKey),
+  });
+  const otherEvidence = await submitEvidence(otherKey, ctx.won.dispute.id, {
+    text: 'Nao e minha.',
+  });
+  check(
+    otherRead.status === 404 && otherEvidence.status === 404,
+    `Another store answered ${describe(otherRead)} and ${describe(otherEvidence)}; expected 404 for both.`,
+  );
+}
+
+async function run() {
+  const startedAt = Date.now();
+  step(`Using API ${API_URL}`);
+
+  const receiver = await startWebhookReceiver({ port: WEBHOOK_PORT, label: 'dispute webhook' });
+  try {
+    const merchant = await createMerchant('main');
+    const storeId = await createStore(merchant, 'main');
+    const testKey = await createApiKey(merchant, 'TEST');
+    await new Client('webhook').ok('/webhooks', {
+      method: 'POST',
+      headers: withKey(testKey),
+      body: {
+        url: receiver.url,
+        events: [...DISPUTE_EVENTS, 'payment.released', 'payment.refunded'],
+      },
+    });
+
+    const ctx = { merchant, storeId, testKey, receiver };
+    await scenarioOpen(ctx);
+    await scenarioConflicts(ctx);
+    await scenarioEvidence(ctx);
+    await scenarioOutcomes(ctx);
+    await scenarioCompensation(ctx);
+    await scenarioRead(ctx);
+    await scenarioWebhooks(ctx);
+    await scenarioIsolation(ctx);
+  } finally {
+    await receiver.close();
+  }
+
+  step(`Smoke flow completed: ${assertions()} assertions in ${Date.now() - startedAt}ms`);
+}
+
+try {
+  await run();
+} catch (error) {
+  console.error(`[smoke:dispute] FAILED after ${assertions()} assertions: ${formatError(error)}`);
+  process.exitCode = 1;
+}

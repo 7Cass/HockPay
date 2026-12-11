@@ -24,6 +24,7 @@
     "smoke:webhook-isolation": "node scripts/smoke-webhook-isolation.mjs",
     "smoke:operator": "node scripts/smoke-operator.mjs",
     "smoke:card": "node scripts/smoke-card.mjs",
+    "smoke:dispute": "node scripts/smoke-dispute.mjs",
     "smoke:environment": "node scripts/smoke-environment.mjs",
     "docs:events": "pnpm --filter @hockpay/core build && node scripts/generate-events-doc.mjs",
     "smoke:p3:visual": "node scripts/smoke-p3-visual.mjs",

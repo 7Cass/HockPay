@@ -230,13 +230,15 @@ jobs:
       # Sobem worker, entao nao cabem no passo api-only acima. Rodam no mesmo
       # job para reaproveitar o setup, e nao para economizar cobertura. A mesa
       # vem depois do isolamento: as lojas dela tem webhook, e o isolamento
-      # mede latencia de entrega. O cartao vem por ultimo: espera os webhooks
-      # dele e a Suspeita de Valor atipico de um cartao LIVE.
-      - name: Run webhook isolation, operator desk and card smoke suites
+      # mede latencia de entrega. O cartao vem depois: espera os webhooks
+      # dele e a Suspeita de Valor atipico de um cartao LIVE. A Disputa fecha:
+      # abre, decide e compensa o saldo negativo pela API, e espera os
+      # webhooks dispute.*.
+      - name: Run webhook isolation, operator desk, card and dispute smoke suites
         run: |
           set -o pipefail
           mkdir -p artifacts/smoke-isolation
-          HOCKPAY_SMOKE_SUITE=webhook-isolation,operator,card \
+          HOCKPAY_SMOKE_SUITE=webhook-isolation,operator,card,dispute \
           HOCKPAY_SMOKE_ARTIFACT_DIR=artifacts/smoke-isolation \
             pnpm run smoke:docker 2>&1 | tee artifacts/smoke-isolation/smoke.log
 

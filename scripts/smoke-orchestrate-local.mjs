@@ -40,6 +40,7 @@ const suiteCommands = new Map([
   ['webhook-isolation', ['pnpm', ['run', 'smoke:webhook-isolation']]],
   ['operator', ['pnpm', ['run', 'smoke:operator']]],
   ['card', ['pnpm', ['run', 'smoke:card']]],
+  ['dispute', ['pnpm', ['run', 'smoke:dispute']]],
   ['environment', ['pnpm', ['run', 'smoke:environment']]],
 ]);
 
@@ -466,8 +467,9 @@ async function main() {
   // entrega de webhook; a mesa, da varredura do motor de risco, que levanta as
   // Suspeitas (Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa)
   // que o smoke dela espera ver na lista. O cartao precisa dos dois: os webhooks de
-  // payment.confirmed e payment.failed e a Suspeita de Valor atipico.
-  const workerSuites = new Set(['webhook-isolation', 'operator', 'card']);
+  // payment.confirmed e payment.failed e a Suspeita de Valor atipico. A
+  // Disputa espera a entrega dos webhooks dispute.* e payment.*.
+  const workerSuites = new Set(['webhook-isolation', 'operator', 'card', 'dispute']);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
   const withoutCheckout =
     !apiOnly && suites.every((suite) => apiOnlySuites.has(suite) || workerSuites.has(suite));
