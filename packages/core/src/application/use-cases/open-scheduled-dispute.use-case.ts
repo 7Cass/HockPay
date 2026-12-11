@@ -2,7 +2,7 @@ import { PaymentAlreadyDisputedError } from '../../domain/errors/payment-already
 import { PaymentNotDisputableError } from '../../domain/errors/payment-not-disputable.error';
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
-import { OpenDisputeUseCase } from './open-dispute.use-case';
+import { openDispute } from './dispute.helpers';
 
 export interface IOpenScheduledDisputeInput {
   storeId: string;
@@ -27,16 +27,12 @@ export type OpenScheduledDisputeOutput =
  * with that card, and the contest is the issuer's, not a caller's.
  *
  * Under the payment's row lock it re-checks the marker, clears it and opens
- * the Disputa through `OpenDisputeUseCase`, the same opening the simulation
- * does, with `fraudulent`. A payment that can no longer be disputed -- fully
+ * the Disputa through `openDispute`, the same opening the simulation does,
+ * with `fraudulent` and without the simulation's TEST-only rule. A payment that can no longer be disputed -- fully
  * refunded, or already disputed by the simulation -- only loses the marker.
  */
 export class OpenScheduledDisputeUseCase {
-  private readonly openDispute: OpenDisputeUseCase;
-
-  constructor(private readonly unitOfWork: IUnitOfWork) {
-    this.openDispute = new OpenDisputeUseCase(unitOfWork);
-  }
+  constructor(private readonly unitOfWork: IUnitOfWork) {}
 
   async execute(input: IOpenScheduledDisputeInput): Promise<OpenScheduledDisputeOutput> {
     return this.unitOfWork.execute(async (repos) => {
@@ -55,15 +51,7 @@ export class OpenScheduledDisputeUseCase {
       await repos.paymentRepository.update(payment);
 
       try {
-        const { dispute } = await this.openDispute.executeInTransaction(
-          {
-            storeId: payment.storeId,
-            paymentId: payment.id,
-            requestId: input.requestId,
-            systemInitiated: true,
-          },
-          repos,
-        );
+        const dispute = await openDispute(repos, payment, { requestId: input.requestId });
         return { outcome: 'opened', disputeId: dispute.id };
       } catch (error) {
         // Both are refused before anything is written, so the transaction

@@ -1,6 +1,7 @@
 import { DisputeNotFoundError } from '../../domain/errors/dispute-not-found.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
-import { DeskDisputeView, toDeskViews } from './list-disputes-for-operator.use-case';
+import { DeskDisputeView } from '../services/dispute-view';
+import { toDeskViews } from './dispute.helpers';
 
 export interface IGetDisputeForOperatorInput {
   disputeId: string;

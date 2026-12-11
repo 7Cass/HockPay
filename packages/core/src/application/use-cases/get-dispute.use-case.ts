@@ -1,8 +1,7 @@
-import { DisputeNotFoundError } from '../../domain/errors/dispute-not-found.error';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { DisputeView, toDisputeView } from '../services/dispute-view';
-import { readDisputedPayment } from './dispute.helpers';
+import { inScope, readDisputedPayment } from './dispute.helpers';
 
 export interface IGetDisputeInput {
   storeId: string;
@@ -23,14 +22,7 @@ export class GetDisputeUseCase {
 
   async execute(input: IGetDisputeInput): Promise<IGetDisputeOutput> {
     return this.unitOfWork.execute(async (repos) => {
-      const dispute = await repos.disputeRepository.findById(input.disputeId);
-      if (
-        !dispute ||
-        dispute.storeId !== input.storeId ||
-        dispute.environment !== input.environment
-      ) {
-        throw new DisputeNotFoundError(input.disputeId);
-      }
+      const dispute = inScope(await repos.disputeRepository.findById(input.disputeId), input);
       const payment = await readDisputedPayment(repos, dispute);
       return { dispute: toDisputeView(dispute, payment) };
     });

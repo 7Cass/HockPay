@@ -1,9 +1,9 @@
 import { DisputeStatus } from '../../domain/entities/dispute.entity';
-import { InternalInvariantError } from '../../domain/errors/internal-invariant.error';
 import { HeldDisputesSummary } from '../../domain/repositories/dispute.repository.interface';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { DisputeView, toDisputeView } from '../services/dispute-view';
+import { disputedPaymentMissing } from './dispute.helpers';
 
 export interface IListDisputesInput {
   storeId: string;
@@ -68,9 +68,7 @@ export class ListDisputesUseCase {
         disputes: disputes.map((dispute) => {
           const payment = paymentById.get(dispute.paymentId);
           if (!payment) {
-            throw new InternalInvariantError(
-              `Dispute ${dispute.id} points at payment ${dispute.paymentId}, which is not there`,
-            );
+            throw disputedPaymentMissing(dispute);
           }
           return toDisputeView(dispute, payment);
         }),

@@ -1,13 +1,9 @@
-import { Dispute, DisputeStatus } from '../../domain/entities/dispute.entity';
-import { Payment } from '../../domain/entities/payment.entity';
-import { InternalInvariantError } from '../../domain/errors/internal-invariant.error';
-import {
-  ITransactedRepositories,
-  IUnitOfWork,
-} from '../../domain/repositories/unit-of-work.interface';
+import { DisputeStatus } from '../../domain/entities/dispute.entity';
+import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
-import { DisputeView, toDisputeView } from '../services/dispute-view';
+import { DeskDisputeView } from '../services/dispute-view';
 import { OffsetPage, clampOffsetPage } from '../services/offset-page';
+import { toDeskViews } from './dispute.helpers';
 
 export interface IListDisputesForOperatorInput {
   storeId?: string;
@@ -17,16 +13,6 @@ export interface IListDisputesForOperatorInput {
   limit?: number;
   offset?: number;
 }
-
-/** The store a Disputa is about, as the desk shows it. */
-export interface DeskDisputeStoreSummary {
-  id: string;
-  name: string;
-  slug: string;
-}
-
-/** A Disputa as the desk reads it: the merchant's view plus the store. */
-export type DeskDisputeView = DisputeView & { store: DeskDisputeStoreSummary };
 
 export type IListDisputesForOperatorOutput = OffsetPage<DeskDisputeView>;
 
@@ -60,43 +46,4 @@ export class ListDisputesForOperatorUseCase {
       return { data: await toDeskViews(repos, disputes), total, limit, offset };
     });
   }
-}
-
-/**
- * The desk's view of Disputas from any store: each with its store and its
- * payment, read a store at a time because the payment repository is scoped by
- * store.
- */
-export async function toDeskViews(
-  repos: Pick<ITransactedRepositories, 'paymentRepository' | 'storeRepository'>,
-  disputes: Dispute[],
-): Promise<DeskDisputeView[]> {
-  const storeIds = [...new Set(disputes.map((dispute) => dispute.storeId))];
-  const stores = storeIds.length ? await repos.storeRepository.findByIds(storeIds) : [];
-  const storeById = new Map(stores.map((store) => [store.id, store]));
-
-  const paymentById = new Map<string, Payment>();
-  for (const storeId of storeIds) {
-    const ids = disputes
-      .filter((dispute) => dispute.storeId === storeId)
-      .map((dispute) => dispute.paymentId);
-    for (const payment of await repos.paymentRepository.findByIdsAndStoreId(ids, storeId)) {
-      paymentById.set(payment.id, payment);
-    }
-  }
-
-  return disputes.map((dispute) => {
-    const payment = paymentById.get(dispute.paymentId);
-    if (!payment) {
-      throw new InternalInvariantError(
-        `Dispute ${dispute.id} points at payment ${dispute.paymentId}, which is not there`,
-      );
-    }
-    payment.attachDispute(dispute.toSummary());
-    const store = storeById.get(dispute.storeId);
-    return {
-      ...toDisputeView(dispute, payment),
-      store: { id: dispute.storeId, name: store?.name ?? '', slug: store?.slug ?? '' },
-    };
-  });
 }

@@ -27,6 +27,16 @@ export interface DisputePaymentSummary {
  */
 export type DisputeView = DisputeObject & { payment: DisputePaymentSummary };
 
+/** The store a Disputa is about, as the desk shows it. */
+export interface DeskDisputeStoreSummary {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+/** A Disputa as the desk reads it: the merchant's view plus the store. */
+export type DeskDisputeView = DisputeView & { store: DeskDisputeStoreSummary };
+
 export function toDisputePaymentSummary(payment: Payment): DisputePaymentSummary {
   return {
     id: payment.id,

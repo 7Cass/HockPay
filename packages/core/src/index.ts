@@ -247,7 +247,12 @@ export * from './application/use-cases/list-disputes.use-case';
 export * from './application/use-cases/list-disputes-for-operator.use-case';
 export * from './application/use-cases/get-dispute-for-operator.use-case';
 export * from './application/use-cases/decide-dispute.use-case';
-export type { DisputeView, DisputePaymentSummary } from './application/services/dispute-view';
+export type {
+  DeskDisputeStoreSummary,
+  DeskDisputeView,
+  DisputePaymentSummary,
+  DisputeView,
+} from './application/services/dispute-view';
 export * from './application/use-cases/risk-sweep.use-case';
 export * from './application/use-cases/list-stores-for-operator.use-case';
 export * from './application/use-cases/decide-live-enablement.use-case';
