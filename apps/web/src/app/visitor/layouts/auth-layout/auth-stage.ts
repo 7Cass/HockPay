@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type { MoodName } from '../../../features/landing/motion/blob';
+import type { MoodName } from '../../motion/blob';
 
 export type StageTone = 'neutral' | 'ok' | 'bad';
 

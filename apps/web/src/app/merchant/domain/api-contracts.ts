@@ -24,7 +24,7 @@
  *   serviços, a mudança é de casa, não de dono; quando acontecer, estas três
  *   linhas somem daqui.
  *
- * O que deliberadamente NÃO passa: `shared/` e qualquer peça de tela de fora.
+ * O que deliberadamente NÃO passa: peça de `visitor/` ou de `admin/`.
  * Essas o console tem as suas, em `merchant/ui`.
  *
  * A costura cresce por fatia. Só entra aqui o que a fatia em curso precisa —

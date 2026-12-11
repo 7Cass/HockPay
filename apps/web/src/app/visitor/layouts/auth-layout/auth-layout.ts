@@ -1,8 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
-import { OrganicBlob } from '../../../features/landing/components/organic-blob/organic-blob';
-import { MOODS, MoodName, blobPath } from '../../../features/landing/motion/blob';
-import { applyNightChrome } from '../../night-chrome';
+import { OrganicBlob } from '../../ui/organic-blob/organic-blob';
+import { MOODS, MoodName, blobPath } from '../../motion/blob';
+import { applyNightChrome } from '../../ui/night-chrome';
 import { AuthStage } from './auth-stage';
 
 /** The page takes the color of how the request ended; bone while it hasn't. */

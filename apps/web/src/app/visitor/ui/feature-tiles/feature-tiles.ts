@@ -8,7 +8,7 @@ import {
   lucideWallet,
   lucideWebhook,
 } from '@ng-icons/lucide';
-import { Reveal } from '../../../../shared/directives/reveal';
+import { Reveal } from '../reveal';
 import { Tilt } from '../../motion/tilt';
 
 export interface Feature {

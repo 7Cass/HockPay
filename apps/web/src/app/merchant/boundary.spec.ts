@@ -46,6 +46,7 @@ describe('fronteira do console', () => {
       'ngx-sonner',
       'apexcharts',
       '/admin/',
+      '/visitor/',
     ];
     const found = files.flatMap((file) =>
       importsOf(file)

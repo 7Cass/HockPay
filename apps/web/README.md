@@ -1,51 +1,36 @@
 # `@hockpay/web`
 
-Aplicação Angular principal do Hockpay. Ela reúne landing page, autenticação e dashboard do merchant em um único app.
+Aplicação Angular principal do Hockpay. Ela reúne a landing, a entrada do lojista (login e cadastro), o console do lojista e a mesa de operação num único app.
 
 ## Estado Atual
 
 - Angular 21
 - `provideZonelessChangeDetection`
-- Tailwind CSS v4
-- Spartan UI / libs locais em `libs/`
+- Tailwind CSS v4 (só os tokens e utilitários da landing; cada superfície tem a própria camada de design)
 - Porta padrão de desenvolvimento: `4200`
 
-## Áreas do App
+## Pastas por quem entra
 
-| Rota | Caminho | Estado atual |
-| --- | --- | --- |
-| `/` | `features/landing` | Implementada |
-| `/login`, `/register` | `features/auth` | Implementada |
-| `/dashboard` | `features/dashboard/pages/overview` | Implementada, com cards de pagamentos, financeiro e saques |
-| `/dashboard/payments` | `features/dashboard/pages/payments` | Implementada |
-| `/dashboard/payments/:id` | `features/dashboard/pages/payment-detail` | Implementada com timeline operacional |
-| `/dashboard/payment-links` | `features/dashboard/pages/payment-links` | Implementada |
-| `/dashboard/payment-links/:id` | `features/dashboard/pages/payment-link-detail` | Implementada |
-| `/dashboard/receipts` | `features/dashboard/pages/receipts` | Implementada |
-| `/dashboard/receipts/:id` | `features/dashboard/pages/receipt-detail` | Implementada |
-| `/dashboard/customers` | `features/dashboard/pages/customers` | Implementada |
-| `/dashboard/customers/:id` | `features/dashboard/pages/customer-detail` | Implementada |
-| `/dashboard/api` | `features/dashboard/pages/api` | Implementada para API keys |
-| `/dashboard/webhooks` | `features/dashboard/pages/webhooks` | Implementada |
-| `/dashboard/alerts` | `features/dashboard/pages/alerts` | Implementada |
-| `/dashboard/financials` | `features/dashboard/pages/financials` | Implementada como leitura de saldos e extrato |
-| `/dashboard/withdrawals` | `features/dashboard/pages/withdrawals` | Implementada com listagem, summary, filtros, criação e bank accounts |
-| `/dashboard/withdrawals/:id` | `features/dashboard/pages/withdrawal-detail` | Implementada com timeline, transactions e ações TEST |
-| `/dashboard/products` | `features/dashboard/pages/products` | Implementada para CRUD de catálogo TEST/LIVE da store |
-| `/dashboard/settings` | `features/dashboard/pages/settings` | Perfil (`name`, `city`); fee/settlement read-only |
+O código de tela fica em `src/app/`, numa pasta por quem entra ([ADR 0009](../../docs/adr/0009-web-pastas-por-quem-entra.md)). Cada uma fala com o resto do app por um arquivo só, `domain/api-contracts.ts`, e um `boundary.spec.ts` na pasta garante isso.
 
-## Padrões Atuais
+| Pasta       | Quem entra                                                         | Rotas                      |
+| ----------- | ------------------------------------------------------------------ | -------------------------- |
+| `visitor/`  | quem chega sem sessão                                              | `/`, `/login`, `/register` |
+| `merchant/` | o lojista                                                          | `/dashboard/**`            |
+| `admin/`    | o operador da mesa                                                 | `/operator/**`             |
+| `core/`     | ninguém: encanamento HTTP, DTOs da API, sessão do lojista e guards | —                          |
 
-- Roteamento por `loadComponent`
-- Injeção funcional e serviços Angular para comunicação com a API
-- Uso de Signals em partes relevantes do estado
-- Uso de RxJS ainda presente nos serviços de HTTP e autenticação
+O console do lojista tem quatro camadas numa direção só (`domain` <- `data` <- `ui` <- `pages`), declaradas em `merchant/merchant.routes.ts`: visão geral, pagamentos, links de pagamento, comprovantes, clientes, produtos, saldo e extrato, saques, API, webhooks, alertas e configurações.
+
+## Estilo
+
+- `src/styles.css` traz o Tailwind, os tokens da landing (carvão e osso) e importa `admin/admin.css` e `merchant/merchant.css`.
+- Classe global só com prefixo de superfície (`adm-`, `mer-`, `lp-`); o resto é CSS de componente, encapsulado.
+- O tema da mesa e o do console moram na raiz de cada um (`.adm-root`, `.mer-root`), nunca em `:root`, porque os dois dividem a origem.
 
 ## Observações
 
-- Não existem `apps/dashboard` e `apps/landing` separados no repositório atual.
 - O app assume integração com a API principal em `http://localhost:3000/api/v1` por meio dos serviços Angular.
-- Payment Links, Products, Financials e Withdrawals sao areas reais do dashboard atual.
 - Products e uma area CRUD real; checkout sessions com items permanecem API-first no MVP.
 - Settings edita nome publico e cidade do EMV; nao e painel de taxa, liquidacao ou aprovacao.
 

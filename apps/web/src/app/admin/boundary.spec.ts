@@ -73,7 +73,7 @@ describe('fronteira da mesa', () => {
   });
 
   it('nenhuma peça de tela de fora entra na mesa', () => {
-    const forbidden = ['shared/', 'features/', 'libs/ui', '@spartan-ng', 'ngx-sonner'];
+    const forbidden = ['visitor/', 'shared/', 'features/', 'libs/ui', '@spartan-ng', 'ngx-sonner'];
     const found = files.flatMap((file) =>
       importsOf(file)
         .filter((specifier) => forbidden.some((name) => specifier.includes(name)))

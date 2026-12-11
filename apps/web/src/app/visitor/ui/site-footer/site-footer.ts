@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Reveal } from '../../../../shared/directives/reveal';
+import { Reveal } from '../reveal';
 
 /** The landing's footer: the fine print, the links, and the name rising in giant letters. */
 @Component({

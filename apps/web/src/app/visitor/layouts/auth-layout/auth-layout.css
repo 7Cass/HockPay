@@ -1,7 +1,7 @@
 /* A casca das telas de entrada, no carvão da landing: à esquerda o palco com o
    organismo, à direita o formulário que o alimenta. `--accent` troca seco
    aqui; quem pinta com ela anima a própria cópia (ver `.page` em
-   landing/pages/home/home.css). Classes com prefixo `au-`: nome genérico casa com
+   pages/home/home.css). Classes com prefixo `au-`: nome genérico casa com
    utilitário do Tailwind ou com o estilo de outra superfície. */
 
 :host {

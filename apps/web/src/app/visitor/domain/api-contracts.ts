@@ -1,0 +1,20 @@
+/**
+ * A costura do visitante.
+ *
+ * `visitor/` é quem chega sem sessão: a landing, o login e o cadastro do
+ * lojista. Como `admin/` e `merchant/`, a pasta fala com o resto do app por um
+ * arquivo só, e é este (ADR 0009).
+ *
+ * O que passa por aqui é a porta de entrada do lojista, e nada além dela:
+ *
+ * - `AuthService` e `MerchantService`: entrar e criar conta. São do lojista
+ *   porque é para a sessão dele que a porta leva; a mesa tem a própria entrada,
+ *   em `admin/pages/login`.
+ * - `apiErrorMessage`: o envelope de erro da API, em português.
+ *
+ * O que deliberadamente NÃO passa: peça de tela do console ou da mesa. A landing
+ * e a entrada têm o carvão e osso da marca, em `visitor/ui`.
+ */
+export { apiErrorMessage } from '../../core/http/api-error-message';
+export { AuthService } from '../../core/services/auth.service';
+export { MerchantService } from '../../core/services/merchant.service';

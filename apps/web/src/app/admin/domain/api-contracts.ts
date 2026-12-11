@@ -14,8 +14,9 @@
  *   pelo backend — redeclarar essa forma aqui não desacoplaria nada, só criaria
  *   uma segunda cópia livre para divergir em silêncio do contrato de verdade.
  *
- * O que deliberadamente NÃO passa por aqui: `shared/` e qualquer serviço com estado do lojista (`StoreService`, `AuthService`). Esses
- * o admin tem os seus, em `admin/ui` e `admin/services`.
+ * O que deliberadamente NÃO passa por aqui: peça de `visitor/` e qualquer
+ * serviço com estado do lojista (`StoreService`, `AuthService`). Esses o admin
+ * tem os seus, em `admin/ui` e `admin/services`.
  *
  * Quando o admin virar `apps/admin`, é este arquivo que quebra — e só ele. O
  * conserto é apontá-lo para um pacote compartilhado (`packages/api-contracts`,

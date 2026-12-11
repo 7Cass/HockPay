@@ -1,16 +1,16 @@
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Reveal } from '../../../../shared/directives/reveal';
-import { applyNightChrome } from '../../../../shared/night-chrome';
-import { ApiShowcase } from '../../components/api-showcase/api-showcase';
-import { CustomCursor } from '../../components/custom-cursor/custom-cursor';
-import { FeatureTiles } from '../../components/feature-tiles/feature-tiles';
-import { PaymentSimulator, SimStatus } from '../../components/payment-simulator/payment-simulator';
-import { PinnedSteps, Step } from '../../components/pinned-steps/pinned-steps';
-import { Scenario, ScenarioList } from '../../components/scenario-list/scenario-list';
-import { ScrollWords } from '../../components/scroll-words/scroll-words';
-import { SiteFooter } from '../../components/site-footer/site-footer';
-import { VelocityMarquee } from '../../components/velocity-marquee/velocity-marquee';
+import { Reveal } from '../../ui/reveal';
+import { applyNightChrome } from '../../ui/night-chrome';
+import { ApiShowcase } from '../../ui/api-showcase/api-showcase';
+import { CustomCursor } from '../../ui/custom-cursor/custom-cursor';
+import { FeatureTiles } from '../../ui/feature-tiles/feature-tiles';
+import { PaymentSimulator, SimStatus } from '../../ui/payment-simulator/payment-simulator';
+import { PinnedSteps, Step } from '../../ui/pinned-steps/pinned-steps';
+import { Scenario, ScenarioList } from '../../ui/scenario-list/scenario-list';
+import { ScrollWords } from '../../ui/scroll-words/scroll-words';
+import { SiteFooter } from '../../ui/site-footer/site-footer';
+import { VelocityMarquee } from '../../ui/velocity-marquee/velocity-marquee';
 import { MOODS, blobPath } from '../../motion/blob';
 import { Magnetic } from '../../motion/magnetic';
 

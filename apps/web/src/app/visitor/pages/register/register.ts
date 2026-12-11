@@ -11,10 +11,9 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgxMaskDirective, provideNgxMask } from 'ngx-mask';
 
-import { apiErrorMessage } from '../../../../core/http/api-error-message';
-import { MerchantService } from '../../../../core/services/merchant.service';
-import { Reveal } from '../../../../shared/directives/reveal';
-import { AuthStage } from '../../../../shared/layouts/auth-layout/auth-stage';
+import { MerchantService, apiErrorMessage } from '../../domain/api-contracts';
+import { Reveal } from '../../ui/reveal';
+import { AuthStage } from '../../layouts/auth-layout/auth-stage';
 
 type FieldName = 'name' | 'email' | 'document' | 'password' | 'confirmPassword';
 
@@ -29,7 +28,7 @@ function passwordsMatchValidator(control: AbstractControl): ValidationErrors | n
   imports: [RouterLink, ReactiveFormsModule, NgxMaskDirective, Reveal],
   providers: [provideNgxMask()],
   templateUrl: './register.html',
-  styleUrl: '../../auth-form.css',
+  styleUrl: '../auth-form.css',
 })
 export class Register {
   private readonly fb = inject(FormBuilder);

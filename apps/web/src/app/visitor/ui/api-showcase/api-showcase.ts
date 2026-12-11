@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Reveal } from '../../../../shared/directives/reveal';
+import { Reveal } from '../reveal';
 
 const CHARGE_ID = 'pay_3f8Ka92LmQ';
 

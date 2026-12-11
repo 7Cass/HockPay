@@ -4,10 +4,9 @@ import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { apiErrorMessage } from '../../../../core/http/api-error-message';
-import { AuthService } from '../../../../core/services/auth.service';
-import { Reveal } from '../../../../shared/directives/reveal';
-import { AuthStage } from '../../../../shared/layouts/auth-layout/auth-stage';
+import { AuthService, apiErrorMessage } from '../../domain/api-contracts';
+import { Reveal } from '../../ui/reveal';
+import { AuthStage } from '../../layouts/auth-layout/auth-stage';
 
 type FieldName = 'email' | 'password';
 
@@ -15,7 +14,7 @@ type FieldName = 'email' | 'password';
   selector: 'app-login',
   imports: [RouterLink, ReactiveFormsModule, Reveal],
   templateUrl: './login.html',
-  styleUrl: '../../auth-form.css',
+  styleUrl: '../auth-form.css',
 })
 export class Login {
   private readonly fb = inject(FormBuilder);
