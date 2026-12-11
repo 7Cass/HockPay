@@ -1,0 +1,41 @@
+:host {
+  display: contents;
+}
+
+/* Status, ambiente e loja numa linha só: são o mesmo gesto, recortar a fila. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.store-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--adm-text-2);
+}
+
+.disputes-table td.adm-col-num {
+  white-space: nowrap;
+}
+
+.detail-section {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* A Evidência é texto do lojista, até 2.000 caracteres: quebra como veio. */
+.evidence-text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.evidence-empty {
+  margin: 0;
+  color: var(--adm-text-2);
+}

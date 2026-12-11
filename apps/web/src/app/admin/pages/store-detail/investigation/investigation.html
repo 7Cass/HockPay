@@ -150,7 +150,32 @@
           <adm-fact [label]="'Total no ledger ' + result.account.environment" size="lg">
             {{ ledgerTotal() / 100 | currency: 'BRL' }}
           </adm-fact>
+          <adm-fact label="Disputas em aberto" size="lg" data-testid="open-disputes">
+            @if (reads.openDisputes.data(); as page) {
+              <a
+                class="adm-link"
+                routerLink="/operator/disputes"
+                [queryParams]="{ storeId: storeId(), env: environment(), status: 'active' }"
+                title="Abertas e em análise, nesta loja e neste ambiente"
+                >{{ page.total }}</a
+              >
+            } @else if (reads.openDisputes.error()) {
+              —
+            } @else {
+              …
+            }
+          </adm-fact>
         </adm-facts>
+
+        @if (result.account.available < 0) {
+          <adm-notice tone="bad" data-testid="negative-available">
+            <strong
+              >Disponível negativo: {{ result.account.available / 100 | currency: 'BRL' }}.</strong
+            >
+            A Disputa retém do disponível, e a Tarifa de Disputa também sai dele; as próximas
+            liberações cobrem primeiro esse valor. Enquanto ele estiver negativo, a loja não saca.
+          </adm-notice>
+        }
 
         <div class="ledger-actions">
           <p class="ledger-actions-note">

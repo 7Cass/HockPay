@@ -1,6 +1,7 @@
 import type { StoreLiveStatus } from './store';
 import type { Tone } from '../ui/tone';
 import { LIVE_STATUS_LABEL } from './live-status';
+import { DISPUTE_STATUS_LABEL, type DisputeStatus } from './dispute';
 import {
   SUSPICION_STATUS_LABEL,
   SUSPICION_TYPE_VIEW,
@@ -31,6 +32,8 @@ const ACTIONS: Readonly<Record<string, ActionSpec>> = {
   'store.investigated': { label: 'Abriu para investigar', tone: 'neutral' },
   'store.suspicion_confirmed': { label: 'Confirmou Suspeita', tone: 'bad' },
   'store.suspicion_dismissed': { label: 'Descartou Suspeita', tone: 'neutral' },
+  'store.dispute_won': { label: 'Decidiu Disputa: ganha', tone: 'ok' },
+  'store.dispute_lost': { label: 'Decidiu Disputa: perdida', tone: 'bad' },
 };
 
 export function actionLabel(action: string): string {
@@ -56,6 +59,11 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   suspicionId: 'Suspeita',
   type: 'Tipo',
   verdict: 'Veredito',
+  disputeStatus: 'Status da Disputa',
+  disputeId: 'Disputa',
+  paymentId: 'Pagamento',
+  environment: 'Ambiente',
+  amount: 'Valor',
 };
 
 /**
@@ -97,6 +105,7 @@ function formatValue(key: string, value: unknown): string {
     case 'feePercent':
       return `${asText(value)}%`;
     case 'feeFixed':
+    case 'amount':
       return formatCents(value);
     case 'settlementDays':
       return `${asText(value)} ${value === 1 ? 'dia' : 'dias'}`;
@@ -105,6 +114,8 @@ function formatValue(key: string, value: unknown): string {
     case 'verdict':
       // A trilha grava o veredito já como status da Suspeita.
       return SUSPICION_STATUS_LABEL[value as SuspicionStatus] ?? asText(value);
+    case 'disputeStatus':
+      return DISPUTE_STATUS_LABEL[value as DisputeStatus] ?? asText(value);
     default:
       return asText(value);
   }

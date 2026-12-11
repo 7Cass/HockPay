@@ -1,0 +1,316 @@
+<adm-page-header
+  heading="Disputas"
+  description="As Disputas de todas as lojas, da mais recente para a mais antiga. A mesa decide as que estão em análise, com motivo; as abertas ainda esperam a Evidência do lojista."
+>
+  <ng-container pageActions>
+    <button
+      admButton
+      type="button"
+      variant="quiet"
+      iconOnly
+      (click)="reload()"
+      title="Atualizar"
+      aria-label="Atualizar"
+    >
+      <ng-icon name="lucideRefreshCcw" size="14px" strokeWidth="1.8" />
+    </button>
+  </ng-container>
+</adm-page-header>
+
+<div class="filters">
+  <adm-segmented
+    data-testid="status-filter"
+    mode="group"
+    [options]="statusFilters"
+    [value]="status()"
+    (valueChange)="selectStatus($event)"
+    ariaLabel="Status da Disputa"
+  />
+  <adm-segmented
+    data-testid="environment-filter"
+    mode="group"
+    size="sm"
+    [options]="environmentFilters"
+    [value]="environment()"
+    (valueChange)="selectEnvironment($event)"
+    ariaLabel="Ambiente"
+  />
+  @if (storeName(); as name) {
+    <span class="store-filter" data-testid="store-filter">
+      Só a loja <strong>{{ name }}</strong>
+      <button admButton type="button" variant="ghost" size="sm" (click)="clearStore()">
+        todas as lojas
+      </button>
+    </span>
+  }
+</div>
+
+@if (disputes.error(); as message) {
+  <adm-page-state variant="error" [message]="message">
+    <button pageStateAction admButton type="button" variant="quiet" size="sm" (click)="reload()">
+      Tentar de novo
+    </button>
+  </adm-page-state>
+} @else if (disputes.isLoading()) {
+  <adm-panel flush>
+    <adm-skeleton-rows [rows]="6" [widths]="['24%', '5.5rem', '4rem']" />
+  </adm-panel>
+} @else if (disputes.disputes().length === 0) {
+  <adm-page-state
+    variant="empty"
+    icon="lucideGavel"
+    heading="Nenhuma Disputa neste recorte"
+    message="Uma Disputa nasce da simulação em TEST ou do Cartão de teste que é contestado minutos depois de aprovar."
+  />
+} @else {
+  <adm-panel flush>
+    <adm-table>
+      <table class="disputes-table">
+        <thead>
+          <tr>
+            <th>Loja</th>
+            <th>Ambiente</th>
+            <th>Status</th>
+            <th>Motivo</th>
+            <th class="adm-col-num">Valor</th>
+            <th>Prazo</th>
+            <th>Aberta</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (dispute of disputes.disputes(); track dispute.id) {
+            <tr
+              class="is-clickable"
+              tabindex="0"
+              (click)="openDetail(dispute)"
+              (keydown.enter)="openDetail(dispute)"
+            >
+              <td data-col="store">
+                <span class="adm-cell">
+                  <span class="adm-cell-title">{{ dispute.store.name }}</span>
+                  <span class="adm-cell-sub adm-mono">{{ dispute.store.slug }}</span>
+                </span>
+              </td>
+              <td data-col="environment">
+                <adm-chip
+                  [tone]="dispute.environment === 'LIVE' ? 'info' : 'neutral'"
+                  [dot]="false"
+                  >{{ dispute.environment }}</adm-chip
+                >
+              </td>
+              <td data-col="status">
+                <adm-chip [tone]="statusTone[dispute.status]">{{
+                  statusLabel[dispute.status]
+                }}</adm-chip>
+              </td>
+              <td data-col="reason">
+                <span class="adm-cell">
+                  <span class="adm-cell-title">{{ reasonLabel(dispute.reason) }}</span>
+                  <span class="adm-cell-sub adm-mono">{{ dispute.reason }}</span>
+                </span>
+              </td>
+              <td class="adm-col-num adm-num" data-col="amount">
+                {{ dispute.amount / 100 | currency: 'BRL' }}
+              </td>
+              <td data-col="respondBy">
+                <span class="adm-num">{{ dispute.respondBy | date: 'dd/MM/yy HH:mm' }}</span>
+              </td>
+              <td data-col="opened">
+                <span class="adm-num">{{ dispute.openedAt | date: 'dd/MM/yy' }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </adm-table>
+
+    <adm-pagination
+      [label]="range()"
+      [canPrev]="offset() > 0"
+      [canNext]="disputes.hasMore()"
+      (previous)="goToOffset(offset() - disputes.limit())"
+      (next)="goToOffset(offset() + disputes.limit())"
+    />
+  </adm-panel>
+}
+
+<!-- ─── Detalhe e decisão ────────────────────────────────────────────────── -->
+@if (detail(); as dispute) {
+  <adm-sheet
+    [open]="true"
+    size="wide"
+    [eyebrow]="'Disputa · ' + dispute.environment"
+    [heading]="dispute.store.name"
+    [description]="dispute.id"
+    (closed)="closeDetail()"
+  >
+    <adm-facts tight>
+      <adm-fact label="Status">
+        <adm-chip [tone]="statusTone[dispute.status]">{{ statusLabel[dispute.status] }}</adm-chip>
+      </adm-fact>
+      <adm-fact label="Motivo do emissor">
+        <span class="adm-mono">{{ dispute.reason }}</span> · {{ reasonLabel(dispute.reason) }}
+      </adm-fact>
+      <adm-fact label="Valor disputado">{{ dispute.amount / 100 | currency: 'BRL' }}</adm-fact>
+      <adm-fact label="Tarifa de Disputa">{{ dispute.fee / 100 | currency: 'BRL' }}</adm-fact>
+      <adm-fact label="Prazo de resposta">
+        <span class="adm-num">{{ dispute.respondBy | date: 'dd/MM/yy HH:mm' }}</span>
+      </adm-fact>
+      <adm-fact label="Aberta">
+        <span class="adm-num">{{ dispute.openedAt | date: 'dd/MM/yy HH:mm' }}</span>
+      </adm-fact>
+    </adm-facts>
+
+    <section class="detail-section" data-testid="dispute-payment">
+      <h3 class="adm-overline">Pagamento</h3>
+      <adm-facts tight>
+        <adm-fact label="Id">
+          <span class="adm-mono">{{ dispute.payment.id }}</span>
+          <adm-copy [value]="dispute.payment.id" label="Copiar id do pagamento" />
+        </adm-fact>
+        <adm-fact label="Valor">{{ dispute.payment.amount / 100 | currency: 'BRL' }}</adm-fact>
+        <adm-fact label="Estornado">{{
+          dispute.payment.totalRefunded / 100 | currency: 'BRL'
+        }}</adm-fact>
+        @if (dispute.payment.card) {
+          <adm-fact label="Cartão">
+            <span class="adm-mono">{{ cardOf(dispute.payment.card) }}</span>
+          </adm-fact>
+        }
+        <adm-fact label="Status">{{ dispute.payment.status }}</adm-fact>
+        @if (dispute.payment.externalId) {
+          <adm-fact label="External ID">
+            <span class="adm-mono">{{ dispute.payment.externalId }}</span>
+          </adm-fact>
+        }
+        @if (dispute.payment.description) {
+          <adm-fact label="Descrição">{{ dispute.payment.description }}</adm-fact>
+        }
+        @if (dispute.payment.paidAt) {
+          <adm-fact label="Pago em">
+            <span class="adm-num">{{ dispute.payment.paidAt | date: 'dd/MM/yy HH:mm' }}</span>
+          </adm-fact>
+        }
+      </adm-facts>
+      <a class="adm-link" [routerLink]="['/operator/stores', dispute.store.id]"
+        >investigar a loja</a
+      >
+    </section>
+
+    <section class="detail-section" data-testid="dispute-evidence">
+      <h3 class="adm-overline">Evidência do lojista</h3>
+      @if (dispute.evidence; as evidence) {
+        <p class="evidence-text">{{ evidence.text }}</p>
+        <adm-facts tight>
+          @if (evidence.trackingCode) {
+            <adm-fact label="Rastreio">
+              <span class="adm-mono">{{ evidence.trackingCode }}</span>
+            </adm-fact>
+          }
+          @if (evidence.deliveredAt) {
+            <adm-fact label="Entregue em">
+              <span class="adm-num">{{ evidence.deliveredAt | date: 'dd/MM/yy' }}</span>
+            </adm-fact>
+          }
+          @if (evidence.orderUrl) {
+            <adm-fact label="Pedido">
+              <span class="adm-mono">{{ evidence.orderUrl }}</span>
+            </adm-fact>
+          }
+          <adm-fact label="Enviada em">
+            <span class="adm-num">{{ evidence.submittedAt | date: 'dd/MM/yy HH:mm' }}</span>
+          </adm-fact>
+        </adm-facts>
+      } @else {
+        <p class="evidence-empty">
+          Sem Evidência. O lojista tem até o prazo para responder; sem resposta, a Disputa é perdida
+          sozinha.
+        </p>
+      }
+    </section>
+
+    @if (dispute.decision; as decision) {
+      <section class="detail-section" data-testid="dispute-decision">
+        <h3 class="adm-overline">Decisão</h3>
+        <adm-facts tight>
+          <adm-fact label="Quem decidiu">{{ deciderLabel[decision.by] }}</adm-fact>
+          @if (decision.operatorId) {
+            <adm-fact label="Operador">
+              <span class="adm-mono">{{ decision.operatorId }}</span>
+            </adm-fact>
+          }
+          <adm-fact label="Quando">
+            <span class="adm-num">{{ decision.decidedAt | date: 'dd/MM/yy HH:mm' }}</span>
+          </adm-fact>
+        </adm-facts>
+        @if (decision.reason) {
+          <p class="evidence-text">{{ decision.reason }}</p>
+        }
+      </section>
+    }
+
+    @if (isDetailLoading()) {
+      <adm-page-state variant="loading" frame="bare" message="Lendo a Disputa…" />
+    } @else if (dispute.status === 'UNDER_REVIEW') {
+      @if (pending(); as spec) {
+        <section class="detail-section decide" data-testid="decide-form">
+          <adm-notice [tone]="spec.outcome === 'LOST' ? 'bad' : 'warn'">
+            <strong>Decidir como {{ spec.label.toLowerCase() }}.</strong> {{ spec.consequence }}
+          </adm-notice>
+          <adm-field
+            label="Motivo"
+            for="dispute-reason"
+            hint="Obrigatório. Vai para a trilha com o desfecho e o id da Disputa, tendo a loja como alvo."
+          >
+            <textarea
+              id="dispute-reason"
+              rows="4"
+              maxlength="500"
+              placeholder="O que na Evidência sustenta esta decisão."
+              [value]="reason()"
+              (input)="setReason($event)"
+            ></textarea>
+          </adm-field>
+        </section>
+      }
+    }
+
+    <ng-container sheetActions>
+      @if (!isDetailLoading() && dispute.status === 'UNDER_REVIEW') {
+        @if (pending(); as spec) {
+          <button admButton type="button" (click)="cancelDecision()" [disabled]="isDeciding()">
+            Voltar
+          </button>
+          <button
+            admButton
+            type="button"
+            data-testid="confirm-decision"
+            [variant]="spec.outcome === 'LOST' ? 'danger' : 'primary'"
+            [loading]="isDeciding()"
+            (click)="confirm()"
+          >
+            @if (isDeciding()) {
+              Registrando…
+            } @else {
+              Decidir: {{ spec.label.toLowerCase() }}
+            }
+          </button>
+        } @else {
+          @for (spec of outcomes; track spec.outcome) {
+            <button
+              admButton
+              type="button"
+              size="sm"
+              [attr.data-outcome]="spec.outcome"
+              [variant]="spec.outcome === 'LOST' ? 'danger' : 'primary'"
+              [title]="spec.consequence"
+              (click)="ask(spec)"
+            >
+              {{ spec.label }}
+            </button>
+          }
+        }
+      }
+    </ng-container>
+  </adm-sheet>
+}

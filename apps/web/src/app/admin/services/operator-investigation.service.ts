@@ -14,6 +14,7 @@ import type {
   WithdrawalPolicy,
 } from '../domain/api-contracts';
 import type { StoreSuspicion } from '../domain/suspicion';
+import { OPEN_DISPUTE_STATUSES, type DeskDispute } from '../domain/dispute';
 import type { OffsetPage } from '../domain/pagination';
 
 export type StoreSuspicionsPage = OffsetPage<StoreSuspicion>;
@@ -105,6 +106,7 @@ export class OperatorInvestigationService {
   readonly webhooks = new Section<{ webhooks: WebhookConfig[] }>();
   readonly webhookLogs = new Section<{ logs: WebhookLog[]; total: number; page: number }>();
   readonly suspicions = new Section<StoreSuspicionsPage>();
+  readonly openDisputes = new Section<OffsetPage<DeskDispute>>();
 
   loadPayments(
     storeId: string,
@@ -196,6 +198,25 @@ export class OperatorInvestigationService {
     );
   }
 
+  /**
+   * Quantas Disputas da loja estão em aberto (OPEN e UNDER_REVIEW) no
+   * ambiente. Só o total importa: a lista é a da tela de Disputas, filtrada
+   * pela loja. Uma leitura pura, como as outras sub-leituras.
+   */
+  loadOpenDisputes(storeId: string, environment: ApiEnvironment): void {
+    this.openDisputes.load(
+      this.api.get<OffsetPage<DeskDispute>>('/operator/disputes', {
+        params: toHttpParams({
+          storeId,
+          environment,
+          status: OPEN_DISPUTE_STATUSES.join(','),
+          limit: 1,
+        }),
+      }),
+      `${storeId}:${environment}`,
+    );
+  }
+
   /** A linha do tempo de um pagamento. Carregada sob demanda, sem estado. */
   paymentTimeline(
     storeId: string,
@@ -216,5 +237,6 @@ export class OperatorInvestigationService {
     this.webhooks.reset();
     this.webhookLogs.reset();
     this.suspicions.reset();
+    this.openDisputes.reset();
   }
 }

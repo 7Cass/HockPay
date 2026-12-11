@@ -70,6 +70,15 @@ describe('OperatorInvestigation', () => {
     return httpMock.expectOne((req) => req.url === `${STORE}${path}`);
   }
 
+  /** A contagem de Disputas em aberto da loja, que a aba de saldo lê junto. */
+  function expectOpenDisputes(): TestRequest {
+    return httpMock.expectOne((req) => req.url === `${API}/operator/disputes`);
+  }
+
+  function flushOpenDisputes(total = 0) {
+    expectOpenDisputes().flush({ data: [], total, limit: 1, offset: 0 });
+  }
+
   async function flushPayments(payments: unknown[] = [], meta = {}) {
     expectRead('/payments').flush({
       payments,
@@ -153,6 +162,7 @@ describe('OperatorInvestigation', () => {
       data: [],
       meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
     });
+    flushOpenDisputes();
     await settle();
 
     // Disponível + a liberar + bloqueado. O separador decimal é do locale do
@@ -252,6 +262,7 @@ describe('OperatorInvestigation', () => {
     available: number,
     environment = 'TEST',
     policy: unknown = POLICY,
+    openDisputes = 0,
   ) {
     await open(url);
     await flushPayments();
@@ -284,6 +295,7 @@ describe('OperatorInvestigation', () => {
       data: [],
       meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
     });
+    flushOpenDisputes(openDisputes);
     await settle();
   }
 
@@ -299,6 +311,57 @@ describe('OperatorInvestigation', () => {
     const sheet = el.querySelector('app-operator-withdraw-sheet')!;
     expect(sheet.textContent).toContain('Ateliê Corvo · ledger LIVE');
     expect(sheet.textContent).toMatch(/250[.,]00/);
+  });
+
+  it('counts the open Disputas of the store in the environment on screen, OPEN and UNDER_REVIEW', async () => {
+    await open('/operator/stores/store-1?env=LIVE');
+    await flushPayments();
+
+    tab('Saldo e extrato').click();
+    await settle();
+
+    const count = expectOpenDisputes();
+    expect(count.request.params.get('storeId')).toBe('store-1');
+    expect(count.request.params.get('environment')).toBe('LIVE');
+    expect(count.request.params.get('status')).toBe('OPEN,UNDER_REVIEW');
+    expect(count.request.params.get('limit')).toBe('1');
+    count.flush({ data: [], total: 2, limit: 1, offset: 0 });
+    expectRead('/account').flush({
+      account: {
+        id: 'acc-1',
+        storeId: 'store-1',
+        environment: 'LIVE',
+        available: 1000,
+        pending: 0,
+        blocked: 10000,
+        currency: 'BRL',
+        updatedAt: '2026-09-07T10:00:00.000Z',
+      },
+    });
+    expectRead('/withdrawal-policy').flush(POLICY);
+    expectRead('/transactions').flush({
+      data: [],
+      meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
+    });
+    await settle();
+
+    const disputes = el.querySelector('[data-testid="open-disputes"]')!;
+    expect(disputes.textContent).toContain('2');
+    const link = disputes.querySelector<HTMLAnchorElement>('a')!;
+    expect(link.getAttribute('href')).toContain('/operator/disputes?');
+    expect(link.getAttribute('href')).toContain('storeId=store-1');
+    expect(link.getAttribute('href')).toContain('env=LIVE');
+    expect(link.getAttribute('href')).toContain('status=active');
+    expect(el.querySelector('[data-testid="negative-available"]')).toBeNull();
+  });
+
+  it('puts a negative available in evidence, with what covers it', async () => {
+    await openLedger('/operator/stores/store-1', -11500, 'TEST', POLICY, 1);
+
+    const notice = el.querySelector('[data-testid="negative-available"]')!;
+    expect(notice.textContent).toMatch(/-?R\$\s*-?115[.,]00/);
+    expect(notice.textContent).toContain('as próximas liberações cobrem primeiro esse valor');
+    expect(el.querySelector('[data-testid="open-disputes"]')?.textContent).toContain('1');
   });
 
   it('does not offer a withdrawal below the minimum a withdrawal can be', async () => {
