@@ -42,9 +42,18 @@ export type CustomerChanges = Partial<Record<CustomerField, string | null>>;
 
 /** O rascunho que abre o formulário: o que está gravado, com vazio no lugar do ausente. */
 export function customerDraft(customer: Partial<Record<CustomerField, string>>): CustomerDraft {
-  return Object.fromEntries(
-    CUSTOMER_FIELDS.map((field) => [field, customer[field] ?? '']),
-  ) as unknown as CustomerDraft;
+  return {
+    name: customer.name ?? '',
+    email: customer.email ?? '',
+    phone: customer.phone ?? '',
+    street: customer.street ?? '',
+    number: customer.number ?? '',
+    complement: customer.complement ?? '',
+    city: customer.city ?? '',
+    state: customer.state ?? '',
+    zipCode: customer.zipCode ?? '',
+    country: customer.country ?? '',
+  };
 }
 
 /*
