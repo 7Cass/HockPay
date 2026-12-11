@@ -74,7 +74,7 @@ export class DecideDisputeUseCase {
       if (dispute.status !== DISPUTE_STATUS.UNDER_REVIEW) {
         throw new DisputeNotUnderReviewError(dispute.id, dispute.status);
       }
-      const before = { status: dispute.status };
+      const before = { disputeStatus: dispute.status };
 
       const result = await closeDispute(repos, {
         dispute,
@@ -94,7 +94,7 @@ export class DecideDisputeUseCase {
             disputeId: dispute.id,
             paymentId: dispute.paymentId,
             environment: dispute.environment,
-            status: dispute.status,
+            disputeStatus: dispute.status,
             amount: dispute.amount,
           },
           reason,

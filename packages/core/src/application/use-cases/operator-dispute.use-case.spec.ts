@@ -290,12 +290,12 @@ describe('Disputa na mesa: decisao', () => {
         action: 'store.dispute_won',
         targetType: 'store',
         targetId: 'store-1',
-        before: { status: 'UNDER_REVIEW' },
+        before: { disputeStatus: 'UNDER_REVIEW' },
         after: {
           disputeId: won.id,
           paymentId: won.paymentId,
           environment: 'TEST',
-          status: 'WON',
+          disputeStatus: 'WON',
           amount: 10000,
         },
         reason: 'Entrega comprovada.',
@@ -304,7 +304,7 @@ describe('Disputa na mesa: decisao', () => {
       expect.objectContaining({
         operatorId: 'operator-1',
         action: 'store.dispute_lost',
-        after: expect.objectContaining({ disputeId: lost.id, status: 'LOST' }),
+        after: expect.objectContaining({ disputeId: lost.id, disputeStatus: 'LOST' }),
         reason: 'Sem prova de entrega.',
       }),
     ]);
