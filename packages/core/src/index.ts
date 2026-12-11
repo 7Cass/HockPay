@@ -237,6 +237,8 @@ export * from './application/use-cases/list-open-suspicions.use-case';
 export * from './application/use-cases/list-store-suspicions.use-case';
 export * from './application/use-cases/resolve-suspicion.use-case';
 export * from './application/use-cases/open-dispute.use-case';
+export * from './application/use-cases/open-scheduled-dispute.use-case';
+export * from './application/use-cases/lose-overdue-dispute.use-case';
 export * from './application/use-cases/submit-dispute-evidence.use-case';
 export * from './application/use-cases/simulate-dispute-outcome.use-case';
 export * from './application/use-cases/get-dispute.use-case';

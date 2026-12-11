@@ -136,6 +136,16 @@ export interface IPaymentRepository {
   findPendingExpired(now: Date, take: number): Promise<Array<{ id: string; storeId: string }>>;
 
   /**
+   * Payments whose scheduled Disputa (`disputeScheduledAt`, set by the Cartao
+   * de teste that contests) is at or before `now`, in any store and
+   * environment, oldest first. The worker opens them.
+   */
+  findDueScheduledDisputes(
+    now: Date,
+    take: number,
+  ): Promise<Array<{ id: string; storeId: string }>>;
+
+  /**
    * Sum of `amount` and the ids of the store's LIVE payments whose `paidAt`
    * falls in `[from, to)`. Counts by `paidAt`, not by status: a payment
    * released or refunded since then is still in the sum.

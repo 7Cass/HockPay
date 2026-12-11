@@ -25,6 +25,12 @@ export interface IDisputeRepository {
   list(filter: DisputeListFilter & { limit: number; offset: number }): Promise<Dispute[]>;
 
   count(filter: DisputeListFilter): Promise<number>;
+
+  /**
+   * OPEN Disputas whose Prazo de resposta is at or before `now`, in any store
+   * and environment, oldest deadline first. The worker loses them.
+   */
+  findOverdueOpen(now: Date, take: number): Promise<Array<{ id: string }>>;
 }
 
 export interface DisputeListFilter {

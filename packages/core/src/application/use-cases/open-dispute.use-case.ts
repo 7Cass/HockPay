@@ -21,6 +21,12 @@ export interface IOpenDisputeInput {
   /** Environment of the caller (API key or session). Must be TEST. */
   callerEnvironment?: Environment;
   requestId?: string;
+  /**
+   * Set by the worker, never by a request: the issuer opening the Disputa the
+   * Cartao de teste scheduled. It runs in TEST and LIVE and skips the
+   * TEST-only rule of the simulation, as the settlement skips the LIVE gate.
+   */
+  systemInitiated?: boolean;
 }
 
 export interface IOpenDisputeOutput {
@@ -31,7 +37,9 @@ export interface IOpenDisputeOutput {
 /**
  * Use Case: open a Disputa on a card payment (docs/adr/0015).
  *
- * Today the caller is the TEST simulation (`POST /payments/:id/simulate/dispute`).
+ * Two callers: the TEST simulation (`POST /payments/:id/simulate/dispute`)
+ * and the worker, for the Disputa the Cartao de teste scheduled
+ * (`OpenScheduledDisputeUseCase`, `systemInitiated`).
  *
  * Under the payment's row lock, so a refund and an opening on the same payment
  * run one after the other:
@@ -64,7 +72,9 @@ export class OpenDisputeUseCase {
       throw new PaymentNotFoundError(input.paymentId);
     }
 
-    assertTestOnlySimulation(payment.environment, input.callerEnvironment);
+    if (!input.systemInitiated) {
+      assertTestOnlySimulation(payment.environment, input.callerEnvironment);
+    }
 
     if (!payment.isCard()) {
       throw new PaymentNotDisputableError(payment.id, 'only card payments can be disputed');

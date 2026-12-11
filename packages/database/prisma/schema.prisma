@@ -499,6 +499,8 @@ model Payment {
   @@index([storeId, environment, paidAt])
   @@index([storeId, environment, createdAt])
   @@index([checkoutSessionId])
+  // O DisputeJob procura os marcadores vencidos a cada minuto.
+  @@index([disputeScheduledAt])
   // Prisma cannot express the partial unique index created in
   // 20260523093000_unique_paid_payment_per_pix_charge:
   // payments_one_paid_per_pix_charge_idx ON pix_charge_id

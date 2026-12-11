@@ -216,6 +216,14 @@ export class Dispute {
     this._updatedAt = decidedAt;
   }
 
+  /**
+   * OPEN with the Prazo de resposta gone: the merchant never answered, and
+   * the Disputa is lost. An UNDER_REVIEW one waits for the desk instead.
+   */
+  isOverdue(now: Date): boolean {
+    return this._status === DISPUTE_STATUS.OPEN && this._respondBy.getTime() <= now.getTime();
+  }
+
   /** OPEN or UNDER_REVIEW: the money is held and the payment cannot be refunded. */
   isActive(): boolean {
     return this._status === DISPUTE_STATUS.OPEN || this._status === DISPUTE_STATUS.UNDER_REVIEW;

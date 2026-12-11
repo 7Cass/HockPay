@@ -79,6 +79,16 @@ export class DisputeRepository implements IDisputeRepository {
     return this.prisma.dispute.count({ where: this.where(filter) });
   }
 
+  async findOverdueOpen(now: Date, take: number): Promise<Array<{ id: string }>> {
+    // Index disputes(status, respond_by).
+    return this.prisma.dispute.findMany({
+      where: { status: 'OPEN', respondBy: { lte: now } },
+      select: { id: true },
+      orderBy: [{ respondBy: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
   private where(filter: DisputeListFilter): Prisma.DisputeWhereInput {
     return {
       storeId: filter.storeId,

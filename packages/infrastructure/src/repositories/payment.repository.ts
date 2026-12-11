@@ -371,6 +371,18 @@ export class PaymentRepository implements IPaymentRepository {
    * SQL cru com `Date` dependeria do timezone da sessao (ver utc-timestamp.ts).
    * Ordena por (paidAt, id) para a evidencia sair estavel.
    */
+  async findDueScheduledDisputes(
+    now: Date,
+    take: number,
+  ): Promise<Array<{ id: string; storeId: string }>> {
+    return this.prisma.payment.findMany({
+      where: { disputeScheduledAt: { lte: now } },
+      select: { id: true, storeId: true },
+      orderBy: [{ disputeScheduledAt: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
   async liveVolumeBetween(storeId: string, range: TimeRange): Promise<LiveVolume> {
     const rows = await this.prisma.payment.findMany({
       where: this.livePaidWhere(storeId, range),
