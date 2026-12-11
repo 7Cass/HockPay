@@ -60,9 +60,10 @@ export class DisputeJob implements OnModuleInit {
   private async openScheduled(now: Date): Promise<void> {
     const due = await this.paymentRepository.findDueScheduledDisputes(now, DISPUTE_BATCH_SIZE);
 
-    for (const payment of due) {
-      const requestId = createWorkerRequestId('dispute-open', payment.id);
-      try {
+    await this.eachCandidate(
+      due,
+      'dispute-open',
+      async (payment, requestId) => {
         const result = await this.openScheduledDisputeUseCase.execute({
           storeId: payment.storeId,
           paymentId: payment.id,
@@ -78,21 +79,18 @@ export class DisputeJob implements OnModuleInit {
             `Cleared the scheduled Dispute of payment ${payment.id}: ${result.reason} requestId=${requestId}`,
           );
         }
-      } catch (error) {
-        this.logger.error(
-          `Failed to open the scheduled Dispute of payment ${payment.id} requestId=${requestId}`,
-          error,
-        );
-      }
-    }
+      },
+      (payment) => `Failed to open the scheduled Dispute of payment ${payment.id}`,
+    );
   }
 
   private async loseOverdue(now: Date): Promise<void> {
     const overdue = await this.disputeRepository.findOverdueOpen(now, DISPUTE_BATCH_SIZE);
 
-    for (const dispute of overdue) {
-      const requestId = createWorkerRequestId('dispute-deadline', dispute.id);
-      try {
+    await this.eachCandidate(
+      overdue,
+      'dispute-deadline',
+      async (dispute, requestId) => {
         const result = await this.loseOverdueDisputeUseCase.execute({
           disputeId: dispute.id,
           requestId,
@@ -101,11 +99,27 @@ export class DisputeJob implements OnModuleInit {
         if (result.outcome === 'lost') {
           this.logger.log(`Lost overdue Dispute ${dispute.id} requestId=${requestId}`);
         }
+      },
+      (dispute) => `Failed to lose overdue Dispute ${dispute.id}`,
+    );
+  }
+
+  /**
+   * Run one candidate at a time, each with its own requestId, and log a
+   * failure without stopping the others: the next run tries it again.
+   */
+  private async eachCandidate<T extends { id: string }>(
+    candidates: T[],
+    requestPrefix: string,
+    run: (candidate: T, requestId: string) => Promise<void>,
+    failure: (candidate: T) => string,
+  ): Promise<void> {
+    for (const candidate of candidates) {
+      const requestId = createWorkerRequestId(requestPrefix, candidate.id);
+      try {
+        await run(candidate, requestId);
       } catch (error) {
-        this.logger.error(
-          `Failed to lose overdue Dispute ${dispute.id} requestId=${requestId}`,
-          error,
-        );
+        this.logger.error(`${failure(candidate)} requestId=${requestId}`, error);
       }
     }
   }
