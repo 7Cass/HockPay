@@ -9,14 +9,14 @@
  */
 
 /** How many payout attempts a withdrawal gets before it fails. */
-export const WITHDRAWAL_MAX_PROCESSING_ATTEMPTS = 3;
+const WITHDRAWAL_MAX_PROCESSING_ATTEMPTS = 3;
 
 /**
- * Delay before the next attempt, by the attempt that failed (1st, 2nd, 3rd+).
- * With three attempts the last step is never reached; it stays as the ceiling
- * should the attempt count grow.
+ * Delay before the next attempt, by the attempt that failed (1st, 2nd). The
+ * third failure is final, so there is one delay per attempt that can still be
+ * retried.
  */
-export const WITHDRAWAL_RETRY_DELAYS_SECONDS = [30, 120, 300] as const;
+const WITHDRAWAL_RETRY_DELAYS_SECONDS = [30, 120] as const;
 
 export type WithdrawalRetryDecision = { action: 'fail' } | { action: 'retry'; nextProcessAt: Date };
 
