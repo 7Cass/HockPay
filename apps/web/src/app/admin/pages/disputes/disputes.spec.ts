@@ -37,7 +37,7 @@ function dispute(overrides: Partial<DeskDispute> = {}): DeskDispute {
     updatedAt: '2026-12-12T10:00:00.000Z',
     payment: {
       id: 'pay-1',
-      status: 'CONFIRMED' as DeskDispute['payment']['status'],
+      status: 'CONFIRMED',
       amount: 10000,
       totalRefunded: 0,
       currency: 'BRL',

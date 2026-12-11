@@ -28,8 +28,9 @@ export type OpenScheduledDisputeOutput =
  *
  * Under the payment's row lock it re-checks the marker, clears it and opens
  * the Disputa through `openDispute`, the same opening the simulation does,
- * with `fraudulent` and without the simulation's TEST-only rule. A payment that can no longer be disputed -- fully
- * refunded, or already disputed by the simulation -- only loses the marker.
+ * with `fraudulent` and without the simulation's TEST-only rule. A payment
+ * that can no longer be disputed -- fully refunded, or already disputed by the
+ * simulation -- only loses the marker.
  */
 export class OpenScheduledDisputeUseCase {
   constructor(private readonly unitOfWork: IUnitOfWork) {}
