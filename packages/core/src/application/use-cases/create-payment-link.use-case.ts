@@ -2,11 +2,10 @@ import { PaymentLink, PaymentLinkListItem } from '../../domain/entities/payment-
 import { CreateLineItemInput } from '../../domain/entities/line-item.entity';
 import { PixCharge } from '../../domain/entities/pix-charge.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
-import { IPaymentLinkRepository } from '../../domain/repositories/payment-link.repository.interface';
-import { IPixChargeRepository } from '../../domain/repositories/pix-charge.repository.interface';
-import { IStoreRepository } from '../../domain/repositories/store.repository.interface';
-import { IProductRepository } from '../../domain/repositories/product.repository.interface';
-import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
+import {
+  ITransactedRepositories,
+  IUnitOfWork,
+} from '../../domain/repositories/unit-of-work.interface';
 import { ITokenGeneratorPort } from '../ports/token-generator.port';
 import { IPixQrCodeGeneratorPort } from '../ports/pix-qr-code-generator.port';
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
@@ -17,7 +16,6 @@ import { PaymentLinkInvalidExpirationError } from '../../domain/errors/payment-l
 import { resolvePixMerchantCity } from '../services/pix-merchant-city';
 import { LineItemResolverService } from '../services/line-item-resolver.service';
 import { FeePolicy } from '../services/fee-policy.service';
-import { IOutboxWriter } from '../../domain/repositories/outbox-writer.repository.interface';
 import { buildPaymentLinkOutboxEvent } from '../services/payment-link-event.service';
 
 export interface ICreatePaymentLinkInput {
@@ -38,36 +36,21 @@ export interface ICreatePaymentLinkOutput {
 
 export class CreatePaymentLinkUseCase {
   constructor(
-    private readonly paymentLinkRepository: IPaymentLinkRepository,
-    private readonly pixChargeRepository: IPixChargeRepository,
-    private readonly storeRepository: IStoreRepository,
+    private readonly unitOfWork: IUnitOfWork,
     private readonly tokenGenerator: ITokenGeneratorPort,
     private readonly pixQrCodeGenerator: IPixQrCodeGeneratorPort,
     private readonly checkoutBaseUrl: string,
     private readonly pixKey: string,
-    private readonly unitOfWork?: IUnitOfWork,
-    private readonly productRepository?: IProductRepository,
-    private readonly outboxWriter?: IOutboxWriter,
   ) {}
 
   async execute(input: ICreatePaymentLinkInput): Promise<ICreatePaymentLinkOutput> {
-    if (this.unitOfWork) {
-      return this.unitOfWork.execute((repos) => this.executeInTransaction(input, repos));
-    }
-
-    return this.executeInTransaction(input, {
-      storeRepository: this.storeRepository,
-      pixChargeRepository: this.pixChargeRepository,
-      paymentLinkRepository: this.paymentLinkRepository,
-      productRepository: this.productRepository ?? unwiredProductRepository(),
-      outboxWriter: this.outboxWriter ?? unwiredOutboxWriter(),
-    });
+    return this.unitOfWork.execute((repos) => this.executeInTransaction(input, repos));
   }
 
   async executeInTransaction(
     input: ICreatePaymentLinkInput,
     repos: Pick<
-      import('../../domain/repositories/unit-of-work.interface').ITransactedRepositories,
+      ITransactedRepositories,
       | 'storeRepository'
       | 'pixChargeRepository'
       | 'paymentLinkRepository'
@@ -181,34 +164,4 @@ export class CreatePaymentLinkUseCase {
     }
     return expiresAt;
   }
-}
-
-/**
- * O caminho sem UnitOfWork existe para wiring legado/tests. Se alguem chamar
- * com `items` por esse caminho sem ter injetado um IProductRepository, isso e
- * erro de configuracao e nao de entrada do usuario -- falha alto em vez de
- * criar um link com itens vazios.
- */
-function unwiredProductRepository(): IProductRepository {
-  const fail = (): never => {
-    throw new Error(
-      'CreatePaymentLinkUseCase: items require a productRepository (inject IUnitOfWork or IProductRepository)',
-    );
-  };
-  return new Proxy({} as IProductRepository, { get: () => fail });
-}
-
-/**
- * Mesma razao do `unwiredProductRepository`: sem UnitOfWork nao ha transacao
- * onde gravar o outbox, e criar um link sem anunciar sua criacao deixaria o
- * catalogo de eventos mentindo. Erro de configuracao, nao de entrada.
- */
-function unwiredOutboxWriter(): IOutboxWriter {
-  return {
-    save: () => {
-      throw new Error(
-        'CreatePaymentLinkUseCase: emitting payment_link.created requires an IUnitOfWork',
-      );
-    },
-  };
 }

@@ -46,8 +46,8 @@ export class FulfillCheckoutSessionDto {
 
   /**
    * Obrigatorio em `CREDIT_CARD`, no mesmo formato do `POST /payments`. Passa
-   * cru: o formato e regra do dominio (422 `INVALID_CARD`). Nunca e gravado
-   * inteiro.
+   * cru: o formato e regra do dominio (422 `INVALID_CARD`, inclusive um campo
+   * que o cartao nao tem). Nunca e gravado inteiro.
    */
   @Allow()
   card?: CardInput;

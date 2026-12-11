@@ -3,7 +3,9 @@ import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.erro
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { ICustomerRepository } from '../../domain/repositories/customer.repository.interface';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
+import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { resolveCustomerByExternalId } from './customer-history.helpers';
+import { expireIfOverdue } from './expire-payment.use-case';
 
 export interface IGetCustomerHistoryPaymentInput {
   storeId: string;
@@ -20,6 +22,7 @@ export class GetCustomerHistoryPaymentUseCase {
   constructor(
     private readonly customerRepository: ICustomerRepository,
     private readonly paymentRepository: IPaymentRepository,
+    private readonly unitOfWork: IUnitOfWork,
   ) {}
 
   async execute(input: IGetCustomerHistoryPaymentInput): Promise<IGetCustomerHistoryPaymentOutput> {
@@ -39,13 +42,8 @@ export class GetCustomerHistoryPaymentUseCase {
       throw new PaymentNotFoundError(input.paymentId);
     }
 
-    if (payment.isPending() && payment.hasExpired()) {
-      payment.expire();
-      await this.paymentRepository.update(payment);
-    }
-
     return {
-      payment: payment.toObject(),
+      payment: await expireIfOverdue(this.unitOfWork, payment),
     };
   }
 }

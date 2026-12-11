@@ -185,4 +185,52 @@ describe('TransactionalIdempotencyService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
     expect(operation).not.toHaveBeenCalled();
   });
+
+  it('runs the precondition in the same transaction, before reserving the key', async () => {
+    const { service, repos } = makeService({
+      status: IdempotencyReservationStatus.RESERVED,
+      key: { id: 'db-idem-1' },
+    });
+    const calls: string[] = [];
+    repos.idempotencyKeyRepository.reserve.mockImplementation(async () => {
+      calls.push('reserve');
+      return {
+        status: IdempotencyReservationStatus.RESERVED,
+        key: { id: 'db-idem-1' },
+      };
+    });
+    const precondition = jest.fn(async () => {
+      calls.push('precondition');
+    });
+
+    await service.execute({
+      ...input,
+      precondition,
+      operation: jest.fn().mockResolvedValue({ ok: true }),
+    });
+
+    expect(precondition).toHaveBeenCalledWith(repos);
+    expect(calls).toEqual(['precondition', 'reserve']);
+  });
+
+  it('reserves nothing and runs nothing when the precondition refuses', async () => {
+    const { service, repos, cacheService } = makeService({
+      status: IdempotencyReservationStatus.RESERVED,
+      key: { id: 'db-idem-1' },
+    });
+    const refusal = new Error('store not found');
+    const operation = jest.fn();
+
+    await expect(
+      service.execute({
+        ...input,
+        precondition: jest.fn().mockRejectedValue(refusal),
+        operation,
+      }),
+    ).rejects.toBe(refusal);
+
+    expect(repos.idempotencyKeyRepository.reserve).not.toHaveBeenCalled();
+    expect(operation).not.toHaveBeenCalled();
+    expect(cacheService.set).not.toHaveBeenCalled();
+  });
 });

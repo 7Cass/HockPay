@@ -133,6 +133,39 @@ export class ExpirePaymentUseCase {
 }
 
 /**
+ * O que uma leitura faz com o pagamento que acabou de ler sem trava: se ele
+ * esta PENDING e vencido, entrega ao caminho unico de expiracao, numa
+ * transacao com a linha travada; senao, so devolve.
+ *
+ * A leitura nao grava por conta propria. Sob a trava o estado e conferido de
+ * novo, porque um confirm pode ter comitado entre a leitura sem trava e esta:
+ * nesse caso vale o que esta no banco (CONFIRMED), e nada e gravado.
+ */
+export async function expireIfOverdue(
+  unitOfWork: IUnitOfWork,
+  payment: Payment,
+  requestId?: string,
+): Promise<PaymentObject> {
+  if (!payment.hasExpired()) {
+    return payment.toObject();
+  }
+
+  return unitOfWork.execute(async (repos) => {
+    const locked = await repos.paymentRepository.findByIdAndStoreIdForUpdate(
+      payment.id,
+      payment.storeId,
+    );
+    if (!locked) {
+      throw new PaymentNotFoundError(payment.id);
+    }
+    if (!locked.hasExpired()) {
+      return locked.toObject();
+    }
+    return expirePendingPayment(repos, locked, requestId);
+  });
+}
+
+/**
  * Expira um pagamento PENDING que o chamador ja travou, com tudo que a
  * expiracao carrega: a cobranca aberta, `payment.expired` e, quando esta
  * transicao e a que fecha a cobranca de um link, `payment_link.expired`.

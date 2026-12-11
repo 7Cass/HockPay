@@ -233,7 +233,7 @@ Existem dois principais, e eles nao se cruzam:
 
 ## Idempotencia
 
-Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments`, `POST /withdrawals`, `POST /refunds`, `POST /payment-links`, `POST /checkout-sessions`. A reserva e unica por `key + storeId + environment` (JWT = ambiente da sessao; API key = environment da key). Replay so ocorre quando a mesma chave, store, ambiente e fingerprint HTTP batem.
+Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments`, `POST /withdrawals`, `POST /refunds`, `POST /payment-links`, `POST /checkout-sessions`. A reserva e unica por `key + storeId + environment` (JWT = ambiente da sessao; API key = environment da key). Replay so ocorre quando a mesma chave, store, ambiente e fingerprint HTTP batem. O `POST /checkout-sessions/:token/fulfill`, publico, nao usa `Idempotency-Key`: a sessao e a chave. O fulfill trava a sessao na transacao, e um retry depois de Pix gerado ou cartao aprovado devolve o pagamento que a fechou, sem criar outro; uma Recusa deixa a sessao `OPEN` e cada retry grava uma nova tentativa, entao a rota tem teto de 10 por minuto por token publico (`@ThrottlePerPublicToken({ limit: 10 })`), o mesmo numero das rotas publicas de pay/fail do link (la contado por IP).
 
 - O fingerprint e o hash do metodo, do path e do body **cru** (antes do `ValidationPipe`): o interceptor compara as retentativas com ele, e o registro no Postgres nasce do mesmo hash. Nas rotas de saque e estorno do operador, que nao passam pelo interceptor, o hash e o do DTO.
 - A chave tem no maximo 255 caracteres; acima disso a resposta e `400 IDEMPOTENCY_KEY_INVALID`.

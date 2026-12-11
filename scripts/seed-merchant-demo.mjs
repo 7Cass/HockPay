@@ -60,9 +60,7 @@ import {
   CustomerRepository,
   HmacSignerService,
   PaymentLinkRepository,
-  PixChargeRepository,
   ProductRepository,
-  StoreRepository,
   UnitOfWork,
   utcTimestamp,
 } from '@hockpay/infrastructure';
@@ -961,7 +959,6 @@ async function seed(prisma, args, password) {
   const pix = createPixGenerator();
   const feePolicy = new FeePolicy();
   const linkRepository = new PaymentLinkRepository(prisma, CHECKOUT_BASE_URL);
-  const chargeRepository = new PixChargeRepository(prisma);
   const productRepository = new ProductRepository(prisma);
 
   const createPayment = new CreatePaymentUseCase(
@@ -980,18 +977,15 @@ async function seed(prisma, args, password) {
   const completeWithdrawal = new CompleteWithdrawalUseCase(unitOfWork);
   const failWithdrawal = new FailWithdrawalUseCase(unitOfWork);
   const createLink = new CreatePaymentLinkUseCase(
-    linkRepository,
-    chargeRepository,
-    new StoreRepository(prisma),
+    unitOfWork,
     tokenGenerator,
     pix,
     CHECKOUT_BASE_URL,
     PIX_KEY,
-    unitOfWork,
   );
   const payLink = new PayPaymentLinkUseCase(linkRepository, unitOfWork, feePolicy);
   const failLink = new FailPaymentLinkUseCase(linkRepository, unitOfWork, feePolicy);
-  const cancelLink = new CancelPaymentLinkUseCase(linkRepository, chargeRepository, unitOfWork);
+  const cancelLink = new CancelPaymentLinkUseCase(unitOfWork);
   const openLink = new OpenPaymentLinkUseCase(linkRepository);
   const createSession = new CreateCheckoutSessionUseCase(
     unitOfWork,

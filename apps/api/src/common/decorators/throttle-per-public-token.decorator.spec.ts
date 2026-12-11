@@ -1,4 +1,4 @@
-import { Controller, Get, INestApplication, Param } from '@nestjs/common';
+import { Controller, Get, INestApplication, Param, Post } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -11,14 +11,21 @@ import {
   ThrottlePerPublicToken,
 } from './throttle-per-public-token.decorator';
 
-// O @nestjs/throttler nao exporta a chave; ela e `THROTTLER:TRACKER` + nome.
+// O @nestjs/throttler nao exporta as chaves; elas sao `THROTTLER:<campo>` + nome.
 const TRACKER_METADATA = 'THROTTLER:TRACKERdefault';
+const LIMIT_METADATA = 'THROTTLER:LIMITdefault';
 
 @Controller()
 class FakeCheckoutController {
   @Get('sessions/:token')
   @ThrottlePerPublicToken()
   read(@Param('token') token: string) {
+    return { token };
+  }
+
+  @Post('sessions/:token/pay')
+  @ThrottlePerPublicToken({ limit: 1 })
+  pay(@Param('token') token: string) {
     return { token };
   }
 
@@ -69,6 +76,15 @@ describe('ThrottlePerPublicToken', () => {
     await request(server).get('/other').expect(429);
   });
 
+  it('takes a tighter limit for a public mutation, still per token', async () => {
+    const server = app.getHttpServer();
+
+    await request(server).post('/sessions/token-a/pay').expect(201);
+    await request(server).post('/sessions/token-a/pay').expect(429);
+
+    await request(server).post('/sessions/token-b/pay').expect(201);
+  });
+
   it('tracks by the token in the path', () => {
     expect(publicTokenTracker({ params: { token: 'abc' } })).toBe(
       'public-token:abc',
@@ -88,5 +104,21 @@ describe('ThrottlePerPublicToken', () => {
         PaymentLinkController.prototype.openPublic,
       ),
     ).toBe(publicTokenTracker);
+  });
+
+  // O fulfill e publico e grava uma tentativa a cada Recusa: sem teto por
+  // token, um retry em laco infla as tentativas LIVE da Taxa de Recusa.
+  it('caps the public checkout fulfill per token, like the public pay route', () => {
+    const fulfill = CheckoutSessionController.prototype.fulfillSession;
+
+    expect(Reflect.getMetadata(TRACKER_METADATA, fulfill)).toBe(
+      publicTokenTracker,
+    );
+    expect(Reflect.getMetadata(LIMIT_METADATA, fulfill)).toBe(
+      Reflect.getMetadata(
+        LIMIT_METADATA,
+        PaymentLinkController.prototype.payPublic,
+      ),
+    );
   });
 });

@@ -28,6 +28,12 @@ export interface TransactionalIdempotencyInput<TResponse> {
   fingerprint?: IdempotencyFingerprint;
   responseStatus: number;
   ttlSeconds?: number;
+  /**
+   * Roda na mesma transacao, antes da reserva. A reserva tem FK para a loja:
+   * quem recebe o `storeId` de fora da sessao (a mesa) confere aqui que ela
+   * existe, e a recusa sobe sem reservar a chave.
+   */
+  precondition?: (repos: ITransactedRepositories) => Promise<void>;
   operation: (repos: ITransactedRepositories) => Promise<TResponse>;
 }
 
@@ -57,6 +63,8 @@ export class TransactionalIdempotencyService {
     let cacheTtlSeconds = input.ttlSeconds;
 
     const result = await this.unitOfWork.execute(async (repos) => {
+      await input.precondition?.(repos);
+
       const reservation = await repos.idempotencyKeyRepository.reserve({
         key: input.idempotencyKey,
         storeId: input.storeId,

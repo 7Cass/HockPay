@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Environment, PaymentStatus, PixChargeStatus } from '@hockpay/core';
+import { Environment, PaymentLinkListItem, PaymentStatus, PixChargeStatus } from '@hockpay/core';
 import { PaymentLinkRepository } from './payment-link.repository';
 
 describe('PaymentLinkRepository', () => {
@@ -194,14 +194,16 @@ describe('PaymentLinkRepository', () => {
       ]),
     };
 
-    const item = (repository as any).toListItem(row);
+    const item: PaymentLinkListItem = (repository as any).toListItem(row);
+    // Tipado como o read model do core: o contexto de tentativa e parte do tipo.
+    const attempts = item.attempts ?? [];
 
-    expect(item.attempts.map((attempt: any) => attempt.id)).toEqual(['payment-1', 'payment-2']);
-    expect(item.attempts.map((attempt: any) => attempt.attemptNumber)).toEqual([1, 2]);
-    expect(item.attempts[0].attemptCount).toBe(2);
-    expect(item.attempts[1].isLatestAttempt).toBe(true);
-    expect(item.attempts[0].paymentLinkId).toBe('link-1');
-    expect(item.attempts[0].pixCharge.pixTxId).toBe('pix-tx-id');
+    expect(attempts.map((attempt) => attempt.id)).toEqual(['payment-1', 'payment-2']);
+    expect(attempts.map((attempt) => attempt.attemptNumber)).toEqual([1, 2]);
+    expect(attempts[0].attemptCount).toBe(2);
+    expect(attempts[1].isLatestAttempt).toBe(true);
+    expect(attempts[0].paymentLinkId).toBe('link-1');
+    expect(attempts[0].pixCharge?.pixTxId).toBe('pix-tx-id');
   });
 });
 

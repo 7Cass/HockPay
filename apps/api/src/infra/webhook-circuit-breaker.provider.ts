@@ -13,6 +13,9 @@ export const WEBHOOK_CIRCUIT_BREAKER = 'WEBHOOK_CIRCUIT_BREAKER';
  * A API le o estado do breaker; quem escreve e o worker, que e onde as entregas
  * acontecem. Mesmas chaves no mesmo Redis, entao os limiares nao precisam ser
  * repetidos aqui: `status()` so interpreta o que o worker gravou.
+ *
+ * Registrado uma vez, no InfrastructureModule: webhook e operator injetam o
+ * mesmo breaker, com uma conexao so.
  */
 export const webhookCircuitBreakerProvider: Provider = {
   provide: WEBHOOK_CIRCUIT_BREAKER,

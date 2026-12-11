@@ -11,10 +11,8 @@ import { IPaymentLinkRepository } from '../../domain/repositories/payment-link.r
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
 import { FeePolicy } from '../services/fee-policy.service';
 import { forkLineItemSnapshot } from '../../domain/entities/line-item.entity';
-import {
-  enrichPaymentAttempt,
-  PaymentAttemptView,
-} from '../services/payment-attempt-context.service';
+import { PaymentAttemptView } from '../../domain/entities/payment.entity';
+import { enrichPaymentAttempt } from '../services/payment-attempt-context.service';
 import { PaymentLinkNotFoundError } from '../../domain/errors/payment-link-not-found.error';
 import { PaymentLinkUnavailableError } from '../../domain/errors/payment-link-unavailable.error';
 import { emitPaymentLinkEvent } from '../services/payment-link-event.service';

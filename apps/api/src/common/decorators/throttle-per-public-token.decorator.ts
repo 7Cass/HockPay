@@ -21,10 +21,14 @@ import { Throttle } from '@nestjs/throttler';
  * um token absurdo na URL nao vira uma chave absurda.
  *
  * So vale em rota com `:token` no caminho: o Express nao casa parametro vazio.
+ *
+ * Uma mutacao publica (o `fulfill` do checkout) passa um `limit` menor: o balde
+ * continua sendo do token, mas cada Recusa grava uma tentativa, e o teto contem
+ * um retry em laco que inflaria as tentativas da Taxa de Recusa.
  */
 export function publicTokenTracker(req: { params?: Record<string, string> }) {
   return `public-token:${req.params?.token}`;
 }
 
-export const ThrottlePerPublicToken = () =>
-  Throttle({ default: { getTracker: publicTokenTracker } });
+export const ThrottlePerPublicToken = (options: { limit?: number } = {}) =>
+  Throttle({ default: { ...options, getTracker: publicTokenTracker } });

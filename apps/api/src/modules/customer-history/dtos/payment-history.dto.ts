@@ -8,6 +8,7 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { PaymentMethod, PaymentStatus } from '@hockpay/core';
+import type { PaymentCard } from '@hockpay/core';
 
 export class ListCustomerHistoryPaymentsQueryDto {
   @IsOptional()
@@ -49,11 +50,18 @@ export class CustomerHistoryPaymentDto {
   payerEmail?: string;
   status: PaymentStatus;
   paymentMethod: PaymentMethod;
+  /** So no cartao: Bandeira, final e validade. Nunca o numero nem o CVV. */
+  card?: PaymentCard;
   pixTxId?: string;
+  /** Ausente no cartao, que nasce decidido e nao expira. */
   expiresAt?: Date;
   paidAt?: Date;
   releasedAt?: Date;
+  /** No cartao recusado, o motivo da Recusa (`insufficient_funds`...). */
   failedReason?: string;
+  failedAt?: Date;
+  /** A checkout session que originou o pagamento, inclusive numa Recusa. */
+  checkoutSessionId?: string;
   createdAt: Date;
   updatedAt: Date;
 }

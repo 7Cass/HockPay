@@ -100,14 +100,11 @@ describe('gate de habilitacao LIVE na criacao de cobranca', () => {
     function run(store: Store, environment: Environment) {
       const repos = makeRepos(store);
       const useCase = new CreatePaymentLinkUseCase(
-        repos.paymentLinkRepository as any,
-        repos.pixChargeRepository as any,
-        repos.storeRepository as any,
+        { execute: async (work: any) => work(repos) },
         tokenGenerator,
         pixQrCodeGenerator,
         'http://localhost:3333',
         'pix-key',
-        { execute: async (work: any) => work(repos) },
       );
 
       return useCase.execute({

@@ -123,6 +123,46 @@ describe('CustomerHistoryController', () => {
     ).rejects.toBeInstanceOf(CustomerNotFoundError);
   });
 
+  // O historico do cliente e o mesmo pagamento que GET /payments/:id mostra:
+  // uma Recusa de cartao precisa chegar com o cartao, a hora da Recusa e a
+  // sessao do checkout, como la.
+  it('shows a declined card attempt with the fields the payment detail has', async () => {
+    const failedAt = new Date('2026-12-01T12:00:05.000Z');
+    getPaymentUseCase.execute.mockResolvedValue({
+      payment: {
+        id: 'payment-1',
+        amount: 5_000,
+        fee: 0,
+        netAmount: 5_000,
+        currency: 'BRL',
+        status: 'FAILED',
+        paymentMethod: 'CREDIT_CARD',
+        card: { brand: 'VISA', last4: '0002', expMonth: 12, expYear: 2030 },
+        failedReason: 'insufficient_funds',
+        failedAt,
+        checkoutSessionId: 'session-1',
+        createdAt: new Date('2026-12-01T12:00:00.000Z'),
+        updatedAt: failedAt,
+      },
+    });
+
+    const result = await controller.getPayment(
+      'cust_123',
+      'payment-1',
+      'store-1',
+      Environment.LIVE,
+      { authType: 'api_key', store: { id: 'store-1' } } as never,
+    );
+
+    expect(result.payment).toMatchObject({
+      paymentMethod: 'CREDIT_CARD',
+      card: { brand: 'VISA', last4: '0002', expMonth: 12, expYear: 2030 },
+      failedReason: 'insufficient_funds',
+      failedAt,
+      checkoutSessionId: 'session-1',
+    });
+  });
+
   it('maps payment-not-found to 404 on payment detail', async () => {
     getPaymentUseCase.execute.mockRejectedValue(
       new PaymentNotFoundError('payment-1'),
