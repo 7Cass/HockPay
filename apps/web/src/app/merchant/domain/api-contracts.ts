@@ -24,9 +24,8 @@
  *   serviços, a mudança é de casa, não de dono; quando acontecer, estas três
  *   linhas somem daqui.
  *
- * O que deliberadamente NÃO passa: `shared/ui`, `styles/primitives.css`,
- * `libs/ui` e qualquer peça de tela de fora. Essas o console tem as suas, em
- * `merchant/ui`.
+ * O que deliberadamente NÃO passa: `shared/` e qualquer peça de tela de fora.
+ * Essas o console tem as suas, em `merchant/ui`.
  *
  * A costura cresce por fatia. Só entra aqui o que a fatia em curso precisa —
  * uma lista de reexports que adivinha o futuro envelhece sem ninguém notar.

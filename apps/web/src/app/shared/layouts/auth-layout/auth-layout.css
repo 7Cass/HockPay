@@ -1,8 +1,8 @@
 /* A casca das telas de entrada, no carvão da landing: à esquerda o palco com o
    organismo, à direita o formulário que o alimenta. `--accent` troca seco
    aqui; quem pinta com ela anima a própria cópia (ver `.page` em
-   landing/pages/home/home.css). Classes com prefixo `au-`: `mark`, `eyebrow`,
-   `pulse-dot` e companhia são globais em primitives.css e vazariam. */
+   landing/pages/home/home.css). Classes com prefixo `au-`: nome genérico casa com
+   utilitário do Tailwind ou com o estilo de outra superfície. */
 
 :host {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);

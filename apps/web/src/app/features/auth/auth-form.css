@@ -1,7 +1,7 @@
 /* O formulário das telas de entrada, no carvão da landing. Campos editoriais:
    sem caixa, só a linha — que acende quando o campo tem foco, na cor do
-   desfecho. Classes com prefixo `au-`: `field`, `control`, `toggle`, `link`,
-   `eyebrow` e `btn-ink` são globais em primitives.css e vazariam. */
+   desfecho. Classes com prefixo `au-`: nome genérico casa com utilitário do
+   Tailwind ou com o estilo de outra superfície. */
 
 :host {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);

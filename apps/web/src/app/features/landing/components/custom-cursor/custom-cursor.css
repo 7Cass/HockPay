@@ -67,9 +67,17 @@
 }
 
 .label {
+  /* Rótulo de mono em caixa-alta e espaçado, como a landing o mostrava quando
+     herdava o `.label` global que saiu com o design system antigo. */
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   max-width: 80%;
   font-family: var(--font-code);
   font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   line-height: 1.2;
   text-align: center;
   color: var(--color-night);

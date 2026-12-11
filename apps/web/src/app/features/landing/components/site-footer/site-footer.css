@@ -91,6 +91,21 @@
     color 0.5s;
 }
 
+/* O `appReveal` do wordmark: a linha sobe e acende enquanto as letras saem de
+   baixo. Os valores são os que a primitiva global dava, antes de ela sair. */
+.wordmark.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.75s var(--ease),
+    transform 0.75s var(--ease);
+}
+
+.wordmark.reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
 .wordmark.reveal-in .wm-ch {
   transform: none;
 }
@@ -113,7 +128,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .wordmark.reveal,
   .wm-ch {
+    opacity: 1;
     transform: none;
     transition: none;
   }

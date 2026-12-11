@@ -1,7 +1,7 @@
 /* HockPay landing — carvão e osso.
    A página toma a cor do desfecho escolhido no simulador (`--accent`, registrada
-   em styles.css para poder transicionar). Nomes de classe próprios: `label`,
-   `eyebrow`, `chip`, `btn` e `mark` são globais em primitives.css e vazariam. */
+   em styles.css para poder transicionar). Nomes de classe próprios: nome genérico
+   (`ring`, `sticky`, `grid`) vira utilitário do Tailwind e vaza. */
 
 :host {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
