@@ -20,6 +20,7 @@ import { provideUseCase } from 'src/common/provide-use-case';
 import { AuthModule } from '../auth/auth.module';
 import { ApiKeyModule } from '../api-key/api-key.module';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
+import { DisputeModule } from '../dispute/dispute.module';
 
 /**
  * Payment Module
@@ -39,6 +40,7 @@ import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
   imports: [
     AuthModule,
     ApiKeyModule, // Provides ValidateApiKeyUseCase
+    DisputeModule, // Provides OpenDisputeUseCase for simulate/dispute
     BullModule.registerQueue({
       name: 'payment-expiration',
     }),

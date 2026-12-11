@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { PaymentMethod, PaymentStatus } from '@hockpay/core';
-import type { PaymentCard } from '@hockpay/core';
+import type { PaymentCard, PaymentDisputeSummary } from '@hockpay/core';
 
 /**
  * Query DTO for listing payments.
@@ -87,6 +87,8 @@ export class ListPaymentsResponseDto {
     releasedAt?: Date;
     failedReason?: string;
     failedAt?: Date;
+    /** A Disputa do pagamento, ou nulo: o status do pagamento nao muda com ela. */
+    dispute?: PaymentDisputeSummary | null;
     createdAt: Date;
     updatedAt: Date;
   }[];

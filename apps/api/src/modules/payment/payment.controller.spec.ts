@@ -29,6 +29,7 @@ describe('PaymentController', () => {
   let listPaymentsUseCase: { execute: jest.Mock };
   let simulatePaymentUseCase: { execute: jest.Mock };
   let idempotencyService: { execute: jest.Mock };
+  let openDisputeUseCase: { execute: jest.Mock };
   let transactedRepos: Record<string, unknown>;
 
   beforeEach(() => {
@@ -42,6 +43,7 @@ describe('PaymentController', () => {
     getPaymentTimelineUseCase = { execute: jest.fn() };
     listPaymentsUseCase = { execute: jest.fn() };
     simulatePaymentUseCase = { execute: jest.fn() };
+    openDisputeUseCase = { execute: jest.fn() };
     idempotencyService = {
       execute: jest.fn(async (input) => {
         const body = await input.operation(transactedRepos);
@@ -60,6 +62,7 @@ describe('PaymentController', () => {
       listPaymentsUseCase as unknown as ListPaymentsUseCase,
       simulatePaymentUseCase as unknown as SimulateCheckoutPaymentUseCase,
       idempotencyService as any,
+      openDisputeUseCase as any,
     );
   });
 

@@ -1,6 +1,7 @@
 import { PaymentStatus, PaymentMethod } from '@hockpay/core';
 import type {
   PaymentCard,
+  PaymentDisputeSummary,
   CheckoutSessionObject,
   PaymentTimelineEvent,
   ReceiptObject,
@@ -57,6 +58,8 @@ export class PaymentResponseDto {
   /** No cartao recusado, o motivo da Recusa (`insufficient_funds`...). */
   failedReason?: string;
   failedAt?: Date;
+  /** A Disputa do pagamento, ou nulo: o status do pagamento nao muda com ela. */
+  dispute?: PaymentDisputeSummary | null;
   /**
    * A checkout session que originou o pagamento. Toda tentativa do checkout
    * hospedado traz, inclusive o cartao recusado, que nao fecha a sessao.

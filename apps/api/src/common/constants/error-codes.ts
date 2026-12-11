@@ -37,6 +37,8 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   INVALID_SLUG_FORMAT: 400,
   INVALID_WEBHOOK_EVENTS: 400,
   INVALID_PAYMENT_STATUS_TRANSITION: 422,
+  INVALID_DISPUTE_REASON: 400,
+  INVALID_DISPUTE_EVIDENCE: 400,
 
   // Conflict Errors (409 Conflict)
   MERCHANT_ALREADY_EXISTS: 409,
@@ -60,6 +62,12 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   CARD_PAYMENT_ALREADY_DECIDED: 409,
   // Only the risk sweep meets it, and skips it; mapped so it never reads as a 500.
   SUSPICION_ALREADY_OPEN: 409,
+  // Disputa (docs/adr/0015): a regra nao deixa, e a requisicao estava certa.
+  PAYMENT_NOT_DISPUTABLE: 409,
+  PAYMENT_ALREADY_DISPUTED: 409,
+  PAYMENT_DISPUTED: 409,
+  DISPUTE_NOT_OPEN: 409,
+  INVALID_DISPUTE_TRANSITION: 409,
 
   // Not Found Errors (404 Not Found)
   MERCHANT_NOT_FOUND: 404,
@@ -80,6 +88,7 @@ export const ERROR_CODE_MAP: Record<string, number> = {
   RECEIPT_NOT_FOUND: 404,
   WEBHOOK_LOG_NOT_FOUND: 404,
   SUSPICION_NOT_FOUND: 404,
+  DISPUTE_NOT_FOUND: 404,
 
   // Business rule errors (422 Unprocessable Entity)
   BANK_ACCOUNT_NOT_VERIFIED: 422,
@@ -160,6 +169,8 @@ export const ERROR_CATEGORIES = {
     'INVALID_CHECKOUT_PAYMENT_METHODS',
     'PAYMENT_METHOD_NOT_ACCEPTED',
     'INVALID_PAYMENT_STATUS_TRANSITION',
+    'INVALID_DISPUTE_REASON',
+    'INVALID_DISPUTE_EVIDENCE',
   ],
 
   /** Resource already exists or state conflicts */
@@ -185,6 +196,11 @@ export const ERROR_CATEGORIES = {
     'INVALID_SUSPICION_TRANSITION',
     'SUSPICION_ALREADY_OPEN',
     'CARD_PAYMENT_ALREADY_DECIDED',
+    'PAYMENT_NOT_DISPUTABLE',
+    'PAYMENT_ALREADY_DISPUTED',
+    'PAYMENT_DISPUTED',
+    'DISPUTE_NOT_OPEN',
+    'INVALID_DISPUTE_TRANSITION',
   ],
 
   /** Requested resource does not exist */
@@ -206,6 +222,7 @@ export const ERROR_CATEGORIES = {
     'RECEIPT_NOT_FOUND',
     'WEBHOOK_LOG_NOT_FOUND',
     'SUSPICION_NOT_FOUND',
+    'DISPUTE_NOT_FOUND',
   ],
 
   /** Authentication and identity verification failures */

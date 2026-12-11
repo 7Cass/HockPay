@@ -55,6 +55,14 @@ describe('getStatusCodeForError', () => {
     ['CARD_PAYMENT_ALREADY_DECIDED', 409],
     ['INVALID_CHECKOUT_PAYMENT_METHODS', 422],
     ['PAYMENT_METHOD_NOT_ACCEPTED', 422],
+    ['PAYMENT_NOT_DISPUTABLE', 409],
+    ['PAYMENT_ALREADY_DISPUTED', 409],
+    ['PAYMENT_DISPUTED', 409],
+    ['DISPUTE_NOT_OPEN', 409],
+    ['INVALID_DISPUTE_TRANSITION', 409],
+    ['DISPUTE_NOT_FOUND', 404],
+    ['INVALID_DISPUTE_REASON', 400],
+    ['INVALID_DISPUTE_EVIDENCE', 400],
   ] as Array<[string, number]>)('maps %s to %s', (code, status) => {
     expect(getStatusCodeForError(code)).toBe(status);
   });

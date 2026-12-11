@@ -17,6 +17,7 @@ import {
   GetPaymentTimelineUseCase,
   GetPaymentUseCase,
   ListPaymentsUseCase,
+  OpenDisputeUseCase,
   SimulateCheckoutPaymentUseCase,
   Environment,
 } from '@hockpay/core';
@@ -44,6 +45,10 @@ import {
 } from './dtos/list-payments.dto';
 import { SimulatePaymentDto } from './dtos/simulate-payment.dto';
 import { mapWebhookLogToDto } from '../webhook/dtos/webhook-response.dto';
+import {
+  DisputeWithPaymentResponseDto,
+  SimulateDisputeDto,
+} from '../dispute/dtos/dispute.dto';
 
 /**
  * Controller for Payment endpoints.
@@ -65,6 +70,7 @@ export class PaymentController {
     private readonly listPaymentsUseCase: ListPaymentsUseCase,
     private readonly simulatePaymentUseCase: SimulateCheckoutPaymentUseCase,
     private readonly idempotencyService: TransactionalIdempotencyService,
+    private readonly openDisputeUseCase: OpenDisputeUseCase,
   ) {}
 
   /**
@@ -231,6 +237,36 @@ export class PaymentController {
       startDate: query.startDate ? new Date(query.startDate) : undefined,
       endDate: query.endDate ? new Date(query.endDate) : undefined,
       environment,
+    });
+  }
+
+  /**
+   * POST /api/v1/payments/:id/simulate/dispute
+   *
+   * Opens a Disputa on a CONFIRMED card payment (docs/adr/0015), with an
+   * optional `reason` (`fraudulent` when absent). TEST only, and unlike the
+   * checkout actions below it takes the caller's credential (API key or
+   * session): disputing is the integrator's simulation, not the buyer's.
+   *
+   * Declared before `:id/simulate/:action` on purpose: the router takes the
+   * first match, and `dispute` must not fall into the checkout-token route.
+   */
+  @Post(':id/simulate/dispute')
+  @UseGuards(CombinedAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async simulateDispute(
+    @Param('id') id: string,
+    @Body() dto: SimulateDisputeDto,
+    @CurrentStore() storeId: string,
+    @CurrentEnvironment() environment: Environment,
+    @Req() req?: Request,
+  ): Promise<DisputeWithPaymentResponseDto> {
+    return this.openDisputeUseCase.execute({
+      storeId,
+      paymentId: id,
+      reason: dto.reason,
+      callerEnvironment: environment,
+      requestId: getRequestId(req),
     });
   }
 

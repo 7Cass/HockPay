@@ -33,6 +33,7 @@ import { AlertModule } from './modules/alert/alert.module';
 import { PaymentLinkModule } from './modules/payment-link/payment-link.module';
 import { WithdrawalModule } from './modules/withdrawal/withdrawal.module';
 import { OperatorModule } from './modules/operator/operator.module';
+import { DisputeModule } from './modules/dispute/dispute.module';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
@@ -116,6 +117,7 @@ import { getOrCreateRequestId } from './common/request-id';
     PaymentLinkModule,
     WithdrawalModule,
     OperatorModule,
+    DisputeModule,
   ],
   controllers: [AppController],
   providers: [
