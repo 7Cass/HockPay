@@ -206,7 +206,7 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 | `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                                                                                      |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                                                                                           |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker.                                                                   |
-| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda com saldo e extrato, estorno depois de cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, o isolamento TEST/LIVE, e o `DisputeJob` (o cartao `4000000000000259` e o prazo, voltados no banco). Precisa de worker. |
+| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda, estorno apos cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, a decisao da mesa e a recusa de decidir `OPEN`, o isolamento TEST/LIVE e o `DisputeJob` (cartao `4000000000000259`, o prazo). Precisa de worker. |
 | `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                                                                                       |
 | `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                                                                                   |
 | `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                                                                                            |
@@ -400,6 +400,27 @@ curl -X POST http://localhost:3000/api/v1/disputes/DISPUTE_ID/simulate/lose \
 
 Leitura: `GET /api/v1/disputes?status=OPEN&page=1&limit=20` e `GET /api/v1/disputes/DISPUTE_ID`, so do ambiente da key. A proxima liberacao (`/dev/simulate/PAYMENT_ID/release` ou o settlement) cobre o disponivel negativo e grava um `NEGATIVE_COMPENSATED` no extrato. `pnpm smoke:dispute` executa estas receitas na CI.
 
+### Decidir uma Disputa pela mesa
+
+A mesa decide a Disputa **em analise**, depois que o lojista respondeu: uma Disputa `OPEN` ainda e do lojista, que tem o prazo inteiro. Com a sessao de operador (veja "Mesa do operador"), a fila e de todas as lojas e dos dois ambientes; `status` aceita um ou varios, separados por virgula, e `OPEN,UNDER_REVIEW` e "em aberto", a contagem que a pagina da loja mostra:
+
+```bash
+curl "http://localhost:3000/api/v1/operator/disputes?status=UNDER_REVIEW&environment=TEST&storeId=STORE_ID&limit=50&offset=0" \
+  -b /tmp/hockpay-op.cookies
+curl http://localhost:3000/api/v1/operator/disputes/DISPUTE_ID -b /tmp/hockpay-op.cookies
+```
+
+O detalhe traz a loja, o pagamento, o motivo cru do emissor, o prazo e a Evidencia. Decidir pede o desfecho, o ambiente da Disputa (confirmacao, como no estorno pela mesa) e o motivo:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/operator/disputes/DISPUTE_ID/decision \
+  -b /tmp/hockpay-op.cookies \
+  -H "Content-Type: application/json" \
+  -d '{"outcome":"WON","environment":"TEST","reason":"Rastreio confirma a entrega"}'
+```
+
+`WON` devolve o valor do bloqueado ao disponivel (`DISPUTE_WON`, `dispute.won`); `LOST` o tira do bloqueado (`DISPUTE_LOST`, `dispute.lost`). A tarifa nao volta. A Disputa fecha com `decision { by: "OPERATOR", operatorId, reason }`, e a trilha grava `store.dispute_won` ou `store.dispute_lost`, com a loja como alvo, `before { disputeStatus }` e `after { disputeId, paymentId, environment, disputeStatus, amount }`, na mesma transacao. Sem motivo, `422` `OPERATOR_DECISION_REASON_REQUIRED`; uma Disputa `OPEN` ou ja fechada, `409` `DISPUTE_NOT_UNDER_REVIEW`; o ambiente errado, `422` `LIVE_ENVIRONMENT_NOT_ALLOWED`. Na tela, e a pagina **Disputas** da mesa (`/operator/disputes`, atalho `g d`); a aba "Saldo e extrato" da loja mostra as Disputas em aberto do ambiente, com link para a fila filtrada, e o disponivel negativo em destaque. `pnpm smoke:dispute` executa esta receita na CI.
+
 ### Disputa pelo Cartao de teste e pelo prazo
 
 O emissor tambem abre a Disputa sozinho. O Cartao de teste `4000000000000259` aprova como os outros, em TEST e em LIVE, pela API e pelo checkout, e marca o pagamento para ser contestado 2 minutos depois da aprovacao (`payments.dispute_scheduled_at`, que a API nao devolve). Quem abre e o `DisputeJob` do worker, que roda com `WORKER_CRON_DISPUTES` (a cada minuto por padrao; em dev, `*/10 * * * * *` no `.env`). A abertura e a mesma da simulacao, com `fraudulent`: o bruto nao estornado vai para o bloqueado, a tarifa sai do disponivel, `DISPUTE_OPENED` e `FEE_CHARGED` no extrato e `dispute.opened` no webhook. Num pagamento totalmente estornado ou ja disputado antes disso, o job so apaga o marcador. Nao ha gate de habilitacao de LIVE: como o settlement, e o relogio, nao o lojista.
@@ -560,6 +581,9 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `GET /operator/audit-logs?limit=&offset=&operatorId=`            | Trilha append-only.                                                                                                                           |
 | `GET /operator/suspicions?limit=&offset=`                        | Suspeitas abertas do motor de risco, mais antiga primeiro, com `total`. Sem `environment`: Suspeita so existe em LIVE. Leitura pura.          |
 | `POST /operator/suspicions/:id/decision`                         | `{"verdict":"confirmed"\|"dismissed","reason":"..."}`. So veredito, definitivo: a segunda decisao e 409. Sem `environment`.                   |
+| `GET /operator/disputes?status=&environment=&storeId=`           | Disputas de todas as lojas, mais recente primeiro, com `total`. Filtros opcionais; `status` aceita varios. Leitura pura.                      |
+| `GET /operator/disputes/:id`                                     | A Disputa com loja, pagamento, motivo cru, prazo e Evidencia. Leitura pura.                                                                   |
+| `POST /operator/disputes/:id/decision`                           | `{"outcome":"WON"\|"LOST","environment","reason"}`, so em `UNDER_REVIEW`; grava a linha na trilha.                                            |
 
 Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
 

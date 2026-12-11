@@ -1,4 +1,5 @@
 import {
+  DeskDisputeFilter,
   Dispute as DomainDispute,
   DisputeListFilter,
   IDisputeRepository,
@@ -87,6 +88,31 @@ export class DisputeRepository implements IDisputeRepository {
       orderBy: [{ respondBy: 'asc' }, { id: 'asc' }],
       take,
     });
+  }
+
+  async listAcrossStores(
+    filter: DeskDisputeFilter & { limit: number; offset: number },
+  ): Promise<DomainDispute[]> {
+    const rows = await this.prisma.dispute.findMany({
+      where: this.deskWhere(filter),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: filter.limit,
+      skip: filter.offset,
+    });
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  async countAcrossStores(filter: DeskDisputeFilter): Promise<number> {
+    return this.prisma.dispute.count({ where: this.deskWhere(filter) });
+  }
+
+  /** A fila da mesa: cada campo do filtro so entra quando vem. */
+  private deskWhere(filter: DeskDisputeFilter): Prisma.DisputeWhereInput {
+    return {
+      ...(filter.storeId ? { storeId: filter.storeId } : {}),
+      ...(filter.environment ? { environment: filter.environment } : {}),
+      ...(filter.statuses?.length ? { status: { in: filter.statuses } } : {}),
+    };
   }
 
   private where(filter: DisputeListFilter): Prisma.DisputeWhereInput {

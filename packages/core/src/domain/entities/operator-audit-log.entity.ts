@@ -17,6 +17,8 @@ export const OPERATOR_AUDIT_ACTION = {
   STORE_REFUND_CREATED: 'store.refund_created',
   STORE_SUSPICION_CONFIRMED: 'store.suspicion_confirmed',
   STORE_SUSPICION_DISMISSED: 'store.suspicion_dismissed',
+  STORE_DISPUTE_WON: 'store.dispute_won',
+  STORE_DISPUTE_LOST: 'store.dispute_lost',
 } as const;
 
 export type OperatorAuditAction =

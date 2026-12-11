@@ -44,6 +44,9 @@ import {
   ListOpenSuspicionsUseCase,
   ListStoreSuspicionsUseCase,
   ResolveSuspicionUseCase,
+  ListDisputesForOperatorUseCase,
+  GetDisputeForOperatorUseCase,
+  DecideDisputeUseCase,
   OperatorLoginUseCase,
   OperatorLogoutUseCase,
   OperatorRefreshTokenUseCase,
@@ -78,6 +81,7 @@ import { OperatorController } from '../src/modules/operator/operator.controller'
 import { OperatorStoreController } from '../src/modules/operator/operator-store.controller';
 import { OperatorStoreReadController } from '../src/modules/operator/operator-store-read.controller';
 import { OperatorSuspicionController } from '../src/modules/operator/operator-suspicion.controller';
+import { OperatorDisputeController } from '../src/modules/operator/operator-dispute.controller';
 import { OperatorAuthGuard } from '../src/modules/operator/guards/operator-auth.guard';
 import { IS_OPERATOR_ROUTE_KEY } from '../src/modules/operator/decorators/operator-route.decorator';
 import { OperatorJwtService } from '../src/infra/services/operator-jwt.service';
@@ -123,6 +127,9 @@ export type ApiE2eMocks = {
   listOpenSuspicionsUseCase: { execute: jest.Mock };
   listStoreSuspicionsUseCase: { execute: jest.Mock };
   resolveSuspicionUseCase: { execute: jest.Mock };
+  listDisputesForOperatorUseCase: { execute: jest.Mock };
+  getDisputeForOperatorUseCase: { execute: jest.Mock };
+  decideDisputeUseCase: { execute: jest.Mock };
   idempotencyCacheService: {
     get: jest.Mock;
     set: jest.Mock;
@@ -250,6 +257,9 @@ export async function createApiE2eTestApp(): Promise<{
     listOpenSuspicionsUseCase: { execute: jest.fn() },
     listStoreSuspicionsUseCase: { execute: jest.fn() },
     resolveSuspicionUseCase: { execute: jest.fn() },
+    listDisputesForOperatorUseCase: { execute: jest.fn() },
+    getDisputeForOperatorUseCase: { execute: jest.fn() },
+    decideDisputeUseCase: { execute: jest.fn() },
     idempotencyCacheService: {
       get: jest.fn().mockResolvedValue(null),
       set: jest.fn().mockResolvedValue(undefined),
@@ -271,6 +281,7 @@ export async function createApiE2eTestApp(): Promise<{
       OperatorStoreController,
       OperatorStoreReadController,
       OperatorSuspicionController,
+      OperatorDisputeController,
     ],
     providers: [
       {
@@ -344,6 +355,18 @@ export async function createApiE2eTestApp(): Promise<{
       {
         provide: ResolveSuspicionUseCase,
         useValue: mocks.resolveSuspicionUseCase,
+      },
+      {
+        provide: ListDisputesForOperatorUseCase,
+        useValue: mocks.listDisputesForOperatorUseCase,
+      },
+      {
+        provide: GetDisputeForOperatorUseCase,
+        useValue: mocks.getDisputeForOperatorUseCase,
+      },
+      {
+        provide: DecideDisputeUseCase,
+        useValue: mocks.decideDisputeUseCase,
       },
       {
         provide: ValidateApiKeyUseCase,

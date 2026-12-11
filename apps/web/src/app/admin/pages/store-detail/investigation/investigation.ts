@@ -1,5 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEyeOff, lucideReceipt, lucideRefreshCcw, lucideWebhook } from '@ng-icons/lucide';
 
@@ -88,6 +89,7 @@ const REFUNDABLE_STATUSES: readonly PaymentStatus[] = [
     CurrencyPipe,
     DatePipe,
     NgIcon,
+    RouterLink,
     AdmButton,
     AdmChip,
     AdmFact,
@@ -301,6 +303,7 @@ export class OperatorInvestigation {
         break;
       case 'ledger':
         this.reads.loadAccount(storeId, environment);
+        this.reads.loadOpenDisputes(storeId, environment);
         this.reads.loadWithdrawalPolicy(storeId, environment);
         this.reads.loadTransactions(storeId, environment);
         break;

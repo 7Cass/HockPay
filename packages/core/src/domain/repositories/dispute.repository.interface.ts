@@ -31,6 +31,28 @@ export interface IDisputeRepository {
    * and environment, oldest deadline first. The worker loses them.
    */
   findOverdueOpen(now: Date, take: number): Promise<Array<{ id: string }>>;
+
+  /**
+   * A page of the desk's queue: every store and both environments unless the
+   * filter narrows them, newest first.
+   */
+  listAcrossStores(
+    filter: DeskDisputeFilter & { limit: number; offset: number },
+  ): Promise<Dispute[]>;
+
+  countAcrossStores(filter: DeskDisputeFilter): Promise<number>;
+}
+
+/**
+ * The desk's filter. Every field is optional on purpose: the desk works the
+ * queue of all stores, and each Disputa carries its own store and
+ * environment. `statuses` matches any of them (OPEN and UNDER_REVIEW are the
+ * Disputas still open).
+ */
+export interface DeskDisputeFilter {
+  storeId?: string;
+  environment?: Environment;
+  statuses?: DisputeStatus[];
 }
 
 export interface DisputeListFilter {
