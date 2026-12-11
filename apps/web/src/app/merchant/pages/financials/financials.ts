@@ -9,8 +9,10 @@ import {
   LEDGER_QUERY,
   type LedgerEntry,
   accountResource,
+  ledgerFlow,
   ledgerLabel,
   ledgerResource,
+  signedNet,
 } from '../../data/money';
 import { MerchantSession } from '../../data/session';
 import { toApiFailure } from '../../domain/api-error';
@@ -154,11 +156,30 @@ export class ConsoleFinancials {
     return value.length <= 12 ? value : `${value.slice(0, 8)}…`;
   }
 
-  /** No extrato o sinal é a informação — é o único lugar onde valor ganha cor. */
-  protected sign(value: number): 'pos' | 'neg' | null {
-    if (value > 0) return 'pos';
-    if (value < 0) return 'neg';
-    return null;
+  /**
+   * No extrato o sinal é a informação — é o único lugar onde valor ganha cor.
+   * Ele vem da direção do lançamento, e não do número, que a API grava sem
+   * sinal: entrada é verde, saída é vermelha com menos, e o movimento entre
+   * baldes fica sem cor, porque o total não mudou.
+   */
+  protected sign(entry: LedgerEntry): 'pos' | 'neg' | null {
+    switch (ledgerFlow(entry).direction) {
+      case 'credit':
+        return 'pos';
+      case 'debit':
+        return 'neg';
+      default:
+        return null;
+    }
+  }
+
+  protected net(entry: LedgerEntry): number {
+    return signedNet(entry);
+  }
+
+  /** O caminho de um movimento interno; nos outros, a descrição da API. */
+  protected detail(entry: LedgerEntry): string {
+    return ledgerFlow(entry).route ?? (entry.description || this.short(entry.id));
   }
 
   protected isDispute(entry: LedgerEntry): boolean {

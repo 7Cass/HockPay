@@ -113,7 +113,7 @@
               <td class="is-flex">
                 <span class="mer-cell">
                   <span class="mer-cell-main">{{ label(entry) }}</span>
-                  <span class="mer-cell-sub">{{ entry.description || short(entry.id) }}</span>
+                  <span class="mer-cell-sub">{{ detail(entry) }}</span>
                 </span>
               </td>
 
@@ -121,8 +121,8 @@
                 {{ money(entry.amount) }}
               </td>
               <td class="mer-col-num col-fee mer-cell-quiet">−{{ money(entry.fee) }}</td>
-              <td class="mer-col-num" [attr.data-sign]="sign(entry.netAmount)">
-                {{ money(entry.netAmount) }}
+              <td class="mer-col-num" [attr.data-sign]="sign(entry)">
+                {{ money(net(entry)) }}
               </td>
               <td class="mer-col-num col-balance">
                 {{ money(entry.balanceAfter) }}

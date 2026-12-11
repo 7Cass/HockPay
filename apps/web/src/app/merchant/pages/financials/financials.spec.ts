@@ -173,4 +173,47 @@ describe('ConsoleFinancials', () => {
       expect.arrayContaining(['Disputa aberta', 'Disputa ganha', 'Disputa perdida']),
     );
   });
+
+  /*
+   * A API grava todo lançamento sem sinal (`netAmount` positivo, inclusive
+   * estorno e saque): a direção vem do tipo. Debito sai do saldo; movimento
+   * interno só troca o dinheiro de lugar e não muda o total.
+   */
+  describe('a direção de cada lançamento da Disputa', () => {
+    async function row(overrides: Partial<LedgerEntry>) {
+      await open({
+        available: -9000,
+        blocked: 7500,
+        heldAmount: 7500,
+        entries: [entry({ referenceType: 'DISPUTE', referenceId: 'dsp-1111-2222', ...overrides })],
+      });
+      const line = el.querySelector('tbody tr')!;
+      const net = line.querySelectorAll('td')[4];
+      return {
+        net: squash(net),
+        sign: net.getAttribute('data-sign'),
+        sub: squash(line.querySelector('td.is-flex .mer-cell-sub')),
+      };
+    }
+
+    it('the Tarifa de Disputa is a debit: red, with a minus', async () => {
+      const fee = await row({ type: 'FEE_CHARGED', amount: 1500, netAmount: 1500 });
+      expect(fee).toMatchObject({ net: '-R$ 15,00', sign: 'neg' });
+    });
+
+    it('a lost Disputa is a debit: red, with a minus', async () => {
+      const lost = await row({ type: 'DISPUTE_LOST', amount: 8900, netAmount: 8900 });
+      expect(lost).toMatchObject({ net: '-R$ 89,00', sign: 'neg' });
+    });
+
+    it('opening only moves money from available to blocked: neutral, with the route', async () => {
+      const opened = await row({ type: 'DISPUTE_OPENED', amount: 48900, netAmount: 48900 });
+      expect(opened).toEqual({ net: 'R$ 489,00', sign: null, sub: 'Disponível → Bloqueado' });
+    });
+
+    it('winning only moves money back from blocked to available: neutral, with the route', async () => {
+      const won = await row({ type: 'DISPUTE_WON', amount: 12900, netAmount: 12900 });
+      expect(won).toEqual({ net: 'R$ 129,00', sign: null, sub: 'Bloqueado → Disponível' });
+    });
+  });
 });

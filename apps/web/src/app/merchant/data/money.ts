@@ -146,6 +146,56 @@ export function ledgerLabel(type: string, referenceType?: string): string {
   return LEDGER_LABELS[type] ?? type;
 }
 
+/**
+ * Para onde o dinheiro de um lançamento foi.
+ *
+ * A API grava todo lançamento sem sinal (`netAmount` sempre positivo, estorno
+ * e saque inclusive), então o sinal na tela não sai do número: sai do tipo.
+ *
+ * - `credit` entra no saldo da loja;
+ * - `debit` sai dele;
+ * - `move` só troca o dinheiro de balde, e o total não muda — por isso vem
+ *   sem cor e com o caminho (`Disponível → Bloqueado`);
+ * - `info` não move saldo nenhum (o `NEGATIVE_COMPENSATED` conta a história
+ *   de uma liberação que já moveu).
+ */
+export type LedgerDirection = 'credit' | 'debit' | 'move' | 'info';
+
+export interface LedgerFlow {
+  readonly direction: LedgerDirection;
+  /** De que balde para qual, num movimento interno. */
+  readonly route?: string;
+}
+
+const LEDGER_FLOWS: Readonly<Record<string, LedgerFlow>> = {
+  PAYMENT_RECEIVED: { direction: 'credit' },
+  PAYMENT_RELEASED: { direction: 'move', route: 'A receber → Disponível' },
+  REFUND_DEDUCTED: { direction: 'debit' },
+  NEGATIVE_COMPENSATED: { direction: 'info' },
+  WITHDRAWAL_RESERVED: { direction: 'move', route: 'Disponível → Bloqueado' },
+  WITHDRAWAL_SENT: { direction: 'debit' },
+  WITHDRAWAL_REVERSED: { direction: 'move', route: 'Bloqueado → Disponível' },
+  FEE_CHARGED: { direction: 'debit' },
+  DISPUTE_OPENED: { direction: 'move', route: 'Disponível → Bloqueado' },
+  DISPUTE_WON: { direction: 'move', route: 'Bloqueado → Disponível' },
+  DISPUTE_LOST: { direction: 'debit' },
+};
+
+/** Tipo desconhecido (ou o `ADJUSTMENT`, que vai para os dois lados) segue o número. */
+export function ledgerFlow(entry: { type: string; netAmount: number }): LedgerFlow {
+  return (
+    LEDGER_FLOWS[entry.type] ?? {
+      direction: entry.netAmount < 0 ? 'debit' : entry.netAmount > 0 ? 'credit' : 'info',
+    }
+  );
+}
+
+/** O líquido com o sinal da direção: débito negativo, o resto como veio. */
+export function signedNet(entry: { type: string; netAmount: number }): number {
+  const magnitude = Math.abs(entry.netAmount);
+  return ledgerFlow(entry).direction === 'debit' ? -magnitude : magnitude;
+}
+
 /* ── Destinos Pix ─────────────────────────────────────────────────────────── */
 
 export type { PixKeyType };
