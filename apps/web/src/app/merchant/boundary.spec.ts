@@ -85,6 +85,56 @@ describe('fronteira do console', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('domain/ não conhece data/, ui/, pages/ nem shell/', () => {
+    // A seta só aponta para dentro: `domain` é o que as outras camadas leem, e
+    // nunca o contrário.
+    const offenders = files
+      .filter((file) => short(file).startsWith('domain/'))
+      .flatMap((file) =>
+        importsOf(file)
+          .filter((specifier) => !isPackage(specifier))
+          .map((specifier) => relative(MERCHANT, resolve(dirname(file), specifier)))
+          .filter((target) => /^(data|ui|pages|shell)\//.test(target))
+          .map((target) => `${short(file)} -> ${target}`),
+      );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('pages/ e shell/ não fazem HTTP', () => {
+    // A tela lê por `data/` e escreve por comando de `data/`. Um `HttpClient`
+    // aqui seria uma segunda porta para a API, sem o estado de carga, o erro e
+    // a invalidação que `data/` já resolve.
+    const offenders = files
+      .filter((file) => /^(pages|shell)\//.test(short(file)))
+      .filter((file) => !file.endsWith('.spec.ts'))
+      .filter((file) => {
+        const source = readFileSync(file, 'utf8');
+        return (
+          importsOf(file).some((name) => name.startsWith('@angular/common/http')) ||
+          /\b(httpResource|HttpClient|ApiClientService)\b/.test(source)
+        );
+      })
+      .map(short);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('os tokens do console vivem na raiz dele, não no documento', () => {
+    // Lojista e mesa dividem a origem: um token `--mer-` em `:root` (ou em
+    // `html`/`body`) mudaria a cor da mesa aberta na outra aba.
+    const styles = walk(MERCHANT).filter((file) => file.endsWith('.css'));
+    const global = join(dirname(dirname(MERCHANT)), 'styles.css');
+    const offenders = [...styles, global].flatMap((file) =>
+      documentTokenRules(readFileSync(file, 'utf8'), 'mer').map(
+        (selector) => `${relative(dirname(MERCHANT), file)} -> ${selector}`,
+      ),
+    );
+
+    expect(styles.length).toBeGreaterThan(0);
+    expect(offenders).toEqual([]);
+  });
+
   it('data/ não conhece tela', () => {
     const offenders = files
       .filter((file) => short(file).startsWith('data/'))
@@ -245,6 +295,20 @@ const LEGACY_CLASSES = new Set([
   'timeline-when',
   'toggle',
 ]);
+
+/**
+ * Os seletores de documento (`:root`, `html`, `body`) que declaram um token com
+ * o prefixo dado. Lê só os blocos mais internos, que é onde moram declarações,
+ * depois de tirar os comentários (que citam `:root` para explicar a regra).
+ */
+function documentTokenRules(css: string, prefix: string): string[] {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const token = new RegExp(`--${prefix}-[\\w-]+\\s*:`);
+  return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => token.test(body))
+    .map(([, selector]) => selector.trim())
+    .filter((selector) => /(^|[\s,>+~(]):root\b|(^|[\s,])(html|body)\b/.test(selector));
+}
 
 function findMerchantDir(): string {
   const candidates = [
