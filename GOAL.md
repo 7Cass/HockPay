@@ -3,11 +3,6 @@
 So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 `docs/adr/`; o que ja foi feito esta no `git log`.
 
-## Esperando decisao
-
-- **Editar cliente no dashboard.** `PATCH /customers/:externalId` existe na API e nao
-  tem tela. Em estudo: e decisao de produto, nao acabamento.
-
 ## Achados sem dono
 
 - **A API nao tem `trust proxy`.** Atras de um balanceador, todos os limites por IP

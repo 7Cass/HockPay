@@ -200,7 +200,7 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 
 | Script                                         | Valida                                                                                                                                                                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST e webhook entregue pelo worker.                                                                                                                       |
+| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST, webhook entregue pelo worker, e o lojista editando pelo id o cliente sem `externalId` que o pagamento criou (troca o e-mail, limpa o telefone com `null`) sem mudar o pagador do pagamento.                                                                                                                       |
 | `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                      |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                           |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker. |
@@ -400,6 +400,19 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 ```
 
 A sessao vale para a loja e o ambiente correntes do lojista (`currentStoreId`, `currentEnvironment`). Sem loja ainda, crie uma em `POST /api/v1/stores` com o mesmo `-b`/`-c`: a resposta re-emite os cookies ja com a loja nova.
+
+### Editar cliente
+
+O cliente e da loja, sem ambiente: a edicao vale para TEST e LIVE. Pelo id interno (o `id` do cliente, ou o `customerId` do pagamento) alcanca qualquer cliente da loja, inclusive o que nasceu no payment link ou no checkout sem `externalId`. Aceita sessao ou API key. Campo ausente nao muda; `null` limpa. Documento e `externalId` nao se editam (o pipe responde `400`).
+
+```bash
+curl -X PATCH http://localhost:3000/api/v1/customers/id/CUSTOMER_ID \
+  -b /tmp/hockpay.cookies \
+  -H "Content-Type: application/json" \
+  -d '{"email":"novo@exemplo.com","phone":null}'
+```
+
+A resposta e o cadastro gravado, com o e-mail novo e sem `phone`. `GET /api/v1/customers/id/CUSTOMER_ID` le de volta. Pagamentos e recibos ja emitidos continuam com o `payerEmail` de antes. O integrador faz o mesmo por `PATCH /api/v1/customers/EXTERNAL_ID`, com o mesmo corpo e o mesmo `null`. E-mail invalido e CEP fora de `00000-000`/`00000000` respondem `400`.
 
 ### Criar Payment Link
 
