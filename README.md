@@ -15,7 +15,7 @@ HockPay is a developer-first **simulated Pix payments platform**: a full-stack T
 - **Ledger-based financials.** Each store has separate TEST and LIVE accounts with `pending`, `available` and `blocked` balances, plus refunds, receipts, bank accounts and simulated withdrawals that reserve balance through the ledger.
 - **TEST/LIVE environments.** Stores start in TEST. LIVE requires operator approval, and the dashboard session carries the active environment.
 - **Operator console.** A separate principal with its own authentication approves stores for LIVE, changes commercial terms, investigates stores and moves money on a store's behalf. Every decision is written to an append-only audit trail in the same transaction.
-- **Risk engine.** A worker sweep flags LIVE stores with four independent Suspicion types (volume, atypical amount, rapid payments and card decline rate) for the operator to confirm or dismiss. It only flags: no payment is declined and no store is suspended by it.
+- **Risk engine.** A worker sweep over LIVE stores raises Suspeitas of four independent types (Volume, Valor atipico, Transacoes rapidas and Taxa de Recusa) for the operator to confirm or dismiss. It only raises them: it never refuses a payment or suspends a store.
 - **Clean architecture.** Domain rules, ports and use cases live in `packages/core`. Prisma repositories, a `UnitOfWork` and the other adapters live in `packages/infrastructure`.
 
 ## Architecture
@@ -133,13 +133,13 @@ Implemented and covered by tests:
 - webhooks, alerts, receipts and refunds;
 - financials and withdrawals;
 - TEST/LIVE environments and the operator console;
-- a risk engine that flags suspicious LIVE activity for the operator (it never blocks a payment).
+- a risk engine that raises Suspeitas on LIVE activity for the operator (it never blocks a payment).
 
 Out of scope for now:
 
 - real card processing (credit card is simulated, with no acquirer);
 - boleto and debit (modeled in the schema only; the API rejects them);
-- automatic anti-fraud actions (the risk engine flags, the operator decides);
+- automatic anti-fraud actions (the risk engine raises Suspeitas, the operator decides);
 - marketplace and split payments.
 
 [Current State](./docs/CURRENT_STATE.md) is the canonical, feature-by-feature status.
