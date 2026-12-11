@@ -45,7 +45,6 @@ export * from './domain/value-objects/store-live-status.vo';
 export * from './domain/value-objects/time-range.vo';
 
 // Domain - Constants
-export * from './application/ports/webhook-circuit-breaker.port';
 export * from './domain/constants/event-catalog';
 export * from './application/services/event-catalog-examples';
 export * from './application/services/event-catalog-doc';
@@ -194,13 +193,15 @@ export * from './application/ports/alert-sender.port';
 export * from './application/ports/hmac-signer.port';
 export * from './application/ports/idempotency-cache.port';
 export * from './application/ports/encryption.port';
+export * from './application/ports/webhook-circuit-breaker.port';
 
 // Application - Services
 export * from './application/services/fee-policy.service';
 export * from './application/services/offset-page';
 export * from './application/services/pix-merchant-city';
 export * from './application/services/line-item-resolver.service';
-export * from './application/services/payment-attempt-context.service';
+// So a numeracao das tentativas: o repositorio de Payment Link a usa.
+export { enrichPaymentAttempts } from './application/services/payment-attempt-context.service';
 export * from './application/services/public-payment-view';
 export * from './application/services/webhook-payload-builder.service';
 export * from './application/services/webhook-url-policy.service';
@@ -260,7 +261,11 @@ export * from './application/use-cases/get-payment.use-case';
 export * from './application/use-cases/get-payment-timeline.use-case';
 export * from './application/use-cases/list-payments.use-case';
 export * from './application/use-cases/confirm-payment.use-case';
-export * from './application/use-cases/expire-payment.use-case';
+export {
+  ExpirePaymentUseCase,
+  type IExpirePaymentInput,
+  type IExpirePaymentOutput,
+} from './application/use-cases/expire-payment.use-case';
 export * from './application/use-cases/fail-payment.use-case';
 export * from './application/use-cases/release-payment.use-case';
 export * from './application/use-cases/process-webhook.use-case';
@@ -297,13 +302,20 @@ export * from './application/use-cases/get-account.use-case';
 export * from './application/use-cases/list-transactions.use-case';
 export * from './application/use-cases/get-dashboard-overview.use-case';
 export * from './application/use-cases/create-bank-account.use-case';
-export * from './application/use-cases/list-bank-accounts.use-case';
+export {
+  ListBankAccountsUseCase,
+  type BankAccountWithUsage,
+} from './application/use-cases/list-bank-accounts.use-case';
 export * from './application/use-cases/delete-bank-account.use-case';
 export * from './application/use-cases/set-default-bank-account.use-case';
 export * from './application/use-cases/get-receipt.use-case';
 export * from './application/use-cases/list-receipts.use-case';
 export * from './application/use-cases/create-refund.use-case';
-export * from './application/use-cases/create-withdrawal.use-case';
+export {
+  CreateWithdrawalUseCase,
+  type ICreateWithdrawalInput,
+  type ICreateWithdrawalOutput,
+} from './application/use-cases/create-withdrawal.use-case';
 export * from './application/use-cases/get-withdrawal-policy.use-case';
 export * from './application/use-cases/list-withdrawals.use-case';
 export * from './application/use-cases/get-withdrawal.use-case';
