@@ -300,7 +300,6 @@ export * from './application/use-cases/create-bank-account.use-case';
 export * from './application/use-cases/list-bank-accounts.use-case';
 export * from './application/use-cases/delete-bank-account.use-case';
 export * from './application/use-cases/set-default-bank-account.use-case';
-export * from './application/use-cases/create-receipt.use-case';
 export * from './application/use-cases/get-receipt.use-case';
 export * from './application/use-cases/list-receipts.use-case';
 export * from './application/use-cases/create-refund.use-case';
