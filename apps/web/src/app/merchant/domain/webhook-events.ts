@@ -91,6 +91,31 @@ export const EVENT_GROUPS: readonly EventGroup[] = [
     ],
   },
   {
+    label: 'Disputas',
+    options: [
+      {
+        value: 'dispute.opened',
+        label: 'Disputa aberta',
+        hint: 'O emissor contestou um cartão: o valor ficou bloqueado e o prazo de resposta começou.',
+      },
+      {
+        value: 'dispute.evidence_submitted',
+        label: 'Evidência enviada',
+        hint: 'A resposta da loja foi registrada e a Disputa está em análise.',
+      },
+      {
+        value: 'dispute.won',
+        label: 'Disputa ganha',
+        hint: 'O valor bloqueado voltou ao saldo disponível. A tarifa não volta.',
+      },
+      {
+        value: 'dispute.lost',
+        label: 'Disputa perdida',
+        hint: 'O valor bloqueado saiu de vez da loja.',
+      },
+    ],
+  },
+  {
     label: 'Saques',
     options: [
       {
