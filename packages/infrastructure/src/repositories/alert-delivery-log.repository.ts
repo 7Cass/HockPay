@@ -11,7 +11,7 @@ import {
   Prisma,
   PrismaClient,
 } from '@hockpay/database';
-import { toNullable } from './prisma-mapping';
+import { fromPrismaJson, toNullable, toPrismaJson } from './prisma-mapping';
 
 export class AlertDeliveryLogRepository implements IAlertDeliveryLogRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -84,7 +84,7 @@ export class AlertDeliveryLogRepository implements IAlertDeliveryLogRepository {
       eventType: log.eventType,
       channel: toPrismaChannel(log.channel),
       status: toPrismaStatus(log.status),
-      payload: log.payload as Prisma.InputJsonValue,
+      payload: toPrismaJson(log.payload),
       responseStatus: log.responseStatus,
       responseBody: log.responseBody,
       errorMessage: log.errorMessage,
@@ -122,7 +122,7 @@ export class AlertDeliveryLogRepository implements IAlertDeliveryLogRepository {
       eventType: log.eventType,
       channel: toDomainChannel(log.channel),
       status: toDomainStatus(log.status),
-      payload: log.payload as Record<string, unknown>,
+      payload: fromPrismaJson<Record<string, unknown>>(log.payload),
       responseStatus: log.responseStatus ?? undefined,
       responseBody: log.responseBody ?? undefined,
       errorMessage: log.errorMessage ?? undefined,

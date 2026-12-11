@@ -2,7 +2,6 @@ import {
   CountOperatorAuditLogsQuery,
   IOperatorAuditLogRepository,
   ListOperatorAuditLogsQuery,
-  OperatorAuditAction,
   OperatorAuditLog as DomainOperatorAuditLog,
   OperatorAuditState,
 } from '@hockpay/core';
@@ -11,6 +10,11 @@ import {
   Prisma,
   PrismaClient,
 } from '@hockpay/database';
+import {
+  fromPrismaJsonObject,
+  toDomainOperatorAuditAction,
+  toPrismaJsonOrNull,
+} from './prisma-mapping';
 
 /**
  * Append-only trail.
@@ -29,8 +33,8 @@ export class OperatorAuditLogRepository implements IOperatorAuditLogRepository {
         action: log.action,
         targetType: log.targetType,
         targetId: log.targetId,
-        before: (log.before ?? Prisma.JsonNull) as Prisma.InputJsonValue,
-        after: (log.after ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+        before: toPrismaJsonOrNull(log.before),
+        after: toPrismaJsonOrNull(log.after),
         reason: log.reason,
         requestId: log.requestId,
         createdAt: log.createdAt,
@@ -65,11 +69,11 @@ export class OperatorAuditLogRepository implements IOperatorAuditLogRepository {
     return DomainOperatorAuditLog.reconstitute({
       id: log.id,
       operatorId: log.operatorId,
-      action: log.action as OperatorAuditAction,
+      action: toDomainOperatorAuditAction(log.action),
       targetType: log.targetType,
       targetId: log.targetId ?? undefined,
-      before: (log.before as OperatorAuditState | null) ?? undefined,
-      after: (log.after as OperatorAuditState | null) ?? undefined,
+      before: fromPrismaJsonObject<OperatorAuditState>(log.before),
+      after: fromPrismaJsonObject<OperatorAuditState>(log.after),
       reason: log.reason ?? undefined,
       requestId: log.requestId ?? undefined,
       createdAt: log.createdAt,

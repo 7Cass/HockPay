@@ -19,6 +19,9 @@ import {
   CustomerCollectionMode,
   Environment,
   IdempotencyKeyStatus,
+  InternalInvariantError,
+  OPERATOR_AUDIT_ACTION,
+  OperatorAuditAction,
   OutboxEventStatus,
   PaymentMethod,
   PaymentStatus,
@@ -94,6 +97,23 @@ export const toDomainSuspicionReference = enumFromPrisma<
   $Enums.SuspicionReference
 >(true);
 
+const OPERATOR_AUDIT_ACTIONS: ReadonlySet<string> = new Set(Object.values(OPERATOR_AUDIT_ACTION));
+
+/**
+ * Coluna `action` da trilha da mesa -> acao do dominio.
+ *
+ * No banco a coluna e `String`, nao enum: o compilador nao tem o que provar,
+ * entao a checagem e em runtime. O vocabulario e fechado de proposito; uma
+ * acao que o dominio nao conhece e linha gravada por fora do codigo, e passar
+ * adiante sem olhar faria a mesa mostrar e filtrar por algo que nao existe.
+ */
+export function toDomainOperatorAuditAction(value: string): OperatorAuditAction {
+  if (!OPERATOR_AUDIT_ACTIONS.has(value)) {
+    throw new InternalInvariantError(`Unknown operator audit action "${value}" in the trail`);
+  }
+  return value as OperatorAuditAction;
+}
+
 /**
  * Valor do dominio -> coluna `Json` do Prisma.
  *
@@ -110,6 +130,14 @@ export function toPrismaJson(value: unknown): Prisma.InputJsonValue {
 /** Igual a `toPrismaJson`, mas `undefined` continua `undefined` no tipo. */
 export function toOptionalPrismaJson(value: unknown): Prisma.InputJsonValue | undefined {
   return value === undefined ? undefined : toPrismaJson(value);
+}
+
+/**
+ * Valor opcional do dominio -> coluna `Json?` do Prisma. Em coluna `Json?` o
+ * Prisma nao aceita `null` cru: SQL NULL e `Prisma.JsonNull`.
+ */
+export function toPrismaJsonOrNull(value: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNull {
+  return value === null || value === undefined ? Prisma.JsonNull : toPrismaJson(value);
 }
 
 /**
