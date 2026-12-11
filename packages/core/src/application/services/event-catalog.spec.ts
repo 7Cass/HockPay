@@ -15,6 +15,7 @@ import { InternalInvariantError } from '../../domain/errors/internal-invariant.e
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
 import { buildWebhookEventPayload } from './webhook-payload-builder.service';
 import { EVENT_EXAMPLES } from './event-catalog-examples';
+import { WithdrawalPolicy } from './withdrawal-policy.service';
 import { renderEventCatalogMarkdown } from './event-catalog-doc';
 
 const repoRoot = resolve(__dirname, '../../../../..');
@@ -37,6 +38,17 @@ describe('event catalog', () => {
   it('documents an example payload for every catalogued type', () => {
     const missing = ALL_EVENT_TYPES.filter((type) => EVENT_EXAMPLES[type] === undefined);
     expect(missing).toEqual([]);
+  });
+
+  it('shows the withdrawal fee the policy charges, so the example cannot drift from it', () => {
+    const withdrawalTypes = ALL_EVENT_TYPES.filter((type) => type.startsWith('withdrawal.'));
+    expect(withdrawalTypes).not.toEqual([]);
+
+    for (const type of withdrawalTypes) {
+      const data = EVENT_EXAMPLES[type] as { amount: number; fee: number; netAmount: number };
+      expect(data.fee).toBe(WithdrawalPolicy.defaults.feeInCents);
+      expect(data.netAmount).toBe(data.amount - data.fee);
+    }
   });
 
   it('covers the whole payment link lifecycle', () => {

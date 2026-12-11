@@ -145,8 +145,9 @@ const withdrawal: WithdrawalObject = {
   accountId: 'acc_3d91f7b2',
   bankAccountId: 'bnk_88a2c105',
   amount: 50000,
-  fee: 350,
-  netAmount: 49650,
+  // WithdrawalPolicy.defaults.feeInCents.
+  fee: 199,
+  netAmount: 49801,
   environment: Environment.TEST,
   status: WithdrawalStatus.PENDING,
   processingAttempts: 0,
@@ -202,9 +203,14 @@ export const EVENT_EXAMPLES: Record<PublicEventType, Record<string, unknown>> = 
   }),
 
   'withdrawal.created': withdrawalData({}),
-  'withdrawal.processing': withdrawalData({ status: WithdrawalStatus.PROCESSING }),
+  // markProcessing conta a tentativa antes do payout.
+  'withdrawal.processing': withdrawalData({
+    status: WithdrawalStatus.PROCESSING,
+    processingAttempts: 1,
+  }),
   'withdrawal.completed': withdrawalData({
     status: WithdrawalStatus.COMPLETED,
+    processingAttempts: 1,
     paidAt: new Date('2026-05-15T12:20:00.000Z'),
     pixE2eId: 'E1234567820260515122000abcdef123',
   }),
