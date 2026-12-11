@@ -2,8 +2,14 @@ import { HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, tap } from 'rxjs';
 import { ApiClientService, createIdempotencyKey } from '../domain/api-contracts';
-import type { BankAccount, PaymentObject, RefundObject, Withdrawal } from '../domain/api-contracts';
-import type { Account, OperatorEnvironment } from './operator-investigation.service';
+import type {
+  Account,
+  BankAccount,
+  PaymentObject,
+  RefundObject,
+  Withdrawal,
+} from '../domain/api-contracts';
+import type { OperatorEnvironment } from './operator-investigation.service';
 
 export interface OperatorWithdrawalInput {
   bankAccountId: string;

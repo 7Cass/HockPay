@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { ApiClientService } from '../domain/api-contracts';
-import { type Account, OperatorInvestigationService } from './operator-investigation.service';
+import type { Account } from '../domain/api-contracts';
+import { OperatorInvestigationService } from './operator-investigation.service';
 
 describe('OperatorInvestigationService', () => {
   let responses: Subject<{ account: Account }>[];

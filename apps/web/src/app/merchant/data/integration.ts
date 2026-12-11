@@ -1,11 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
-import type {
-  WebhookCircuit,
-  WebhookDeliveryStatus,
-  WebhookLog as WebhookLogDto,
-} from '../domain/api-contracts';
+import type { WebhookCircuit, WebhookLog as WebhookLogDto } from '../domain/api-contracts';
 import { MerchantApi, type Result } from './api';
 import { readable } from './resource-value';
 
@@ -51,8 +47,6 @@ export interface Webhook {
   readonly circuit?: Readonly<WebhookCircuit>;
   readonly createdAt: string;
 }
-
-export type DeliveryStatus = WebhookDeliveryStatus;
 
 export type WebhookLog = Readonly<WebhookLogDto>;
 

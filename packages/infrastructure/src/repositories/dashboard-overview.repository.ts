@@ -1,9 +1,9 @@
 import {
-  DashboardLedgerMovementProjection,
   DashboardOverviewDto,
   DashboardPerformanceProjection,
   Environment,
   IDashboardOverviewRepository,
+  LedgerMovementByType,
 } from '@hockpay/core';
 import { Prisma, PrismaClient, type $Enums } from '@hockpay/database';
 import { utcTimestamp } from '../sql/utc-timestamp';
@@ -80,7 +80,7 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
    * So soma por tipo. Que tipo mexe em qual saldo, e com que sinal, e regra do
    * ledger: `balanceMovementFromLedger`, no core.
    */
-  async getLedgerMovement(input: DashboardRange): Promise<DashboardLedgerMovementProjection> {
+  async getLedgerMovement(input: DashboardRange): Promise<LedgerMovementByType> {
     const [
       paymentReceived,
       paymentReleased,

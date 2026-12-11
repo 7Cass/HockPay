@@ -1,10 +1,8 @@
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
 import { PaymentObject } from '../../domain/entities/payment.entity';
 import { ITransactedRepositories } from '../../domain/repositories/unit-of-work.interface';
-import {
-  paymentEventPayload,
-  PaymentWithAttemptContext,
-} from '../services/payment-attempt-context.service';
+import { PaymentAttemptView } from '../../domain/read-models/payment-attempt';
+import { paymentEventPayload } from '../services/payment-attempt-context.service';
 
 /**
  * Grava o `payment.failed` de um pagamento que acabou de falhar: a falha
@@ -15,7 +13,7 @@ export async function emitPaymentFailed(
   repos: Pick<ITransactedRepositories, 'paymentRepository' | 'outboxWriter'>,
   payment: PaymentObject,
   requestId?: string,
-): Promise<PaymentWithAttemptContext> {
+): Promise<PaymentAttemptView> {
   const payload = await paymentEventPayload(repos.paymentRepository, payment);
   await repos.outboxWriter.save(
     OutboxEvent.create({

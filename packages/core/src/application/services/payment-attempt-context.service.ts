@@ -5,9 +5,7 @@ import {
 } from '../../domain/read-models/payment-attempt';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 
-export type PaymentWithAttemptContext = PaymentAttemptView;
-
-export function enrichPaymentAttempts(payments: PaymentObject[]): PaymentWithAttemptContext[] {
+export function enrichPaymentAttempts(payments: PaymentObject[]): PaymentAttemptView[] {
   const groupedByPixCharge = new Map<string, PaymentObject[]>();
 
   for (const payment of payments) {
@@ -43,7 +41,7 @@ export function enrichPaymentAttempts(payments: PaymentObject[]): PaymentWithAtt
 export function enrichPaymentAttempt(
   payment: PaymentObject,
   relatedAttempts: PaymentObject[],
-): PaymentWithAttemptContext {
+): PaymentAttemptView {
   return (
     enrichPaymentAttempts([
       ...relatedAttempts.filter((attempt) => attempt.id !== payment.id),
@@ -75,7 +73,7 @@ function getStringMetadata(payment: PaymentObject, key: string): string | undefi
 export async function paymentEventPayload(
   paymentRepository: Pick<IPaymentRepository, 'findByPixChargeIdAndStoreId'>,
   payment: PaymentObject,
-): Promise<PaymentWithAttemptContext> {
+): Promise<PaymentAttemptView> {
   const relatedAttempts = payment.pixChargeId
     ? await paymentRepository.findByPixChargeIdAndStoreId(payment.pixChargeId, payment.storeId)
     : [];

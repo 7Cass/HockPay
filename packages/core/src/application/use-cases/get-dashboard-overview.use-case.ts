@@ -1,7 +1,6 @@
 import { AccountNotFoundError } from '../../domain/errors/account-not-found.error';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import {
-  BalanceMovement,
   LedgerMovementByType,
   balanceMovementFromLedger,
 } from '../../domain/policies/balance-movement.policy';
@@ -102,15 +101,6 @@ export interface DashboardPerformanceProjection {
   salesCount: number;
 }
 
-/** What the balance moved in a period; computed in core from the ledger sums. */
-export type DashboardBalanceMovementProjection = BalanceMovement;
-
-/**
- * Sum of `netAmount` per transaction type in a period. The repository only
- * adds; which type moves which bucket is `balanceMovementFromLedger`.
- */
-export type DashboardLedgerMovementProjection = LedgerMovementByType;
-
 export interface DashboardDateRangeInput {
   storeId: string;
   /**
@@ -130,7 +120,7 @@ export interface IDashboardOverviewRepository {
     environment: Environment,
   ): Promise<DashboardAccountBalanceProjection | null>;
   getPerformance(input: DashboardDateRangeInput): Promise<DashboardPerformanceProjection>;
-  getLedgerMovement(input: DashboardDateRangeInput): Promise<DashboardLedgerMovementProjection>;
+  getLedgerMovement(input: DashboardDateRangeInput): Promise<LedgerMovementByType>;
   getChart(input: DashboardDateRangeInput): Promise<DashboardOverviewDto['chart']>;
   getConversion(
     input: Omit<DashboardDateRangeInput, 'accountId'>,

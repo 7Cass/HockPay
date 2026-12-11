@@ -5,7 +5,7 @@ import { PixChargeObject, PixChargeStatus } from '../../domain/entities/pix-char
 import { WithdrawalObject, WithdrawalStatus } from '../../domain/entities/withdrawal.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { PublicEventType } from '../../domain/constants/event-catalog';
-import { PaymentWithAttemptContext } from './payment-attempt-context.service';
+import { PaymentAttemptView } from '../../domain/read-models/payment-attempt';
 import { PaymentLinkEventData } from './payment-link-event.service';
 
 /**
@@ -44,7 +44,7 @@ const pixCharge: PixChargeObject = {
   updatedAt: createdAt,
 };
 
-const basePayment: PaymentWithAttemptContext = {
+const basePayment: PaymentAttemptView = {
   id: EXAMPLE_PAYMENT_ID,
   storeId: EXAMPLE_STORE_ID,
   customerId: 'cus_6e40b2df',
@@ -70,7 +70,7 @@ const basePayment: PaymentWithAttemptContext = {
   isLatestAttempt: true,
 };
 
-const confirmedPayment: PaymentWithAttemptContext = {
+const confirmedPayment: PaymentAttemptView = {
   ...basePayment,
   status: PaymentStatus.CONFIRMED,
   paidAt,
@@ -82,7 +82,7 @@ const confirmedPayment: PaymentWithAttemptContext = {
  * Um cartao recusado: nasce FAILED, sem cobranca Pix e sem expiracao. Do
  * cartao so vem a Bandeira, o final e a validade.
  */
-const declinedCardPayment: PaymentWithAttemptContext = {
+const declinedCardPayment: PaymentAttemptView = {
   id: 'pay_5a7c02de',
   storeId: EXAMPLE_STORE_ID,
   customerId: 'cus_6e40b2df',

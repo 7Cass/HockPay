@@ -35,6 +35,8 @@ export * from './domain/read-models/payment-attempt';
 // and so does the count of card attempts the payments port returns.
 export type { CardInput } from './domain/policies/card-authorization.policy';
 export type { CardAttemptCount } from './domain/policies/decline-rate-rule.policy';
+// What the dashboard port returns: the ledger sums per transaction type.
+export type { LedgerMovementByType } from './domain/policies/balance-movement.policy';
 // The worker asks this policy what to do with a failed payout attempt.
 export { decideWithdrawalRetry } from './domain/policies/withdrawal-retry.policy';
 
