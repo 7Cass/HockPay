@@ -139,6 +139,15 @@ function makeHarness() {
       list: async (filter: DisputeFilter & { limit: number; offset: number }) =>
         matching(filter).slice(filter.offset, filter.offset + filter.limit),
       count: async (filter: DisputeFilter) => matching(filter).length,
+      summarizeHeld: async (scope: DisputeFilter) => {
+        const held = matching(scope).filter(
+          (dispute) => dispute.status === 'OPEN' || dispute.status === 'UNDER_REVIEW',
+        );
+        return {
+          heldCount: held.length,
+          heldAmount: held.reduce((sum, dispute) => sum + dispute.amount, 0),
+        };
+      },
     },
     paymentLinkRepository: {},
     bankAccountRepository: { findById: async () => bankAccount },
@@ -719,6 +728,34 @@ describe('Disputa: leitura', () => {
       environment: Environment.TEST,
     });
     expect(otherStore.total).toBe(0);
+  });
+
+  it('a lista diz quanto do bloqueado esta em Disputa: as abertas e as em analise, qualquer que seja o filtro', async () => {
+    const h = makeHarness();
+    const { dispute: open } = await h.dispute((await h.card({ amount: 10000 })).id);
+    const { dispute: answered } = await h.dispute((await h.card({ amount: 4000 })).id);
+    const { dispute: won } = await h.dispute((await h.card({ amount: 2500 })).id);
+    const { dispute: lost } = await h.dispute((await h.card({ amount: 1200 })).id);
+    await h.evidence(answered.id, { text: 'Entregue.' });
+    await h.simulate(won.id, 'win');
+    await h.simulate(lost.id, 'lose');
+
+    const page = await h.listDisputes.execute({
+      storeId: h.store.id,
+      environment: Environment.TEST,
+      status: 'WON',
+      limit: 1,
+    });
+
+    expect(open.status).toBe('OPEN');
+    expect(page.summary).toEqual({ heldCount: 2, heldAmount: 14000 });
+    expect(h.balance().blocked).toBe(14000);
+
+    const live = await h.listDisputes.execute({
+      storeId: h.store.id,
+      environment: Environment.LIVE,
+    });
+    expect(live.summary).toEqual({ heldCount: 0, heldAmount: 0 });
   });
 
   it('le uma Disputa com o resumo do pagamento, so na loja e no ambiente dela', async () => {

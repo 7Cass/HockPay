@@ -25,10 +25,24 @@ export interface IDisputeRepository {
   list(filter: DisputeListFilter & { limit: number; offset: number }): Promise<Dispute[]>;
 
   count(filter: DisputeListFilter): Promise<number>;
+
+  /**
+   * How much of the store's `blocked` the Disputas still hold in one
+   * environment: the OPEN and UNDER_REVIEW ones, whatever page is asked.
+   */
+  summarizeHeld(scope: DisputeScope): Promise<HeldDisputesSummary>;
 }
 
-export interface DisputeListFilter {
+export interface DisputeScope {
   storeId: string;
   environment: Environment;
+}
+
+export interface HeldDisputesSummary {
+  heldCount: number;
+  heldAmount: number;
+}
+
+export interface DisputeListFilter extends DisputeScope {
   status?: DisputeStatus;
 }

@@ -1,6 +1,8 @@
 import {
   Dispute as DomainDispute,
   DisputeListFilter,
+  DisputeScope,
+  HeldDisputesSummary,
   IDisputeRepository,
   PaymentAlreadyDisputedError,
 } from '@hockpay/core';
@@ -77,6 +79,19 @@ export class DisputeRepository implements IDisputeRepository {
 
   async count(filter: DisputeListFilter): Promise<number> {
     return this.prisma.dispute.count({ where: this.where(filter) });
+  }
+
+  async summarizeHeld(scope: DisputeScope): Promise<HeldDisputesSummary> {
+    const held = await this.prisma.dispute.aggregate({
+      where: {
+        storeId: scope.storeId,
+        environment: scope.environment,
+        status: { in: ['OPEN', 'UNDER_REVIEW'] },
+      },
+      _count: { _all: true },
+      _sum: { amount: true },
+    });
+    return { heldCount: held._count._all, heldAmount: held._sum.amount ?? 0 };
   }
 
   private where(filter: DisputeListFilter): Prisma.DisputeWhereInput {
