@@ -59,7 +59,7 @@ _Avoid_: notificacao
 ## Cartao
 
 **Cartao de teste**:
-Um numero do catalogo publico e fechado que decide o resultado da autorizacao: aprova ou recusa com um motivo. E o mesmo em TEST e em LIVE, porque LIVE tambem e simulado. Qualquer outro numero e erro de requisicao, nunca **Recusa**.
+Um numero do catalogo publico e fechado que decide o resultado da autorizacao: aprova ou recusa com um motivo. Um deles (`4000000000000259`) aprova e e contestado 2 minutos depois, abrindo uma **Disputa** sozinho. E o mesmo em TEST e em LIVE, porque LIVE tambem e simulado. Qualquer outro numero e erro de requisicao, nunca **Recusa**.
 _Avoid_: cartao fake, cartao magico, numero de teste
 
 **Recusa**:

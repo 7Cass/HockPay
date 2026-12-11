@@ -16,7 +16,7 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 ## Disputa: o que falta e o que ficou de fora
 
-A Disputa existe pela API e pela simulacao em TEST (`docs/adr/0015`, spec #58). Proximos, nos tickets da spec: o Cartao de teste `4000000000000259` e o `DisputeJob` que abre as agendadas e perde as vencidas (#60), as telas do lojista (#61) e a decisao pela mesa (#62).
+A Disputa existe pela API, pela simulacao em TEST e pelo Cartao de teste `4000000000000259`, que o `DisputeJob` abre 2 minutos depois da aprovacao, perdendo no prazo as que ficam sem resposta (`docs/adr/0015`, spec #58). Proximos, nos tickets da spec: as telas do lojista (#61) e a decisao pela mesa (#62).
 
 Fora da spec, para depois:
 

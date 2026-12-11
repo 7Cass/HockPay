@@ -232,8 +232,9 @@ jobs:
       # vem depois do isolamento: as lojas dela tem webhook, e o isolamento
       # mede latencia de entrega. O cartao vem depois: espera os webhooks
       # dele e a Suspeita de Valor atipico de um cartao LIVE. A Disputa fecha:
-      # abre, decide e compensa o saldo negativo pela API, e espera os
-      # webhooks dispute.*.
+      # abre, decide e compensa o saldo negativo pela API, espera os webhooks
+      # dispute.* e o DisputeJob abrir a Disputa do Cartao de teste e perder
+      # a vencida.
       - name: Run webhook isolation, operator desk, card and dispute smoke suites
         run: |
           set -o pipefail

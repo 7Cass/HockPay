@@ -37,6 +37,7 @@ Worker NestJS separado para processamento assíncrono e tarefas agendadas.
 | `CleanupLogsJob`            | `WORKER_CRON_CLEANUP_LOGS`             | `0 3 * * *`      | remove logs antigos e eventos processados                        |
 | `CleanupIdempotencyKeysJob` | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS` | `0 4 * * *`      | remove chaves expiradas                                          |
 | `RiskSweepJob`              | `WORKER_CRON_RISK_SWEEP`               | `*/5 * * * *`    | motor de risco: levanta Suspeitas de volume das lojas LIVE       |
+| `DisputeJob`                | `WORKER_CRON_DISPUTES`                 | `* * * * *`      | abre as Disputas do Cartao de teste e perde as vencidas          |
 
 Os agendamentos aceitam expressoes cron de 5 campos ou 6 campos. Use 6 campos para testes com segundos, por exemplo:
 
@@ -45,6 +46,7 @@ WORKER_CRON_SETTLEMENT=*/30 * * * * *
 WORKER_CRON_PAYMENT_EXPIRATION=*/10 * * * * *
 WORKER_CRON_WITHDRAWAL_PROCESSING=*/15 * * * * *
 WORKER_CRON_RISK_SWEEP=*/30 * * * * *
+WORKER_CRON_DISPUTES=*/10 * * * * *
 ```
 
 ## Fluxo Atual de Webhooks

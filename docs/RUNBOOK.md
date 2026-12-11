@@ -86,6 +86,7 @@ API e worker aceitam `REDIS_URL` somente, `REDIS_HOST`/`REDIS_PORT` somente, ou 
 | `WORKER_CRON_CLEANUP_LOGS`                 | Limpeza de logs                                                                                      | `0 3 * * *`                                      |
 | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS`     | Limpeza de chaves idempotentes                                                                       | `0 4 * * *`                                      |
 | `WORKER_CRON_RISK_SWEEP`                   | Varredura do motor de risco (Suspeitas de cada tipo); em dev, `*/30 * * * * *`                       | `*/5 * * * *`                                    |
+| `WORKER_CRON_DISPUTES`                     | Relogio da Disputa (abre as agendadas, perde as vencidas); em dev, `*/10 * * * * *`                  | `* * * * *`                                      |
 | `WORKER_CRON_LOCK_TTL_MS`                  | TTL do lock distribuído                                                                              | `300000`                                         |
 | `WEBHOOK_DELIVERY_CONCURRENCY`             | Entregas de webhook em paralelo por worker                                                           | `5`                                              |
 | `WEBHOOK_CIRCUIT_FAILURE_THRESHOLD`        | Falhas de transporte seguidas antes de abrir o circuito de um destino                                | `5`                                              |
@@ -205,7 +206,7 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 | `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                                                                                      |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                                                                                           |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker.                                                                   |
-| `pnpm run smoke:dispute`                       | Disputa pela API em TEST: abertura num cartao parcialmente estornado (valor, tarifa, disponivel negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda simulados com saldo e extrato, estorno depois de cada desfecho, saque recusado e `NEGATIVE_COMPENSATED` nas liberacoes, os webhooks `dispute.*` e o isolamento TEST/LIVE. Precisa de worker. |
+| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda com saldo e extrato, estorno depois de cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, o isolamento TEST/LIVE, e o `DisputeJob` (o cartao `4000000000000259` e o prazo, voltados no banco). Precisa de worker. |
 | `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                                                                                       |
 | `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                                                                                   |
 | `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                                                                                            |
@@ -292,6 +293,7 @@ Quem decide o resultado e o **Cartao de teste**. O catalogo e publico, fechado e
 | ------------------ | ---------- | ------------------------------- |
 | `4242424242424242` | Visa       | aprova                          |
 | `5555555555554444` | Mastercard | aprova                          |
+| `4000000000000259` | Visa       | aprova e e contestado em 2 min  |
 | `4000000000009995` | Visa       | recusa com `insufficient_funds` |
 | `4000000000009979` | Visa       | recusa com `stolen_card`        |
 | `4000000000000127` | Visa       | recusa com `incorrect_cvc`      |
@@ -397,6 +399,32 @@ curl -X POST http://localhost:3000/api/v1/disputes/DISPUTE_ID/simulate/lose \
 ```
 
 Leitura: `GET /api/v1/disputes?status=OPEN&page=1&limit=20` e `GET /api/v1/disputes/DISPUTE_ID`, so do ambiente da key. A proxima liberacao (`/dev/simulate/PAYMENT_ID/release` ou o settlement) cobre o disponivel negativo e grava um `NEGATIVE_COMPENSATED` no extrato. `pnpm smoke:dispute` executa estas receitas na CI.
+
+### Disputa pelo Cartao de teste e pelo prazo
+
+O emissor tambem abre a Disputa sozinho. O Cartao de teste `4000000000000259` aprova como os outros, em TEST e em LIVE, pela API e pelo checkout, e marca o pagamento para ser contestado 2 minutos depois da aprovacao (`payments.dispute_scheduled_at`, que a API nao devolve). Quem abre e o `DisputeJob` do worker, que roda com `WORKER_CRON_DISPUTES` (a cada minuto por padrao; em dev, `*/10 * * * * *` no `.env`). A abertura e a mesma da simulacao, com `fraudulent`: o bruto nao estornado vai para o bloqueado, a tarifa sai do disponivel, `DISPUTE_OPENED` e `FEE_CHARGED` no extrato e `dispute.opened` no webhook. Num pagamento totalmente estornado ou ja disputado antes disso, o job so apaga o marcador. Nao ha gate de habilitacao de LIVE: como o settlement, e o relogio, nao o lojista.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/payments \
+  -H "Authorization: Bearer hk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cartao-contestado-$(date +%s)" \
+  -d '{"amount":10000,"paymentMethod":"CREDIT_CARD","card":{"number":"4000000000000259","expMonth":12,"expYear":2030,"cvc":"123","holderName":"ANA RIBEIRO"},"customer":{"name":"Ana Ribeiro"}}'
+```
+
+Volta `201` `CONFIRMED` sem `dispute`. Uns 2 minutos depois (mais uma volta do job), `GET /api/v1/payments/PAYMENT_ID` traz `dispute { status: "OPEN", reason: "fraudulent" }`. Para nao esperar, volte o marcador no banco de dev:
+
+```sql
+UPDATE payments SET dispute_scheduled_at = now() WHERE id = 'PAYMENT_ID';
+```
+
+O mesmo job perde no prazo: toda Disputa `OPEN` com o `respondBy` vencido (7 dias depois da abertura) fecha `LOST`, com `decision.by` `SYSTEM`, `DISPUTE_LOST` no extrato e `dispute.lost` no webhook. Uma Disputa `UNDER_REVIEW` ja respondeu e espera a mesa: o prazo nao a toca. Para ver a perda sem esperar 7 dias:
+
+```sql
+UPDATE disputes SET respond_by = now() WHERE id = 'DISPUTE_ID';
+```
+
+Na volta seguinte do job, `GET /api/v1/disputes/DISPUTE_ID` traz `status: "LOST"`. O `smoke:dispute` faz as duas coisas, com o job a cada segundo no `smoke:docker`.
 
 ### Checkout hospedado com cartao
 
