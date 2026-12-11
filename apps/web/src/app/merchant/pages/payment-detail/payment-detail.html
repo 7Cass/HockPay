@@ -5,7 +5,23 @@
   [description]="payment()?.description || 'Tudo que aconteceu com este pagamento.'"
 >
   @if (payment(); as item) {
-    <ng-container pageStatus><mer-chip [status]="item.status" /></ng-container>
+    <ng-container pageStatus>
+      <mer-chip [status]="item.status" />
+      @if (dispute(); as seal) {
+        <!-- O status do pagamento não muda com a Disputa: ela ganha selo próprio. -->
+        <a
+          class="pd-dispute-seal"
+          [routerLink]="['/dashboard/disputes', seal.id]"
+          [title]="'Disputa por ' + disputeReason(seal.reason) + ': abrir'"
+        >
+          <mer-chip
+            [status]="seal.status"
+            [label]="'Disputa · ' + disputeLabel(seal.status)"
+            [tone]="disputeTone(seal.status)"
+          />
+        </a>
+      }
+    </ng-container>
   }
 
   <ng-container pageActions>
@@ -38,6 +54,17 @@
 } @else if (data.isLoading() && !payment()) {
   <mer-page-state variant="loading" message="Lendo a cobrança…" />
 } @else if (payment(); as item) {
+  @if (disputeBlock(); as reason) {
+    <mer-notice tone="warn" heading="Estorno indisponível">
+      {{ reason }}
+      @if (dispute(); as seal) {
+        <a noticeAction merButton size="sm" [routerLink]="['/dashboard/disputes', seal.id]">
+          Ver a Disputa →
+        </a>
+      }
+    </mer-notice>
+  }
+
   <section class="stats">
     <mer-stat label="Bruto" [value]="money(item.amount)" />
     <mer-stat label="Taxa" [value]="'−' + money(item.fee)" />

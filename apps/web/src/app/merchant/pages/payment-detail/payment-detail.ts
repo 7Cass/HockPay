@@ -27,6 +27,12 @@ import {
   refundBlocker,
   refundableAmount,
 } from '../../domain/charge-outcomes';
+import {
+  disputeReasonLabel,
+  disputeRefundBlocker,
+  disputeStatusLabel,
+  disputeStatusTone,
+} from '../../domain/disputes';
 import type { Tone } from '../../domain/tone';
 import {
   MerButton,
@@ -162,6 +168,24 @@ export class ConsolePaymentDetail {
     }
   }
 
+  /* ── Disputa ────────────────────────────────────────────────────────── */
+  protected readonly dispute = computed(() => this.payment()?.dispute ?? null);
+
+  /** Aberta, em análise ou perdida, a Disputa fecha o estorno; ganha, reabre. */
+  protected readonly disputeBlock = computed(() => disputeRefundBlocker(this.dispute()));
+
+  protected disputeLabel(status: string): string {
+    return disputeStatusLabel(status);
+  }
+
+  protected disputeTone(status: string): Tone {
+    return disputeStatusTone(status);
+  }
+
+  protected disputeReason(reason: string): string {
+    return disputeReasonLabel(reason);
+  }
+
   /* ── Estorno ────────────────────────────────────────────────────────── */
   protected readonly refundOpen = signal(false);
   protected readonly refundText = signal('');
@@ -175,12 +199,15 @@ export class ConsolePaymentDetail {
     const payment = this.payment();
     if (!payment) return 'Cobrança não carregada.';
 
-    return refundBlocker({
-      status: payment.status,
-      amount: payment.amount,
-      totalRefunded: payment.totalRefunded,
-      requested: this.refundAmount(),
-    });
+    return (
+      this.disputeBlock() ??
+      refundBlocker({
+        status: payment.status,
+        amount: payment.amount,
+        totalRefunded: payment.totalRefunded,
+        requested: this.refundAmount(),
+      })
+    );
   });
 
   /** Só o botão de abrir olha o estornável; o resto é do `refundBlocker`. */
@@ -188,7 +215,11 @@ export class ConsolePaymentDetail {
     const payment = this.payment();
     if (!payment) return false;
     const status = payment.status as string;
-    return (status === 'CONFIRMED' || status === 'RELEASED') && this.refundable() > 0;
+    return (
+      (status === 'CONFIRMED' || status === 'RELEASED') &&
+      this.refundable() > 0 &&
+      !this.disputeBlock()
+    );
   });
 
   protected openRefund(): void {
