@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { PrismaClient } from '@hockpay/database';
 import {
   createSmokeKit,
   describeResponse as describe,
@@ -10,11 +11,13 @@ import {
 
 /**
  * Disputa de cartao pela API, ponta a ponta, contra a API, o worker e o banco
- * de verdade (spec #58, ticket #59): a abertura pela simulacao em TEST, num
- * cartao ainda a liberar e num ja liberado, as 409, a Evidencia com replay, o ganho e a perda simulados com saldo,
- * extrato e eventos, o estorno depois de cada desfecho, o negativo compensado
- * numa liberacao com o saque recusado antes, e o isolamento entre TEST e
- * LIVE.
+ * de verdade (spec #58, tickets #59 e #60): a abertura pela simulacao em TEST,
+ * num cartao ainda a liberar e num ja liberado, as 409, a Evidencia com
+ * replay, o ganho e a perda simulados com saldo, extrato e eventos, o estorno
+ * depois de cada desfecho, o negativo compensado numa liberacao com o saque
+ * recusado antes, o isolamento entre TEST e LIVE, e o relogio do DisputeJob:
+ * o Cartao de teste 4000000000000259 abrindo a Disputa sozinho e a perda no
+ * prazo, em TEST e LIVE.
  *
  * O spec do core prova as regras com o banco em memoria. Este smoke e o
  * unico lugar que passa pela rota, pelo DTO, pelo mapa de erros, pela
@@ -25,13 +28,20 @@ import {
  * de Disputa e 1.500. Um estorno de 2.500 devolve 41 da taxa (sai 2.459 do
  * pendente); um de 4.000 devolve 66 (sai 3.934).
  *
- * Nada aqui escreve direto no banco. O unico atalho e `operator-create.mjs`,
- * para a mesa aprovar a loja em LIVE, como nos smokes do cartao e da mesa.
+ * Dois atalhos escrevem no banco do `DATABASE_URL`, o da stack:
+ * `operator-create.mjs`, para a mesa aprovar a loja em LIVE, como nos smokes
+ * do cartao e da mesa; e o relogio da Disputa, que volta o
+ * `dispute_scheduled_at` (2 minutos) e o `respond_by` (7 dias) para agora,
+ * para o DisputeJob agir em segundos. O worker roda com
+ * `WORKER_CRON_DISPUTES` a cada segundo no smoke:docker.
  */
 
 const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
 const WEBHOOK_PORT = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_PORT ?? 3999);
 const WEBHOOK_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_WAIT_MS ?? 30000);
+const JOB_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_DISPUTE_JOB_WAIT_MS ?? 20000);
+/** O Cartao de teste que aprova e e contestado 2 minutos depois. */
+const CONTESTED_CARD = '4000000000000259';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const runId = `${Date.now()}-${randomInt(1000, 9999)}`;
@@ -52,6 +62,12 @@ const DISPUTE_EVENTS = [
   'dispute.won',
   'dispute.lost',
 ];
+
+let prisma;
+function db() {
+  prisma ??= new PrismaClient();
+  return prisma;
+}
 
 function cardBody(number) {
   return { number, expMonth: 12, expYear: FUTURE_YEAR, cvc: '123', holderName: 'ANA RIBEIRO' };
@@ -750,6 +766,326 @@ async function scenarioIsolation(ctx) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// 9. O Cartao de teste que contesta, aberto pelo DisputeJob
+// ---------------------------------------------------------------------------
+
+/** O checkout publico, sem credencial, como o navegador do comprador. */
+async function checkoutCard(apiKey, label, number) {
+  const session = await new Client(`checkout ${label}`).request('/checkout-sessions', {
+    method: 'POST',
+    headers: { ...withKey(apiKey), 'Idempotency-Key': `dispute-checkout-${label}-${runId}` },
+    body: { amount: 10000, customerCollectionMode: 'GUEST', paymentMethods: ['CREDIT_CARD'] },
+  });
+  check(
+    session.status === 201 && typeof session.body?.checkoutToken === 'string',
+    `Checkout session ${label} answered ${describe(session)}.`,
+  );
+  const fulfilled = await new Client(`buyer ${label}`).request(
+    `/checkout-sessions/${encodeURIComponent(session.body.checkoutToken)}/fulfill`,
+    {
+      method: 'POST',
+      body: {
+        customer: { name: 'Ana Ribeiro' },
+        paymentMethod: 'CREDIT_CARD',
+        card: cardBody(number),
+      },
+    },
+  );
+  check(
+    fulfilled.status === 200 && fulfilled.body?.sessionStatus === 'COMPLETED',
+    `The checkout card ${label} answered ${describe(fulfilled)}; expected 200 COMPLETED.`,
+  );
+  return fulfilled.body.payment;
+}
+
+async function scheduleOf(paymentId) {
+  return db().payment.findUnique({
+    where: { id: paymentId },
+    select: { paidAt: true, disputeScheduledAt: true },
+  });
+}
+
+/** O atalho do smoke: o marcador vence agora, em vez de daqui a 2 minutos. */
+async function makeScheduleDue(paymentId) {
+  await db().payment.update({
+    where: { id: paymentId },
+    data: { disputeScheduledAt: new Date(Date.now() - 1000) },
+  });
+}
+
+/** O atalho do smoke: o Prazo de resposta vence agora, em vez de daqui a 7 dias. */
+async function makeDeadlineDue(disputeId) {
+  await db().dispute.update({
+    where: { id: disputeId },
+    data: { respondBy: new Date(Date.now() - 1000) },
+  });
+}
+
+/** Espera o DisputeJob agir: o `probe` devolve o resultado, ou nada enquanto nao. */
+async function waitForJob(label, probe) {
+  const deadline = Date.now() + JOB_WAIT_MS;
+  let result = await probe();
+  while (!result && Date.now() < deadline) {
+    await sleep(500);
+    result = await probe();
+  }
+  check(
+    Boolean(result),
+    `After ${JOB_WAIT_MS}ms the DisputeJob did not ${label}. Is the worker up with WORKER_CRON_DISPUTES?`,
+  );
+  return result;
+}
+
+async function readDispute(apiKey, disputeId) {
+  const { dispute } = await new Client('read dispute').ok(`/disputes/${disputeId}`, {
+    headers: withKey(apiKey),
+  });
+  return dispute;
+}
+
+async function scenarioScheduled(ctx) {
+  const { receiver } = ctx;
+
+  step('9. Scheduled: a store of its own, enabled in LIVE, with a dispute webhook in TEST');
+  const merchant = await createMerchant('clock');
+  const storeId = await createStore(merchant, 'clock');
+  const testKey = await createApiKey(merchant, 'TEST');
+  await new Client('clock webhook').ok('/webhooks', {
+    method: 'POST',
+    headers: withKey(testKey),
+    body: { url: receiver.url, events: DISPUTE_EVENTS },
+  });
+  const operator = await createOperator('clock');
+  const desk = operator.client;
+  await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  await merchant.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
+  await desk.ok(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'approve', reason: `smoke dispute clock ${runId}` },
+  });
+  const liveKey = await createApiKey(merchant, 'LIVE');
+
+  step('9. Scheduled: 4000000000000259 approves in TEST and LIVE, by the API and the checkout');
+  const approved = {
+    apiTest: await charge(testKey, 'clock-api-test', { number: CONTESTED_CARD }),
+    apiLive: await charge(liveKey, 'clock-api-live', { number: CONTESTED_CARD }),
+    checkoutTest: await checkoutCard(testKey, 'clock-test', CONTESTED_CARD),
+    checkoutLive: await checkoutCard(liveKey, 'clock-live', CONTESTED_CARD),
+    refunded: await charge(testKey, 'clock-refunded', { number: CONTESTED_CARD }),
+  };
+  for (const [label, payment] of Object.entries(approved)) {
+    check(
+      payment?.status === 'CONFIRMED' &&
+        payment.card?.brand === 'VISA' &&
+        payment.card.last4 === '0259' &&
+        !payment.dispute &&
+        payment.environment === (label.endsWith('Live') ? 'LIVE' : 'TEST'),
+      `The contested card (${label}) is ${JSON.stringify(payment)}; expected CONFIRMED VISA 0259 without dispute.`,
+    );
+    const row = await scheduleOf(payment.id);
+    check(
+      row?.disputeScheduledAt instanceof Date &&
+        row.disputeScheduledAt.getTime() - row.paidAt.getTime() === 2 * 60 * 1000,
+      `The contested card (${label}) stored ${JSON.stringify(row)}; expected disputeScheduledAt 2 minutes after paidAt.`,
+    );
+  }
+  const plain = await charge(testKey, 'clock-plain');
+  check(
+    (await scheduleOf(plain.id))?.disputeScheduledAt === null,
+    'A 4242 card stored a disputeScheduledAt; only the contested card schedules a Dispute.',
+  );
+
+  step('9. Scheduled: one TEST card is refunded in part, another in full, before the issuer');
+  const partial = await refund(merchant, approved.apiTest.id, 2500, 'clock-partial');
+  const full = await refund(merchant, approved.refunded.id, 10000, 'clock-full');
+  check(
+    partial.status === 201 && full.status === 201,
+    `The refunds answered ${describe(partial)} and ${describe(full)}.`,
+  );
+  // 7.376 + 9.835 do checkout + 9.835 da 4242; o totalmente estornado zera.
+  await checkBalance(
+    merchant,
+    { available: 0, pending: 27046, blocked: 0 },
+    'Before the scheduled disputes',
+  );
+
+  step('9. Scheduled: with the marker due, the DisputeJob opens the Disputas, in TEST and LIVE');
+  for (const payment of Object.values(approved)) {
+    await makeScheduleDue(payment.id);
+  }
+  const opened = {};
+  for (const [label, key] of [
+    ['apiTest', testKey],
+    ['apiLive', liveKey],
+    ['checkoutTest', testKey],
+    ['checkoutLive', liveKey],
+  ]) {
+    const payment = await waitForJob(`open the Dispute of ${label}`, async () => {
+      const read = await readPayment(key, approved[label].id);
+      return read.dispute ? read : null;
+    });
+    opened[label] = await readDispute(key, payment.dispute.id);
+  }
+  const expectedAmount = {
+    apiTest: 7500,
+    apiLive: 10000,
+    checkoutTest: 10000,
+    checkoutLive: 10000,
+  };
+  for (const [label, dispute] of Object.entries(opened)) {
+    check(
+      dispute.status === 'OPEN' &&
+        dispute.reason === 'fraudulent' &&
+        dispute.amount === expectedAmount[label] &&
+        dispute.fee === 1500 &&
+        dispute.environment === (label.endsWith('Live') ? 'LIVE' : 'TEST') &&
+        dispute.payment?.status === 'CONFIRMED',
+      `The scheduled Dispute (${label}) is ${JSON.stringify(dispute)}; expected OPEN fraudulent ${expectedAmount[label]} with fee 1500.`,
+    );
+    check(
+      (await scheduleOf(approved[label].id))?.disputeScheduledAt === null,
+      `The marker of ${label} is still set after the Dispute opened.`,
+    );
+  }
+
+  step('9. Scheduled: the same money as the simulation, on the balance and the statement');
+  // 27.046 pendentes ficam; saem do disponivel 7.500 + 10.000 e duas tarifas.
+  await checkBalance(
+    merchant,
+    { available: -20500, pending: 27046, blocked: 17500 },
+    'After the scheduled disputes in TEST',
+  );
+  const liveAccount = await new Client('clock live account').ok('/accounts/me', {
+    headers: withKey(liveKey),
+  });
+  check(
+    liveAccount.account.available === -23000 &&
+      liveAccount.account.pending === 19670 &&
+      liveAccount.account.blocked === 20000,
+    `The LIVE balance is ${JSON.stringify(liveAccount.account)}; expected available -23000, pending 19670, blocked 20000.`,
+  );
+  const openedEntries = await ledger(merchant, 'DISPUTE_OPENED');
+  const feeEntries = await ledger(merchant, 'FEE_CHARGED');
+  for (const label of ['apiTest', 'checkoutTest']) {
+    const dispute = opened[label];
+    const entry = openedEntries.find((item) => item.referenceId === dispute.id);
+    const fee = feeEntries.find((item) => item.referenceId === dispute.id);
+    check(
+      entry?.amount === dispute.amount &&
+        entry.referenceType === 'DISPUTE' &&
+        fee?.amount === 1500 &&
+        fee.referenceType === 'DISPUTE',
+      `The statement of ${label} has ${JSON.stringify({ entry, fee })}; expected DISPUTE_OPENED ${dispute.amount} and FEE_CHARGED 1500.`,
+    );
+  }
+
+  step('9. Scheduled: the fully refunded card only loses the marker');
+  await waitForJob('clear the marker of the fully refunded card', async () => {
+    const row = await scheduleOf(approved.refunded.id);
+    return row?.disputeScheduledAt === null;
+  });
+  const refundedRead = await readPayment(testKey, approved.refunded.id);
+  check(
+    refundedRead.status === 'REFUNDED' && refundedRead.dispute === null,
+    `The fully refunded card reads ${JSON.stringify(refundedRead)}; expected REFUNDED without dispute.`,
+  );
+
+  ctx.clock = { merchant, testKey, liveKey, opened };
+}
+
+// ---------------------------------------------------------------------------
+// 10. Perda no prazo, com o respondBy voltado no banco
+// ---------------------------------------------------------------------------
+
+async function scenarioDeadline(ctx) {
+  const { merchant, testKey, liveKey, opened } = ctx.clock;
+  const { receiver } = ctx;
+
+  step('10. Deadline: one TEST Disputa answers, the other does not; both deadlines pass');
+  const answered = await submitEvidence(testKey, opened.checkoutTest.id, {
+    text: 'Entregue no endereco do comprador.',
+  });
+  check(
+    answered.status === 200 && answered.body?.dispute?.status === 'UNDER_REVIEW',
+    `The evidence answered ${describe(answered)}; expected UNDER_REVIEW.`,
+  );
+  for (const dispute of [opened.apiTest, opened.checkoutTest, opened.apiLive]) {
+    await makeDeadlineDue(dispute.id);
+  }
+
+  step('10. Deadline: the DisputeJob loses the OPEN ones, by the system, in TEST and LIVE');
+  for (const [label, key] of [
+    ['apiTest', testKey],
+    ['apiLive', liveKey],
+  ]) {
+    const lost = await waitForJob(`lose the overdue Dispute ${label}`, async () => {
+      const dispute = await readDispute(key, opened[label].id);
+      return dispute.status === 'LOST' ? dispute : null;
+    });
+    check(
+      lost.decision?.by === 'SYSTEM' &&
+        lost.decision.operatorId === null &&
+        typeof lost.closedAt === 'string' &&
+        lost.evidence === null,
+      `The overdue Dispute (${label}) is ${JSON.stringify(lost)}; expected LOST by SYSTEM.`,
+    );
+  }
+  // Uma volta a mais do job: a UNDER_REVIEW continua com a mesa.
+  await sleep(2000);
+  const underReview = await readDispute(testKey, opened.checkoutTest.id);
+  check(
+    underReview.status === 'UNDER_REVIEW' && underReview.decision === null,
+    `The answered Dispute past its deadline is ${JSON.stringify(underReview)}; expected UNDER_REVIEW untouched.`,
+  );
+
+  step('10. Deadline: the lost amount leaves blocked for good, with DISPUTE_LOST');
+  await checkBalance(
+    merchant,
+    { available: -20500, pending: 27046, blocked: 10000 },
+    'After losing at the deadline',
+  );
+  const [lostEntry] = (await ledger(merchant, 'DISPUTE_LOST')).filter(
+    (item) => item.referenceId === opened.apiTest.id,
+  );
+  check(
+    lostEntry?.amount === 7500 && lostEntry.referenceType === 'DISPUTE',
+    `The statement has ${JSON.stringify(lostEntry)}; expected DISPUTE_LOST 7500.`,
+  );
+  const liveAccount = await new Client('clock live account').ok('/accounts/me', {
+    headers: withKey(liveKey),
+  });
+  check(
+    liveAccount.account.blocked === 10000 && liveAccount.account.available === -23000,
+    `The LIVE balance after the deadline is ${JSON.stringify(liveAccount.account)}; expected blocked 10000.`,
+  );
+
+  step('10. Deadline: dispute.opened and dispute.lost arrive for the scheduled TEST Disputa');
+  const find = (type, id) =>
+    receiver.deliveries.find((item) => item.body?.type === type && item.body?.data?.id === id);
+  const deadline = Date.now() + WEBHOOK_WAIT_MS;
+  const awaited = [
+    ['dispute.opened', opened.apiTest.id],
+    ['dispute.lost', opened.apiTest.id],
+  ];
+  const missing = () => awaited.filter(([type, id]) => !find(type, id));
+  while (missing().length > 0 && Date.now() < deadline) {
+    await sleep(500);
+  }
+  check(
+    missing().length === 0,
+    `After ${WEBHOOK_WAIT_MS}ms these webhooks did not arrive: ${JSON.stringify(missing())}.`,
+  );
+  const lostEvent = find('dispute.lost', opened.apiTest.id)?.body;
+  check(
+    lostEvent?.data?.status === 'LOST' && lostEvent.data.decision?.by === 'SYSTEM',
+    `dispute.lost is ${JSON.stringify(lostEvent)}; expected LOST by SYSTEM.`,
+  );
+}
+
 async function run() {
   const startedAt = Date.now();
   step(`Using API ${API_URL}`);
@@ -778,8 +1114,11 @@ async function run() {
     await scenarioWebhooks(ctx);
     await scenarioReleased();
     await scenarioIsolation(ctx);
+    await scenarioScheduled(ctx);
+    await scenarioDeadline(ctx);
   } finally {
     await receiver.close();
+    await prisma?.$disconnect();
   }
 
   step(`Smoke flow completed: ${assertions()} assertions in ${Date.now() - startedAt}ms`);

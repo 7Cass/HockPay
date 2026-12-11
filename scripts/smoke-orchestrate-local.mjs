@@ -145,6 +145,10 @@ function smokeEnv(ports = smokePorts()) {
     // varredura. De segundo em segundo, a espera e curta; no default de
     // producao (5 min) ela nao caberia no job de CI.
     WORKER_CRON_RISK_SWEEP: process.env.WORKER_CRON_RISK_SWEEP ?? '* * * * * *',
+    // O smoke da Disputa volta o marcador do Cartao de teste e o Prazo de
+    // resposta no banco e espera o DisputeJob. De segundo em segundo, a espera
+    // e curta; no default (a cada minuto) ela passaria do teto de cada espera.
+    WORKER_CRON_DISPUTES: process.env.WORKER_CRON_DISPUTES ?? '* * * * * *',
   };
 }
 
