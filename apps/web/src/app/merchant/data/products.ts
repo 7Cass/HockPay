@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
+import type { ApiEnvironment } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { MerchantApi, type Result } from './api';
 import { readable } from './resource-value';
@@ -14,7 +15,7 @@ export interface ProductRow {
   readonly currency: string;
   readonly imageUrl?: string;
   readonly metadata?: Record<string, unknown>;
-  readonly environment: 'TEST' | 'LIVE';
+  readonly environment: ApiEnvironment;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;

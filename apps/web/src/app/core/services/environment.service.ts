@@ -1,12 +1,11 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
+import type { ApiEnvironment } from '../models/environment';
 import { ApiClientService } from './api-client.service';
 import { AuthService } from './auth.service';
 import { SessionSyncService } from './session-sync.service';
 import { StoreLiveStatus, StoreService } from './store.service';
-
-export type ApiEnvironment = 'TEST' | 'LIVE';
 
 export interface SwitchEnvironmentResponse {
   expiresIn: number;

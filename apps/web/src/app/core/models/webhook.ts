@@ -1,3 +1,5 @@
+import type { ApiEnvironment } from './environment';
+
 /** DTOs de webhook como a API os devolve. */
 
 /**
@@ -14,7 +16,7 @@ export interface WebhookCircuit {
 export interface WebhookConfig {
   id: string;
   /** O destino só recebe eventos deste ambiente. */
-  environment: 'TEST' | 'LIVE';
+  environment: ApiEnvironment;
   url: string;
   prefix: string;
   events: string[];
@@ -30,7 +32,7 @@ export interface WebhookLog {
   id: string;
   configId: string;
   /** Herdado do config. Só a leitura da mesa de operação manda. */
-  environment?: 'TEST' | 'LIVE';
+  environment?: ApiEnvironment;
   paymentId?: string;
   outboxEventId?: string;
   requestId?: string;

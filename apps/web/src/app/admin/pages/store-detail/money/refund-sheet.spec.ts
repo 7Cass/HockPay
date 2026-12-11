@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { OperatorRefundSheet } from './refund-sheet';
 import {
   PaymentStatus,
+  type ApiEnvironment,
   type PaymentObject,
   type RefundObject,
 } from '../../../domain/api-contracts';
@@ -48,7 +49,7 @@ function payment(overrides: Partial<PaymentObject> = {}): PaymentObject {
   `,
 })
 class Host {
-  readonly environment = signal<'TEST' | 'LIVE'>('TEST');
+  readonly environment = signal<ApiEnvironment>('TEST');
   readonly payment = signal(payment());
   readonly refunds = signal<readonly RefundObject[]>([]);
   readonly done = signal<OperatorRefundResult | null>(null);

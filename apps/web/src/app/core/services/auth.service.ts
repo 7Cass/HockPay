@@ -1,5 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import type { ApiEnvironment } from '../models/environment';
 import { ApiClientService } from './api-client.service';
 import { SessionSyncService } from './session-sync.service';
 import {
@@ -35,7 +36,7 @@ export interface LoginResponse {
 /** O que o refresh devolve: os tokens ficam nos cookies. */
 interface RefreshResponse {
   expiresIn: number;
-  environment?: 'TEST' | 'LIVE';
+  environment?: ApiEnvironment;
 }
 
 export interface CurrentUser {
@@ -49,7 +50,7 @@ export interface CurrentUser {
   createdAt: string;
   currentStoreId?: string;
   /** O ambiente em que a sessão realmente está, dito pelo servidor. */
-  currentEnvironment?: 'TEST' | 'LIVE';
+  currentEnvironment?: ApiEnvironment;
 }
 
 @Injectable({

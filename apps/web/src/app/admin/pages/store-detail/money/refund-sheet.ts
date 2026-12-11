@@ -6,6 +6,7 @@ import {
   PaymentStatus,
   cardLabel,
   paymentMethodLabel,
+  type ApiEnvironment,
   type PaymentObject,
   type RefundObject,
 } from '../../../domain/api-contracts';
@@ -19,7 +20,6 @@ import {
   OperatorMoneyService,
   type OperatorRefundResult,
 } from '../../../services/operator-money.service';
-import type { OperatorEnvironment } from '../../../services/operator-investigation.service';
 import { AdmButton, AdmFact, AdmFacts, AdmField, AdmNotice, AdmSheet } from '../../../ui';
 import { sendErrorMessage } from './send-error';
 
@@ -47,7 +47,7 @@ type Step = 'fill' | 'confirm';
 export class OperatorRefundSheet implements OnInit {
   readonly storeId = input.required<string>();
   readonly storeName = input.required<string>();
-  readonly environment = input.required<OperatorEnvironment>();
+  readonly environment = input.required<ApiEnvironment>();
   readonly payment = input.required<PaymentObject>();
   /** Os estornos que o pagamento já tem, como a linha do tempo os devolve. */
   readonly refunds = input.required<readonly RefundObject[]>();

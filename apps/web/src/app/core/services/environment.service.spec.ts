@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 
+import type { ApiEnvironment } from '../models/environment';
 import { ApiClientService } from './api-client.service';
 import { AuthService, CurrentUser } from './auth.service';
 import {
@@ -25,7 +26,7 @@ describe('EnvironmentService', () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
 
-  const makeUser = (currentEnvironment?: 'TEST' | 'LIVE'): CurrentUser => ({
+  const makeUser = (currentEnvironment?: ApiEnvironment): CurrentUser => ({
     id: 'merchant-1',
     name: 'Merchant',
     email: 'merchant@example.com',

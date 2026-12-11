@@ -6,7 +6,6 @@ import { lucideEyeOff, lucideReceipt, lucideRefreshCcw, lucideWebhook } from '@n
 import {
   OPERATOR_ENVIRONMENTS,
   OperatorInvestigationService,
-  type OperatorEnvironment,
 } from '../../../services/operator-investigation.service';
 import type {
   OperatorRefundResult,
@@ -16,6 +15,7 @@ import {
   PaymentStatus,
   cardLabel,
   paymentMethodLabel,
+  type ApiEnvironment,
   type CardBrand,
   type GetPaymentTimelineResponseDto,
   type PaymentObject,
@@ -53,7 +53,7 @@ const TABS: readonly AdmSegmentedOption<Tab>[] = [
 ];
 
 /** TEST e LIVE, no formato que o segmentado espera. */
-const ENVIRONMENTS: readonly AdmSegmentedOption<OperatorEnvironment>[] = OPERATOR_ENVIRONMENTS.map(
+const ENVIRONMENTS: readonly AdmSegmentedOption<ApiEnvironment>[] = OPERATOR_ENVIRONMENTS.map(
   (environment) => ({ value: environment, label: environment }),
 );
 
@@ -120,7 +120,7 @@ export class OperatorInvestigation {
   protected readonly environmentOptions = ENVIRONMENTS;
 
   protected readonly tab = signal<Tab>('payments');
-  protected readonly environment = signal<OperatorEnvironment>('TEST');
+  protected readonly environment = signal<ApiEnvironment>('TEST');
 
   /** A linha do tempo aberta, e o pagamento que a pediu. */
   protected readonly timeline = signal<GetPaymentTimelineResponseDto | null>(null);
@@ -181,7 +181,7 @@ export class OperatorInvestigation {
     this.url.set({ tab: tab === 'payments' ? null : tab });
   }
 
-  protected selectEnvironment(environment: OperatorEnvironment): void {
+  protected selectEnvironment(environment: ApiEnvironment): void {
     this.url.set({ env: environment === 'TEST' ? null : environment });
   }
 
@@ -294,7 +294,7 @@ export class OperatorInvestigation {
     this.openTimeline(result.payment);
   }
 
-  private loadTab(storeId: string, tab: Tab, environment: OperatorEnvironment): void {
+  private loadTab(storeId: string, tab: Tab, environment: ApiEnvironment): void {
     switch (tab) {
       case 'payments':
         this.reads.loadPayments(storeId, environment);

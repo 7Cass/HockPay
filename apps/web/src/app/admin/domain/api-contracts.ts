@@ -48,3 +48,4 @@ export type { TransactionObject } from '../../core/models/transaction';
 export type { BankAccount } from '../../core/models/bank-account';
 export type { Withdrawal, WithdrawalPolicy } from '../../core/models/withdrawal';
 export type { Account } from '../../core/models/account';
+export type { ApiEnvironment } from '../../core/models/environment';

@@ -4,18 +4,18 @@ import { map, Observable, tap } from 'rxjs';
 import { ApiClientService, createIdempotencyKey } from '../domain/api-contracts';
 import type {
   Account,
+  ApiEnvironment,
   BankAccount,
   PaymentObject,
   RefundObject,
   Withdrawal,
 } from '../domain/api-contracts';
-import type { OperatorEnvironment } from './operator-investigation.service';
 
 export interface OperatorWithdrawalInput {
   bankAccountId: string;
   /** Centavos. */
   amount: number;
-  environment: OperatorEnvironment;
+  environment: ApiEnvironment;
   reason: string;
 }
 
@@ -24,7 +24,7 @@ export interface OperatorRefundInput {
   /** Centavos. */
   amount: number;
   /** Conferência, não instrução: a API recusa se divergir do pagamento. */
-  environment: OperatorEnvironment;
+  environment: ApiEnvironment;
   reason: string;
 }
 

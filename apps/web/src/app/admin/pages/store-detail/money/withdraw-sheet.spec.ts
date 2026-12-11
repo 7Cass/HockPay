@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { OperatorWithdrawSheet } from './withdraw-sheet';
-import type { WithdrawalPolicy } from '../../../domain/api-contracts';
+import type { ApiEnvironment, WithdrawalPolicy } from '../../../domain/api-contracts';
 import type { OperatorWithdrawalResult } from '../../../services/operator-money.service';
 
 const API = 'http://localhost:3000/api/v1';
@@ -63,7 +63,7 @@ function destination(overrides: Record<string, unknown> = {}) {
   `,
 })
 class Host {
-  readonly environment = signal<'TEST' | 'LIVE'>('LIVE');
+  readonly environment = signal<ApiEnvironment>('LIVE');
   readonly available = signal(25000);
   readonly policy = signal<WithdrawalPolicy>(POLICY);
   readonly done = signal<OperatorWithdrawalResult | null>(null);

@@ -4,6 +4,7 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type {
   Account,
+  ApiEnvironment,
   GetPaymentTimelineResponseDto,
   PaymentObject,
   PaymentStatus,
@@ -17,10 +18,8 @@ import type { OffsetPage } from '../domain/pagination';
 
 export type StoreSuspicionsPage = OffsetPage<StoreSuspicion>;
 
-/** O ambiente que a mesa está investigando. Obrigatório, e sem default. */
-export type OperatorEnvironment = 'TEST' | 'LIVE';
-
-export const OPERATOR_ENVIRONMENTS: readonly OperatorEnvironment[] = ['TEST', 'LIVE'];
+/** Os ambientes que a mesa investiga, um de cada vez. Obrigatório, e sem default. */
+export const OPERATOR_ENVIRONMENTS: readonly ApiEnvironment[] = ['TEST', 'LIVE'];
 
 export interface PageMeta {
   page: number;
@@ -109,7 +108,7 @@ export class OperatorInvestigationService {
 
   loadPayments(
     storeId: string,
-    environment: OperatorEnvironment,
+    environment: ApiEnvironment,
     query: { page?: number; status?: PaymentStatus; externalId?: string } = {},
   ): void {
     const params = toHttpParams({
@@ -129,7 +128,7 @@ export class OperatorInvestigationService {
     );
   }
 
-  loadAccount(storeId: string, environment: OperatorEnvironment): void {
+  loadAccount(storeId: string, environment: ApiEnvironment): void {
     this.account.load(
       this.api.get<{ account: Account }>(`/operator/stores/${storeId}/account`, {
         params: toHttpParams({ environment }),
@@ -142,7 +141,7 @@ export class OperatorInvestigationService {
    * A regra de saque e o dia da conta do ambiente. Anda junto com o saldo: é
    * com os dois que a mesa decide se dá para sacar, e quanto.
    */
-  loadWithdrawalPolicy(storeId: string, environment: OperatorEnvironment): void {
+  loadWithdrawalPolicy(storeId: string, environment: ApiEnvironment): void {
     this.withdrawalPolicy.load(
       this.api.get<WithdrawalPolicy>(`/operator/stores/${storeId}/withdrawal-policy`, {
         params: toHttpParams({ environment }),
@@ -151,7 +150,7 @@ export class OperatorInvestigationService {
     );
   }
 
-  loadTransactions(storeId: string, environment: OperatorEnvironment, page = 1): void {
+  loadTransactions(storeId: string, environment: ApiEnvironment, page = 1): void {
     this.transactions.load(
       this.api.get<{ data: TransactionObject[]; meta: PageMeta }>(
         `/operator/stores/${storeId}/transactions`,
@@ -201,7 +200,7 @@ export class OperatorInvestigationService {
   paymentTimeline(
     storeId: string,
     paymentId: string,
-    environment: OperatorEnvironment,
+    environment: ApiEnvironment,
   ): Observable<GetPaymentTimelineResponseDto> {
     return this.api.get<GetPaymentTimelineResponseDto>(
       `/operator/stores/${storeId}/payments/${paymentId}/timeline`,

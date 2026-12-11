@@ -4,6 +4,7 @@ import { Component, OnInit, computed, inject, input, output, signal } from '@ang
 
 import {
   apiErrorMessage,
+  type ApiEnvironment,
   type BankAccount,
   type WithdrawalPolicy,
 } from '../../../domain/api-contracts';
@@ -12,7 +13,6 @@ import {
   OperatorMoneyService,
   type OperatorWithdrawalResult,
 } from '../../../services/operator-money.service';
-import type { OperatorEnvironment } from '../../../services/operator-investigation.service';
 import {
   AdmButton,
   AdmFact,
@@ -62,7 +62,7 @@ type Step = 'fill' | 'confirm';
 export class OperatorWithdrawSheet implements OnInit {
   readonly storeId = input.required<string>();
   readonly storeName = input.required<string>();
-  readonly environment = input.required<OperatorEnvironment>();
+  readonly environment = input.required<ApiEnvironment>();
 
   /** O disponível do ledger do ambiente, em centavos, como a investigação leu. */
   readonly available = input.required<number>();

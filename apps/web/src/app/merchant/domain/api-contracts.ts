@@ -44,7 +44,8 @@ export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
 /* ── Sessão (temporário; ver o cabeçalho) ─────────────────────────────────── */
 export { AuthService } from '../../core/services/auth.service';
 export { StoreService, type Store, type StoreLiveStatus } from '../../core/services/store.service';
-export { EnvironmentService, type ApiEnvironment } from '../../core/services/environment.service';
+export { EnvironmentService } from '../../core/services/environment.service';
+export type { ApiEnvironment } from '../../core/models/environment';
 
 /* ── DTOs da API ──────────────────────────────────────────────────────────── */
 export type {

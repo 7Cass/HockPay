@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
+import type { ApiEnvironment } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { type PeriodPreset, endOfDayIso, rangeFor, startOfDayIso } from '../domain/period';
 import { MerchantApi } from './api';
@@ -82,7 +83,7 @@ export interface Overview {
     readonly activeAlerts: number;
     readonly failedWebhookDeliveries: number;
     readonly failedAlertDeliveries: number;
-    readonly environment: 'TEST' | 'LIVE';
+    readonly environment: ApiEnvironment;
   };
   readonly recentPayments: readonly OverviewRecentPayment[];
 }

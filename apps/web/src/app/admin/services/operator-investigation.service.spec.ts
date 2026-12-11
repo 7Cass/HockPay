@@ -1,15 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
-import { ApiClientService } from '../domain/api-contracts';
-import type { Account } from '../domain/api-contracts';
+import { ApiClientService, type Account, type ApiEnvironment } from '../domain/api-contracts';
 import { OperatorInvestigationService } from './operator-investigation.service';
 
 describe('OperatorInvestigationService', () => {
   let responses: Subject<{ account: Account }>[];
   let service: OperatorInvestigationService;
 
-  const account = (environment: 'TEST' | 'LIVE'): { account: Account } => ({
+  const account = (environment: ApiEnvironment): { account: Account } => ({
     account: {
       id: `acc-${environment}`,
       storeId: 'store-1',

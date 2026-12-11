@@ -1,7 +1,11 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
-import type { WebhookCircuit, WebhookLog as WebhookLogDto } from '../domain/api-contracts';
+import type {
+  ApiEnvironment,
+  WebhookCircuit,
+  WebhookLog as WebhookLogDto,
+} from '../domain/api-contracts';
 import { MerchantApi, type Result } from './api';
 import { readable } from './resource-value';
 
@@ -13,7 +17,7 @@ export interface ApiKey {
   readonly prefix: string;
   // `string & {}`, e não `string`: aceita o que a API mandar a mais sem apagar
   // os valores conhecidos do tipo (com `| string` a união inteira vira `string`).
-  readonly environment: 'TEST' | 'LIVE' | (string & {});
+  readonly environment: ApiEnvironment | (string & {});
   readonly createdAt: string;
   readonly lastUsedAt?: string;
   /** Presente quando a chave já foi revogada — ela continua na lista. */
@@ -39,7 +43,7 @@ export type { WebhookCircuit };
 export interface Webhook {
   readonly id: string;
   /** O ambiente do destino: só recebe eventos dele, e só aparece nele. */
-  readonly environment: 'TEST' | 'LIVE';
+  readonly environment: ApiEnvironment;
   readonly url: string;
   readonly prefix: string;
   readonly events: readonly string[];
@@ -104,7 +108,7 @@ export function inboxEventsResource(id: Signal<string>) {
 export interface Alert {
   readonly id: string;
   /** O ambiente do alerta: só avisa eventos dele, e só aparece nele. */
-  readonly environment: 'TEST' | 'LIVE';
+  readonly environment: ApiEnvironment;
   readonly name: string;
   readonly channel: 'discord';
   readonly configPreview: { readonly webhookUrl: string };
