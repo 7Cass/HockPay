@@ -12,12 +12,12 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 
 ## Personas
 
-| Persona | Necessidade |
-| --- | --- |
-| Desenvolvedor indie | Testar checkout, webhooks, idempotencia e estados de pagamento sem conta em adquirente. |
-| Pequena startup | Demonstrar fluxo de pagamento e pos-venda antes de contratar infraestrutura real. |
-| Estudante/mentor | Ensinar integracao de API, webhook assinado, fila e dashboard operacional. |
-| Builder de demo | Montar study-case com checkout hospedado, simulacao TEST e recebimento de webhook. |
+| Persona                      | Necessidade                                                                                                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desenvolvedor indie          | Testar checkout, webhooks, idempotencia e estados de pagamento sem conta em adquirente.                                                                         |
+| Pequena startup              | Demonstrar fluxo de pagamento e pos-venda antes de contratar infraestrutura real.                                                                               |
+| Estudante/mentor             | Ensinar integracao de API, webhook assinado, fila e dashboard operacional.                                                                                      |
+| Builder de demo              | Montar study-case com checkout hospedado, simulacao TEST e recebimento de webhook.                                                                              |
 | Quem estuda o lado de dentro | Ver como um gateway decide quem opera em producao, sob que taxa e com que rastro -- o formato de decisao que nenhuma documentacao publica de adquirente mostra. |
 
 ## Jornadas Atuais
@@ -78,13 +78,21 @@ verdade. Decidido em `2026-09-08` e entregue em `2026-09-09`, nas duas metades
 que a decisao exigia: o gate, que fecha a saida, e a via do operador, que e por
 onde o dinheiro sai. Uma sem a outra seria porta trancada sem chave.
 
-A mesa move esse dinheiro com motivo obrigatorio e trilha, e ainda sem tela: o
-operador faz por API enquanto a superficie nao existe.
+A mesa move esse dinheiro com motivo obrigatorio e trilha, pela tela da
+investigacao: o saque na aba de saldo e o estorno pela linha do tempo do
+pagamento.
 
-O integrador ve um gateway reagir a risco seguindo uma receita: com a loja
-aprovada, 5 Pix de R$ 1.000 confirmados em LIVE levantam uma **Suspeita de
-volume** na mesa (passo a passo em `docs/RUNBOOK.md`, "Provocar uma Suspeita de
-volume"). Nada disso aparece para o lojista, e nenhum pagamento e recusado.
+O integrador ve um gateway reagir a risco seguindo uma receita por tipo de
+Suspeita, numa loja aprovada e sem historico (passo a passo em
+`docs/RUNBOOK.md`, "Provocar uma Suspeita de ..."):
+
+- **Volume**: 5 Pix de R$ 1.000 confirmados em LIVE.
+- **Valor atipico**: 1 Pix de R$ 3.000 confirmado em LIVE.
+- **Transacoes rapidas**: 20 Pix criados em LIVE, mesmo sem pagar.
+- **Taxa de Recusa**: 10 cartoes LIVE, 7 com Cartoes de teste que recusam e 3
+  com os que aprovam.
+
+Nada disso aparece para o lojista, e nenhum pagamento e recusado.
 
 Loja sem habilitacao ve a opcao LIVE **desabilitada, e nao escondida**, com o
 estado atual e o caminho para pedir. Ver a porta fechada e como o lojista
@@ -114,11 +122,19 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    a loja ja deixa `store.investigated` na trilha.
 5. A trilha e legivel na propria mesa. Toda decisao esta la, com quem decidiu, o
    motivo, o antes e o depois.
-6. A pagina **Suspeitas** lista o que o motor de risco levantou: lojas aprovadas
-   cujo valor LIVE pago na ultima hora passou de cinco vezes a propria media, ou
-   de R$ 5.000 para quem nao tem historico. Cada Suspeita traz a evidencia como
-   estava quando foi levantada. O motor so sinaliza: quem age e o operador, pelos
-   poderes que ja existem. O operador confirma ou descarta cada Suspeita, com
+6. A pagina **Suspeitas** lista o que o motor de risco levantou sobre o LIVE
+   das lojas aprovadas, em quatro tipos independentes. Cada um compara a janela
+   recente com a historia da loja nos 30 dias anteriores e dispara quando chega
+   ao maior entre um multiplo da media e um piso, que vale para quem nao tem
+   historico: **Volume** (valor pago na ultima hora; 5 vezes a media por hora
+   ou R$ 5.000), **Valor atipico** (maior pagamento pago na ultima hora; 10
+   vezes o ticket medio ou R$ 3.000), **Transacoes rapidas** (pagamentos
+   criados nos ultimos 10 minutos, em qualquer status; 5 vezes a media por 10
+   minutos ou 20) e **Taxa de Recusa** (parte recusada das tentativas de cartao
+   da ultima hora, so com ao menos 10 tentativas; 2 vezes a taxa da loja ou
+   50%). Cada Suspeita traz o tipo e a evidencia como estava quando foi
+   levantada. O motor so sinaliza: quem age e o operador, pelos poderes que ja
+   existem. O operador confirma ou descarta cada Suspeita, com
    motivo, e o veredito entra na trilha; confirmar nao suspende a loja. Cada item
    leva a investigar a loja, e o detalhe da loja mostra todas as Suspeitas dela,
    abertas e resolvidas, da mais recente para a mais antiga: o historico de risco
@@ -147,22 +163,22 @@ se uma rota futura devolver qualquer um dos dois.
 
 ## Cobertura de Produto
 
-| Area | Estado de produto |
-| --- | --- |
-| Pagamento Pix simulado | Pronto para uso local/demo. |
-| Cartao de credito simulado | Pronto em TEST e LIVE, com o catalogo de Cartoes de teste: pela API, no checkout hospedado (o comprador escolhe Pix ou cartao e tenta de novo depois de uma Recusa), no dashboard, na mesa e no recibo. Payment Link segue so Pix. |
-| Checkout hospedado | Pronto para uso local/demo. |
-| Payment Links | Pronto para uso local/demo. |
-| Webhooks assinados | Pronto para uso local/demo com logs e retry. |
-| Receipts e timeline | Pronto para investigacao operacional. |
-| Financials read-only | Pronto para consulta de saldo/extrato. |
-| Withdrawals simulados | Pronto para API e dashboard, em TEST ou LIVE. |
-| Alerts | Pronto para configuracao operacional basica. |
-| Products/catalog | Pronto como catalogo opcional para checkout sessions. |
-| Settings | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista. |
-| Mesa de operador | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, Suspeitas de volume (com o historico no detalhe da loja) e trilha. Sem papeis. |
-| Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao. |
-| Marketplace/split/multi-seller | Fora do produto atual. |
+| Area                            | Estado de produto                                                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pagamento Pix simulado          | Pronto para uso local/demo.                                                                                                                                                                                                                 |
+| Cartao de credito simulado      | Pronto em TEST e LIVE, com o catalogo de Cartoes de teste: pela API, no checkout hospedado (o comprador escolhe Pix ou cartao e tenta de novo depois de uma Recusa), no dashboard, na mesa e no recibo. Payment Link segue so Pix.          |
+| Checkout hospedado              | Pronto para uso local/demo.                                                                                                                                                                                                                 |
+| Payment Links                   | Pronto para uso local/demo.                                                                                                                                                                                                                 |
+| Webhooks assinados              | Pronto para uso local/demo com logs e retry.                                                                                                                                                                                                |
+| Receipts e timeline             | Pronto para investigacao operacional.                                                                                                                                                                                                       |
+| Financials read-only            | Pronto para consulta de saldo/extrato.                                                                                                                                                                                                      |
+| Withdrawals simulados           | Pronto para API e dashboard, em TEST ou LIVE.                                                                                                                                                                                               |
+| Alerts                          | Pronto para configuracao operacional basica.                                                                                                                                                                                                |
+| Products/catalog                | Pronto como catalogo opcional para checkout sessions.                                                                                                                                                                                       |
+| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista.                                                                                                                                      |
+| Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa (com o historico no detalhe da loja) e trilha. Sem papeis. |
+| Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao.                                                                                                                                                       |
+| Marketplace/split/multi-seller  | Fora do produto atual.                                                                                                                                                                                                                      |
 
 ## Limites Nao Negociaveis
 
