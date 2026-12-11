@@ -27,6 +27,9 @@ export * from './domain/entities/refund.entity';
 export * from './domain/entities/withdrawal.entity';
 export * from './domain/entities/suspicion.entity';
 
+// Domain - Read models: derived views, never persisted.
+export * from './domain/read-models/payment-attempt';
+
 // Domain - Policies: the risk rules are read only inside core, by the sweep.
 // The card authorization runs inside create payment; only its shapes leave,
 // and so does the count of card attempts the payments port returns.

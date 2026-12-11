@@ -5,7 +5,7 @@ import {
   ListPaymentsOptions,
   ListPaymentsResult,
 } from '../../domain/repositories/payment.repository.interface';
-import { PaymentAttemptView } from '../../domain/entities/payment.entity';
+import { PaymentAttemptView } from '../../domain/read-models/payment-attempt';
 import { enrichPaymentAttempts } from '../services/payment-attempt-context.service';
 
 /**

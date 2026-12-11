@@ -1,8 +1,8 @@
+import { PaymentObject } from '../../domain/entities/payment.entity';
 import {
   PaymentAttemptContext,
   PaymentAttemptView,
-  PaymentObject,
-} from '../../domain/entities/payment.entity';
+} from '../../domain/read-models/payment-attempt';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 
 export type PaymentWithAttemptContext = PaymentAttemptView;

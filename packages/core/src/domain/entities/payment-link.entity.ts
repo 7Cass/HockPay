@@ -1,7 +1,8 @@
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { Environment } from '../value-objects/environment.vo';
 import { PixChargeObject, PixChargeStatus } from './pix-charge.entity';
-import { PaymentAttemptView, PaymentObject } from './payment.entity';
+import { PaymentObject } from './payment.entity';
+import { PaymentAttemptView } from '../read-models/payment-attempt';
 import { LineItemObject } from './line-item.entity';
 
 export type PaymentLinkStatus = 'ACTIVE' | 'OPENED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
