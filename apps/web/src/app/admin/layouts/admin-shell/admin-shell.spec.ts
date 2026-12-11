@@ -87,7 +87,12 @@ describe('AdminShell', () => {
       a.getAttribute('href'),
     );
 
-    expect(hrefs).toEqual(['/operator', '/operator/suspicions', '/operator/audit-logs']);
+    expect(hrefs).toEqual([
+      '/operator',
+      '/operator/suspicions',
+      '/operator/disputes',
+      '/operator/audit-logs',
+    ]);
     expect(el.querySelector('a[href^="/dashboard"]')).toBeNull();
   });
 

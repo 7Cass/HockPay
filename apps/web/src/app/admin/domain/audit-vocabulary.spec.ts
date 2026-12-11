@@ -44,6 +44,31 @@ describe('audit vocabulary', () => {
     ).toContainEqual({ field: 'Tipo', before: '—', after: 'Taxa de Recusa' });
   });
 
+  it('names the decisions on a Disputa, and reads the outcome, the amount and the ledger', () => {
+    expect(actionLabel('store.dispute_won')).toBe('Decidiu Disputa: ganha');
+    expect(actionTone('store.dispute_won')).toBe('ok');
+    expect(actionLabel('store.dispute_lost')).toBe('Decidiu Disputa: perdida');
+    expect(actionTone('store.dispute_lost')).toBe('bad');
+    expect(
+      readableChanges(
+        { disputeStatus: 'UNDER_REVIEW' },
+        {
+          disputeId: 'dispute-1',
+          paymentId: 'pay-1',
+          environment: 'TEST',
+          disputeStatus: 'WON',
+          amount: 10000,
+        },
+      ),
+    ).toEqual([
+      { field: 'Status da Disputa', before: 'Em análise', after: 'Ganha' },
+      { field: 'Disputa', before: '—', after: 'dispute-1' },
+      { field: 'Pagamento', before: '—', after: 'pay-1' },
+      { field: 'Ambiente', before: '—', after: 'TEST' },
+      { field: 'Valor', before: '—', after: 'R$ 100,00' },
+    ]);
+  });
+
   it('echoes an action it does not know instead of blanking the row', () => {
     expect(actionLabel('store.something_new')).toBe('store.something_new');
     expect(actionTone('store.something_new')).toBe('neutral');
