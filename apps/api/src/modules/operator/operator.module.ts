@@ -75,8 +75,6 @@ import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.pro
   ],
   providers: [
     OperatorAuthGuard,
-    OperatorJwtService,
-    PasswordHasherService,
 
     provideUseCase(OperatorLoginUseCase, [
       'IUnitOfWork',

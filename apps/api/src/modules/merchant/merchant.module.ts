@@ -15,14 +15,13 @@ import { provideUseCase } from 'src/common/provide-use-case';
  * This module provides the merchant-related endpoints and dependencies.
  * Use cases from the core layer are instantiated here with their dependencies.
  *
- * MerchantRepository vem do InfrastructureModule global.
+ * MerchantRepository e PasswordHasherService vem do InfrastructureModule
+ * global.
  */
 @Module({
   imports: [],
   controllers: [MerchantController],
   providers: [
-    PasswordHasherService,
-
     provideUseCase(CreateMerchantUseCase, [
       MerchantRepository,
       PasswordHasherService,

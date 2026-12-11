@@ -27,8 +27,6 @@ import { AuthModule } from '../auth/auth.module';
   imports: [ConfigModule, AuthModule],
   controllers: [StoreController],
   providers: [
-    SlugGeneratorService,
-
     provideUseCase(CreateStoreUseCase, [
       'IUnitOfWork',
       JwtService,

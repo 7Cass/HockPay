@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
-import { relative, resolve } from 'path';
+import { dirname, relative, resolve } from 'path';
 import ts from 'typescript';
 
 /**
@@ -28,57 +28,125 @@ describe('Infrastructure provider ownership', () => {
   // regra e sobre o adapter, onde quer que ele seja montado: feature module
   // injeta, so o InfrastructureModule constroi.
   it('does not build infrastructure adapters or Redis clients in API business modules', () => {
-    expect(findAdapterConstructions()).toEqual([]);
+    expect(findAdapterUses('construction')).toEqual([]);
+  });
+
+  // `new X` nao e o unico jeito de montar: um adapter listado no `providers`
+  // de um feature module e uma instancia a mais, construida pelo Nest. Era
+  // assim que o PasswordHasherService existia em tres modulos e o
+  // IdempotencyCacheService abria uma conexao Redis fora do dono.
+  it('does not register infrastructure adapters in API business modules', () => {
+    expect(findAdapterUses('registration')).toEqual([]);
   });
 });
 
+/**
+ * Onde o codigo de negocio da API mora. `src/infra` e o dono dos adapters, e
+ * `src/common` (interceptors, filtros, idempotencia) segue a mesma regra dos
+ * feature modules.
+ */
+const SCANNED_DIRS = ['../modules', '../common'].map((dir) =>
+  resolve(__dirname, dir),
+);
+const API_SRC_DIR = resolve(__dirname, '..');
+const INFRA_DIR = __dirname;
+
 const ADAPTER_PACKAGES = new Set(['@hockpay/infrastructure', 'ioredis']);
 
-/**
- * Todo `new X` em codigo de producao de `src/modules` cujo `X` veio de
- * `@hockpay/infrastructure` ou do `ioredis`.
- */
-function findAdapterConstructions(): { file: string; adapter: string }[] {
-  const modulesDir = resolve(__dirname, '../modules');
-  return findSourceFiles(modulesDir).flatMap((filePath) => {
-    const sourceFile = parse(filePath);
-    const adapterNames = new Set<string>();
-    sourceFile.statements.forEach((statement) => {
-      if (
-        !ts.isImportDeclaration(statement) ||
-        !ts.isStringLiteral(statement.moduleSpecifier) ||
-        !ADAPTER_PACKAGES.has(statement.moduleSpecifier.text) ||
-        statement.importClause?.isTypeOnly
-      ) {
-        return;
-      }
-      const clause = statement.importClause;
-      if (clause?.name) adapterNames.add(clause.name.text);
-      const bindings = clause?.namedBindings;
-      if (bindings && ts.isNamedImports(bindings)) {
-        bindings.elements
-          .filter((element) => !element.isTypeOnly)
-          .forEach((element) => adapterNames.add(element.name.text));
-      }
-    });
+/** Um import de adapter: dos pacotes de infraestrutura ou de `src/infra`. */
+function isAdapterSource(filePath: string, specifier: string): boolean {
+  if (ADAPTER_PACKAGES.has(specifier)) return true;
+  const target = specifier.startsWith('src/')
+    ? resolve(API_SRC_DIR, '..', specifier)
+    : specifier.startsWith('.')
+      ? resolve(dirname(filePath), specifier)
+      : null;
+  return target !== null && target.startsWith(`${INFRA_DIR}/`);
+}
 
-    const offenders: { file: string; adapter: string }[] = [];
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isNewExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        adapterNames.has(node.expression.text)
-      ) {
-        offenders.push({
-          file: relative(modulesDir, filePath),
-          adapter: node.expression.text,
-        });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sourceFile);
-    return offenders;
+/** Nomes importados como valor (nao `import type`) de um adapter. */
+function adapterNamesImportedBy(
+  filePath: string,
+  sourceFile: ts.SourceFile,
+): Set<string> {
+  const adapterNames = new Set<string>();
+  sourceFile.statements.forEach((statement) => {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      !isAdapterSource(filePath, statement.moduleSpecifier.text) ||
+      statement.importClause?.isTypeOnly
+    ) {
+      return;
+    }
+    const clause = statement.importClause;
+    if (clause?.name) adapterNames.add(clause.name.text);
+    const bindings = clause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) {
+      bindings.elements
+        .filter((element) => !element.isTypeOnly)
+        .forEach((element) => adapterNames.add(element.name.text));
+    }
   });
+  return adapterNames;
+}
+
+/**
+ * `construction`: todo `new X` em codigo de producao cujo `X` e um adapter.
+ * `registration`: todo adapter que entra como provider num array `providers`
+ * (a classe solta, ou o valor de `provide:`/`useClass:`). Injetar o adapter
+ * (`inject: [X]`, parametro de construtor) e o uso certo e nao conta.
+ */
+function findAdapterUses(
+  kind: 'construction' | 'registration',
+): { file: string; adapter: string }[] {
+  return SCANNED_DIRS.flatMap((scannedDir) =>
+    findSourceFiles(scannedDir).flatMap((filePath) => {
+      const sourceFile = parse(filePath);
+      const adapterNames = adapterNamesImportedBy(filePath, sourceFile);
+      const offenders: { file: string; adapter: string }[] = [];
+      const report = (node: ts.Expression) => {
+        if (ts.isIdentifier(node) && adapterNames.has(node.text)) {
+          offenders.push({
+            file: relative(API_SRC_DIR, filePath),
+            adapter: node.text,
+          });
+        }
+      };
+
+      const visit = (node: ts.Node): void => {
+        if (kind === 'construction' && ts.isNewExpression(node)) {
+          report(node.expression);
+        }
+        if (
+          kind === 'registration' &&
+          ts.isPropertyAssignment(node) &&
+          ts.isIdentifier(node.name) &&
+          node.name.text === 'providers' &&
+          ts.isArrayLiteralExpression(node.initializer)
+        ) {
+          node.initializer.elements.forEach((element) => {
+            if (ts.isObjectLiteralExpression(element)) {
+              element.properties.forEach((property) => {
+                if (
+                  ts.isPropertyAssignment(property) &&
+                  ts.isIdentifier(property.name) &&
+                  ['provide', 'useClass'].includes(property.name.text)
+                ) {
+                  report(property.initializer);
+                }
+              });
+            } else {
+              report(element);
+            }
+          });
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sourceFile);
+      return offenders;
+    }),
+  );
 }
 
 function findSourceFiles(directory: string): string[] {

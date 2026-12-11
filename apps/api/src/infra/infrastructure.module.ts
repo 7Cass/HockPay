@@ -36,8 +36,12 @@ import {
   WithdrawalRepository,
 } from '@hockpay/infrastructure';
 import { PrismaService } from './database/prisma.service';
+import { IdempotencyCacheService } from './services/idempotency-cache.service';
 import { JwtService } from './services/jwt.service';
+import { OperatorJwtService } from './services/operator-jwt.service';
+import { PasswordHasherService } from './services/password-hasher.service';
 import { PixQrCodeGeneratorService } from './services/pix-qr-code-generator.service';
+import { SlugGeneratorService } from './services/slug-generator.service';
 import { TokenGeneratorService } from './services/token-generator.service';
 import {
   WEBHOOK_CIRCUIT_BREAKER,
@@ -109,8 +113,12 @@ const repositoryProviders: Provider[] = [
 
 const adapterProviders: Provider[] = [
   JwtService,
+  OperatorJwtService,
+  PasswordHasherService,
   PixQrCodeGeneratorService,
+  SlugGeneratorService,
   TokenGeneratorService,
+  IdempotencyCacheService,
   DiscordAlertSenderService,
   {
     provide: EncryptionService,
@@ -149,7 +157,8 @@ const adapterProviders: Provider[] = [
  * Infrastructure Module
  *
  * Registra uma unica vez toda a camada de adapters: repositorios Prisma,
- * servicos de cripto/HMAC/HTTP de webhook, o breaker de webhook e a fila de
+ * servicos de cripto/HMAC/HTTP de webhook, JWT do lojista e da mesa, hash de
+ * senha, slug, o cache de idempotencia, o breaker de webhook e a fila de
  * expiracao.
  *
  * E `@Global()` de proposito: os tokens de repositorio sao string
@@ -166,8 +175,12 @@ const adapterProviders: Provider[] = [
     'IPaymentLinkRepository',
     ...CLASS_REPOSITORIES,
     JwtService,
+    OperatorJwtService,
+    PasswordHasherService,
     PixQrCodeGeneratorService,
+    SlugGeneratorService,
     TokenGeneratorService,
+    IdempotencyCacheService,
     DiscordAlertSenderService,
     EncryptionService,
     HmacSignerService,

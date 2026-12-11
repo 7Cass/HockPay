@@ -24,8 +24,8 @@ import { provideUseCase } from 'src/common/provide-use-case';
  * This module provides authentication-related endpoints and dependencies.
  * Use cases from the core layer are instantiated here with their dependencies.
  *
- * Repositorios, UnitOfWork, JwtService e TokenGeneratorService vem do
- * InfrastructureModule global.
+ * Repositorios, UnitOfWork, JwtService, TokenGeneratorService e
+ * PasswordHasherService vem do InfrastructureModule global.
  */
 @Module({
   imports: [ConfigModule, PassportModule.register({ defaultStrategy: 'jwt' })],
@@ -34,7 +34,6 @@ import { provideUseCase } from 'src/common/provide-use-case';
     JwtStrategy,
     JwtAuthGuard,
     RequireStoreGuard,
-    PasswordHasherService,
 
     provideUseCase(LoginUseCase, [
       'IUnitOfWork',
