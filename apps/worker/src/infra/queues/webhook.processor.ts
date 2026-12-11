@@ -93,17 +93,20 @@ export class WebhookProcessor extends WorkerHost implements OnApplicationBootstr
     };
 
     const result = await this.processWebhookUseCase.execute(input);
+    // Um evento vira uma entrega por destino: o id da entrega e o do webhook
+    // log (o X-Hockpay-Webhook-Id que o lojista ve), nao o do outbox.
+    const deliveryIds = result.deliveryIds.join(',') || 'none';
 
     if (!result.delivered) {
       this.logger.warn(
-        `Webhook delivery failed requestId=${requestId} jobId=${job.id} outboxEventId=${job.data.eventId} deliveryId=${result.event.id} aggregateType=${result.event.aggregateType} aggregateId=${result.event.aggregateId}: ${result.error}`,
+        `Webhook delivery failed requestId=${requestId} jobId=${job.id} outboxEventId=${job.data.eventId} deliveryIds=${deliveryIds} aggregateType=${result.event.aggregateType} aggregateId=${result.event.aggregateId}: ${result.error}`,
       );
 
       throw new Error(result.error ?? 'Webhook delivery failed');
     }
 
     this.logger.debug(
-      `Webhook job completed requestId=${requestId} jobId=${job.id} outboxEventId=${job.data.eventId} deliveryId=${result.event.id} aggregateType=${result.event.aggregateType} aggregateId=${result.event.aggregateId}`,
+      `Webhook job completed requestId=${requestId} jobId=${job.id} outboxEventId=${job.data.eventId} deliveryIds=${deliveryIds} aggregateType=${result.event.aggregateType} aggregateId=${result.event.aggregateId}`,
     );
   }
 

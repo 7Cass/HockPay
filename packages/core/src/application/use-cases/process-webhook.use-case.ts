@@ -38,6 +38,23 @@ export interface IProcessWebhookOutput {
   event: OutboxEventObject;
   delivered: boolean;
   error?: string;
+  /**
+   * Id of the webhook log (the delivery, sent as `X-Hockpay-Webhook-Id`) of each
+   * destination this run went through, in config order. Empty when no
+   * destination was reached. Not the outbox event id: one event fans out to
+   * one delivery per destination.
+   */
+  deliveryIds: string[];
+}
+
+/**
+ * Outcome of one destination. `deliveryId` is missing only when the run broke
+ * before the delivery log existed (an unexpected error reading it).
+ */
+interface DeliveryResult {
+  success: boolean;
+  error?: string;
+  deliveryId?: string;
 }
 
 /**
@@ -88,6 +105,7 @@ export class ProcessWebhookUseCase {
         },
         delivered: false,
         error: 'Event not found',
+        deliveryIds: [],
       };
     }
 
@@ -96,6 +114,7 @@ export class ProcessWebhookUseCase {
       return {
         event: event.toObject(),
         delivered: true,
+        deliveryIds: [],
       };
     }
 
@@ -108,6 +127,7 @@ export class ProcessWebhookUseCase {
       return {
         event: event.toObject(),
         delivered: true,
+        deliveryIds: [],
       };
     }
 
@@ -123,6 +143,7 @@ export class ProcessWebhookUseCase {
         event: event.toObject(),
         delivered: false,
         error,
+        deliveryIds: [],
       };
     }
 
@@ -139,6 +160,7 @@ export class ProcessWebhookUseCase {
       return {
         event: event.toObject(),
         delivered: true,
+        deliveryIds: [],
       };
     }
 
@@ -156,6 +178,7 @@ export class ProcessWebhookUseCase {
         event: event.toObject(),
         delivered: false,
         error: `Webhook destinations are circuit-open: ${openIds}`,
+        deliveryIds: [],
       };
     }
 
@@ -180,6 +203,9 @@ export class ProcessWebhookUseCase {
       event: event.toObject(),
       delivered: allSucceeded,
       error: lastError,
+      deliveryIds: results
+        .map((result) => result.deliveryId)
+        .filter((deliveryId): deliveryId is string => deliveryId !== undefined),
     };
   }
 
@@ -211,7 +237,7 @@ export class ProcessWebhookUseCase {
     event: OutboxEvent,
     config: WebhookConfig,
     requestId?: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<DeliveryResult> {
     try {
       return await this.sendWebhook(event, config, requestId);
     } catch (error) {
@@ -226,7 +252,7 @@ export class ProcessWebhookUseCase {
     event: OutboxEvent,
     config: WebhookConfig,
     requestId?: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<DeliveryResult> {
     // Segundos unix, como no retry manual e no teste de webhook: o lojista
     // valida a janela de replay com uma unidade so.
     const timestamp = Math.floor(Date.now() / 1000);
@@ -264,7 +290,7 @@ export class ProcessWebhookUseCase {
       this.logger?.debug(
         `Skipping already delivered webhook requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${deliveryLog.id}`,
       );
-      return { success: true };
+      return { success: true, deliveryId: deliveryLog.id };
     }
 
     deliveryLog.beginAttempt(requestId);
@@ -313,7 +339,7 @@ export class ProcessWebhookUseCase {
       this.logger?.warn(
         `Webhook delivery failed requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId} error=${errorMessage}`,
       );
-      return { success: false, error: errorMessage };
+      return { success: false, error: errorMessage, deliveryId: webhookId };
     }
 
     // O resultado e gravado antes de mexer no breaker: se o lojista ja recebeu,
@@ -326,7 +352,7 @@ export class ProcessWebhookUseCase {
       this.logger?.debug(
         `Webhook delivered requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId}`,
       );
-      return { success: true };
+      return { success: true, deliveryId: webhookId };
     }
 
     deliveryLog.recordFailure(response.statusCode, response.body);
@@ -339,7 +365,7 @@ export class ProcessWebhookUseCase {
     this.logger?.warn(
       `Webhook delivery rejected requestId=${requestId ?? 'unknown'} outboxEventId=${event.id} paymentId=${paymentId ?? 'unknown'} webhookConfigId=${config.id} deliveryId=${webhookId} statusCode=${response.statusCode}`,
     );
-    return { success: false, error: `HTTP ${response.statusCode}` };
+    return { success: false, error: `HTTP ${response.statusCode}`, deliveryId: webhookId };
   }
 
   /**

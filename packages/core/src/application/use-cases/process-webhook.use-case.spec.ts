@@ -271,6 +271,31 @@ describe('ProcessWebhookUseCase', () => {
     expect(outboxRepository.update).not.toHaveBeenCalled();
   });
 
+  it('reports the delivery id (the webhook log) of every destination it went through', async () => {
+    const event = makeEvent();
+    const delivered = makeDeliveredLog(event, 'webhook-config-2');
+    const sender = {
+      send: vi.fn().mockResolvedValue({ success: false, statusCode: 500, body: 'server error' }),
+    };
+    const { useCase, webhookLogRepository } = makeUseCase({
+      event,
+      configs: [
+        makeConfig('webhook-config-1', 'https://example.com/one'),
+        makeConfig('webhook-config-2', 'https://example.com/two'),
+      ],
+      sender: sender as any,
+      existingDeliveries: {
+        [`webhook-config-2:${event.id}`]: delivered,
+      },
+    });
+
+    const result = await useCase.execute({ eventId: event.id });
+
+    const attempted = webhookLogRepository.upsertDelivery.mock.calls[0][0] as WebhookLog;
+    expect(result.deliveryIds).toEqual([attempted.id, delivered.id]);
+    expect(result.deliveryIds).not.toContain(event.id);
+  });
+
   it('marks the outbox as processed when every active config was already delivered', async () => {
     const event = makeEvent();
     const sender = {

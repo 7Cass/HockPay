@@ -7,6 +7,27 @@ describe('WebhookProcessor', () => {
     jest.useRealTimers();
   });
 
+  it('logs the outbox event id and the real delivery ids when a delivery fails', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const useCase = {
+      execute: jest.fn().mockResolvedValue({
+        event: { id: 'outbox-1', aggregateType: 'Payment', aggregateId: 'pay-1' },
+        delivered: false,
+        error: 'HTTP 500',
+        deliveryIds: ['whlog-1', 'whlog-2'],
+      }),
+    };
+    const processor = new WebhookProcessor(useCase as any, {} as any, {} as any, {} as any);
+    const job = { id: 'job-1', data: { eventId: 'outbox-1', requestId: 'req-1' } };
+
+    await expect(processor.process(job as any)).rejects.toThrow('HTTP 500');
+
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).toContain('outboxEventId=outbox-1');
+    expect(line).toContain('deliveryIds=whlog-1,whlog-2');
+    expect(line).not.toContain('deliveryId=outbox-1');
+  });
+
   it('moves a webhook job to the DLQ on final BullMQ failure', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-05-16T12:00:00.000Z'));
     const useCase = { execute: jest.fn() };
