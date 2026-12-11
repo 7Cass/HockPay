@@ -370,6 +370,9 @@ importers:
       tslib:
         specifier: ^2.3.0
         version: 2.9.1
+      validator:
+        specifier: ^13.15.35
+        version: 13.15.35
     devDependencies:
       '@angular/build':
         specifier: ^21.2.32
@@ -389,6 +392,9 @@ importers:
       '@types/node':
         specifier: ^22
         version: 22.20.7
+      '@types/validator':
+        specifier: ^13.15.11
+        version: 13.15.11
       angular-eslint:
         specifier: 21.4.0
         version: 21.4.0(@angular/cli@21.2.32(@types/node@22.20.7)(chokidar@5.0.0))(chokidar@5.0.0)(eslint@9.39.5(jiti@2.7.0))(typescript-eslint@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(typescript@5.9.3)

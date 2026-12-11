@@ -1,3 +1,5 @@
+import isEmail from 'validator/es/lib/isEmail';
+
 /**
  * O cadastro do cliente sendo editado, como a tela o guarda: tudo texto.
  *
@@ -46,13 +48,11 @@ export function customerDraft(customer: Partial<Record<CustomerField, string>>):
 }
 
 /*
- * As regras do `UpdateCustomerDto`. O CEP é a mesma expressão. O e-mail não é o
- * `isEmail` do class-validator inteiro — que trata IP, aspas e IDN —, mas
- * concorda com ele no que um lojista digita: algo, arroba, domínio com ponto e
- * um final de pelo menos duas letras, sem espaço.
+ * As regras do `UpdateCustomerDto`, e não parecidas com elas. O CEP é a mesma
+ * expressão. O e-mail é a mesma função: o `@IsEmail()` do class-validator chama
+ * o `isEmail` do validator com as opções padrão, e aqui ele é chamado igual.
  */
 const ZIP_CODE = /^\d{5}-?\d{3}$/;
-const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.\d]{2,}$/;
 
 /**
  * O que está errado em cada campo, antes de enviar. Campo vazio nunca é erro:
@@ -62,7 +62,7 @@ export function customerErrors(draft: CustomerDraft): Partial<Record<CustomerFie
   const errors: Partial<Record<CustomerField, string>> = {};
 
   const email = draft.email.trim();
-  if (email && !EMAIL.test(email)) {
+  if (email && !isEmail(email)) {
     errors.email = 'Confira o e-mail, como ana@exemplo.com.';
   }
 

@@ -35,7 +35,8 @@
     "rxjs": "~7.8.0",
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^4.2.1",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "validator": "^13.15.35"
   },
   "devDependencies": {
     "@angular/build": "^21.2.32",
@@ -44,6 +45,7 @@
     "@eslint/js": "9.39.5",
     "@types/d3-shape": "^3.2.0",
     "@types/node": "^22",
+    "@types/validator": "^13.15.11",
     "angular-eslint": "21.4.0",
     "eslint": "9.39.5",
     "globals": "16.5.0",
