@@ -5,9 +5,6 @@ import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.erro
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { expireIfOverdue } from './expire-payment.use-case';
 
-/**
- * Input DTO for GetPaymentUseCase.
- */
 export interface IGetPaymentInput {
   storeId: string;
   paymentId: string;
@@ -15,16 +12,11 @@ export interface IGetPaymentInput {
   environment: Environment;
 }
 
-/**
- * Output DTO for GetPaymentUseCase.
- */
 export interface IGetPaymentOutput {
   payment: PaymentObject;
 }
 
 /**
- * Use Case: Get Payment
- *
  * Le o pagamento sem trava. Se ele esta PENDING e vencido, a leitura nao
  * grava por conta propria: entrega ao caminho unico de expiracao (o mesmo do
  * job e do confirm), que trava a linha, confere de novo e grava pagamento,
