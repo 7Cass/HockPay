@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
+  DisputeNotFoundError,
+  DisputeNotUnderReviewError,
   InvalidSuspicionTransitionError,
   OperatorDecisionReasonRequiredError,
   RefreshTokenNotFoundError,
@@ -170,6 +172,213 @@ describe('Operator surface boundary (e2e)', () => {
       }
 
       expect(mocks.resolveSuspicionUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects a merchant session and an API key on the desk Disputas', async () => {
+      for (const headers of [
+        { Cookie: MERCHANT_COOKIE },
+        { Authorization: 'Bearer hk_test_secret' },
+        { Authorization: 'Bearer hk_live_secret' },
+      ]) {
+        await request(app.getHttpServer())
+          .get('/api/v1/operator/disputes')
+          .set(headers)
+          .expect(401);
+        await request(app.getHttpServer())
+          .get('/api/v1/operator/disputes/dispute-1')
+          .set(headers)
+          .expect(401);
+        await request(app.getHttpServer())
+          .post('/api/v1/operator/disputes/dispute-1/decision')
+          .set(headers)
+          .send({
+            outcome: 'WON',
+            environment: 'TEST',
+            reason: 'nao deveria passar',
+          })
+          .expect(401);
+      }
+
+      expect(
+        mocks.listDisputesForOperatorUseCase.execute,
+      ).not.toHaveBeenCalled();
+      expect(mocks.getDisputeForOperatorUseCase.execute).not.toHaveBeenCalled();
+      expect(mocks.decideDisputeUseCase.execute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the desk works the Disputas', () => {
+    it('lists them with the status, environment and store filters and the page', async () => {
+      mocks.listDisputesForOperatorUseCase.execute.mockResolvedValue({
+        data: [],
+        total: 3,
+        limit: 1,
+        offset: 2,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get(
+          '/api/v1/operator/disputes?status=OPEN,UNDER_REVIEW&environment=LIVE&storeId=store-1&limit=1&offset=2',
+        )
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(200);
+
+      expect(response.body).toEqual({
+        data: [],
+        total: 3,
+        limit: 1,
+        offset: 2,
+      });
+      expect(mocks.listDisputesForOperatorUseCase.execute).toHaveBeenCalledWith(
+        {
+          statuses: ['OPEN', 'UNDER_REVIEW'],
+          environment: 'LIVE',
+          storeId: 'store-1',
+          limit: 1,
+          offset: 2,
+        },
+      );
+    });
+
+    it('lists every store and both environments when nothing narrows it', async () => {
+      mocks.listDisputesForOperatorUseCase.execute.mockResolvedValue({
+        data: [],
+        total: 0,
+        limit: 50,
+        offset: 0,
+      });
+
+      await request(app.getHttpServer())
+        .get('/api/v1/operator/disputes')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(200);
+
+      expect(mocks.listDisputesForOperatorUseCase.execute).toHaveBeenCalledWith(
+        {
+          statuses: undefined,
+          environment: undefined,
+          storeId: undefined,
+          limit: undefined,
+          offset: undefined,
+        },
+      );
+    });
+
+    it.each([
+      'status=ABERTA',
+      'status=OPEN,PERDIDA',
+      'environment=PROD',
+      'limit=0',
+    ])('answers 400 to a malformed filter (%s)', async (query) => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/operator/disputes?${query}`)
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(400);
+
+      expect(
+        mocks.listDisputesForOperatorUseCase.execute,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('reads one Disputa by id, with no environment', async () => {
+      mocks.getDisputeForOperatorUseCase.execute.mockResolvedValue({
+        dispute: { id: 'dispute-1', status: 'UNDER_REVIEW' },
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/operator/disputes/dispute-1')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(200);
+
+      expect(response.body.dispute.status).toBe('UNDER_REVIEW');
+      expect(mocks.getDisputeForOperatorUseCase.execute).toHaveBeenCalledWith({
+        disputeId: 'dispute-1',
+      });
+    });
+
+    it('answers 404 to a Disputa that does not exist', async () => {
+      mocks.getDisputeForOperatorUseCase.execute.mockRejectedValue(
+        new DisputeNotFoundError('dispute-x'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/operator/disputes/dispute-x')
+        .set('Cookie', OPERATOR_COOKIE)
+        .expect(404);
+
+      expect(response.body.error.code).toBe('DISPUTE_NOT_FOUND');
+    });
+
+    it('decides a Disputa, carrying operator, outcome, environment, reason and request id', async () => {
+      mocks.decideDisputeUseCase.execute.mockResolvedValue({
+        dispute: { id: 'dispute-1', status: 'WON' },
+        payment: { id: 'payment-1' },
+      });
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/disputes/dispute-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .set('x-request-id', 'req-dispute-1')
+        .send({
+          outcome: 'WON',
+          environment: 'TEST',
+          reason: 'rastreio confirma',
+        })
+        .expect(200);
+
+      expect(response.body.dispute.status).toBe('WON');
+      expect(mocks.decideDisputeUseCase.execute).toHaveBeenCalledWith({
+        operatorId: 'operator-1',
+        disputeId: 'dispute-1',
+        outcome: 'WON',
+        environment: 'TEST',
+        reason: 'rastreio confirma',
+        requestId: 'req-dispute-1',
+      });
+    });
+
+    it.each([
+      [{ outcome: 'GANHOU', environment: 'TEST', reason: 'x' }, 'outcome'],
+      [{ outcome: 'WON', reason: 'x' }, 'environment'],
+    ])('answers 400 to a malformed decision (%j)', async (body, field) => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/disputes/dispute-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send(body)
+        .expect(400);
+
+      expect(response.body.error.message).toContain(field);
+      expect(mocks.decideDisputeUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('lets a missing reason reach the use case, where the rule lives: 422', async () => {
+      mocks.decideDisputeUseCase.execute.mockRejectedValue(
+        new OperatorDecisionReasonRequiredError('dispute WON'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/disputes/dispute-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send({ outcome: 'WON', environment: 'TEST' })
+        .expect(422);
+
+      expect(response.body.error.code).toBe(
+        'OPERATOR_DECISION_REASON_REQUIRED',
+      );
+    });
+
+    it('answers 409 to deciding a Disputa that is not UNDER_REVIEW', async () => {
+      mocks.decideDisputeUseCase.execute.mockRejectedValue(
+        new DisputeNotUnderReviewError('dispute-1', 'OPEN'),
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/operator/disputes/dispute-1/decision')
+        .set('Cookie', OPERATOR_COOKIE)
+        .send({ outcome: 'LOST', environment: 'TEST', reason: 'cedo demais' })
+        .expect(409);
+
+      expect(response.body.error.code).toBe('DISPUTE_NOT_UNDER_REVIEW');
     });
   });
 

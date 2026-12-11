@@ -3,6 +3,9 @@ import { ConfigModule } from '@nestjs/config';
 import {
   CreateOperatorUseCase,
   CreateRefundUseCase,
+  DecideDisputeUseCase,
+  GetDisputeForOperatorUseCase,
+  ListDisputesForOperatorUseCase,
   CreateWithdrawalUseCase,
   DecideLiveEnablementUseCase,
   GetAccountUseCase,
@@ -34,6 +37,7 @@ import { OperatorStoreController } from './operator-store.controller';
 import { OperatorStoreReadController } from './operator-store-read.controller';
 import { OperatorStoreMoneyController } from './operator-store-money.controller';
 import { OperatorSuspicionController } from './operator-suspicion.controller';
+import { OperatorDisputeController } from './operator-dispute.controller';
 import { OperatorAuthGuard } from './guards/operator-auth.guard';
 import { PasswordHasherService } from 'src/infra/services/password-hasher.service';
 import { OperatorJwtService } from 'src/infra/services/operator-jwt.service';
@@ -62,6 +66,9 @@ import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.pro
  *
  * Since `2026-12-06` it also lists the Suspicions the risk engine raises
  * (docs/adr/0011), in a controller of its own, apart from the LIVE queue.
+ *
+ * Since `2026-12-11` it also works the Disputas of every store and decides
+ * the ones UNDER_REVIEW (docs/adr/0015), in a controller of its own.
  */
 @Module({
   imports: [ConfigModule],
@@ -72,6 +79,7 @@ import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.pro
     OperatorStoreReadController,
     OperatorStoreMoneyController,
     OperatorSuspicionController,
+    OperatorDisputeController,
   ],
   providers: [
     OperatorAuthGuard,
@@ -100,6 +108,11 @@ import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.pro
     // desk reads and resolves its Suspicions.
     provideUseCase(ListOpenSuspicionsUseCase, ['IUnitOfWork']),
     provideUseCase(ResolveSuspicionUseCase, ['IUnitOfWork']),
+    // The Disputas of every store. Deciding closes through the same path the
+    // simulation and the deadline take, plus the reason and the trail line.
+    provideUseCase(ListDisputesForOperatorUseCase, ['IUnitOfWork']),
+    provideUseCase(GetDisputeForOperatorUseCase, ['IUnitOfWork']),
+    provideUseCase(DecideDisputeUseCase, ['IUnitOfWork']),
 
     // Moving money for a store. The desk does not own a ledger path: these are
     // the merchant's own use cases, wrapped by an operator use case that adds
