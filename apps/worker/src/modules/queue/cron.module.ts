@@ -8,6 +8,7 @@ import { PaymentExpirationJob } from '../../jobs/payment-expiration.job';
 import { CleanupIdempotencyKeysJob } from '../../jobs/cleanup-idempotency-keys.job';
 import { WithdrawalProcessingJob } from '../../jobs/withdrawal-processing.job';
 import { RiskSweepJob } from '../../jobs/risk-sweep.job';
+import { DisputeJob } from '../../jobs/dispute.job';
 import { WorkerCronScheduler } from '../../common/worker-cron-scheduler';
 import { RedisDistributedLockService } from '../../common/redis-distributed-lock.service';
 
@@ -28,6 +29,7 @@ import { RedisDistributedLockService } from '../../common/redis-distributed-lock
     CleanupIdempotencyKeysJob,
     WithdrawalProcessingJob,
     RiskSweepJob,
+    DisputeJob,
   ],
   exports: [],
 })

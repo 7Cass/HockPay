@@ -8,6 +8,7 @@ import {
   AlertConfigRepository,
   AlertDeliveryLogRepository,
   DiscordAlertSenderService,
+  DisputeRepository,
   EncryptionService,
   getRequiredEnv,
   HmacSignerService,
@@ -41,6 +42,8 @@ import {
   MarkWithdrawalProcessingUseCase,
   RecordWithdrawalProcessingErrorUseCase,
   RiskSweepUseCase,
+  OpenScheduledDisputeUseCase,
+  LoseOverdueDisputeUseCase,
   getWebhookUrlPolicyOptionsForNodeEnv,
   IWebhookCircuitBreakerPort,
 } from '@hockpay/core';
@@ -122,6 +125,11 @@ function webhookDeliveryTimeoutMs(): number {
     {
       provide: 'IUnitOfWork',
       useFactory: (prisma: PrismaService) => new UnitOfWork(prisma),
+      inject: [PrismaService],
+    },
+    {
+      provide: 'IDisputeRepository',
+      useFactory: (prisma: PrismaService) => new DisputeRepository(prisma),
       inject: [PrismaService],
     },
     {
@@ -236,6 +244,17 @@ function webhookDeliveryTimeoutMs(): number {
       inject: ['IUnitOfWork'],
     },
     {
+      // The Disputa's clock (docs/adr/0015): system paths, in TEST and LIVE.
+      provide: OpenScheduledDisputeUseCase,
+      useFactory: (unitOfWork: IUnitOfWork) => new OpenScheduledDisputeUseCase(unitOfWork),
+      inject: ['IUnitOfWork'],
+    },
+    {
+      provide: LoseOverdueDisputeUseCase,
+      useFactory: (unitOfWork: IUnitOfWork) => new LoseOverdueDisputeUseCase(unitOfWork),
+      inject: ['IUnitOfWork'],
+    },
+    {
       provide: ProcessAlertDeliveryUseCase,
       useFactory: (
         outboxRepository: IOutboxRepository,
@@ -280,6 +299,7 @@ function webhookDeliveryTimeoutMs(): number {
     'IIdempotencyKeyRepository',
     'IUnitOfWork',
     'IWithdrawalRepository',
+    'IDisputeRepository',
     AccountRepository,
     TransactionRepository,
     // Use Cases
@@ -292,6 +312,8 @@ function webhookDeliveryTimeoutMs(): number {
     FailWithdrawalUseCase,
     RecordWithdrawalProcessingErrorUseCase,
     RiskSweepUseCase,
+    OpenScheduledDisputeUseCase,
+    LoseOverdueDisputeUseCase,
     CleanupLogsUseCase,
   ],
 })
