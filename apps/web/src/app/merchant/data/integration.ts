@@ -1,6 +1,11 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
+import type {
+  WebhookCircuit,
+  WebhookDeliveryStatus,
+  WebhookLog as WebhookLogDto,
+} from '../domain/api-contracts';
 import { MerchantApi, type Result } from './api';
 import { readable } from './resource-value';
 
@@ -31,11 +36,9 @@ export function apiKeysResource() {
 
 /* ── Webhooks ────────────────────────────────────────────────────────────── */
 
-export interface WebhookCircuit {
-  readonly state: 'closed' | 'open';
-  readonly consecutiveFailures: number;
-  readonly openUntil?: string;
-}
+/* O circuito e a entrega têm a forma do contrato (`core/models/webhook`), pela
+   costura: as cópias que moravam aqui já tinham divergido dele. */
+export type { WebhookCircuit };
 
 export interface Webhook {
   readonly id: string;
@@ -45,28 +48,13 @@ export interface Webhook {
   readonly prefix: string;
   readonly events: readonly string[];
   readonly isActive: boolean;
-  readonly circuit?: WebhookCircuit;
+  readonly circuit?: Readonly<WebhookCircuit>;
   readonly createdAt: string;
 }
 
-export type DeliveryStatus = 'PENDING' | 'DELIVERED' | 'FAILED_RETRYABLE' | 'FAILED_FINAL';
+export type DeliveryStatus = WebhookDeliveryStatus;
 
-export interface WebhookLog {
-  readonly id: string;
-  readonly eventType: string;
-  readonly deliveryId: string;
-  readonly requestId?: string;
-  readonly responseStatus?: number;
-  readonly responseBody?: string;
-  readonly status?: DeliveryStatus;
-  readonly attempt: number;
-  readonly maxAttempts: number;
-  readonly nextRetryAt?: string;
-  readonly deliveredAt?: string;
-  readonly failedAt?: string;
-  readonly lastError?: string;
-  readonly createdAt: string;
-}
+export type WebhookLog = Readonly<WebhookLogDto>;
 
 export interface InboxEvent {
   readonly id: string;

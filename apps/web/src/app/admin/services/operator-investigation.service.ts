@@ -3,6 +3,7 @@ import { finalize, Observable, type Subscription } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type {
+  Account,
   GetPaymentTimelineResponseDto,
   PaymentObject,
   PaymentStatus,
@@ -21,16 +22,8 @@ export type OperatorEnvironment = 'TEST' | 'LIVE';
 
 export const OPERATOR_ENVIRONMENTS: readonly OperatorEnvironment[] = ['TEST', 'LIVE'];
 
-export interface Account {
-  id: string;
-  storeId: string;
-  environment: OperatorEnvironment;
-  available: number;
-  pending: number;
-  blocked: number;
-  currency: string;
-  updatedAt: string;
-}
+/** O saldo da loja num ambiente: o DTO é o mesmo do lojista, pela costura. */
+export type { Account };
 
 export interface PageMeta {
   page: number;

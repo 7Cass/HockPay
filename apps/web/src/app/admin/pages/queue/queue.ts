@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInbox, lucideRefreshCcw } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
@@ -32,6 +32,7 @@ import {
   decisionsFor,
 } from '../../domain/live-status';
 import { pageRange } from '../../domain/pagination';
+import { offsetFrom, urlParams } from '../url-params';
 
 const LIMIT = 20;
 
@@ -90,8 +91,7 @@ const VALID_STATUSES = FILTERS.map((filter) => filter.value);
 export class OperatorQueue implements OnInit, OnDestroy {
   protected readonly queue = inject(OperatorStoreService);
   private readonly toast = inject(AdmToastService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly url = urlParams();
   private routeSub?: Subscription;
 
   protected readonly filters = FILTERS;
@@ -124,9 +124,9 @@ export class OperatorQueue implements OnInit, OnDestroy {
   );
 
   ngOnInit(): void {
-    this.routeSub = this.route.queryParamMap.subscribe((params) => {
+    this.routeSub = this.url.changes.subscribe((params) => {
       this.filter.set(this.parseFilter(params.get('liveStatus')));
-      this.offset.set(Math.max(Number(params.get('offset') ?? 0) || 0, 0));
+      this.offset.set(offsetFrom(params));
       this.load();
     });
   }
@@ -140,19 +140,11 @@ export class OperatorQueue implements OnInit, OnDestroy {
   }
 
   protected selectFilter(value: QueueFilter): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { liveStatus: value === 'all' ? null : value, offset: null },
-      queryParamsHandling: 'merge',
-    });
+    this.url.set({ liveStatus: value === 'all' ? null : value, offset: null });
   }
 
   protected goToOffset(offset: number): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { offset: offset > 0 ? offset : null },
-      queryParamsHandling: 'merge',
-    });
+    this.url.goToOffset(offset);
   }
 
   protected decisionsFor(status: StoreLiveStatus) {

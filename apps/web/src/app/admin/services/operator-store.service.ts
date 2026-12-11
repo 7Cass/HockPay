@@ -4,8 +4,7 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
 import type { AdminStore, AdminStoreListItem, StoreLiveStatus } from '../domain/store';
 import type { OffsetPage } from '../domain/pagination';
-
-export type LiveEnablementDecision = 'approve' | 'reject' | 'suspend';
+import type { LiveEnablementDecision } from '../domain/live-status';
 
 /*
  * A forma da loja mora em `domain/store.ts`, não aqui.
@@ -14,7 +13,7 @@ export type LiveEnablementDecision = 'approve' | 'reject' | 'suspend';
  * junto, e um `import` a mais por tela só para pegar a forma do que o método
  * acabou de devolver é atrito sem contrapartida.
  */
-export type { AdminStore, AdminStoreListItem, StoreLiveStatus };
+export type { AdminStore, AdminStoreListItem, LiveEnablementDecision, StoreLiveStatus };
 
 /** A condição comercial, como a mesa a decide: os três campos juntos. */
 export interface CommercialTerms {

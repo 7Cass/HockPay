@@ -66,4 +66,7 @@ export {
   type PaymentMethod,
 } from '../../core/models/payment-method';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
-export type { WithdrawalPolicy } from '../../core/models/withdrawal';
+export type { Withdrawal, WithdrawalPolicy, WithdrawalStatus } from '../../core/models/withdrawal';
+export type { PixKeyType } from '../../core/models/bank-account';
+export type { Account } from '../../core/models/account';
+export type { WebhookCircuit, WebhookDeliveryStatus, WebhookLog } from '../../core/models/webhook';

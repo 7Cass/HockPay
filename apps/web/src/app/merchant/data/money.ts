@@ -1,7 +1,13 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
-import type { WithdrawalPolicy } from '../domain/api-contracts';
+import type {
+  Account as AccountDto,
+  PixKeyType,
+  Withdrawal as WithdrawalDto,
+  WithdrawalPolicy,
+  WithdrawalStatus,
+} from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { endOfDayIso, startOfDayIso } from '../domain/period';
 import { MerchantApi, type Result } from './api';
@@ -9,19 +15,15 @@ import { readable } from './resource-value';
 
 /* ── Saldo ────────────────────────────────────────────────────────────────── */
 
-export interface Account {
-  readonly id: string;
-  readonly storeId: string;
-  readonly available: number;
-  readonly pending: number;
-  readonly blocked: number;
-  readonly currency: string;
-  readonly updatedAt: string;
-}
+/* As formas que vêm da API não se redeclaram aqui: uma segunda cópia ficaria
+   livre para divergir em silêncio do contrato. O `Readonly` é a única coisa que
+   o console acrescenta — a tela lê, não muda. */
+export type Account = Readonly<AccountDto>;
 
 const EMPTY_ACCOUNT: Account = {
   id: '',
   storeId: '',
+  environment: 'TEST',
   available: 0,
   pending: 0,
   blocked: 0,
@@ -133,7 +135,7 @@ export function ledgerLabel(type: string): string {
 
 /* ── Destinos Pix ─────────────────────────────────────────────────────────── */
 
-export type PixKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'RANDOM';
+export type { PixKeyType };
 
 export interface PixDestination {
   readonly id: string;
@@ -159,23 +161,9 @@ export function destinationsResource() {
 
 /* ── Saques ───────────────────────────────────────────────────────────────── */
 
-export type WithdrawalStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+export type { WithdrawalStatus };
 
-export interface Withdrawal {
-  readonly id: string;
-  readonly bankAccountId: string;
-  readonly amount: number;
-  readonly fee: number;
-  readonly netAmount: number;
-  readonly status: WithdrawalStatus;
-  readonly pixE2eId?: string | null;
-  readonly paidAt?: string | null;
-  readonly failedReason?: string | null;
-  readonly processingAttempts: number;
-  readonly nextProcessAt?: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
+export type Withdrawal = Readonly<WithdrawalDto>;
 
 export interface WithdrawalSummary {
   readonly pendingCount: number;

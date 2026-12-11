@@ -1,6 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEyeOff, lucideReceipt, lucideRefreshCcw, lucideWebhook } from '@ng-icons/lucide';
 
@@ -43,6 +42,7 @@ import {
 } from '../../../ui';
 import { OperatorRefundSheet } from '../money/refund-sheet';
 import { OperatorWithdrawSheet } from '../money/withdraw-sheet';
+import { urlParams } from '../../url-params';
 
 type Tab = 'payments' | 'ledger' | 'webhooks';
 
@@ -114,8 +114,7 @@ export class OperatorInvestigation {
 
   protected readonly reads = inject(OperatorInvestigationService);
   private readonly toast = inject(AdmToastService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly url = urlParams();
 
   protected readonly tabs = TABS;
   protected readonly environmentOptions = ENVIRONMENTS;
@@ -134,7 +133,7 @@ export class OperatorInvestigation {
   protected readonly refundFor = signal<PaymentObject | null>(null);
 
   constructor() {
-    this.route.queryParamMap.subscribe((params) => {
+    this.url.changes.subscribe((params) => {
       this.tab.set(parseTab(params.get('tab')));
       this.environment.set(params.get('env') === 'LIVE' ? 'LIVE' : 'TEST');
     });
@@ -179,19 +178,11 @@ export class OperatorInvestigation {
   });
 
   protected selectTab(tab: Tab): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { tab: tab === 'payments' ? null : tab },
-      queryParamsHandling: 'merge',
-    });
+    this.url.set({ tab: tab === 'payments' ? null : tab });
   }
 
   protected selectEnvironment(environment: OperatorEnvironment): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { env: environment === 'TEST' ? null : environment },
-      queryParamsHandling: 'merge',
-    });
+    this.url.set({ env: environment === 'TEST' ? null : environment });
   }
 
   protected reload(): void {
