@@ -5,6 +5,8 @@ import { Transaction, TransactionType } from '../../domain/entities/transaction.
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
 import { InvalidRefundAmountError } from '../../domain/errors/invalid-refund-amount.error';
 import { AccountNotFoundError } from '../../domain/errors/account-not-found.error';
+import { RefundBlockedByDisputeError } from '../../domain/errors/refund-blocked-by-dispute.error';
+import { DISPUTE_STATUS } from '../../domain/entities/dispute.entity';
 import {
   ITransactedRepositories,
   IUnitOfWork,
@@ -67,6 +69,15 @@ export class CreateRefundUseCase {
     // what is being returned is the money that came in through that door.
     if (!input.operatorInitiated) {
       await assertLiveEnvironmentEnabledById(repos, input.storeId, payment.environment);
+    }
+
+    // Com a Disputa aberta ou em analise o valor esta retido para o emissor, e
+    // depois de perdida o emissor ja o levou: estornar devolveria o mesmo
+    // dinheiro duas vezes. Ganha, o pagamento volta a ser da loja
+    // (docs/adr/0015). A trava do pagamento serializa isto com a abertura.
+    const dispute = await repos.disputeRepository.findByPaymentId(payment.id);
+    if (dispute && (dispute.isActive() || dispute.status === DISPUTE_STATUS.LOST)) {
+      throw new RefundBlockedByDisputeError(payment.id, dispute.status);
     }
 
     if (!payment.isConfirmed() && !payment.isReleased()) {

@@ -87,14 +87,18 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       refundDeducted,
       withdrawalSent,
       withdrawalReversed,
-      negativeCompensated,
+      disputeOpened,
+      disputeWon,
+      feeCharged,
     ] = await Promise.all([
       this.sumTransactionNetAmount(input, 'PAYMENT_RECEIVED'),
       this.sumTransactionNetAmount(input, 'PAYMENT_RELEASED'),
       this.sumTransactionNetAmount(input, 'REFUND_DEDUCTED'),
       this.sumTransactionNetAmount(input, 'WITHDRAWAL_SENT'),
       this.sumTransactionNetAmount(input, 'WITHDRAWAL_REVERSED'),
-      this.sumTransactionNetAmount(input, 'NEGATIVE_COMPENSATED'),
+      this.sumTransactionNetAmount(input, 'DISPUTE_OPENED'),
+      this.sumTransactionNetAmount(input, 'DISPUTE_WON'),
+      this.sumTransactionNetAmount(input, 'FEE_CHARGED'),
     ]);
 
     return {
@@ -103,7 +107,9 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
       refundDeducted,
       withdrawalSent,
       withdrawalReversed,
-      negativeCompensated,
+      disputeOpened,
+      disputeWon,
+      feeCharged,
     };
   }
 

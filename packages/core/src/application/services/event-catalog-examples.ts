@@ -7,6 +7,7 @@ import { Environment } from '../../domain/value-objects/environment.vo';
 import { PublicEventType } from '../../domain/constants/event-catalog';
 import { PaymentAttemptView } from '../../domain/read-models/payment-attempt';
 import { PaymentLinkEventData } from './payment-link-event.service';
+import { DisputeView } from './dispute-view';
 
 /**
  * Exemplos de `data` por tipo de evento, usados para gerar `docs/EVENTS.md`.
@@ -63,6 +64,8 @@ const basePayment: PaymentAttemptView = {
   totalRefunded: 0,
   pixCharge,
   expiresAt,
+  // Sem Disputa: o resumo vem nulo. Com Disputa, `{ id, status, reason, amount }`.
+  dispute: null,
   createdAt,
   updatedAt: createdAt,
   attemptNumber: 1,
@@ -101,6 +104,7 @@ const declinedCardPayment: PaymentAttemptView = {
   totalRefunded: 0,
   failedReason: 'insufficient_funds',
   failedAt: createdAt,
+  dispute: null,
   createdAt,
   updatedAt: createdAt,
 };
@@ -154,6 +158,67 @@ const withdrawal: WithdrawalObject = {
   createdAt,
   updatedAt: createdAt,
 };
+
+const disputeOpenedAt = new Date('2026-05-20T09:00:00.000Z');
+
+/**
+ * Uma Disputa de um cartao de 12.990 com 2.990 ja estornados: o valor
+ * disputado e o bruto que falta, 10.000, e a Tarifa de Disputa e 1.500.
+ */
+const openDispute: DisputeView = {
+  id: 'dsp_8e21c0f4',
+  storeId: EXAMPLE_STORE_ID,
+  environment: Environment.TEST,
+  paymentId: 'pay_3f6d90b2',
+  status: 'OPEN',
+  reason: 'fraudulent',
+  amount: 10000,
+  fee: 1500,
+  currency: 'BRL',
+  respondBy: new Date('2026-05-27T09:00:00.000Z'),
+  evidence: null,
+  decision: null,
+  openedAt: disputeOpenedAt,
+  closedAt: null,
+  updatedAt: disputeOpenedAt,
+  payment: {
+    id: 'pay_3f6d90b2',
+    status: PaymentStatus.CONFIRMED,
+    amount: 12990,
+    totalRefunded: 2990,
+    currency: 'BRL',
+    paymentMethod: PaymentMethod.CREDIT_CARD,
+    card: { brand: CardBrand.VISA, last4: '4242', expMonth: 12, expYear: 2030 },
+    externalId: 'pedido-4471',
+    description: 'Camiseta Hockpay P',
+    paidAt,
+  },
+};
+
+const evidenceSubmittedAt = new Date('2026-05-21T14:30:00.000Z');
+const underReviewDispute: DisputeView = {
+  ...openDispute,
+  status: 'UNDER_REVIEW',
+  evidence: {
+    text: 'Pedido entregue no endereco do comprador, com assinatura.',
+    trackingCode: 'BR123456789',
+    deliveredAt: new Date('2026-05-17T16:00:00.000Z'),
+    orderUrl: 'https://loja.example.com/pedidos/4471',
+    submittedAt: evidenceSubmittedAt,
+  },
+  updatedAt: evidenceSubmittedAt,
+};
+
+const decidedAt = new Date('2026-05-22T10:00:00.000Z');
+function closedDispute(status: 'WON' | 'LOST'): DisputeView {
+  return {
+    ...underReviewDispute,
+    status,
+    decision: { by: 'SIMULATION', operatorId: null, reason: null, decidedAt },
+    closedAt: decidedAt,
+    updatedAt: decidedAt,
+  };
+}
 
 /** `sanitizeWithdrawal` acrescenta o storeId ao objeto do saque. */
 function withdrawalData(overrides: Partial<WithdrawalObject>): Record<string, unknown> {
@@ -221,6 +286,11 @@ export const EVENT_EXAMPLES: Record<PublicEventType, Record<string, unknown>> = 
     processingAttempts: 3,
     failedReason: 'Simulated withdrawal processor failure',
   }),
+
+  'dispute.opened': withStoreId(openDispute),
+  'dispute.evidence_submitted': withStoreId(underReviewDispute),
+  'dispute.won': withStoreId(closedDispute('WON')),
+  'dispute.lost': withStoreId(closedDispute('LOST')),
 
   'webhook.test': {
     test: true,

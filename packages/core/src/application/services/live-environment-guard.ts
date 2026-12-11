@@ -111,3 +111,21 @@ export async function assertLiveEnvironmentEnabledById(
     throw new StoreLiveNotEnabledError(storeId);
   }
 }
+
+/**
+ * The rule for the Disputa simulations (`simulate/dispute`, `simulate/win`,
+ * `simulate/lose`): TEST only, even for a store the desk enabled. A Disputa in
+ * LIVE is the issuer's call (the Cartao de teste and the worker), never the
+ * caller's, so a LIVE key is refused like a mismatched one.
+ */
+export function assertTestOnlySimulation(
+  aggregateEnvironment: Environment,
+  callerEnvironment: Environment | undefined,
+): void {
+  if (!callerEnvironment || callerEnvironment !== aggregateEnvironment) {
+    throw new LiveEnvironmentNotAllowedError();
+  }
+  if (aggregateEnvironment !== Environment.TEST) {
+    throw new LiveEnvironmentNotAllowedError('Dispute simulations only run in TEST');
+  }
+}

@@ -150,6 +150,7 @@ describe('gate de habilitacao LIVE na saida de dinheiro', () => {
             update: vi.fn(),
           },
           refundRepository: { save: vi.fn(), findByPaymentId: vi.fn(async () => []) },
+          disputeRepository: { findByPaymentId: vi.fn(async () => null) },
           accountRepository: {
             findByStoreIdAndEnvironmentForUpdate: vi.fn(async () => account),
             update: vi.fn(),

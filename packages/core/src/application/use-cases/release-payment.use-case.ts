@@ -121,6 +121,7 @@ export class ReleasePaymentUseCase {
       await repos.paymentRepository.update(payment);
 
       // Move funds from pending to available
+      const availableBefore = account.available;
       account.releaseFromPending(releaseNetAmount);
       await repos.accountRepository.update(account);
 
@@ -138,6 +139,26 @@ export class ReleasePaymentUseCase {
         description: `Release of payment ${payment.id}`,
       });
       await repos.transactionRepository.save(transaction);
+
+      // O calculo da liberacao nao muda com o saldo negativo: o liquido entra
+      // no disponivel e, por isso mesmo, cobre primeiro o que faltava. O
+      // extrato conta essa parte num lancamento informativo, que nao move
+      // saldo de novo (docs/adr/0015).
+      const compensated = Math.min(releaseNetAmount, Math.max(0, -availableBefore));
+      if (compensated > 0) {
+        await repos.transactionRepository.save(
+          Transaction.create({
+            accountId: account.id,
+            type: TransactionType.NEGATIVE_COMPENSATED,
+            amount: compensated,
+            netAmount: compensated,
+            balanceAfter,
+            referenceType: 'PAYMENT',
+            referenceId: payment.id,
+            description: `Compensacao de saldo negativo (#${payment.id.split('-')[0]})`,
+          }),
+        );
+      }
 
       // Create outbox event for webhook notification
       const outboxEvent = OutboxEvent.create({

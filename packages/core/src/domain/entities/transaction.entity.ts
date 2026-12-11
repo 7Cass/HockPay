@@ -11,6 +11,12 @@ export enum TransactionType {
   WITHDRAWAL_REVERSED = 'WITHDRAWAL_REVERSED',
   FEE_CHARGED = 'FEE_CHARGED',
   ADJUSTMENT = 'ADJUSTMENT',
+  /** Disputa aberta: o valor sai do disponivel e fica bloqueado (docs/adr/0015). */
+  DISPUTE_OPENED = 'DISPUTE_OPENED',
+  /** Disputa ganha: o valor volta do bloqueado ao disponivel. */
+  DISPUTE_WON = 'DISPUTE_WON',
+  /** Disputa perdida: o valor sai do bloqueado de vez. */
+  DISPUTE_LOST = 'DISPUTE_LOST',
 }
 
 /**

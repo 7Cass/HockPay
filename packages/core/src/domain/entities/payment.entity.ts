@@ -10,6 +10,7 @@ import { InvalidPaymentAmountError } from '../errors/invalid-payment-amount.erro
 import { PixChargeObject } from './pix-charge.entity';
 import { LineItemObject } from './line-item.entity';
 import { CardBrand } from '../enums/card-brand.enum';
+import type { PaymentDisputeSummary } from './dispute.entity';
 
 /**
  * O que o Hockpay guarda do cartao: a Bandeira, o final e a validade. O numero
@@ -66,6 +67,7 @@ export class Payment {
   private _failedReason?: string;
   private _failedAt?: Date;
   private readonly _metadata?: Record<string, unknown>;
+  private _dispute?: PaymentDisputeSummary;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
 
@@ -99,6 +101,7 @@ export class Payment {
     this._failedReason = props.failedReason;
     this._failedAt = props.failedAt;
     this._metadata = props.metadata;
+    this._dispute = props.dispute ?? undefined;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
   }
@@ -270,6 +273,14 @@ export class Payment {
     return this._metadata;
   }
 
+  /**
+   * The Disputa of this payment, as a summary, when there is one. Read from
+   * the Disputa; the payment's own status never changes because of it.
+   */
+  get dispute(): PaymentDisputeSummary | undefined {
+    return this._dispute;
+  }
+
   get createdAt(): Date {
     return this._createdAt;
   }
@@ -326,6 +337,14 @@ export class Payment {
   }
 
   // Business methods
+
+  /**
+   * Point the payment at its Disputa, after the Disputa opened or moved in
+   * the same transaction, so the response and the events carry the summary.
+   */
+  attachDispute(summary: PaymentDisputeSummary): void {
+    this._dispute = { ...summary };
+  }
 
   /**
    * Confirm the payment (PENDING → CONFIRMED).
@@ -451,6 +470,7 @@ export class Payment {
       failedReason: this._failedReason,
       failedAt: this._failedAt,
       metadata: this._metadata,
+      dispute: this._dispute ? { ...this._dispute } : null,
       createdAt: this._createdAt,
       updatedAt: this._updatedAt,
     };
@@ -546,6 +566,8 @@ export interface PaymentProps {
   failedReason?: string;
   failedAt?: Date;
   metadata?: Record<string, unknown>;
+  /** The Disputa summary, read with the payment. */
+  dispute?: PaymentDisputeSummary | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -588,6 +610,12 @@ export interface PaymentObject {
   failedReason?: string;
   failedAt?: Date;
   metadata?: Record<string, unknown>;
+  /**
+   * `dispute { id, status, reason, amount }` when the payment has a Disputa,
+   * `null` when it does not. Always set by `toObject`; optional so that
+   * hand-written payloads (event examples) need not spell it.
+   */
+  dispute?: PaymentDisputeSummary | null;
   createdAt: Date;
   updatedAt: Date;
 }

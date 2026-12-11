@@ -83,6 +83,7 @@ describe('P0 checkout happy path', () => {
       operatorRefreshTokenRepository: {} as any,
       operatorAuditLogRepository: {} as any,
       suspicionRepository: {} as any,
+      disputeRepository: { findByPaymentId: async () => null } as any,
     });
 
     const merchant = Merchant.create({

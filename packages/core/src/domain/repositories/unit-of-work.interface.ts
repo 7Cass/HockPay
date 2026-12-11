@@ -19,6 +19,7 @@ import { IOperatorRepository } from './operator.repository.interface';
 import { IOperatorRefreshTokenRepository } from './operator-refresh-token.repository.interface';
 import { IOperatorAuditLogRepository } from './operator-audit-log.repository.interface';
 import { ISuspicionRepository } from './suspicion.repository.interface';
+import { IDisputeRepository } from './dispute.repository.interface';
 
 /**
  * Interface containing transacted repositories.
@@ -53,6 +54,11 @@ export interface ITransactedRepositories {
    * transaction.
    */
   suspicionRepository: ISuspicionRepository;
+  /**
+   * Here so that opening and closing a Disputa move the balance, write the
+   * ledger and the outbox in the same transaction (docs/adr/0015).
+   */
+  disputeRepository: IDisputeRepository;
 }
 
 /**

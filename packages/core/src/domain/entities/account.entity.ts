@@ -188,6 +188,32 @@ export class Account {
   }
 
   /**
+   * Hold the amount of a Disputa: it leaves `available` and stays in
+   * `blocked` until the outcome (docs/adr/0015).
+   *
+   * The only moves that may leave `available` negative are this one and
+   * `chargeFee`: the issuer takes the money whether the store has it or not.
+   * `pending` and `blocked` never go negative, and every other move out of
+   * `available` (withdrawal, refund after release) still needs the balance.
+   */
+  holdForDispute(amount: number): void {
+    this.validateAmount(amount);
+    this._available -= amount;
+    this._blocked += amount;
+    this._updatedAt = new Date();
+  }
+
+  /**
+   * Charge a fee straight from `available`, which may go negative. Today only
+   * the Tarifa de Disputa.
+   */
+  chargeFee(amount: number): void {
+    this.validateAmount(amount);
+    this._available -= amount;
+    this._updatedAt = new Date();
+  }
+
+  /**
    * Deduct from blocked balance (for refunds).
    */
   deductFromBlocked(amount: number): void {

@@ -90,6 +90,8 @@ describe('CreateRefundUseCase', () => {
         }),
         findByPaymentId: vi.fn(async () => [...savedRefunds]),
       },
+      // Sem Disputa: a regra do estorno em Disputa esta em dispute.use-case.spec.
+      disputeRepository: { findByPaymentId: vi.fn(async () => null) },
       accountRepository: {
         // Duas contas, uma por ambiente. A conta devolvida depende do ambiente
         // pedido, entao um estorno que lesse o ledger errado apareceria aqui.

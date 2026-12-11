@@ -93,6 +93,10 @@ que a sessao aponta em `paymentId`.
 | `withdrawal.processing` | v1 | `Withdrawal` | O saque entrou em processamento. |
 | `withdrawal.completed` | v1 | `Withdrawal` | O saque foi concluido e o valor saiu do saldo da loja. |
 | `withdrawal.failed` | v1 | `Withdrawal` | O saque falhou e o valor reservado voltou para o saldo disponivel. |
+| `dispute.opened` | v1 | `Dispute` | O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada. |
+| `dispute.evidence_submitted` | v1 | `Dispute` | A loja respondeu a Disputa com a Evidencia, e a decisao agora e de outro. |
+| `dispute.won` | v1 | `Dispute` | A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta. |
+| `dispute.lost` | v1 | `Dispute` | A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam. |
 
 ## Payment
 
@@ -141,6 +145,7 @@ _Quando:_ Na criacao do pagamento Pix, seja por API, checkout session ou Payment
       "updatedAt": "2026-05-15T12:00:00.000Z"
     },
     "expiresAt": "2026-05-15T12:30:00.000Z",
+    "dispute": null,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:00:00.000Z",
     "attemptNumber": 1,
@@ -195,6 +200,7 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
       "updatedAt": "2026-05-15T12:04:12.000Z"
     },
     "expiresAt": "2026-05-15T12:30:00.000Z",
+    "dispute": null,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:04:12.000Z",
     "attemptNumber": 1,
@@ -243,6 +249,7 @@ _Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou 
     "totalRefunded": 0,
     "failedReason": "insufficient_funds",
     "failedAt": "2026-05-15T12:00:00.000Z",
+    "dispute": null,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:00:00.000Z"
   }
@@ -294,6 +301,7 @@ _Quando:_ Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou p
       "updatedAt": "2026-05-15T12:00:00.000Z"
     },
     "expiresAt": "2026-05-15T12:30:00.000Z",
+    "dispute": null,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:00:00.000Z",
     "attemptNumber": 1,
@@ -348,6 +356,7 @@ _Quando:_ Na liberacao do repasse, apos o periodo de retencao.
       "updatedAt": "2026-05-15T12:04:12.000Z"
     },
     "expiresAt": "2026-05-15T12:30:00.000Z",
+    "dispute": null,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:04:12.000Z",
     "attemptNumber": 1,
@@ -404,6 +413,7 @@ _Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
       "updatedAt": "2026-05-15T12:04:12.000Z"
     },
     "expiresAt": "2026-05-15T12:30:00.000Z",
+    "dispute": null,
     "createdAt": "2026-05-15T12:00:00.000Z",
     "updatedAt": "2026-05-15T12:04:12.000Z",
     "attemptNumber": 1,
@@ -749,6 +759,240 @@ _Quando:_ Na falha do processamento, apos a devolucao da reserva.
     "updatedAt": "2026-05-15T12:00:00.000Z",
     "failedReason": "Simulated withdrawal processor failure",
     "storeId": "sto_2f8a91c4"
+  }
+}
+```
+
+## Dispute
+
+### `dispute.opened`
+
+**v1** · agregado `Dispute`
+
+O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.
+
+_Quando:_ Na abertura da Disputa, com o valor ja movido do disponivel para o bloqueado e a tarifa ja debitada do disponivel, que pode ficar negativo. Em TEST, por `POST /payments/:id/simulate/dispute`. O `respondBy` diz ate quando a loja responde.
+
+```json
+{
+  "id": "evt_1f6b0d92",
+  "type": "dispute.opened",
+  "version": 1,
+  "created_at": "2026-05-15T12:00:00.000Z",
+  "data": {
+    "id": "dsp_8e21c0f4",
+    "storeId": "sto_2f8a91c4",
+    "environment": "TEST",
+    "paymentId": "pay_3f6d90b2",
+    "status": "OPEN",
+    "reason": "fraudulent",
+    "amount": 10000,
+    "fee": 1500,
+    "currency": "BRL",
+    "respondBy": "2026-05-27T09:00:00.000Z",
+    "evidence": null,
+    "decision": null,
+    "openedAt": "2026-05-20T09:00:00.000Z",
+    "closedAt": null,
+    "updatedAt": "2026-05-20T09:00:00.000Z",
+    "payment": {
+      "id": "pay_3f6d90b2",
+      "status": "CONFIRMED",
+      "amount": 12990,
+      "totalRefunded": 2990,
+      "currency": "BRL",
+      "paymentMethod": "CREDIT_CARD",
+      "card": {
+        "brand": "VISA",
+        "last4": "4242",
+        "expMonth": 12,
+        "expYear": 2030
+      },
+      "externalId": "pedido-4471",
+      "description": "Camiseta Hockpay P",
+      "paidAt": "2026-05-15T12:04:12.000Z"
+    }
+  }
+}
+```
+
+### `dispute.evidence_submitted`
+
+**v1** · agregado `Dispute`
+
+A loja respondeu a Disputa com a Evidencia, e a decisao agora e de outro.
+
+_Quando:_ Quando a Evidencia e enviada por `POST /disputes/:id/evidence` ou pelo dashboard, com a Disputa ja em `UNDER_REVIEW`. Sai uma vez por Disputa: a loja responde uma vez so.
+
+```json
+{
+  "id": "evt_1f6b0d92",
+  "type": "dispute.evidence_submitted",
+  "version": 1,
+  "created_at": "2026-05-15T12:00:00.000Z",
+  "data": {
+    "id": "dsp_8e21c0f4",
+    "storeId": "sto_2f8a91c4",
+    "environment": "TEST",
+    "paymentId": "pay_3f6d90b2",
+    "status": "UNDER_REVIEW",
+    "reason": "fraudulent",
+    "amount": 10000,
+    "fee": 1500,
+    "currency": "BRL",
+    "respondBy": "2026-05-27T09:00:00.000Z",
+    "evidence": {
+      "text": "Pedido entregue no endereco do comprador, com assinatura.",
+      "trackingCode": "BR123456789",
+      "deliveredAt": "2026-05-17T16:00:00.000Z",
+      "orderUrl": "https://loja.example.com/pedidos/4471",
+      "submittedAt": "2026-05-21T14:30:00.000Z"
+    },
+    "decision": null,
+    "openedAt": "2026-05-20T09:00:00.000Z",
+    "closedAt": null,
+    "updatedAt": "2026-05-21T14:30:00.000Z",
+    "payment": {
+      "id": "pay_3f6d90b2",
+      "status": "CONFIRMED",
+      "amount": 12990,
+      "totalRefunded": 2990,
+      "currency": "BRL",
+      "paymentMethod": "CREDIT_CARD",
+      "card": {
+        "brand": "VISA",
+        "last4": "4242",
+        "expMonth": 12,
+        "expYear": 2030
+      },
+      "externalId": "pedido-4471",
+      "description": "Camiseta Hockpay P",
+      "paidAt": "2026-05-15T12:04:12.000Z"
+    }
+  }
+}
+```
+
+### `dispute.won`
+
+**v1** · agregado `Dispute`
+
+A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta.
+
+_Quando:_ No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja no ledger. Em TEST, por `POST /disputes/:id/simulate/win`. Depois dele o pagamento volta a aceitar estorno.
+
+```json
+{
+  "id": "evt_1f6b0d92",
+  "type": "dispute.won",
+  "version": 1,
+  "created_at": "2026-05-15T12:00:00.000Z",
+  "data": {
+    "id": "dsp_8e21c0f4",
+    "storeId": "sto_2f8a91c4",
+    "environment": "TEST",
+    "paymentId": "pay_3f6d90b2",
+    "status": "WON",
+    "reason": "fraudulent",
+    "amount": 10000,
+    "fee": 1500,
+    "currency": "BRL",
+    "respondBy": "2026-05-27T09:00:00.000Z",
+    "evidence": {
+      "text": "Pedido entregue no endereco do comprador, com assinatura.",
+      "trackingCode": "BR123456789",
+      "deliveredAt": "2026-05-17T16:00:00.000Z",
+      "orderUrl": "https://loja.example.com/pedidos/4471",
+      "submittedAt": "2026-05-21T14:30:00.000Z"
+    },
+    "decision": {
+      "by": "SIMULATION",
+      "operatorId": null,
+      "reason": null,
+      "decidedAt": "2026-05-22T10:00:00.000Z"
+    },
+    "openedAt": "2026-05-20T09:00:00.000Z",
+    "closedAt": "2026-05-22T10:00:00.000Z",
+    "updatedAt": "2026-05-22T10:00:00.000Z",
+    "payment": {
+      "id": "pay_3f6d90b2",
+      "status": "CONFIRMED",
+      "amount": 12990,
+      "totalRefunded": 2990,
+      "currency": "BRL",
+      "paymentMethod": "CREDIT_CARD",
+      "card": {
+        "brand": "VISA",
+        "last4": "4242",
+        "expMonth": 12,
+        "expYear": 2030
+      },
+      "externalId": "pedido-4471",
+      "description": "Camiseta Hockpay P",
+      "paidAt": "2026-05-15T12:04:12.000Z"
+    }
+  }
+}
+```
+
+### `dispute.lost`
+
+**v1** · agregado `Dispute`
+
+A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam.
+
+_Quando:_ No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` ja no ledger. Em TEST, por `POST /disputes/:id/simulate/lose`. Depois dele o pagamento nao aceita estorno.
+
+```json
+{
+  "id": "evt_1f6b0d92",
+  "type": "dispute.lost",
+  "version": 1,
+  "created_at": "2026-05-15T12:00:00.000Z",
+  "data": {
+    "id": "dsp_8e21c0f4",
+    "storeId": "sto_2f8a91c4",
+    "environment": "TEST",
+    "paymentId": "pay_3f6d90b2",
+    "status": "LOST",
+    "reason": "fraudulent",
+    "amount": 10000,
+    "fee": 1500,
+    "currency": "BRL",
+    "respondBy": "2026-05-27T09:00:00.000Z",
+    "evidence": {
+      "text": "Pedido entregue no endereco do comprador, com assinatura.",
+      "trackingCode": "BR123456789",
+      "deliveredAt": "2026-05-17T16:00:00.000Z",
+      "orderUrl": "https://loja.example.com/pedidos/4471",
+      "submittedAt": "2026-05-21T14:30:00.000Z"
+    },
+    "decision": {
+      "by": "SIMULATION",
+      "operatorId": null,
+      "reason": null,
+      "decidedAt": "2026-05-22T10:00:00.000Z"
+    },
+    "openedAt": "2026-05-20T09:00:00.000Z",
+    "closedAt": "2026-05-22T10:00:00.000Z",
+    "updatedAt": "2026-05-22T10:00:00.000Z",
+    "payment": {
+      "id": "pay_3f6d90b2",
+      "status": "CONFIRMED",
+      "amount": 12990,
+      "totalRefunded": 2990,
+      "currency": "BRL",
+      "paymentMethod": "CREDIT_CARD",
+      "card": {
+        "brand": "VISA",
+        "last4": "4242",
+        "expMonth": 12,
+        "expYear": 2030
+      },
+      "externalId": "pedido-4471",
+      "description": "Camiseta Hockpay P",
+      "paidAt": "2026-05-15T12:04:12.000Z"
+    }
   }
 }
 ```

@@ -17,7 +17,7 @@ describe('GetDashboardOverviewUseCase', () => {
         currency: 'BRL',
       }),
       // Atual: 20.000 liberados - 1.000 estornados - 2.000 sacados + 500 de
-      // saque devolvido + 500 de negativo compensado = 18.000 disponivel.
+      // saque devolvido + 500 de Disputa ganha = 18.000 disponivel.
       getLedgerMovement: vi
         .fn()
         .mockResolvedValueOnce({
@@ -26,7 +26,9 @@ describe('GetDashboardOverviewUseCase', () => {
           refundDeducted: 1_000,
           withdrawalSent: 2_000,
           withdrawalReversed: 500,
-          negativeCompensated: 500,
+          disputeOpened: 0,
+          disputeWon: 500,
+          feeCharged: 0,
         })
         .mockResolvedValueOnce({
           paymentReceived: 13_500,
@@ -34,7 +36,9 @@ describe('GetDashboardOverviewUseCase', () => {
           refundDeducted: 0,
           withdrawalSent: 0,
           withdrawalReversed: 0,
-          negativeCompensated: 0,
+          disputeOpened: 0,
+          disputeWon: 0,
+          feeCharged: 0,
         }),
       getPerformance: vi
         .fn()
@@ -180,7 +184,9 @@ function emptyRepository(): IDashboardOverviewRepository {
       refundDeducted: 0,
       withdrawalSent: 0,
       withdrawalReversed: 0,
-      negativeCompensated: 0,
+      disputeOpened: 0,
+      disputeWon: 0,
+      feeCharged: 0,
     }),
     getPerformance: vi.fn().mockResolvedValue(performance),
     getConversion: vi.fn().mockResolvedValue({

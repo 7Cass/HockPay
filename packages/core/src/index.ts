@@ -26,6 +26,7 @@ export * from './domain/entities/receipt.entity';
 export * from './domain/entities/refund.entity';
 export * from './domain/entities/withdrawal.entity';
 export * from './domain/entities/suspicion.entity';
+export * from './domain/entities/dispute.entity';
 
 // Domain - Read models: derived views, never persisted.
 export * from './domain/read-models/payment-attempt';
@@ -90,6 +91,14 @@ export * from './domain/errors/operator-decision-reason-required.error';
 export * from './domain/errors/invalid-suspicion-transition.error';
 export * from './domain/errors/suspicion-not-found.error';
 export * from './domain/errors/suspicion-already-open.error';
+export * from './domain/errors/dispute-not-found.error';
+export * from './domain/errors/dispute-not-open.error';
+export * from './domain/errors/invalid-dispute-transition.error';
+export * from './domain/errors/invalid-dispute-reason.error';
+export * from './domain/errors/invalid-dispute-evidence.error';
+export * from './domain/errors/payment-not-disputable.error';
+export * from './domain/errors/payment-already-disputed.error';
+export * from './domain/errors/refund-blocked-by-dispute.error';
 export * from './domain/errors/no-current-store.error';
 export * from './domain/errors/slug-already-exists.error';
 export * from './domain/errors/invalid-slug-format.error';
@@ -185,6 +194,7 @@ export * from './domain/repositories/receipt.repository.interface';
 export * from './domain/repositories/refund.repository.interface';
 export * from './domain/repositories/withdrawal.repository.interface';
 export * from './domain/repositories/suspicion.repository.interface';
+export * from './domain/repositories/dispute.repository.interface';
 
 // Application - Ports
 export * from './application/ports/password-hasher.port';
@@ -226,6 +236,12 @@ export * from './application/use-cases/list-operator-audit-logs.use-case';
 export * from './application/use-cases/list-open-suspicions.use-case';
 export * from './application/use-cases/list-store-suspicions.use-case';
 export * from './application/use-cases/resolve-suspicion.use-case';
+export * from './application/use-cases/open-dispute.use-case';
+export * from './application/use-cases/submit-dispute-evidence.use-case';
+export * from './application/use-cases/simulate-dispute-outcome.use-case';
+export * from './application/use-cases/get-dispute.use-case';
+export * from './application/use-cases/list-disputes.use-case';
+export type { DisputeView, DisputePaymentSummary } from './application/services/dispute-view';
 export * from './application/use-cases/risk-sweep.use-case';
 export * from './application/use-cases/list-stores-for-operator.use-case';
 export * from './application/use-cases/decide-live-enablement.use-case';

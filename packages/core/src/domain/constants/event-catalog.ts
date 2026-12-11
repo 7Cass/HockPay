@@ -169,6 +169,46 @@ export const EVENT_CATALOG = {
     delivery: 'subscribable',
   },
 
+  'dispute.opened': {
+    version: 1,
+    aggregateType: 'Dispute',
+    summary:
+      'O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.',
+    emittedWhen:
+      'Na abertura da Disputa, com o valor ja movido do disponivel para o bloqueado e a tarifa ' +
+      'ja debitada do disponivel, que pode ficar negativo. Em TEST, por ' +
+      '`POST /payments/:id/simulate/dispute`. O `respondBy` diz ate quando a loja responde.',
+    delivery: 'subscribable',
+  },
+  'dispute.evidence_submitted': {
+    version: 1,
+    aggregateType: 'Dispute',
+    summary: 'A loja respondeu a Disputa com a Evidencia, e a decisao agora e de outro.',
+    emittedWhen:
+      'Quando a Evidencia e enviada por `POST /disputes/:id/evidence` ou pelo dashboard, com a ' +
+      'Disputa ja em `UNDER_REVIEW`. Sai uma vez por Disputa: a loja responde uma vez so.',
+    delivery: 'subscribable',
+  },
+  'dispute.won': {
+    version: 1,
+    aggregateType: 'Dispute',
+    summary: 'A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta.',
+    emittedWhen:
+      'No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja no ledger. Em TEST, ' +
+      'por `POST /disputes/:id/simulate/win`. Depois dele o pagamento volta a aceitar estorno.',
+    delivery: 'subscribable',
+  },
+  'dispute.lost': {
+    version: 1,
+    aggregateType: 'Dispute',
+    summary:
+      'A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam.',
+    emittedWhen:
+      'No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` ja no ledger. Em ' +
+      'TEST, por `POST /disputes/:id/simulate/lose`. Depois dele o pagamento nao aceita estorno.',
+    delivery: 'subscribable',
+  },
+
   'webhook.test': {
     version: 1,
     aggregateType: 'WebhookConfig',

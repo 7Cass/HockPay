@@ -311,6 +311,7 @@ class SnapshotUnitOfWork {
       operatorRefreshTokenRepository: {} as any,
       operatorAuditLogRepository: {} as any,
       suspicionRepository: {} as any,
+      disputeRepository: { findByPaymentId: async () => null } as any,
     };
   }
 }

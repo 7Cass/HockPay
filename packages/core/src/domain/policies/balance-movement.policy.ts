@@ -17,7 +17,9 @@ export interface LedgerMovementByType {
   refundDeducted: number;
   withdrawalSent: number;
   withdrawalReversed: number;
-  negativeCompensated: number;
+  disputeOpened: number;
+  disputeWon: number;
+  feeCharged: number;
 }
 
 export interface BalanceMovement {
@@ -27,8 +29,13 @@ export interface BalanceMovement {
 
 /**
  * Pending grows by what was received. Available grows by what was released,
- * by withdrawals that failed and came back and by negative balance compensated,
- * and shrinks by refunds and withdrawals sent.
+ * by withdrawals that failed and came back and by Disputas won, and shrinks by
+ * refunds, withdrawals sent, amounts held by a Disputa and fees charged.
+ *
+ * `NEGATIVE_COMPENSATED` is not here: it only tells how much of a release
+ * covered a negative balance, and the release already moved the money
+ * (docs/adr/0015). A lost Disputa is not here either: it leaves `blocked`, and
+ * the amount had already left `available` when the Disputa opened.
  */
 export function balanceMovementFromLedger(movement: LedgerMovementByType): BalanceMovement {
   return {
@@ -36,8 +43,10 @@ export function balanceMovementFromLedger(movement: LedgerMovementByType): Balan
       movement.paymentReleased -
       movement.refundDeducted -
       movement.withdrawalSent +
-      movement.withdrawalReversed +
-      movement.negativeCompensated,
+      movement.withdrawalReversed -
+      movement.disputeOpened -
+      movement.feeCharged +
+      movement.disputeWon,
     pending: movement.paymentReceived,
   };
 }
