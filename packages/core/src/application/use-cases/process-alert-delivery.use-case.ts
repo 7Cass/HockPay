@@ -2,6 +2,7 @@ import { IOutboxRepository } from '../../domain/repositories/outbox.repository.i
 import { IAlertConfigRepository } from '../../domain/repositories/alert-config.repository.interface';
 import { IAlertDeliveryLogRepository } from '../../domain/repositories/alert-delivery-log.repository.interface';
 import { AlertDeliveryLog } from '../../domain/entities/alert-delivery-log.entity';
+import { InternalInvariantError } from '../../domain/errors/internal-invariant.error';
 import { IAlertSenderPort } from '../ports/alert-sender.port';
 import { IEncryptionPort } from '../ports/encryption.port';
 import { eventEnvironment } from '../services/event-environment';
@@ -50,7 +51,7 @@ export class ProcessAlertDeliveryUseCase {
     // nao mexe no status do outbox.
     const environment = eventEnvironment(event.payload);
     if (!environment) {
-      throw new Error(
+      throw new InternalInvariantError(
         `Outbox event ${event.id} has no valid environment in its payload; refusing to deliver alerts`,
       );
     }

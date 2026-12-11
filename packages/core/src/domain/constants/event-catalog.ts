@@ -14,6 +14,8 @@
  * emissao no teste, e o doc drift test derruba a CI.
  */
 
+import { InternalInvariantError } from '../errors/internal-invariant.error';
+
 /**
  * `subscribable`: evento de dominio. Nasce no outbox, e entregue pelo worker e
  * chega no endpoint dentro do envelope versionado.
@@ -213,7 +215,7 @@ export function eventContractVersion(eventType: string): number {
  */
 export function assertKnownEventType(eventType: string): asserts eventType is PublicEventType {
   if (!isKnownEventType(eventType)) {
-    throw new Error(
+    throw new InternalInvariantError(
       `Unknown event type "${eventType}". Add it to EVENT_CATALOG before emitting it.`,
     );
   }

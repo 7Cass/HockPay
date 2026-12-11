@@ -58,6 +58,7 @@ export * from './domain/constants/test-cards';
 
 // Domain - Errors
 export * from './domain/errors/domain-error';
+export * from './domain/errors/internal-invariant.error';
 export * from './domain/errors/invalid-email.error';
 export * from './domain/errors/invalid-document.error';
 export * from './domain/errors/customer-document-required.error';

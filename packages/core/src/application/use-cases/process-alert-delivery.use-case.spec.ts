@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AlertConfig } from '../../domain/entities/alert-config.entity';
 import { OutboxEvent, OutboxEventStatus } from '../../domain/entities/outbox-event.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { InternalInvariantError } from '../../domain/errors/internal-invariant.error';
 import { ProcessAlertDeliveryUseCase } from './process-alert-delivery.use-case';
 
 describe('ProcessAlertDeliveryUseCase: ambiente do evento', () => {
@@ -107,7 +108,9 @@ describe('ProcessAlertDeliveryUseCase: ambiente do evento', () => {
     });
     const { useCase, sent, savedLogs, outboxRepository } = makeDispatcher(event);
 
-    await expect(useCase.execute({ eventId: event.id })).rejects.toThrow(/environment/i);
+    const outcome = useCase.execute({ eventId: event.id });
+    await expect(outcome).rejects.toThrow(/environment/i);
+    await expect(outcome).rejects.toBeInstanceOf(InternalInvariantError);
 
     expect(sent).toEqual([]);
     expect(savedLogs).toEqual([]);

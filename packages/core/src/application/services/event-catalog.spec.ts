@@ -10,6 +10,8 @@ import {
 } from '../../domain/constants/event-catalog';
 import { ALLOWED_WEBHOOK_EVENTS } from '../../domain/constants/webhook-events';
 import { ALLOWED_ALERT_EVENTS } from '../../domain/constants/alert-events';
+import { DomainError } from '../../domain/errors/domain-error';
+import { InternalInvariantError } from '../../domain/errors/internal-invariant.error';
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
 import { buildWebhookEventPayload } from './webhook-payload-builder.service';
 import { EVENT_EXAMPLES } from './event-catalog-examples';
@@ -73,6 +75,21 @@ describe('event versioning', () => {
         payload: {},
       }),
     ).toThrow(/Unknown event type/);
+  });
+
+  it('raises the unknown type as a broken internal invariant, not as a business rule', () => {
+    const emit = () =>
+      OutboxEvent.create({
+        environment: Environment.TEST,
+        aggregateType: 'Payment',
+        aggregateId: 'pay_1',
+        eventType: 'payment.vanished',
+        storeId: 'sto_1',
+        payload: {},
+      });
+
+    expect(emit).toThrow(InternalInvariantError);
+    expect(emit).not.toThrow(DomainError);
   });
 
   it('falls back to v1 for a type it no longer knows, so a DLQ replay still ships', () => {
