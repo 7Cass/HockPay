@@ -176,8 +176,10 @@ export const EVENT_CATALOG = {
       'O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.',
     emittedWhen:
       'Na abertura da Disputa, com o valor ja movido do disponivel para o bloqueado e a tarifa ' +
-      'ja debitada do disponivel, que pode ficar negativo. Em TEST, por ' +
-      '`POST /payments/:id/simulate/dispute`. O `respondBy` diz ate quando a loja responde.',
+      'ja debitada do disponivel, que pode ficar negativo. Duas origens: em TEST, ' +
+      '`POST /payments/:id/simulate/dispute`; em TEST e LIVE, o DisputeJob do worker, cerca de 2 ' +
+      'minutos depois de um pagamento aprovado com o Cartao de teste `4000000000000259`, com ' +
+      'motivo `fraudulent`. O `respondBy` diz ate quando a loja responde.',
     delivery: 'subscribable',
   },
   'dispute.evidence_submitted': {
@@ -194,8 +196,10 @@ export const EVENT_CATALOG = {
     aggregateType: 'Dispute',
     summary: 'A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta.',
     emittedWhen:
-      'No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja no ledger. Em TEST, ' +
-      'por `POST /disputes/:id/simulate/win`. Depois dele o pagamento volta a aceitar estorno.',
+      'No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja no ledger: pela mesa, ' +
+      'que decide uma Disputa `UNDER_REVIEW` com motivo (`decision.by` `OPERATOR`), ou, em TEST, ' +
+      'por `POST /disputes/:id/simulate/win` (`SIMULATION`). Depois dele o pagamento volta a ' +
+      'aceitar estorno.',
     delivery: 'subscribable',
   },
   'dispute.lost': {
@@ -204,8 +208,12 @@ export const EVENT_CATALOG = {
     summary:
       'A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam.',
     emittedWhen:
-      'No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` ja no ledger. Em ' +
-      'TEST, por `POST /disputes/:id/simulate/lose`. Depois dele o pagamento nao aceita estorno.',
+      'No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` ja no ledger. Tres ' +
+      'origens: o prazo, quando o DisputeJob encontra uma Disputa `OPEN` com o `respondBy` vencido ' +
+      '(em TEST e LIVE, `decision.by` `SYSTEM`, com o motivo "Prazo de resposta vencido sem ' +
+      'Evidencia"); a mesa, que decide uma `UNDER_REVIEW` com motivo (`OPERATOR`); e, em TEST, ' +
+      '`POST /disputes/:id/simulate/lose` (`SIMULATION`). Depois dele o pagamento nao aceita ' +
+      'estorno.',
     delivery: 'subscribable',
   },
 

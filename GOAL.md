@@ -14,11 +14,9 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 - **Dependencias de dev com aviso de seguranca.** Sem versao corrigida ainda;
   atualizar quando sair.
 
-## Disputa: o que falta e o que ficou de fora
+## Disputa: o que ficou de fora
 
-A Disputa existe pela API, pela simulacao em TEST e pelo Cartao de teste `4000000000000259`, que o `DisputeJob` abre 2 minutos depois da aprovacao, perdendo no prazo as que ficam sem resposta (`docs/adr/0015`, spec #58). Proximos, nos tickets da spec: as telas do lojista (#61) e a decisao pela mesa (#62).
-
-Fora da spec, para depois:
+A spec #58 esta toda entregue (`docs/adr/0015`). Fora dela, para depois:
 
 - Suspeita por taxa de Disputa no Motor de risco.
 - Upload de arquivo como Evidencia.
