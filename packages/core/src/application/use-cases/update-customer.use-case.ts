@@ -2,6 +2,7 @@ import {
   Customer,
   CustomerObject,
   EditableCustomerFields,
+  editableFieldsOf,
 } from '../../domain/entities/customer.entity';
 import { ICustomerRepository } from '../../domain/repositories/customer.repository.interface';
 import { CustomerNotFoundError } from '../../domain/errors/customer-not-found.error';
@@ -14,13 +15,11 @@ import { CustomerNotFoundError } from '../../domain/errors/customer-not-found.er
 export type UpdateCustomerLookup =
   { customerId: string; externalId?: never } | { externalId: string; customerId?: never };
 
-export type UpdateCustomerChanges = EditableCustomerFields;
-
 /**
  * Input DTO for UpdateCustomerUseCase.
  */
 export type IUpdateCustomerInput = { storeId: string } & UpdateCustomerLookup &
-  UpdateCustomerChanges;
+  EditableCustomerFields;
 
 /**
  * Output DTO for UpdateCustomerUseCase.
@@ -48,18 +47,8 @@ export class UpdateCustomerUseCase {
   async execute(input: IUpdateCustomerInput): Promise<IUpdateCustomerOutput> {
     const customer = await this.find(input);
 
-    customer.update({
-      name: input.name,
-      email: input.email,
-      phone: input.phone,
-      street: input.street,
-      number: input.number,
-      complement: input.complement,
-      city: input.city,
-      state: input.state,
-      zipCode: input.zipCode,
-      country: input.country,
-    });
+    // So os dez campos: o `externalId` do input e a busca, e nao edicao.
+    customer.update(editableFieldsOf(input));
 
     await this.customerRepository.update(customer);
 

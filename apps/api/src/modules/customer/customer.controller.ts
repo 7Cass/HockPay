@@ -16,7 +16,7 @@ import {
   ListCustomersUseCase,
   GetCustomerUseCase,
   UpdateCustomerUseCase,
-  type UpdateCustomerChanges,
+  editableFieldsOf,
 } from '@hockpay/core';
 import { Public } from '../auth/decorators/public.decorator';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
@@ -173,7 +173,7 @@ export class CustomerController {
     const result = await this.updateCustomerUseCase.execute({
       storeId,
       customerId: id,
-      ...editableFields(dto),
+      ...editableFieldsOf(dto),
     });
 
     return {
@@ -197,27 +197,11 @@ export class CustomerController {
     const result = await this.updateCustomerUseCase.execute({
       storeId,
       externalId,
-      ...editableFields(dto),
+      ...editableFieldsOf(dto),
     });
 
     return {
       customer: result.customer,
     };
   }
-}
-
-/** Os campos que as duas rotas de edicao repassam: o resto do body ja caiu no pipe. */
-function editableFields(dto: UpdateCustomerDto): UpdateCustomerChanges {
-  return {
-    name: dto.name,
-    email: dto.email,
-    phone: dto.phone,
-    street: dto.street,
-    number: dto.number,
-    complement: dto.complement,
-    city: dto.city,
-    state: dto.state,
-    zipCode: dto.zipCode,
-    country: dto.country,
-  };
 }

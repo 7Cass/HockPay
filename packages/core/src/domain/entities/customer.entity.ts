@@ -238,6 +238,31 @@ export interface EditableCustomerFields {
 }
 
 /**
+ * Os campos editaveis de qualquer coisa que os carregue (o body da API, o
+ * input do caso de uso), e nada alem deles.
+ *
+ * E aqui que documento e `externalId` ficam de fora da edicao: copiar campo a
+ * campo, e nao espalhar o objeto, impede que um chamador em JS os passe. O
+ * `Record` exige as dez chaves, entao um campo novo em `EditableCustomerFields`
+ * nao compila sem entrar aqui.
+ */
+export function editableFieldsOf(source: EditableCustomerFields): EditableCustomerFields {
+  const fields: Record<keyof EditableCustomerFields, string | null | undefined> = {
+    name: source.name,
+    email: source.email,
+    phone: source.phone,
+    street: source.street,
+    number: source.number,
+    complement: source.complement,
+    city: source.city,
+    state: source.state,
+    zipCode: source.zipCode,
+    country: source.country,
+  };
+  return fields;
+}
+
+/**
  * Properties for updating a Customer.
  *
  * `externalId` so preenche: e o enriquecimento do pagamento pela API que o
