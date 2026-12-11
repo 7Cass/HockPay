@@ -42,7 +42,7 @@ function dispute(overrides: Partial<DeskDispute> = {}): DeskDispute {
       totalRefunded: 0,
       currency: 'BRL',
       paymentMethod: 'CREDIT_CARD',
-      card: { brand: 'VISA', last4: '4242' },
+      card: { brand: 'VISA', last4: '4242', expMonth: 12, expYear: 2030 },
       externalId: 'pedido-42',
       description: 'Camiseta',
       paidAt: '2026-12-01T12:00:00.000Z',

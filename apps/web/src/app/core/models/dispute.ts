@@ -1,6 +1,8 @@
 /**
  * DTOs da Disputa como a API os devolve (`GET /disputes`, `GET /disputes/:id`,
- * docs/adr/0015). Os codigos ficam crus aqui; quem mostra ao lojista traduz.
+ * e a mesa em `GET /operator/disputes`, docs/adr/0015), e os nomes do status e
+ * do motivo, que o console do lojista e a mesa escrevem com as mesmas palavras.
+ * Os codigos ficam crus nos DTOs; quem mostra traduz por aqui.
  */
 import type { ApiEnvironment } from './environment';
 import type { PaymentStatus } from './payment';
@@ -19,8 +21,11 @@ export interface DisputeEvidence {
   submittedAt: string;
 }
 
+/** Quem fechou a Disputa: a mesa, o prazo ou a simulacao em TEST. */
+export type DisputeDecider = 'OPERATOR' | 'SYSTEM' | 'SIMULATION';
+
 export interface DisputeDecision {
-  by: 'OPERATOR' | 'SYSTEM' | 'SIMULATION';
+  by: DisputeDecider;
   operatorId: string | null;
   reason: string | null;
   decidedAt: string;
@@ -83,4 +88,27 @@ export interface DisputeEvidenceInput {
   trackingCode?: string;
   deliveredAt?: string;
   orderUrl?: string;
+}
+
+/** O nome de cada status, o mesmo no console do lojista e na mesa. */
+export const DISPUTE_STATUS_LABEL: Readonly<Record<DisputeStatus, string>> = {
+  OPEN: 'Aberta',
+  UNDER_REVIEW: 'Em análise',
+  WON: 'Ganha',
+  LOST: 'Perdida',
+};
+
+const DISPUTE_REASON_LABEL: Readonly<Record<DisputeReason, string>> = {
+  fraudulent: 'Fraude',
+  product_not_received: 'Produto não recebido',
+  product_unacceptable: 'Produto diferente do anunciado',
+  duplicate: 'Cobrança duplicada',
+};
+
+/**
+ * A traducao do Motivo da Disputa. Um codigo que a API passe a mandar antes
+ * desta tabela conhece-lo aparece cru, em vez de sumir.
+ */
+export function disputeReasonLabel(reason: DisputeReason): string {
+  return DISPUTE_REASON_LABEL[reason] ?? reason;
 }

@@ -66,13 +66,16 @@ export {
   type PaymentMethod,
 } from '../../core/models/payment-method';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
-export type {
-  DisputeEvidenceInput,
-  DisputeReason,
-  DisputeStatus,
-  DisputeView,
-  ListDisputesResponse,
-  PaymentDisputeSummary,
+// O status e o motivo da Disputa com as mesmas palavras da mesa.
+export {
+  DISPUTE_STATUS_LABEL,
+  disputeReasonLabel,
+  type DisputeEvidenceInput,
+  type DisputeReason,
+  type DisputeStatus,
+  type DisputeView,
+  type ListDisputesResponse,
+  type PaymentDisputeSummary,
 } from '../../core/models/dispute';
 export type { Withdrawal, WithdrawalPolicy, WithdrawalStatus } from '../../core/models/withdrawal';
 export type { PixKeyType } from '../../core/models/bank-account';

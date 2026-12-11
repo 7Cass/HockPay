@@ -49,3 +49,15 @@ export type { BankAccount } from '../../core/models/bank-account';
 export type { Withdrawal, WithdrawalPolicy } from '../../core/models/withdrawal';
 export type { Account } from '../../core/models/account';
 export type { ApiEnvironment } from '../../core/models/environment';
+// A Disputa tem uma forma só, a da API; o status e o motivo com as mesmas
+// palavras do console do lojista.
+export {
+  DISPUTE_STATUS_LABEL,
+  disputeReasonLabel,
+  type DisputeDecider,
+  type DisputeDecision,
+  type DisputeEvidence,
+  type DisputeReason,
+  type DisputeStatus,
+  type DisputeView,
+} from '../../core/models/dispute';
