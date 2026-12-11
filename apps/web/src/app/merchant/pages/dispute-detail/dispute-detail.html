@@ -82,9 +82,7 @@
             <dd class="mer-num">
               {{ item.respondBy | date: 'dd/MM/yy HH:mm' }}
               @if (item.status === 'OPEN') {
-                <span class="dsp-deadline" [attr.data-tone]="deadlineTone(item)">
-                  · {{ deadline(item) }}
-                </span>
+                · <app-dispute-deadline [dispute]="item" />
               }
             </dd>
           </div>

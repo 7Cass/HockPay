@@ -4,6 +4,7 @@ import { Signal, inject } from '@angular/core';
 import type {
   Account as AccountDto,
   PixKeyType,
+  TransactionType,
   Withdrawal as WithdrawalDto,
   WithdrawalPolicy,
   WithdrawalStatus,
@@ -44,19 +45,19 @@ export function accountResource() {
 
 /* ── Extrato ──────────────────────────────────────────────────────────────── */
 
-export type TransactionKind =
-  | 'PAYMENT_RECEIVED'
-  | 'PAYMENT_RELEASED'
-  | 'REFUND_DEDUCTED'
-  | 'NEGATIVE_COMPENSATED'
-  | 'WITHDRAWAL_RESERVED'
-  | 'WITHDRAWAL_SENT'
-  | 'WITHDRAWAL_REVERSED'
-  | 'FEE_CHARGED'
-  | 'ADJUSTMENT'
-  | 'DISPUTE_OPENED'
-  | 'DISPUTE_WON'
-  | 'DISPUTE_LOST';
+/** Os tipos de lançamento que o console conhece, os mesmos da API. */
+export type TransactionKind = TransactionType;
+
+/**
+ * Lê um mapa por tipo com o tipo que a API mandou, conhecido ou não: um tipo
+ * novo não está no mapa e volta `undefined`, para quem chama decidir.
+ */
+function byKind<T>(
+  map: Readonly<Partial<Record<TransactionKind, T>>>,
+  type: string,
+): T | undefined {
+  return Object.hasOwn(map, type) ? map[type as TransactionKind] : undefined;
+}
 
 export interface LedgerEntry {
   readonly id: string;
@@ -120,7 +121,7 @@ export function ledgerResource(query: Signal<LedgerQuery>) {
 }
 
 /** O vocabulário do extrato: o tipo técnico vira frase de dinheiro. */
-export const LEDGER_LABELS: Readonly<Record<string, string>> = {
+export const LEDGER_LABELS: Readonly<Record<TransactionKind, string>> = {
   PAYMENT_RECEIVED: 'Pagamento recebido',
   PAYMENT_RELEASED: 'Saldo liberado',
   REFUND_DEDUCTED: 'Estorno debitado',
@@ -143,7 +144,7 @@ export function ledgerLabel(type: string, referenceType?: string): string {
   if (type === 'FEE_CHARGED' && referenceType?.toUpperCase() === 'DISPUTE') {
     return 'Tarifa de Disputa';
   }
-  return LEDGER_LABELS[type] ?? type;
+  return byKind(LEDGER_LABELS, type) ?? type;
 }
 
 /**
@@ -167,7 +168,8 @@ export interface LedgerFlow {
   readonly route?: string;
 }
 
-const LEDGER_FLOWS: Readonly<Record<string, LedgerFlow>> = {
+/** O `ADJUSTMENT` fica de fora de propósito: ele vai para os dois lados. */
+const LEDGER_FLOWS: Readonly<Partial<Record<TransactionKind, LedgerFlow>>> = {
   PAYMENT_RECEIVED: { direction: 'credit' },
   PAYMENT_RELEASED: { direction: 'move', route: 'A receber → Disponível' },
   REFUND_DEDUCTED: { direction: 'debit' },
@@ -184,7 +186,7 @@ const LEDGER_FLOWS: Readonly<Record<string, LedgerFlow>> = {
 /** Tipo desconhecido (ou o `ADJUSTMENT`, que vai para os dois lados) segue o número. */
 export function ledgerFlow(entry: { type: string; netAmount: number }): LedgerFlow {
   return (
-    LEDGER_FLOWS[entry.type] ?? {
+    byKind(LEDGER_FLOWS, entry.type) ?? {
       direction: entry.netAmount < 0 ? 'debit' : entry.netAmount > 0 ? 'credit' : 'info',
     }
   );

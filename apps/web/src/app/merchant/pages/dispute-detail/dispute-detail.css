@@ -93,14 +93,6 @@ dd .dsp-quiet {
   text-decoration: underline;
 }
 
-.dsp-deadline[data-tone='warn'] {
-  color: var(--mer-warn);
-}
-
-.dsp-deadline[data-tone='bad'] {
-  color: var(--mer-bad);
-}
-
 .dsp-form {
   display: flex;
   flex-direction: column;

@@ -97,9 +97,7 @@
               <td class="mer-col-num">{{ money(dispute.amount) }}</td>
 
               <td>
-                <span class="dsp-deadline" [attr.data-tone]="deadlineTone(dispute)">
-                  {{ deadline(dispute) }}
-                </span>
+                <app-dispute-deadline [dispute]="dispute" />
               </td>
 
               <td>

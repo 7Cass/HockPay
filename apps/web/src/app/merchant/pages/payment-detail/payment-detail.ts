@@ -174,17 +174,9 @@ export class ConsolePaymentDetail {
   /** Aberta, em análise ou perdida, a Disputa fecha o estorno; ganha, reabre. */
   protected readonly disputeBlock = computed(() => disputeRefundBlocker(this.dispute()));
 
-  protected disputeLabel(status: string): string {
-    return disputeStatusLabel(status);
-  }
-
-  protected disputeTone(status: string): Tone {
-    return disputeStatusTone(status);
-  }
-
-  protected disputeReason(reason: string): string {
-    return disputeReasonLabel(reason);
-  }
+  protected readonly disputeLabel = disputeStatusLabel;
+  protected readonly disputeTone = disputeStatusTone;
+  protected readonly disputeReason = disputeReasonLabel;
 
   /* ── Estorno ────────────────────────────────────────────────────────── */
   protected readonly refundOpen = signal(false);

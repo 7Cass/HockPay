@@ -13,8 +13,6 @@ import {
   EVIDENCE_TEXT_MAX,
   canAnswerDispute,
   canSimulateDispute,
-  deadlineLabel,
-  deadlineTone,
   disputeReasonLabel,
   disputeStatusLabel,
   disputeStatusTone,
@@ -30,6 +28,7 @@ import {
   MerPanel,
   MerStat,
 } from '../../ui';
+import { DisputeDeadline } from '../disputes/dispute-deadline';
 
 const DECIDERS: Readonly<Record<string, string>> = {
   OPERATOR: 'pela mesa',
@@ -51,6 +50,7 @@ const DECIDERS: Readonly<Record<string, string>> = {
   imports: [
     DatePipe,
     RouterLink,
+    DisputeDeadline,
     MerButton,
     MerChip,
     MerCopy,
@@ -86,6 +86,9 @@ export class ConsoleDisputeDetail {
   );
 
   protected readonly textMax = EVIDENCE_TEXT_MAX;
+  protected readonly statusLabel = disputeStatusLabel;
+  protected readonly statusTone = disputeStatusTone;
+  protected readonly reasonLabel = disputeReasonLabel;
 
   /* ── Evidência ──────────────────────────────────────────────────────── */
   protected readonly text = signal('');
@@ -154,26 +157,6 @@ export class ConsoleDisputeDetail {
   /* ── Leitura ────────────────────────────────────────────────────────── */
   protected reload(): void {
     this.data.reload();
-  }
-
-  protected statusLabel(status: string): string {
-    return disputeStatusLabel(status);
-  }
-
-  protected statusTone(status: string) {
-    return disputeStatusTone(status);
-  }
-
-  protected reasonLabel(reason: string): string {
-    return disputeReasonLabel(reason);
-  }
-
-  protected deadline(dispute: DisputeView): string {
-    return deadlineLabel(dispute);
-  }
-
-  protected deadlineTone(dispute: DisputeView) {
-    return deadlineTone(dispute);
   }
 
   protected methodCell(dispute: DisputeView) {

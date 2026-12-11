@@ -8,8 +8,6 @@ import { toApiFailure } from '../../domain/api-error';
 import { paymentMethodCell } from '../../domain/charge-outcomes';
 import {
   DISPUTE_STATUS_OPTIONS,
-  deadlineLabel,
-  deadlineTone,
   disputeReasonLabel,
   disputeStatusLabel,
   disputeStatusTone,
@@ -24,6 +22,7 @@ import {
   MerPanel,
   MerTable,
 } from '../../ui';
+import { DisputeDeadline } from './dispute-deadline';
 
 /**
  * Disputas: as contestações de cartão da loja, no ambiente da sessão.
@@ -38,6 +37,7 @@ import {
   imports: [
     DatePipe,
     RouterLink,
+    DisputeDeadline,
     MerButton,
     MerChip,
     MerField,
@@ -55,6 +55,9 @@ export class ConsoleDisputes {
   protected readonly params = this.query.params;
   protected readonly disputes = disputesResource(this.params);
   protected readonly statusOptions = DISPUTE_STATUS_OPTIONS;
+  protected readonly statusLabel = disputeStatusLabel;
+  protected readonly statusTone = disputeStatusTone;
+  protected readonly reasonLabel = disputeReasonLabel;
 
   protected readonly page = computed(() => this.disputes.value());
   protected readonly failure = computed(() =>
@@ -84,26 +87,6 @@ export class ConsoleDisputes {
 
   protected reload(): void {
     this.disputes.reload();
-  }
-
-  protected statusLabel(status: string): string {
-    return disputeStatusLabel(status);
-  }
-
-  protected statusTone(status: string) {
-    return disputeStatusTone(status);
-  }
-
-  protected reasonLabel(reason: string): string {
-    return disputeReasonLabel(reason);
-  }
-
-  protected deadline(dispute: DisputeView): string {
-    return deadlineLabel(dispute);
-  }
-
-  protected deadlineTone(dispute: DisputeView) {
-    return deadlineTone(dispute);
   }
 
   protected methodCell(dispute: DisputeView) {

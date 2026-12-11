@@ -1,21 +1,22 @@
-import type { DisputeReason, DisputeStatus, PaymentDisputeSummary } from './api-contracts';
+import {
+  DISPUTE_STATUS_LABEL,
+  type DisputeStatus,
+  type PaymentDisputeSummary,
+} from './api-contracts';
 import type { Tone } from './tone';
 
 /**
  * A Disputa como o lojista a lê (docs/adr/0015).
  *
  * A API guarda códigos (`OPEN`, `fraudulent`); quem traduz é quem mostra. O
- * vocabulário mora aqui, e não no `tone.ts` geral, porque `OPEN` de uma
- * Disputa é "Aberta" e pede resposta — um `OPEN` genérico no mapa de todos
- * os status mudaria a cor de qualquer outra coisa aberta no console.
+ * nome do status e do motivo vem de `core/`, com as mesmas palavras da mesa
+ * (`disputeReasonLabel` passa direto pela costura). O tom mora aqui, e não no
+ * `tone.ts` geral, porque `OPEN` de uma Disputa é "Aberta" e pede resposta —
+ * um `OPEN` genérico no mapa de todos os status mudaria a cor de qualquer
+ * outra coisa aberta no console.
  */
 
-const STATUS_LABELS: Readonly<Record<DisputeStatus, string>> = {
-  OPEN: 'Aberta',
-  UNDER_REVIEW: 'Em análise',
-  WON: 'Ganha',
-  LOST: 'Perdida',
-};
+export { disputeReasonLabel } from './api-contracts';
 
 /** Aberta pede ação do lojista; em análise espera a decisão de outro. */
 const STATUS_TONES: Readonly<Record<DisputeStatus, Tone>> = {
@@ -25,31 +26,20 @@ const STATUS_TONES: Readonly<Record<DisputeStatus, Tone>> = {
   LOST: 'bad',
 };
 
-const REASON_LABELS: Readonly<Record<DisputeReason, string>> = {
-  fraudulent: 'Fraude',
-  product_not_received: 'Produto não recebido',
-  product_unacceptable: 'Produto diferente do anunciado',
-  duplicate: 'Cobrança duplicada',
-};
-
 export const DISPUTE_STATUS_OPTIONS: readonly { value: string; label: string }[] = [
   { value: '', label: 'Todos os status' },
-  ...(Object.keys(STATUS_LABELS) as DisputeStatus[]).map((value) => ({
+  ...(Object.keys(DISPUTE_STATUS_LABEL) as DisputeStatus[]).map((value) => ({
     value,
-    label: STATUS_LABELS[value],
+    label: DISPUTE_STATUS_LABEL[value],
   })),
 ];
 
-export function disputeStatusLabel(status: string): string {
-  return STATUS_LABELS[status as DisputeStatus] ?? status;
+export function disputeStatusLabel(status: DisputeStatus): string {
+  return DISPUTE_STATUS_LABEL[status] ?? status;
 }
 
-export function disputeStatusTone(status: string): Tone {
-  return STATUS_TONES[status as DisputeStatus] ?? 'neutral';
-}
-
-export function disputeReasonLabel(reason: string): string {
-  return REASON_LABELS[reason as DisputeReason] ?? reason;
+export function disputeStatusTone(status: DisputeStatus): Tone {
+  return STATUS_TONES[status] ?? 'neutral';
 }
 
 /** O texto da Evidencia: obrigatório, até 2.000 caracteres (o limite da API). */
@@ -65,7 +55,7 @@ const DAY = 24 * HOUR;
  * lojista; fechada, não há mais prazo nenhum.
  */
 export function deadlineLabel(
-  dispute: { status: string; respondBy: string },
+  dispute: { status: DisputeStatus; respondBy: string },
   now: number = Date.now(),
 ): string {
   if (dispute.status === 'UNDER_REVIEW') return 'Respondida';
@@ -87,7 +77,7 @@ export function deadlineLabel(
  * antes de o job encerrar a Disputa como perdida.
  */
 export function canAnswerDispute(
-  dispute: { status: string; respondBy: string },
+  dispute: { status: DisputeStatus; respondBy: string },
   now: number = Date.now(),
 ): boolean {
   return dispute.status === 'OPEN' && new Date(dispute.respondBy).getTime() > now;
@@ -95,7 +85,7 @@ export function canAnswerDispute(
 
 /** O prazo aperta quando falta menos de um dia. */
 export function deadlineTone(
-  dispute: { status: string; respondBy: string },
+  dispute: { status: DisputeStatus; respondBy: string },
   now: number = Date.now(),
 ): Tone | null {
   if (dispute.status !== 'OPEN') return null;
@@ -106,7 +96,7 @@ export function deadlineTone(
  * Simular o desfecho é coisa de TEST, e só de uma Disputa ainda em aberto:
  * a API responde 409 a uma fechada e recusa a simulação em LIVE.
  */
-export function canSimulateDispute(status: string, isLive: boolean): boolean {
+export function canSimulateDispute(status: DisputeStatus, isLive: boolean): boolean {
   return !isLive && (status === 'OPEN' || status === 'UNDER_REVIEW');
 }
 

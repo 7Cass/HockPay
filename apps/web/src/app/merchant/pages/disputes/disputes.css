@@ -13,17 +13,3 @@
 .dsp-reason {
   white-space: nowrap;
 }
-
-/* O prazo só ganha cor enquanto corre: aperta em vermelho no último dia. */
-.dsp-deadline {
-  font-variant-numeric: tabular-nums;
-  color: var(--mer-text-2);
-}
-
-.dsp-deadline[data-tone='warn'] {
-  color: var(--mer-warn);
-}
-
-.dsp-deadline[data-tone='bad'] {
-  color: var(--mer-bad);
-}
