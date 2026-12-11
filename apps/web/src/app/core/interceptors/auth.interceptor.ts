@@ -1,5 +1,5 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { inject, Injector } from '@angular/core';
 import { catchError, map, of, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { OperatorAuthService } from '../../admin/services/operator-auth.service';
@@ -27,10 +27,14 @@ import { OperatorAuthService } from '../../admin/services/operator-auth.service'
  * the reason the split into `apps/admin` gets a *second* interceptor rather
  * than a shared one — with one session per app, the branch below disappears
  * instead of being copied.
+ *
+ * Each session is resolved only when its own route needs a renewal, never up
+ * front: building `AuthService` builds `SessionSyncService`, which listens for
+ * merchant login/logout in other tabs and reloads. A desk tab that resolved it
+ * on its first request would reload whenever a merchant signed in elsewhere.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const authService = inject(AuthService);
-  const operatorAuthService = inject(OperatorAuthService);
+  const injector = inject(Injector);
 
   const clonedRequest = req.clone({ withCredentials: true });
   const isOperatorRoute = isOperatorSurface(req.url);
@@ -41,7 +45,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       const isAuthRoute = req.url.includes('/auth/refresh') || req.url.includes('/auth/login');
 
       if (isUnauthorized && !isAuthRoute) {
-        const session = isOperatorRoute ? operatorAuthService : authService;
+        const session = isOperatorRoute
+          ? injector.get(OperatorAuthService)
+          : injector.get(AuthService);
 
         return session.handleTokenRefresh().pipe(
           map(() => true),

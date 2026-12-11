@@ -12,8 +12,8 @@ import {
 } from '@ng-icons/lucide';
 import { filter } from 'rxjs';
 
-import { SessionSyncService } from '../../../core/services/session-sync.service';
 import { OperatorAuthService } from '../../services/operator-auth.service';
+import { OperatorReloadService } from '../../services/operator-reload.service';
 import {
   AdmButton,
   type AdmCommand,
@@ -81,7 +81,7 @@ export class AdminShell {
   protected readonly theme = inject(AdmThemeService);
   private readonly toast = inject(AdmToastService);
   private readonly router = inject(Router);
-  private readonly sync = inject(SessionSyncService);
+  private readonly reloader = inject(OperatorReloadService);
 
   protected readonly nav = ADMIN_NAV;
   protected readonly isLeaving = signal(false);
@@ -203,7 +203,7 @@ export class AdminShell {
       // Reload duro, não navegação: investigação, fila e loja aberta moram em
       // serviços `root`, e o próximo operador no mesmo navegador não pode
       // herdar nada disso.
-      next: () => this.sync.reload('/operator/login'),
+      next: () => this.reloader.reload('/operator/login'),
       error: () => {
         this.isLeaving.set(false);
         this.toast.bad('Não foi possível encerrar a sessão.');
