@@ -13,10 +13,10 @@ import { IReceiptRepository } from '../../domain/repositories/receipt.repository
 import { IRefundRepository } from '../../domain/repositories/refund.repository.interface';
 import { ITransactionRepository } from '../../domain/repositories/transaction.repository.interface';
 import { IWebhookLogRepository } from '../../domain/repositories/webhook-log.repository.interface';
+import { PaymentAttemptView } from '../../domain/entities/payment.entity';
 import {
   enrichPaymentAttempt,
   enrichPaymentAttempts,
-  PaymentAttemptView,
 } from '../services/payment-attempt-context.service';
 
 export type PaymentTimelineEventType =

@@ -1,15 +1,10 @@
-import { PaymentObject } from '../../domain/entities/payment.entity';
+import {
+  PaymentAttemptContext,
+  PaymentAttemptView,
+  PaymentObject,
+} from '../../domain/entities/payment.entity';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 
-export interface PaymentAttemptContext {
-  paymentLinkId?: string;
-  paymentOrigin?: string;
-  attemptNumber?: number;
-  attemptCount?: number;
-  isLatestAttempt?: boolean;
-}
-
-export type PaymentAttemptView = PaymentObject & PaymentAttemptContext;
 export type PaymentWithAttemptContext = PaymentAttemptView;
 
 export function enrichPaymentAttempts(payments: PaymentObject[]): PaymentWithAttemptContext[] {

@@ -593,6 +593,22 @@ export interface PaymentObject {
 }
 
 /**
+ * O que uma tentativa sabe de si alem do snapshot: o link e a origem lidos do
+ * metadata, e a posicao entre as tentativas que dividem a mesma PixCharge.
+ * Derivado, nunca persistido; quem calcula e `enrichPaymentAttempts`.
+ */
+export interface PaymentAttemptContext {
+  paymentLinkId?: string;
+  paymentOrigin?: string;
+  attemptNumber?: number;
+  attemptCount?: number;
+  isLatestAttempt?: boolean;
+}
+
+/** Read model de uma tentativa: o snapshot com o contexto de tentativa. */
+export type PaymentAttemptView = PaymentObject & PaymentAttemptContext;
+
+/**
  * Um cartao recusado na autorizacao: o `failedReason` dele e um motivo de
  * Recusa, e nao o texto livre de uma falha simulada de Pix. A Recusa nao fecha
  * a checkout session; o comprador tenta de novo.

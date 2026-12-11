@@ -1,5 +1,6 @@
 import {
   computePaymentLinkStatus,
+  enrichPaymentAttempts,
   IPaymentLinkRepository,
   ListPaymentLinksOptions,
   ListPaymentLinksResult,
@@ -441,7 +442,9 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       createdAt: row.pixCharge.createdAt,
       updatedAt: row.pixCharge.updatedAt,
     };
-    const attempts = this.enrichPaymentAttempts(
+    // A numeracao e do core (um ponto so calcula attemptNumber); aqui so a
+    // ordem estavel da lista.
+    const attempts = enrichPaymentAttempts(
       [...payments]
         .sort((a, b) => {
           const createdDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
@@ -523,24 +526,6 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
     }));
-  }
-
-  private enrichPaymentAttempts(payments: PaymentObject[]): PaymentObject[] {
-    const attemptCount = payments.length;
-
-    return payments.map((payment, index) => ({
-      ...payment,
-      paymentLinkId: this.getStringMetadata(payment, 'paymentLinkId'),
-      paymentOrigin: this.getStringMetadata(payment, 'origin'),
-      attemptNumber: index + 1,
-      attemptCount,
-      isLatestAttempt: index === attemptCount - 1,
-    }));
-  }
-
-  private getStringMetadata(payment: PaymentObject, key: string): string | undefined {
-    const value = payment.metadata?.[key];
-    return typeof value === 'string' && value.length > 0 ? value : undefined;
   }
 
   private buildStats(items: PaymentLinkListItem[]): PaymentLinkStats {

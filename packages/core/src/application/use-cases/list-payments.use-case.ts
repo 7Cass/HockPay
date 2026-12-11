@@ -5,10 +5,8 @@ import {
   ListPaymentsOptions,
   ListPaymentsResult,
 } from '../../domain/repositories/payment.repository.interface';
-import {
-  enrichPaymentAttempts,
-  PaymentAttemptView,
-} from '../services/payment-attempt-context.service';
+import { PaymentAttemptView } from '../../domain/entities/payment.entity';
+import { enrichPaymentAttempts } from '../services/payment-attempt-context.service';
 
 /**
  * Input DTO for ListPaymentsUseCase.
