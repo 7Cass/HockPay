@@ -21,7 +21,6 @@ const isPackage = (specifier: string) => !specifier.startsWith('.');
 
 describe('fronteira do console', () => {
   const files = walk(MERCHANT).filter((file) => file.endsWith('.ts'));
-  const templates = walk(MERCHANT).filter((file) => file.endsWith('.html'));
 
   it('encontra os arquivos do console', () => {
     // Guarda contra o próprio teste: caminho errado passaria em tudo calado.
@@ -47,6 +46,7 @@ describe('fronteira do console', () => {
       'ngx-sonner',
       'apexcharts',
       '/admin/',
+      '/visitor/',
     ];
     const found = files.flatMap((file) =>
       importsOf(file)
@@ -82,6 +82,56 @@ describe('fronteira do console', () => {
       })
       .map(short);
 
+    expect(offenders).toEqual([]);
+  });
+
+  it('domain/ não conhece data/, ui/, pages/ nem shell/', () => {
+    // A seta só aponta para dentro: `domain` é o que as outras camadas leem, e
+    // nunca o contrário.
+    const offenders = files
+      .filter((file) => short(file).startsWith('domain/'))
+      .flatMap((file) =>
+        importsOf(file)
+          .filter((specifier) => !isPackage(specifier))
+          .map((specifier) => relative(MERCHANT, resolve(dirname(file), specifier)))
+          .filter((target) => /^(data|ui|pages|shell)\//.test(target))
+          .map((target) => `${short(file)} -> ${target}`),
+      );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('pages/ e shell/ não fazem HTTP', () => {
+    // A tela lê por `data/` e escreve por comando de `data/`. Um `HttpClient`
+    // aqui seria uma segunda porta para a API, sem o estado de carga, o erro e
+    // a invalidação que `data/` já resolve.
+    const offenders = files
+      .filter((file) => /^(pages|shell)\//.test(short(file)))
+      .filter((file) => !file.endsWith('.spec.ts'))
+      .filter((file) => {
+        const source = readFileSync(file, 'utf8');
+        return (
+          importsOf(file).some((name) => name.startsWith('@angular/common/http')) ||
+          /\b(httpResource|HttpClient|ApiClientService)\b/.test(source)
+        );
+      })
+      .map(short);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('os tokens do console vivem na raiz dele, não no documento', () => {
+    // Lojista e mesa dividem a origem: um token `--mer-` em `:root` (ou em
+    // `html`/`body`) mudaria a cor da mesa aberta na outra aba.
+    const styles = walk(MERCHANT).filter((file) => file.endsWith('.css'));
+    const global = join(dirname(dirname(MERCHANT)), 'styles.css');
+    const offenders = [...styles, global].flatMap((file) =>
+      documentTokenRules(readFileSync(file, 'utf8'), 'mer').map(
+        (selector) => `${relative(dirname(MERCHANT), file)} -> ${selector}`,
+      ),
+    );
+
+    expect(styles.length).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
 
@@ -125,126 +175,51 @@ describe('fronteira do console', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('os templates não herdam classe global do dashboard antigo', () => {
-    // As classes de `styles/primitives.css` são globais e vivem em
-    // `@layer components`: o que o componente não sobrescreve vaza para cá. Usar
-    // uma delas traria a pele antiga de volta pela porta dos fundos.
-    //
-    // A comparação é por **token inteiro**, e não por pedaço: `icon-btn` é uma
-    // classe local e encapsulada, e um teste que casasse `btn` dentro dela
-    // proibiria nome legítimo — que foi o primeiro jeito que este teste teve, e
-    // o motivo de ele estar assim documentado.
-    const offenders = templates
-      .filter((file) =>
-        [...readFileSync(file, 'utf8').matchAll(/class="([^"]*)"/g)].some((match) =>
-          match[1].split(/\s+/).some((name) => LEGACY_CLASSES.has(name)),
-        ),
-      )
-      .map(short);
+  it('as folhas globais só publicam classe com prefixo', () => {
+    // O console já herdou pele de fora uma vez: o design system antigo tinha 92
+    // classes globais sem prefixo (`mark`, `label`, `panel`), e o que o
+    // componente não sobrescrevia vazava para dentro dele. As folhas que entram
+    // sem encapsulamento (`styles.css` e as que ele importa) só podem falar de
+    // `adm-`, `mer-` e `lp-`, que nenhum componente usa por acaso.
+    const src = dirname(dirname(MERCHANT));
+    const sheets = ['styles.css', 'app/admin/admin.css', 'app/merchant/merchant.css'];
+    const offenders = sheets.flatMap((sheet) =>
+      unprefixedSelectors(readFileSync(join(src, sheet), 'utf8')).map(
+        (selector) => `${sheet} -> ${selector}`,
+      ),
+    );
 
     expect(offenders).toEqual([]);
   });
 });
 
 /**
- * As classes que `styles/primitives.css` publica no escopo global, extraídas
- * dele (`grep -ohE '^\s*\.[a-z][a-z0-9-]*'`, 92 nomes em `2026-09-15`).
- *
- * A lista é literal de propósito: lê-la do CSS em tempo de teste faria o teste
- * passar sozinho no dia em que alguém renomeasse a primitiva, que é justamente
- * o dia em que se quer olhar para cá.
+ * Os seletores de documento (`:root`, `html`, `body`) que declaram um token com
+ * o prefixo dado. Lê só os blocos mais internos, que é onde moram declarações,
+ * depois de tirar os comentários (que citam `:root` para explicar a regra).
  */
-const LEGACY_CLASSES = new Set([
-  'arrow',
-  'arrow-back',
-  'arrow-diag',
-  'btn',
-  'btn-danger',
-  'btn-ghost',
-  'btn-icon',
-  'btn-ink',
-  'btn-lg',
-  'btn-paper',
-  'btn-quiet',
-  'btn-sm',
-  'cell-actions',
-  'cell-link',
-  'cell-stack',
-  'cell-sub',
-  'cell-title',
-  'chip',
-  'chip-bare',
-  'control',
-  'control-icon',
-  'detail-column',
-  'detail-grid',
-  'eyebrow',
-  'fact',
-  'fact-stacked',
-  'facts',
-  'facts-split',
-  'field',
-  'field-error',
-  'field-label',
-  'field-note',
-  'filter-actions',
-  'filter-bar',
-  'form-row',
-  'form-stack',
-  'group',
-  'ink-field',
-  'input',
-  'label',
-  'link',
-  'mark',
-  'mark-bar',
-  'mark-dot',
-  'mark-inverse',
-  'menu',
-  'menu-check',
-  'menu-empty',
-  'menu-label',
-  'menu-row',
-  'menu-rule',
-  'menu-sub',
-  'menu-text',
-  'menu-title',
-  'meter',
-  'mono',
-  'notice',
-  'notice-text',
-  'numeric',
-  'panel',
-  'panel-body',
-  'panel-head',
-  'panel-quiet',
-  'panel-title',
-  'pulse-dot',
-  'reveal',
-  'reveal-in',
-  'scroll-thin',
-  'seg',
-  'skeleton',
-  'spinner',
-  'spinner-sm',
-  'stat',
-  'stat-context',
-  'stat-delta',
-  'stat-head',
-  'stat-value',
-  'switch',
-  'switch-label',
-  'switch-track',
-  'table',
-  'table-scroll',
-  'timeline',
-  'timeline-head',
-  'timeline-label',
-  'timeline-meta',
-  'timeline-note',
-  'timeline-when',
-  'toggle',
-]);
+function documentTokenRules(css: string, prefix: string): string[] {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const token = new RegExp(`--${prefix}-[\\w-]+\\s*:`);
+  return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => token.test(body))
+    .map(([, selector]) => selector.trim())
+    .filter((selector) => /(^|[\s,>+~(]):root\b|(^|[\s,])(html|body)\b/.test(selector));
+}
+
+/**
+ * As regras de uma folha global cujo seletor não passa por uma classe com
+ * prefixo de superfície. At-rules (`@theme`, `@property`) e os passos de um
+ * `@keyframes` não são seletor de elemento e ficam de fora.
+ */
+function unprefixedSelectors(css: string): string[] {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...source.matchAll(/([^{}]+)\{[^{}]*\}/g)]
+    .map(([, head]) => head.split(';').pop()!.trim())
+    .filter((head) => !head.startsWith('@') && !/^(from|to|[\d.]+%)(\s*,|$)/.test(head))
+    .flatMap((head) => head.split(',').map((part) => part.trim()))
+    .filter((selector) => !/\.(adm|mer|lp)-/.test(selector));
+}
 
 function findMerchantDir(): string {
   const candidates = [

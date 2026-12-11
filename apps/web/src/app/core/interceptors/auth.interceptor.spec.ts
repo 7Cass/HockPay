@@ -7,6 +7,7 @@ import {
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from '../services/auth.service';
+import { SessionSyncService } from '../services/session-sync.service';
 import { OperatorAuthService } from '../../admin/services/operator-auth.service';
 import { authInterceptor } from './auth.interceptor';
 
@@ -195,5 +196,68 @@ describe('authInterceptor', () => {
     expect((await failed).status).toBe(500);
     httpMock.expectNone(`${API}/payments`);
     expect(merchant.isAuthenticated()).toBe(false);
+  });
+});
+
+/**
+ * A tab that only has the desk open must not hear the merchant session: a
+ * merchant login or logout in another tab reloads every merchant tab, and the
+ * desk is not one of them (ADR 0009).
+ */
+describe('authInterceptor in a desk tab', () => {
+  /** A fake BroadcastChannel: instances with the same name hear each other. */
+  class FakeChannel {
+    static open: FakeChannel[] = [];
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    constructor(readonly name: string) {
+      FakeChannel.open.push(this);
+    }
+    postMessage(data: unknown): void {
+      for (const other of FakeChannel.open) {
+        if (other !== this && other.name === this.name) {
+          other.onmessage?.({ data } as MessageEvent);
+        }
+      }
+    }
+    close(): void {
+      FakeChannel.open = FakeChannel.open.filter((channel) => channel !== this);
+    }
+  }
+
+  beforeEach(() => {
+    FakeChannel.open = [];
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    vi.spyOn(SessionSyncService.prototype, 'reload').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('a merchant logout in another tab does not reload the desk', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    const done = new Promise<unknown>((resolve) =>
+      http.get(`${API}/operator/stores`).subscribe(resolve),
+    );
+    httpMock
+      .expectOne(`${API}/operator/stores`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne(`${API}/operator/auth/refresh`).flush({ expiresIn: 900 });
+    httpMock.expectOne(`${API}/operator/stores`).flush({ data: [] });
+    await done;
+
+    new FakeChannel('hockpay-session').postMessage({ target: '/login' });
+
+    expect(SessionSyncService.prototype.reload).not.toHaveBeenCalled();
+    httpMock.verify();
   });
 });

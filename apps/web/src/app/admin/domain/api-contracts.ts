@@ -14,9 +14,9 @@
  *   pelo backend — redeclarar essa forma aqui não desacoplaria nada, só criaria
  *   uma segunda cópia livre para divergir em silêncio do contrato de verdade.
  *
- * O que deliberadamente NÃO passa por aqui: `shared/ui`, `styles/primitives.css`
- * e qualquer serviço com estado do lojista (`StoreService`, `AuthService`). Esses
- * o admin tem os seus, em `admin/ui` e `admin/services`.
+ * O que deliberadamente NÃO passa por aqui: peça de `visitor/` e qualquer
+ * serviço com estado do lojista (`StoreService`, `AuthService`). Esses o admin
+ * tem os seus, em `admin/ui` e `admin/services`.
  *
  * Quando o admin virar `apps/admin`, é este arquivo que quebra — e só ele. O
  * conserto é apontá-lo para um pacote compartilhado (`packages/api-contracts`,
@@ -47,3 +47,4 @@ export type { WebhookConfig, WebhookLog } from '../../core/models/webhook';
 export type { TransactionObject } from '../../core/models/transaction';
 export type { BankAccount } from '../../core/models/bank-account';
 export type { Withdrawal, WithdrawalPolicy } from '../../core/models/withdrawal';
+export type { Account } from '../../core/models/account';

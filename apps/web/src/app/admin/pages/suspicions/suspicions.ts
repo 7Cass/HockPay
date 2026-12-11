@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRefreshCcw, lucideShieldAlert } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
@@ -31,6 +31,7 @@ import {
   AdmToastService,
 } from '../../ui';
 import { pageRange } from '../../domain/pagination';
+import { offsetFrom, urlParams } from '../url-params';
 
 const LIMIT = 50;
 
@@ -96,8 +97,7 @@ const VERDICTS: readonly VerdictSpec[] = [
 })
 export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   protected readonly suspicions = inject(OperatorSuspicionService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly url = urlParams();
   private readonly toast = inject(AdmToastService);
   private routeSub?: Subscription;
 
@@ -123,8 +123,8 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   );
 
   ngOnInit(): void {
-    this.routeSub = this.route.queryParamMap.subscribe((params) => {
-      this.offset.set(Math.max(Number(params.get('offset') ?? 0) || 0, 0));
+    this.routeSub = this.url.changes.subscribe((params) => {
+      this.offset.set(offsetFrom(params));
       this.load();
     });
   }
@@ -138,11 +138,7 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   }
 
   protected goToOffset(offset: number): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { offset: offset > 0 ? offset : null },
-      queryParamsHandling: 'merge',
-    });
+    this.url.goToOffset(offset);
   }
 
   protected ask(suspicion: OperatorSuspicion, spec: VerdictSpec): void {

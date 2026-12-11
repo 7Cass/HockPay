@@ -24,9 +24,8 @@
  *   serviços, a mudança é de casa, não de dono; quando acontecer, estas três
  *   linhas somem daqui.
  *
- * O que deliberadamente NÃO passa: `shared/ui`, `styles/primitives.css`,
- * `libs/ui` e qualquer peça de tela de fora. Essas o console tem as suas, em
- * `merchant/ui`.
+ * O que deliberadamente NÃO passa: peça de `visitor/` ou de `admin/`.
+ * Essas o console tem as suas, em `merchant/ui`.
  *
  * A costura cresce por fatia. Só entra aqui o que a fatia em curso precisa —
  * uma lista de reexports que adivinha o futuro envelhece sem ninguém notar.
@@ -66,4 +65,7 @@ export {
   type PaymentMethod,
 } from '../../core/models/payment-method';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
-export type { WithdrawalPolicy } from '../../core/models/withdrawal';
+export type { Withdrawal, WithdrawalPolicy, WithdrawalStatus } from '../../core/models/withdrawal';
+export type { PixKeyType } from '../../core/models/bank-account';
+export type { Account } from '../../core/models/account';
+export type { WebhookCircuit, WebhookDeliveryStatus, WebhookLog } from '../../core/models/webhook';

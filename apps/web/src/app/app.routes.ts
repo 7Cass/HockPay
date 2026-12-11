@@ -1,17 +1,21 @@
 import { Routes } from '@angular/router';
-import { PublicLayout } from './shared/layouts/public-layout/public-layout';
-import { AuthLayout } from './shared/layouts/auth-layout/auth-layout';
+import { PublicLayout } from './visitor/layouts/public-layout/public-layout';
+import { AuthLayout } from './visitor/layouts/auth-layout/auth-layout';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
 
 export const routes: Routes = [
+  // ─── Visitante ─────────────────────────────────────────────────────────
+  // Quem chega sem sessão: a landing, o login e o cadastro do lojista. A pasta
+  // `visitor/` é a terceira de quem entra, ao lado de `admin/` e `merchant/`
+  // (ADR 0009); as rotas ficam aqui porque os guards são da sessão do lojista.
   {
     path: '',
     component: PublicLayout,
     children: [
       {
         path: '',
-        loadComponent: () => import('./features/landing/pages/home/home').then((m) => m.Home),
+        loadComponent: () => import('./visitor/pages/home/home').then((m) => m.Home),
       },
     ],
   },
@@ -22,12 +26,11 @@ export const routes: Routes = [
     children: [
       {
         path: 'login',
-        loadComponent: () => import('./features/auth/pages/login/login').then((m) => m.Login),
+        loadComponent: () => import('./visitor/pages/login/login').then((m) => m.Login),
       },
       {
         path: 'register',
-        loadComponent: () =>
-          import('./features/auth/pages/register/register').then((m) => m.Register),
+        loadComponent: () => import('./visitor/pages/register/register').then((m) => m.Register),
       },
     ],
   },
@@ -44,28 +47,8 @@ export const routes: Routes = [
     loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   // ─── Console do lojista ─────────────────────────────────────────────
-  // A migração é tela a tela, e as duas cascas convivem no mesmo prefixo
-  // `/dashboard`. A URL não muda na travessia, então nenhum link guardado
-  // quebra.
-  //
-  // **O console vem primeiro, e a ordem só passou a poder ser esta depois que a
-  // visão geral migrou.** O roteador trata os dois casos de forma diferente, e
-  // os dois foram medidos aqui em `2026-09-16`:
-  //
-  // - **com segmento sobrando** (`/dashboard/products`): nenhum filho do
-  //   console casa `products`, a rota inteira falha e o roteador **volta
-  //   atrás** e tenta a entrada seguinte. É isto que faz a migração por
-  //   subtração funcionar: uma tela migra saindo da lista de baixo.
-  // - **sem segmento sobrando** (`/dashboard`): o pai casa por prefixo e a rota
-  //   é dada como casada mesmo que nenhum filho case `''` — **não há volta
-  //   atrás**. Quem tiver o `path: ''` primeiro ganha `/dashboard`, e o outro
-  //   renderiza a própria casca com o outlet vazio.
-  //
-  // Foi exatamente esse segundo caso que quebrou a tela duas vezes: primeiro
-  // com o console à frente servindo casca vazia enquanto a visão geral ainda
-  // era da casa antiga, e depois com a casa antiga à frente servindo casca
-  // vazia depois que a visão geral saiu dela. A regra que sobra é simples:
-  // **o bloco que tem o `path: ''` da vez é o que vem primeiro.**
+  // Uma casca só em `/dashboard`: a migração tela a tela do dashboard antigo
+  // terminou, e com ela a convivência de duas cascas no mesmo prefixo.
   {
     path: 'dashboard',
     canActivate: [authGuard],

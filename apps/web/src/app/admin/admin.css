@@ -6,10 +6,9 @@
    pelo Angular — é o que permite trocar a pele de um botão sem varrer o
    projeto atrás de quem herdou a classe dele.
 
-   A fronteira com o lojista continua onde estava: ele tem
-   `styles/primitives.css`, com o sistema paper/ink — creme quente, serifa de
-   display, botão em pílula. É um sistema de marca, feito para quem *escolhe* a
-   HockPay.
+   A fronteira com o lojista continua onde estava: a landing e a entrada têm o
+   carvão e osso da marca, feito para quem *escolhe* a HockPay, e o console tem
+   `merchant.css`.
 
    O admin não vende nada. Aqui trabalha o operador, o dia inteiro, decidindo
    sobre dinheiro de terceiros. O que uma tela dessas precisa não é

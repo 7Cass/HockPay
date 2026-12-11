@@ -5,15 +5,12 @@ import { ApiClientService } from '../../../core/services/api-client.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SessionSyncService } from '../../../core/services/session-sync.service';
 import { OperatorAuthService } from '../../services/operator-auth.service';
+import { OperatorReloadService } from '../../services/operator-reload.service';
 import { AdminShell } from './admin-shell';
 
 describe('AdminShell', () => {
   let api: { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> };
-  let sync: {
-    reload: ReturnType<typeof vi.fn>;
-    changed: ReturnType<typeof vi.fn>;
-    announce: ReturnType<typeof vi.fn>;
-  };
+  let reloader: { reload: ReturnType<typeof vi.fn> };
 
   // O toaster do shell consulta `prefers-reduced-motion`; jsdom não tem.
   beforeAll(() => {
@@ -32,14 +29,14 @@ describe('AdminShell', () => {
 
   async function render() {
     api = { get: vi.fn(), post: vi.fn() };
-    sync = { reload: vi.fn(), changed: vi.fn(), announce: vi.fn() };
+    reloader = { reload: vi.fn() };
 
     TestBed.configureTestingModule({
       imports: [AdminShell],
       providers: [
         provideRouter([]),
         { provide: ApiClientService, useValue: api },
-        { provide: SessionSyncService, useValue: sync },
+        { provide: OperatorReloadService, useValue: reloader },
       ],
     });
 
@@ -102,7 +99,7 @@ describe('AdminShell', () => {
 
     expect(api.post).toHaveBeenCalledWith('/operator/auth/logout', {});
     // Reload duro, não navegação: nada da sessão anterior fica em memória.
-    expect(sync.reload).toHaveBeenCalledWith('/operator/login');
+    expect(reloader.reload).toHaveBeenCalledWith('/operator/login');
   });
 
   it('sends the desk to its login when the session dies mid-use', async () => {
@@ -137,5 +134,45 @@ describe('AdminShell', () => {
     await settle();
 
     expect(exit.disabled).toBe(false);
+  });
+
+  it('does not reload when a merchant signs in or out in another tab', async () => {
+    class FakeChannel {
+      static open: FakeChannel[] = [];
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      constructor(readonly name: string) {
+        FakeChannel.open.push(this);
+      }
+      postMessage(data: unknown): void {
+        for (const other of FakeChannel.open) {
+          if (other !== this && other.name === this.name) {
+            other.onmessage?.({ data } as MessageEvent);
+          }
+        }
+      }
+      close(): void {}
+    }
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    const merchantReload = vi
+      .spyOn(SessionSyncService.prototype, 'reload')
+      .mockImplementation(() => undefined);
+
+    try {
+      TestBed.configureTestingModule({
+        imports: [AdminShell],
+        providers: [provideRouter([]), { provide: ApiClientService, useValue: { post: vi.fn() } }],
+      });
+      TestBed.inject(OperatorAuthService).isAuthenticated.set(true);
+      const fixture = TestBed.createComponent(AdminShell);
+      await fixture.whenStable();
+
+      new FakeChannel('hockpay-session').postMessage({ target: '/login' });
+      new FakeChannel('hockpay-session').postMessage({ target: '/dashboard' });
+
+      expect(merchantReload).not.toHaveBeenCalled();
+    } finally {
+      merchantReload.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
