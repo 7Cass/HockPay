@@ -4,7 +4,6 @@ import {
   Controller,
   HttpCode,
   HttpStatus,
-  Inject,
   Param,
   Post,
   Req,
@@ -12,12 +11,9 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
-  IStoreRepository,
   OperatorCreateRefundUseCase,
   OperatorCreateWithdrawalUseCase,
-  StoreNotFoundError,
 } from '@hockpay/core';
-import { StoreRepository } from '@hockpay/infrastructure';
 import { OperatorRoute } from './decorators/operator-route.decorator';
 import {
   CurrentOperator,
@@ -63,8 +59,6 @@ export class OperatorStoreMoneyController {
     private readonly operatorCreateWithdrawalUseCase: OperatorCreateWithdrawalUseCase,
     private readonly operatorCreateRefundUseCase: OperatorCreateRefundUseCase,
     private readonly idempotencyService: TransactionalIdempotencyService,
-    @Inject(StoreRepository)
-    private readonly storeRepository: Pick<IStoreRepository, 'findById'>,
   ) {}
 
   /**
@@ -80,7 +74,6 @@ export class OperatorStoreMoneyController {
     @Res({ passthrough: true }) res?: Response,
   ) {
     const idempotencyKey = this.requireIdempotencyKey(req);
-    await this.assertStoreExists(storeId);
 
     const result = await this.idempotencyService.execute({
       idempotencyKey,
@@ -90,6 +83,8 @@ export class OperatorStoreMoneyController {
       path: req.path,
       body: dto,
       responseStatus: HttpStatus.CREATED,
+      precondition: (repos) =>
+        this.operatorCreateWithdrawalUseCase.assertStoreExists(storeId, repos),
       operation: (repos) =>
         this.operatorCreateWithdrawalUseCase.executeInTransaction(
           {
@@ -123,7 +118,6 @@ export class OperatorStoreMoneyController {
     @Res({ passthrough: true }) res?: Response,
   ) {
     const idempotencyKey = this.requireIdempotencyKey(req);
-    await this.assertStoreExists(storeId);
 
     const result = await this.idempotencyService.execute({
       idempotencyKey,
@@ -133,6 +127,8 @@ export class OperatorStoreMoneyController {
       path: req.path,
       body: dto,
       responseStatus: HttpStatus.CREATED,
+      precondition: (repos) =>
+        this.operatorCreateRefundUseCase.assertStoreExists(storeId, repos),
       operation: (repos) =>
         this.operatorCreateRefundUseCase.executeInTransaction(
           {
@@ -172,17 +168,6 @@ export class OperatorStoreMoneyController {
     assertValidIdempotencyKey(key);
 
     return key;
-  }
-
-  /**
-   * A reserva da Idempotency-Key vem antes do use case e tem FK para a loja:
-   * um id de loja errado virava P2003 e 500 DATABASE_ERROR. A loja e conferida
-   * antes, e o erro e o 404 que o use case daria.
-   */
-  private async assertStoreExists(storeId: string): Promise<void> {
-    if (!(await this.storeRepository.findById(storeId))) {
-      throw new StoreNotFoundError(storeId);
-    }
   }
 
   private markIdempotency(

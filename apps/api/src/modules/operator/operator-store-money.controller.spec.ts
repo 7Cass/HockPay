@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Environment } from '@hockpay/core';
+import { Environment, StoreNotFoundError } from '@hockpay/core';
 import { OperatorStoreMoneyController } from './operator-store-money.controller';
 
 /**
@@ -18,29 +18,45 @@ describe('OperatorStoreMoneyController', () => {
       store?: unknown;
     } = {},
   ) {
+    const repos = {
+      storeRepository: {
+        findById: jest
+          .fn()
+          .mockResolvedValue(
+            'store' in overrides ? overrides.store : { id: 'store-1' },
+          ),
+      },
+    };
+    const assertStoreExists = jest.fn(
+      async (storeId: string, txRepos: typeof repos) => {
+        if (!(await txRepos.storeRepository.findById(storeId))) {
+          throw new StoreNotFoundError(storeId);
+        }
+      },
+    );
     const operatorCreateWithdrawalUseCase = {
       executeInTransaction: jest.fn().mockResolvedValue({}),
+      assertStoreExists,
       ...overrides.withdrawal,
     };
     const operatorCreateRefundUseCase = {
       executeInTransaction: jest.fn().mockResolvedValue({}),
+      assertStoreExists,
       ...overrides.refund,
     };
+    const reserve = jest.fn();
+    // Como o servico real: precondicao, reserva e operacao na mesma transacao.
     const idempotencyService = {
-      execute: jest.fn(async (input: any) => ({
-        body: await input.operation({}),
-        status: 201,
-        replayed: false,
-      })),
+      execute: jest.fn(async (input: any) => {
+        await input.precondition?.(repos);
+        reserve();
+        return {
+          body: await input.operation(repos),
+          status: 201,
+          replayed: false,
+        };
+      }),
       ...overrides.idempotencyService,
-    };
-
-    const storeRepository = {
-      findById: jest
-        .fn()
-        .mockResolvedValue(
-          'store' in overrides ? overrides.store : { id: 'store-1' },
-        ),
     };
 
     return {
@@ -48,9 +64,9 @@ describe('OperatorStoreMoneyController', () => {
         operatorCreateWithdrawalUseCase,
         operatorCreateRefundUseCase,
         idempotencyService,
-        storeRepository,
       ),
-      storeRepository,
+      repos,
+      reserve,
       operatorCreateWithdrawalUseCase,
       operatorCreateRefundUseCase,
       idempotencyService,
@@ -120,7 +136,12 @@ describe('OperatorStoreMoneyController', () => {
   it.each(['createWithdrawal', 'createRefund'] as const)(
     '%s answers 404 for an unknown store before reserving the key',
     async (route) => {
-      const { controller, idempotencyService } = makeController({
+      const {
+        controller,
+        reserve,
+        operatorCreateWithdrawalUseCase,
+        operatorCreateRefundUseCase,
+      } = makeController({
         store: null,
       });
 
@@ -133,7 +154,13 @@ describe('OperatorStoreMoneyController', () => {
           makeResponse(),
         ),
       ).rejects.toMatchObject({ code: 'STORE_NOT_FOUND' });
-      expect(idempotencyService.execute).not.toHaveBeenCalled();
+      expect(reserve).not.toHaveBeenCalled();
+      expect(
+        operatorCreateWithdrawalUseCase.executeInTransaction,
+      ).not.toHaveBeenCalled();
+      expect(
+        operatorCreateRefundUseCase.executeInTransaction,
+      ).not.toHaveBeenCalled();
     },
   );
 

@@ -10,6 +10,7 @@ import { Store } from '../../domain/entities/store.entity';
 import { OperatorAuditLog } from '../../domain/entities/operator-audit-log.entity';
 import { OperatorDecisionReasonRequiredError } from '../../domain/errors/operator-decision-reason-required.error';
 import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environment-not-allowed.error';
+import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
 
@@ -282,5 +283,46 @@ describe('a mesa estorna pela loja', () => {
 
     expect(fixture.repos.refundRepository.save).not.toHaveBeenCalled();
     expect(fixture.trail).toHaveLength(0);
+  });
+});
+
+/**
+ * A reserva da Idempotency-Key roda antes do caso de uso e tem FK para a loja:
+ * um id errado virava P2003 e 500. A mesa confere a loja antes de reservar, na
+ * mesma transacao, e o erro e o 404 que o caso de uso daria.
+ */
+describe.each([
+  [
+    'saque',
+    (unitOfWork: any) =>
+      new OperatorCreateWithdrawalUseCase(unitOfWork, new CreateWithdrawalUseCase(unitOfWork)),
+  ],
+  [
+    'estorno',
+    (unitOfWork: any) =>
+      new OperatorCreateRefundUseCase(unitOfWork, new CreateRefundUseCase(unitOfWork)),
+  ],
+])('a mesa confere a loja antes do %s', (_label, build) => {
+  function makeFixture(store: Store | null) {
+    const repos = { storeRepository: { findById: vi.fn(async () => store) } } as any;
+    const unitOfWork = { execute: async (work: any) => work(repos) } as any;
+    return { repos, useCase: build(unitOfWork) };
+  }
+
+  it('recusa uma loja que nao existe com STORE_NOT_FOUND', async () => {
+    const fixture = makeFixture(null);
+
+    await expect(
+      fixture.useCase.assertStoreExists('store-missing', fixture.repos),
+    ).rejects.toBeInstanceOf(StoreNotFoundError);
+    expect(fixture.repos.storeRepository.findById).toHaveBeenCalledWith('store-missing');
+  });
+
+  it('deixa passar uma loja que existe, mesmo suspensa', async () => {
+    const fixture = makeFixture(suspendedStore());
+
+    await expect(
+      fixture.useCase.assertStoreExists('store-1', fixture.repos),
+    ).resolves.toBeUndefined();
   });
 });
