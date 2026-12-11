@@ -8,11 +8,11 @@ import {
 import { CustomerResponseDto } from './customer-response.dto';
 
 /**
- * DTO for updating a customer, nas duas rotas (por id e por externalId).
+ * DTO for updating a customer, on both routes (by id and by externalId).
  *
- * Campo ausente nao muda; `null` limpa — `@IsOptional` pula a validacao dos
- * dois. Documento e externalId nao estao aqui, e o pipe global recusa quem os
- * manda.
+ * A missing field is left unchanged; `null` clears it (`@IsOptional` skips
+ * validation for both). Document and externalId are not here, and the global
+ * pipe rejects a body that sends them.
  */
 export class UpdateCustomerDto {
   @IsOptional()

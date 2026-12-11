@@ -159,9 +159,10 @@ export class CustomerController {
   /**
    * PATCH /api/v1/customers/id/:id
    *
-   * Edita o cliente pelo id interno: e a rota do dashboard, e a unica que
-   * alcanca o cliente nascido no payment link ou no checkout, sem externalId.
-   * `null` limpa o campo; campo ausente nao muda.
+   * Updates a customer by internal ID. This is the dashboard route, and the
+   * only one that reaches a customer created by a payment link or the checkout,
+   * which has no externalId. `null` clears a field; a missing field is left
+   * unchanged.
    */
   @Patch('id/:id')
   @HttpCode(HttpStatus.OK)
