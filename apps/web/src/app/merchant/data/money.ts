@@ -53,7 +53,10 @@ export type TransactionKind =
   | 'WITHDRAWAL_SENT'
   | 'WITHDRAWAL_REVERSED'
   | 'FEE_CHARGED'
-  | 'ADJUSTMENT';
+  | 'ADJUSTMENT'
+  | 'DISPUTE_OPENED'
+  | 'DISPUTE_WON'
+  | 'DISPUTE_LOST';
 
 export interface LedgerEntry {
   readonly id: string;
@@ -121,15 +124,25 @@ export const LEDGER_LABELS: Readonly<Record<string, string>> = {
   PAYMENT_RECEIVED: 'Pagamento recebido',
   PAYMENT_RELEASED: 'Saldo liberado',
   REFUND_DEDUCTED: 'Estorno debitado',
-  NEGATIVE_COMPENSATED: 'Compensação negativa',
+  NEGATIVE_COMPENSATED: 'Saldo negativo compensado',
   WITHDRAWAL_RESERVED: 'Saque reservado',
   WITHDRAWAL_SENT: 'Saque enviado',
   WITHDRAWAL_REVERSED: 'Saldo devolvido',
   FEE_CHARGED: 'Taxa',
   ADJUSTMENT: 'Ajuste',
+  DISPUTE_OPENED: 'Disputa aberta',
+  DISPUTE_WON: 'Disputa ganha',
+  DISPUTE_LOST: 'Disputa perdida',
 };
 
-export function ledgerLabel(type: string): string {
+/**
+ * A frase de um lançamento. A Tarifa de Disputa é um `FEE_CHARGED` como
+ * qualquer taxa, e é a referência à Disputa que diz qual taxa ela é.
+ */
+export function ledgerLabel(type: string, referenceType?: string): string {
+  if (type === 'FEE_CHARGED' && referenceType?.toUpperCase() === 'DISPUTE') {
+    return 'Tarifa de Disputa';
+  }
   return LEDGER_LABELS[type] ?? type;
 }
 

@@ -16,17 +16,18 @@
 </mer-page-header>
 
 <section class="stats">
-  <mer-stat label="Disponível" [value]="money(balance().available)" note="Pronto para sacar" />
+  <mer-stat
+    label="Disponível"
+    [value]="money(balance().available)"
+    [note]="availableNote()"
+    [tone]="negative() ? 'bad' : null"
+  />
   <mer-stat
     label="A receber"
     [value]="money(balance().pending)"
     note="Confirmado, esperando liberação"
   />
-  <mer-stat
-    label="Bloqueado"
-    [value]="money(balance().blocked)"
-    note="Reservado por saque em voo"
-  />
+  <mer-stat label="Bloqueado" [value]="money(balance().blocked)" [note]="blockedNote()" />
 </section>
 
 <mer-panel [head]="query.touched()">
@@ -111,7 +112,7 @@
 
               <td class="is-flex">
                 <span class="mer-cell">
-                  <span class="mer-cell-main">{{ label(entry.type) }}</span>
+                  <span class="mer-cell-main">{{ label(entry) }}</span>
                   <span class="mer-cell-sub">{{ entry.description || short(entry.id) }}</span>
                 </span>
               </td>
@@ -131,6 +132,10 @@
                 @if (isPayment(entry)) {
                   <a class="ref" [routerLink]="['/dashboard/payments', entry.referenceId]">
                     {{ short(entry.referenceId) }} →
+                  </a>
+                } @else if (isDispute(entry)) {
+                  <a class="ref" [routerLink]="['/dashboard/disputes', entry.referenceId]">
+                    Disputa {{ short(entry.referenceId) }} →
                   </a>
                 } @else {
                   {{ entry.referenceType || '—' }} {{ short(entry.referenceId) }}
