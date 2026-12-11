@@ -43,6 +43,15 @@ export const CONSOLE_ROUTES: Routes = [
           import('./pages/payment-detail/payment-detail').then((m) => m.ConsolePaymentDetail),
       },
       {
+        path: 'disputes',
+        loadComponent: () => import('./pages/disputes/disputes').then((m) => m.ConsoleDisputes),
+      },
+      {
+        path: 'disputes/:id',
+        loadComponent: () =>
+          import('./pages/dispute-detail/dispute-detail').then((m) => m.ConsoleDisputeDetail),
+      },
+      {
         path: 'payment-links',
         loadComponent: () =>
           import('./pages/payment-links/payment-links').then((m) => m.ConsolePaymentLinks),

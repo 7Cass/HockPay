@@ -5,6 +5,7 @@
  * tela usa mais desde a fatia 7 do console. O servico saiu; a forma do contrato
  * fica aqui, onde as duas costuras (`merchant/` e `admin/`) a buscam.
  */
+import type { PaymentDisputeSummary } from './dispute';
 import type { CardBrand, PaymentMethod } from './payment-method';
 import type { ReceiptObject } from './receipt';
 import type { TransactionObject } from './transaction';
@@ -61,6 +62,8 @@ export interface PaymentObject {
   releasedAt?: Date;
   failedReason?: string;
   failedAt?: Date | string;
+  /** A Disputa do pagamento, ou nulo. O status do pagamento nao muda com ela. */
+  dispute?: PaymentDisputeSummary | null;
   metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
