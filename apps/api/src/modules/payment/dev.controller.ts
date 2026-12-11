@@ -37,7 +37,8 @@ import { getRequestId } from '../../common/request-id';
  * Authentication:
  * - All routes use CombinedAuthGuard (API Key OR JWT Cookie)
  * - @Public() bypasses the global JWT guard, CombinedAuthGuard handles auth
- * - Must be using a TEST environment API key
+ * - The key's environment picks the ledger: a TEST key simulates TEST, a LIVE
+ *   key simulates LIVE for an enabled store (see above)
  */
 @Controller('dev/simulate')
 @Public()
