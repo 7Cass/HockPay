@@ -22,9 +22,9 @@ import {
   SubmitDisputeEvidenceUseCase,
 } from '@hockpay/core';
 import type {
+  DisputeOutcome,
   ISubmitDisputeEvidenceInput,
   IUnitOfWork,
-  SimulatedDisputeOutcome,
 } from '@hockpay/core';
 import { Public } from '../auth/decorators/public.decorator';
 import { CurrentStore } from '../auth/decorators/current-store.decorator';
@@ -45,7 +45,11 @@ import {
   SubmitDisputeEvidenceDto,
 } from './dtos/dispute.dto';
 
-const SIMULATED_OUTCOMES: readonly SimulatedDisputeOutcome[] = ['win', 'lose'];
+/** The route says `win` and `lose`; the Disputa says WON and LOST. */
+const SIMULATED_OUTCOMES: Readonly<Record<string, DisputeOutcome>> = {
+  win: 'WON',
+  lose: 'LOST',
+};
 
 /**
  * Disputas de cartao (docs/adr/0015), for the integrator and the dashboard.
@@ -173,14 +177,14 @@ export class DisputeController {
     @CurrentEnvironment() environment: Environment,
     @Req() req?: Request,
   ): Promise<DisputeWithPaymentResponseDto> {
-    if (!SIMULATED_OUTCOMES.includes(outcome as SimulatedDisputeOutcome)) {
+    if (!Object.hasOwn(SIMULATED_OUTCOMES, outcome)) {
       throw new InvalidSimulationActionError(outcome);
     }
     return this.simulateOutcomeUseCase.execute({
       storeId,
       environment,
       disputeId: id,
-      outcome: outcome as SimulatedDisputeOutcome,
+      outcome: SIMULATED_OUTCOMES[outcome],
       requestId: getRequestId(req),
     });
   }

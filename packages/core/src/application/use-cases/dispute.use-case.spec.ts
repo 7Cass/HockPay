@@ -227,7 +227,12 @@ function makeHarness() {
   }
 
   function simulate(disputeId: string, outcome: 'win' | 'lose', env = Environment.TEST) {
-    return simulateOutcome.execute({ storeId: store.id, environment: env, disputeId, outcome });
+    return simulateOutcome.execute({
+      storeId: store.id,
+      environment: env,
+      disputeId,
+      outcome: outcome === 'win' ? 'WON' : 'LOST',
+    });
   }
 
   function release(paymentId: string) {

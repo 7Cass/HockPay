@@ -1,4 +1,4 @@
-import { DISPUTE_DECIDER, DISPUTE_STATUS } from '../../domain/entities/dispute.entity';
+import { DISPUTE_DECIDER, DisputeOutcome } from '../../domain/entities/dispute.entity';
 import { PaymentObject } from '../../domain/entities/payment.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
@@ -6,14 +6,13 @@ import { DisputeView } from '../services/dispute-view';
 import { assertTestOnlySimulation } from '../services/live-environment-guard';
 import { closeDispute, lockScopedDispute } from './dispute.helpers';
 
-export type SimulatedDisputeOutcome = 'win' | 'lose';
-
 export interface ISimulateDisputeOutcomeInput {
   storeId: string;
   /** The caller's environment. The simulation only runs in TEST. */
   environment: Environment;
   disputeId: string;
-  outcome: SimulatedDisputeOutcome;
+  /** The routes say `win` and `lose`; the controller maps them. */
+  outcome: DisputeOutcome;
   requestId?: string;
 }
 
@@ -38,7 +37,7 @@ export class SimulateDisputeOutcomeUseCase {
 
       const result = await closeDispute(repos, {
         dispute,
-        outcome: input.outcome === 'win' ? DISPUTE_STATUS.WON : DISPUTE_STATUS.LOST,
+        outcome: input.outcome,
         decision: { by: DISPUTE_DECIDER.SIMULATION },
         requestId: input.requestId,
       });
