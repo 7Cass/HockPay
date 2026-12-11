@@ -1,4 +1,4 @@
-import { IRefreshTokenRepositoryPort } from '../ports/refresh-token-repository.port';
+import { IRefreshTokenRepository } from '../../domain/repositories/refresh-token.repository.interface';
 
 /**
  * Input DTO for LogoutUseCase.
@@ -24,7 +24,7 @@ export interface ILogoutInput {
  * clicking logout twice is not an error.
  */
 export class LogoutUseCase {
-  constructor(private readonly refreshTokenRepository: IRefreshTokenRepositoryPort) {}
+  constructor(private readonly refreshTokenRepository: IRefreshTokenRepository) {}
 
   async execute(input: ILogoutInput): Promise<void> {
     const token = await this.refreshTokenRepository.findByMerchantId(input.merchantId);

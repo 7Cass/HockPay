@@ -14,7 +14,7 @@ import { IMerchantRepository } from './merchant.repository.interface';
 import { ICheckoutSessionRepository } from './checkout-session.repository.interface';
 import { IPaymentLinkRepository } from './payment-link.repository.interface';
 import { IProductRepository } from './product.repository.interface';
-import { IRefreshTokenRepositoryPort } from '../../application/ports/refresh-token-repository.port';
+import { IRefreshTokenRepository } from './refresh-token.repository.interface';
 import { IOperatorRepository } from './operator.repository.interface';
 import { IOperatorRefreshTokenRepository } from './operator-refresh-token.repository.interface';
 import { IOperatorAuditLogRepository } from './operator-audit-log.repository.interface';
@@ -35,7 +35,7 @@ export interface ITransactedRepositories {
   receiptRepository: IReceiptRepository;
   storeRepository: IStoreRepository;
   merchantRepository: IMerchantRepository;
-  refreshTokenRepository: IRefreshTokenRepositoryPort;
+  refreshTokenRepository: IRefreshTokenRepository;
   checkoutSessionRepository: ICheckoutSessionRepository;
   paymentLinkRepository: IPaymentLinkRepository;
   customerRepository: ICustomerRepository;

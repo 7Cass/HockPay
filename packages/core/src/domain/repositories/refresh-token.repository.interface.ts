@@ -1,12 +1,12 @@
-import { RefreshToken } from '../../domain/entities/refresh-token.entity';
+import { RefreshToken } from '../entities/refresh-token.entity';
 
 /**
- * Port interface for RefreshToken repository.
+ * Repository interface for the merchant's RefreshToken.
  *
- * This port defines the contract for refresh token persistence operations.
- * The infrastructure layer should provide an implementation (e.g., Prisma, Redis).
+ * Lives in the domain, next to the other repositories, because the Unit of Work
+ * hands it out inside the transaction: the domain cannot depend on application.
  */
-export interface IRefreshTokenRepositoryPort {
+export interface IRefreshTokenRepository {
   /**
    * Create a new refresh token.
    * If an active token already exists for the merchant, it should be revoked.

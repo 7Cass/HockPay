@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
-import { IRefreshTokenRepositoryPort } from '../ports/refresh-token-repository.port';
+import { IRefreshTokenRepository } from '../../domain/repositories/refresh-token.repository.interface';
 import { LogoutUseCase } from './logout.use-case';
 
 /**
@@ -14,7 +14,7 @@ function makeRepository(seed?: RefreshToken) {
     tokens.set(seed.merchantId, seed);
   }
 
-  const repository: IRefreshTokenRepositoryPort = {
+  const repository: IRefreshTokenRepository = {
     create: vi.fn(async (token: RefreshToken) => {
       tokens.set(token.merchantId, token);
     }),

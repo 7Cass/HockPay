@@ -1,4 +1,4 @@
-import { IRefreshTokenRepositoryPort, RefreshToken as DomainRefreshToken } from '@hockpay/core';
+import { IRefreshTokenRepository, RefreshToken as DomainRefreshToken } from '@hockpay/core';
 import { Prisma, PrismaClient, RefreshToken as PrismaRefreshToken } from '@hockpay/database';
 import { hashRefreshToken } from './refresh-token-hash';
 
@@ -12,7 +12,7 @@ type RefreshTokenRow = {
   updatedAt: Date;
 };
 
-export class RefreshTokenRepository implements IRefreshTokenRepositoryPort {
+export class RefreshTokenRepository implements IRefreshTokenRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
 
   async create(token: DomainRefreshToken): Promise<void> {
