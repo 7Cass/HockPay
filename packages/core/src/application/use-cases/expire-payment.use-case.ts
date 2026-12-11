@@ -133,13 +133,13 @@ export class ExpirePaymentUseCase {
 }
 
 /**
- * O que uma leitura faz com o pagamento que acabou de ler sem trava: se ele
- * esta PENDING e vencido, entrega ao caminho unico de expiracao, numa
- * transacao com a linha travada; senao, so devolve.
+ * What a read does with a payment it just read without a lock: if it is
+ * PENDING and overdue, it hands it to the single expiration path, in a
+ * transaction with the row locked; otherwise it only returns it.
  *
- * A leitura nao grava por conta propria. Sob a trava o estado e conferido de
- * novo, porque um confirm pode ter comitado entre a leitura sem trava e esta:
- * nesse caso vale o que esta no banco (CONFIRMED), e nada e gravado.
+ * The read never writes on its own. Under the lock the state is checked again,
+ * because a confirm may have committed between the unlocked read and this one:
+ * then what the database holds (CONFIRMED) wins, and nothing is written.
  */
 export async function expireIfOverdue(
   unitOfWork: IUnitOfWork,

@@ -17,10 +17,10 @@ export interface IGetPaymentOutput {
 }
 
 /**
- * Le o pagamento sem trava. Se ele esta PENDING e vencido, a leitura nao
- * grava por conta propria: entrega ao caminho unico de expiracao (o mesmo do
- * job e do confirm), que trava a linha, confere de novo e grava pagamento,
- * cobranca e eventos numa transacao so.
+ * Reads the payment without a lock. If it is PENDING and overdue, the read
+ * does not write on its own: it hands it to the single expiration path (the
+ * same as the job's and the confirm's), which locks the row, checks again and
+ * writes payment, charge and events in one transaction.
  */
 export class GetPaymentUseCase {
   constructor(

@@ -1,9 +1,9 @@
 import { PaymentObject } from '../entities/payment.entity';
 
 /**
- * O que uma tentativa sabe de si alem do snapshot: o link e a origem lidos do
- * metadata, e a posicao entre as tentativas que dividem a mesma PixCharge.
- * Derivado, nunca persistido; quem calcula e `enrichPaymentAttempts`.
+ * What an attempt knows about itself beyond the snapshot: the link and origin
+ * read from its metadata, and its position among the attempts that share the
+ * same PixCharge. Derived, never persisted; `enrichPaymentAttempts` computes it.
  */
 export interface PaymentAttemptContext {
   paymentLinkId?: string;
@@ -13,5 +13,5 @@ export interface PaymentAttemptContext {
   isLatestAttempt?: boolean;
 }
 
-/** Read model de uma tentativa: o snapshot com o contexto de tentativa. */
+/** Read model of an attempt: the snapshot plus its attempt context. */
 export type PaymentAttemptView = PaymentObject & PaymentAttemptContext;
