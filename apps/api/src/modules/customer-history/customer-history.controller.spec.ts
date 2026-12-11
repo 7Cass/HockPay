@@ -163,6 +163,39 @@ describe('CustomerHistoryController', () => {
     });
   });
 
+  // A leitura pode expirar o pagamento, e o evento leva o requestId, como em
+  // GET /payments/:id.
+  it('forwards the request id to the payment detail, which may expire it', async () => {
+    getPaymentUseCase.execute.mockResolvedValue({
+      payment: {
+        id: 'payment-1',
+        amount: 5_000,
+        fee: 0,
+        netAmount: 5_000,
+        currency: 'BRL',
+        status: 'EXPIRED',
+        createdAt: new Date('2026-12-01T12:00:00.000Z'),
+        updatedAt: new Date('2026-12-01T12:30:00.000Z'),
+      },
+    });
+
+    await controller.getPayment(
+      'cust_123',
+      'payment-1',
+      'store-1',
+      Environment.TEST,
+      { id: 'req-1', authType: 'api_key', store: { id: 'store-1' } } as never,
+    );
+
+    expect(getPaymentUseCase.execute).toHaveBeenCalledWith({
+      storeId: 'store-1',
+      customerExternalId: 'cust_123',
+      paymentId: 'payment-1',
+      environment: Environment.TEST,
+      requestId: 'req-1',
+    });
+  });
+
   it('maps payment-not-found to 404 on payment detail', async () => {
     getPaymentUseCase.execute.mockRejectedValue(
       new PaymentNotFoundError('payment-1'),

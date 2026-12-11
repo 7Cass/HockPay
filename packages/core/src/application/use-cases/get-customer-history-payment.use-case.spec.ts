@@ -232,6 +232,7 @@ describe('GetCustomerHistoryPaymentUseCase expiration', () => {
     customerExternalId: 'cust_123',
     paymentId,
     environment: Environment.TEST,
+    requestId: 'req-1',
   });
 
   it('expires an overdue PENDING payment the way the expiration job does', async () => {
@@ -263,6 +264,8 @@ describe('GetCustomerHistoryPaymentUseCase expiration', () => {
       'payment.expired',
       'payment_link.expired',
     ]);
+    // O evento leva o requestId da leitura que o disparou, como GET /payments/:id.
+    expect(events.map((event) => event.requestId)).toEqual(['req-1', 'req-1']);
     expect(events[0].payload).toMatchObject({
       id: payment.id,
       status: PaymentStatus.EXPIRED,

@@ -11,6 +11,7 @@ export interface IGetCustomerHistoryPaymentInput {
   storeId: string;
   customerExternalId: string;
   paymentId: string;
+  requestId?: string;
   environment: Environment;
 }
 
@@ -43,7 +44,7 @@ export class GetCustomerHistoryPaymentUseCase {
     }
 
     return {
-      payment: await expireIfOverdue(this.unitOfWork, payment),
+      payment: await expireIfOverdue(this.unitOfWork, payment, input.requestId),
     };
   }
 }

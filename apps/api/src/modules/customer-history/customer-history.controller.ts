@@ -17,6 +17,7 @@ import {
   ListCustomerHistoryPaymentsUseCase,
   ListCustomerHistoryReceiptsUseCase,
 } from '@hockpay/core';
+import { getRequestId } from '../../common/request-id';
 import { Public } from '../auth/decorators/public.decorator';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
 import { CurrentEnvironment } from '../auth/decorators/current-environment.decorator';
@@ -94,6 +95,7 @@ export class CustomerHistoryController {
       customerExternalId,
       paymentId,
       environment,
+      requestId: getRequestId(req),
     });
 
     return {
