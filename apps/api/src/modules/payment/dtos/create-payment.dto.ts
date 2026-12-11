@@ -131,7 +131,9 @@ export class CreatePaymentDto {
    * Obrigatorio em `CREDIT_CARD`: `{ number, expMonth, expYear, cvc,
    * holderName }`, com um Cartao de teste do catalogo. Passa cru de
    * proposito: o formato e regra do dominio, e a falha dele e 422
-   * `INVALID_CARD`, nao o 400 generico de validacao. Nunca e gravado inteiro.
+   * `INVALID_CARD`, nao o 400 generico de validacao -- inclusive um campo
+   * que o cartao nao tem, que o `forbidNonWhitelisted` nao alcanca aqui
+   * dentro. Nunca e gravado inteiro.
    */
   @Allow()
   card?: CardInput;

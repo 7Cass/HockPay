@@ -227,6 +227,7 @@ async function scenarioCatalog(ctx) {
     ['month 13', cardBody('4242424242424242', { expMonth: 13 })],
     ['cvc of 2 digits', cardBody('4242424242424242', { cvc: '12' })],
     ['missing holderName', cardBody('4242424242424242', { holderName: undefined })],
+    ['unknown field cvv', cardBody('4242424242424242', { cvv: CVC })],
     ['missing card', undefined],
   ];
   for (const [label, card] of malformed) {
