@@ -20,12 +20,9 @@ describe('Luhn', () => {
     '4000000000009995',
     '4000000000000259',
     '4111111111111111',
-  ])(
-    'aceita %s',
-    (number) => {
-      expect(passesLuhn(number)).toBe(true);
-    },
-  );
+  ])('aceita %s', (number) => {
+    expect(passesLuhn(number)).toBe(true);
+  });
 
   it.each([
     ['um digito trocado', '4242424242424241'],
