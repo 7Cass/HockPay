@@ -374,6 +374,9 @@ describe('cartao de credito pela API', () => {
       ['CVV numerico', { ...valid, cvc: 123 }],
       ['titular vazio', { ...valid, holderName: '   ' }],
       ['sem titular', { ...valid, holderName: undefined }],
+      // O DTO deixa o cartao passar cru, entao o forbidNonWhitelisted nao
+      // alcanca dentro dele: quem recusa campo estranho e o dominio.
+      ['campo que o cartao nao tem (cvv)', { ...valid, cvv: '123' }],
     ])('%s e INVALID_CARD', async (_label, card) => {
       const h = makeHarness();
 
@@ -407,6 +410,19 @@ describe('cartao de credito pela API', () => {
       await expect(
         h.charge({ card: { ...valid, number: '4111111111111111', expYear: 2020 } }),
       ).rejects.toMatchObject({ code: 'UNKNOWN_TEST_CARD' });
+      expect(h.payments.size).toBe(0);
+    });
+
+    it('o campo estranho e recusado sem repetir o nome nem o valor dele', async () => {
+      const h = makeHarness();
+
+      // O nome do campo tambem vem do integrador, e pode ser um numero.
+      const card = { ...valid, '5555555555554444': '987' };
+      const error = await h.charge({ card }).catch((caught) => caught);
+
+      expect(error).toMatchObject({ code: 'INVALID_CARD' });
+      expect(error.message).not.toContain('5555555555554444');
+      expect(error.message).not.toContain('987');
       expect(h.payments.size).toBe(0);
     });
 

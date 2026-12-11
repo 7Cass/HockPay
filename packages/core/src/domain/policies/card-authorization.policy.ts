@@ -16,6 +16,15 @@ export interface CardInput {
   holderName?: unknown;
 }
 
+/** Os unicos campos que um cartao tem. Qualquer outro e `INVALID_CARD`. */
+const CARD_INPUT_FIELDS: ReadonlySet<string> = new Set<keyof CardInput>([
+  'number',
+  'expMonth',
+  'expYear',
+  'cvc',
+  'holderName',
+]);
+
 export type CardAuthorization =
   | { approved: true; card: PaymentCard }
   | { approved: false; card: PaymentCard; declineReason: CardDeclineReason };
@@ -24,8 +33,8 @@ export type CardAuthorization =
  * Autoriza um cartao pelo catalogo de Cartoes de teste, na hora.
  *
  * A ordem das checagens e o contrato:
- * 1. formato (Luhn, mes 1-12, ano de 2 ou 4 digitos, CVV de 3, titular), que
- *    falha com `INVALID_CARD`;
+ * 1. formato (so os cinco campos do cartao, Luhn, mes 1-12, ano de 2 ou 4
+ *    digitos, CVV de 3, titular), que falha com `INVALID_CARD`;
  * 2. numero fora do catalogo, que falha com `UNKNOWN_TEST_CARD`;
  * 3. validade no passado, que recusa com `expired_card` qualquer numero;
  * 4. o resultado que o catalogo da ao numero.
@@ -66,6 +75,16 @@ interface ParsedCard {
 function parseCard(input: CardInput | undefined): ParsedCard {
   if (!input || typeof input !== 'object') {
     throw new InvalidCardError('card', 'is required for CREDIT_CARD');
+  }
+
+  // O DTO deixa o cartao passar cru, e um campo a mais (um `cvv`, um `pan`)
+  // seria um segredo que ninguem pediu. O nome do campo tambem vem de fora e
+  // pode ser um numero, entao a mensagem nao o repete.
+  if (Object.keys(input).some((field) => !CARD_INPUT_FIELDS.has(field))) {
+    throw new InvalidCardError(
+      'card',
+      'accepts only number, expMonth, expYear, cvc and holderName',
+    );
   }
 
   const number = typeof input.number === 'string' ? input.number.replace(/\s+/g, '') : undefined;

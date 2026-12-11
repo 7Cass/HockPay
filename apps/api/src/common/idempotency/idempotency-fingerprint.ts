@@ -18,20 +18,47 @@ export function createIdempotencyFingerprint(input: {
   };
 }
 
+const REDACTED = '[redacted]';
+
+const HASHED_CARD_FIELDS = ['expMonth', 'expYear', 'holderName'] as const;
+
 /**
  * O numero inteiro e o CVV nunca sao gravados, nem como hash: um hash de 16
  * digitos se reverte por forca bruta. O cartao entra no fingerprint reduzido
  * ao que se pode mostrar (6 primeiros e 4 ultimos digitos), a validade e o
  * titular, o bastante para distinguir um Cartao de teste de outro.
+ *
+ * E uma lista do que entra, nunca do que sai: o body e o cru, de antes do
+ * `ValidationPipe`, e um campo que o cartao nao tem (`cvv`, `pan`) ficaria no
+ * hash se a regra fosse tirar so `cvc`. O valor de um campo da lista so entra
+ * se for escalar; um cartao que nao e objeto nao entra.
  */
 function withRedactedCard(body: unknown): unknown {
-  if (!isRecord(body) || !isRecord(body.card)) {
+  if (!isRecord(body) || body.card === undefined || body.card === null) {
     return body;
   }
+  if (!isRecord(body.card)) {
+    return { ...body, card: REDACTED };
+  }
 
-  const { number, ...rest } = body.card;
-  delete rest.cvc;
-  return { ...body, card: { ...rest, number: redactCardNumber(number) } };
+  const source = body.card;
+  const card: Record<string, unknown> = {
+    number: redactCardNumber(source.number),
+  };
+  for (const field of HASHED_CARD_FIELDS) {
+    card[field] = isScalar(source[field]) ? source[field] : REDACTED;
+  }
+  return { ...body, card };
+}
+
+function isScalar(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  );
 }
 
 function redactCardNumber(number: unknown): unknown {
@@ -40,7 +67,7 @@ function redactCardNumber(number: unknown): unknown {
   }
   if (typeof number !== 'string' && typeof number !== 'number') {
     // Nao e um numero de cartao, mas pode carregar um: nada dele entra.
-    return '[redacted]';
+    return REDACTED;
   }
 
   const digits = String(number).replace(/\D/g, '');

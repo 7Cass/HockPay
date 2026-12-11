@@ -99,7 +99,12 @@ export class CheckoutSessionController {
     return this.getUseCase.execute(token);
   }
 
+  // Publico e sem Idempotency-Key: a sessao e a chave. O claim trava a sessao
+  // e, depois de fechada, um retry devolve o pagamento que a fechou. Recusa
+  // deixa a sessao OPEN e cada retry grava outra tentativa: o teto por token,
+  // com o mesmo numero das rotas publicas de pay/fail do link, segura o laco.
   @Post(':token/fulfill')
+  @ThrottlePerPublicToken({ limit: 10 })
   @HttpCode(HttpStatus.OK)
   async fulfillSession(
     @Param('token') token: string,

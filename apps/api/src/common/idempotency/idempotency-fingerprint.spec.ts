@@ -110,6 +110,39 @@ describe('createIdempotencyFingerprint', () => {
       ).not.toBe(fingerprintOf({ amount: 1000, card }));
     });
 
+    // Lista do que entra, nunca do que sai: um campo que o cartao nao tem
+    // (um `cvv`, um `pan`) carrega um segredo que ninguem previu. A API o
+    // recusa com 422, mas o fingerprint ja foi calculado do body cru.
+    it.each([
+      ['a cvv', { cvv: '123' }],
+      ['a full number under another name', { pan: '4242424242424242' }],
+      ['a number as the field name', { '4242424242424242': true }],
+    ])('leaves %s outside the card fields out of the hash', (_label, extra) => {
+      expect(fingerprintOf({ amount: 1000, card: { ...card, ...extra } })).toBe(
+        fingerprintOf({ amount: 1000, card }),
+      );
+    });
+
+    it('hashes nothing nested inside a card field', () => {
+      expect(
+        fingerprintOf({
+          amount: 1000,
+          card: { ...card, holderName: { cvv: '123' } },
+        }),
+      ).toBe(
+        fingerprintOf({
+          amount: 1000,
+          card: { ...card, holderName: { cvv: '999' } },
+        }),
+      );
+    });
+
+    it('hashes nothing of a card that is not an object', () => {
+      expect(fingerprintOf({ amount: 1000, card: '4242424242424242' })).toBe(
+        fingerprintOf({ amount: 1000, card: '5555555555554444' }),
+      );
+    });
+
     it('still tells another amount apart', () => {
       expect(fingerprintOf({ amount: 2000, card })).not.toBe(
         fingerprintOf({ amount: 1000, card }),

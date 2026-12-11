@@ -39,10 +39,7 @@ import { PasswordHasherService } from 'src/infra/services/password-hasher.servic
 import { OperatorJwtService } from 'src/infra/services/operator-jwt.service';
 import { TokenGeneratorService } from 'src/infra/services/token-generator.service';
 import { provideUseCase } from 'src/common/provide-use-case';
-import {
-  WEBHOOK_CIRCUIT_BREAKER,
-  webhookCircuitBreakerProvider,
-} from '../webhook/webhook-circuit-breaker.provider';
+import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.provider';
 
 /**
  * Operator Module
@@ -124,7 +121,6 @@ import {
     // Cross-merchant reads. These are the merchant surface's own use cases,
     // wired here with the same ports: the operator sees exactly what the
     // merchant sees, of a store they choose.
-    webhookCircuitBreakerProvider,
     provideUseCase(ListPaymentsUseCase, ['IPaymentRepository']),
     provideUseCase(GetPaymentTimelineUseCase, [
       'IPaymentRepository',
