@@ -198,20 +198,22 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 
 ## Smokes
 
-| Script                                         | Valida                                                                                                                                                                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST, webhook entregue pelo worker, e o lojista editando pelo id o cliente sem `externalId` que o pagamento criou (troca o e-mail, limpa o telefone com `null`) sem mudar o pagador do pagamento.                                                                                                                       |
-| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                      |
-| `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                           |
+| Script                                         | Valida                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run smoke:p0`                            | Merchant/store/API key, pagamento direto, confirmacao TEST, webhook entregue pelo worker, e o lojista editando pelo id o cliente sem `externalId` que o pagamento criou (troca o e-mail, limpa o telefone com `null`) sem mudar o pagador do pagamento.                                        |
+| `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                    |
+| `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                         |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker. |
-| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                            |
-| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                             |
-| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                                                                                                        |
-| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                                                                                          |
-| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                                                                                           |
-| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                                                                                                   |
-| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                                                                                                  |
-| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                                                                                               |
+| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                     |
+| `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                 |
+| `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                          |
+| `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                                                                                                           |
+| `pnpm run smoke:system`                        | Volume leve cobrindo APIs principais, Payment Links, alerts, bank accounts e withdrawals.                                                                                                                                                                                                      |
+| `pnpm run smoke:withdrawals`                   | Fluxo E2E de saques, bank accounts, saldo, ledger, listagem, detalhe e dashboard links.                                                                                                                                                                                                        |
+| `pnpm run smoke:idempotency`                   | Concorrencia de idempotency keys com Redis disponivel.                                                                                                                                                                                                                                         |
+| `pnpm run smoke:idempotency-redis-unavailable` | Degradacao de idempotencia quando o container Redis fica indisponivel e volta.                                                                                                                                                                                                                 |
+| `pnpm run smoke:db-concurrency`                | Concorrencia de saldo, ledger e withdrawals apoiada pelo banco.                                                                                                                                                                                                                                |
+| `pnpm run smoke:docker`                        | Orquestra infra Docker local e smokes sequenciais.                                                                                                                                                                                                                                             |
 
 ## Smoke de Withdrawals
 
@@ -296,7 +298,7 @@ Quem decide o resultado e o **Cartao de teste**. O catalogo e publico, fechado e
 
 A ordem das checagens e o contrato:
 
-1. Formato: numero que passa no Luhn, `expMonth` de 1 a 12, `expYear` com 2 ou 4 digitos (`30` vira `2030`), `cvc` em texto com 3 digitos e `holderName` nao vazio. Se falhar, e `422` `INVALID_CARD`, e nenhum pagamento e criado.
+1. Formato: so `number`, `expMonth`, `expYear`, `cvc` e `holderName` (um `cvv` ou qualquer outro campo a mais e recusado), numero que passa no Luhn, `expMonth` de 1 a 12, `expYear` com 2 ou 4 digitos (`30` vira `2030`), `cvc` em texto com 3 digitos e `holderName` nao vazio. Se falhar, e `422` `INVALID_CARD`, e nenhum pagamento e criado.
 2. Numero fora do catalogo, mesmo valido no Luhn: `422` `UNKNOWN_TEST_CARD` ("use um Cartao de teste"). E a guarda de que nenhum cartao de verdade entra no simulador.
 3. Validade no passado (vale ate o fim do mes): recusa com `expired_card`, qualquer que seja o numero.
 4. O resultado do catalogo.
@@ -339,7 +341,7 @@ done
 
 Vencido pela data, com um numero que aprovaria: troque `"expMonth": 12, "expYear": 2030` por `"expMonth": 1, "expYear": 2020` no exemplo do aprovado. Volta `FAILED` com `expired_card`.
 
-Os dois `422`: `"number": "4242424242424241"` (falha no Luhn) volta `INVALID_CARD`, e `"number": "4111111111111111"` (valido, fora do catalogo) volta `UNKNOWN_TEST_CARD`.
+Os dois `422`: `"number": "4242424242424241"` (falha no Luhn) ou um `"cvv": "123"` dentro de `card` voltam `INVALID_CARD`, e `"number": "4111111111111111"` (valido, fora do catalogo) volta `UNKNOWN_TEST_CARD`.
 
 A mesma `Idempotency-Key` devolve o mesmo pagamento, com `x-idempotency-replayed: true`, sem autorizar de novo.
 
@@ -386,7 +388,7 @@ curl -X POST http://localhost:3000/api/v1/checkout-sessions/TOKEN/fulfill \
 
 Volta `200` com `sessionStatus: "OPEN"` e o pagamento da tentativa: `FAILED`, `card` resumido e o codigo da Recusa em `declineReason`, que a tela traduz ("Saldo insuficiente"). A sessao continua aberta e sem `paymentId`; a tentativa fica gravada como pagamento `FAILED` com `checkoutSessionId` apontando a sessao, e o integrador recebe `payment.failed` dela. Repita com `4242424242424242`: volta `sessionStatus: "COMPLETED"` e o pagamento `CONFIRMED`, sem QR nem `expiresAt`, e o `paymentId` da sessao passa a apontar esse pagamento. Trocar para Pix depois da Recusa e o mesmo fulfill com `"paymentMethod":"PIX"` e sem `card`: o Pix gerado tambem fecha a sessao.
 
-Cartao numa sessao que nao aceita cartao (ou Pix numa sessao so de cartao) e `422` `PAYMENT_METHOD_NOT_ACCEPTED`. Formato invalido e numero fora do catalogo sao os mesmos `422` do `POST /payments` e nao gravam tentativa. Um segundo envio numa sessao ja fechada devolve o pagamento que a fechou, sem autorizar de novo. Nao ha limite de tentativas por sessao. `pnpm smoke:card` executa esta receita na CI.
+Cartao numa sessao que nao aceita cartao (ou Pix numa sessao so de cartao) e `422` `PAYMENT_METHOD_NOT_ACCEPTED`. Formato invalido e numero fora do catalogo sao os mesmos `422` do `POST /payments` e nao gravam tentativa. Um segundo envio numa sessao ja fechada devolve o pagamento que a fechou, sem autorizar de novo. Nao ha limite total de tentativas por sessao, mas o fulfill tem teto de 10 chamadas por minuto por token: a 11a na janela volta `429` `RATE_LIMIT_EXCEEDED`, e nada e gravado. `pnpm smoke:card` executa esta receita na CI.
 
 ### Abrir sessao de dashboard
 
@@ -621,20 +623,22 @@ A Suspeita traz `type` `DECLINE_RATE` e a evidencia em pontos-base: medida `7000
 
 O que o workflow `.github/workflows/ci.yml` roda, job por job, esta em [CURRENT_STATE.md, secao "CI e Smokes"](CURRENT_STATE.md#ci-e-smokes). Uma fonte so: a copia que morava aqui envelheceu sem ninguem notar.
 
-Settlement do worker libera, por store, os payments confirmados com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados.
+Settlement do worker libera, por store, os payments confirmados com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados. Ler um pagamento `PENDING` vencido (`GET /payments/:id` ou o pagamento do historico do cliente) tambem o expira, pelo mesmo caminho do job, com a linha travada, e emite `payment.expired`; as listas nao expiram nada (ver [CURRENT_STATE.md, "Expiracao"](CURRENT_STATE.md#expiracao)).
 
 ## Troubleshooting
 
-| Sintoma                             | Verificacao                                                                       |
-| ----------------------------------- | --------------------------------------------------------------------------------- |
-| `GET /health/live` falha            | API fora do ar ou porta errada.                                                   |
-| `GET /health/ready` falha           | Banco indisponivel, migrations pendentes ou `DATABASE_URL` incorreta.             |
-| Payment cria mas webhook nao chega  | Worker fora do ar ou Redis diferente entre API e worker.                          |
-| Jobs nao processam                  | Conferir `REDIS_HOST`, `REDIS_PORT` e cron envs do worker.                        |
-| `smoke:docker` falha antes de subir | Alguma porta reservada ja esta ocupada.                                           |
-| `401` em endpoints de dashboard     | Fazer login com cookie jar (`curl -c/-b`) ou usar a sessao do app web.            |
-| `401` em endpoints de integracao    | Conferir API key `hk_test_...`/`hk_live_...` e ambiente.                          |
-| Saque nao pode ser criado           | Conferir saldo `available`, bank account verificada, limites e `Idempotency-Key`. |
+| Sintoma                                       | Verificacao                                                                                                                                                             |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health/live` falha                      | API fora do ar ou porta errada.                                                                                                                                         |
+| `GET /health/ready` falha                     | Banco indisponivel, migrations pendentes ou `DATABASE_URL` incorreta.                                                                                                   |
+| Payment cria mas webhook nao chega            | Worker fora do ar ou Redis diferente entre API e worker.                                                                                                                |
+| Jobs nao processam                            | Conferir `REDIS_HOST`, `REDIS_PORT` e cron envs do worker.                                                                                                              |
+| `smoke:docker` falha antes de subir           | Alguma porta reservada ja esta ocupada.                                                                                                                                 |
+| `401` em endpoints de dashboard               | Fazer login com cookie jar (`curl -c/-b`) ou usar a sessao do app web.                                                                                                  |
+| `401` em endpoints de integracao              | Conferir API key `hk_test_...`/`hk_live_...` e ambiente.                                                                                                                |
+| Saque nao pode ser criado                     | Conferir saldo `available`, bank account verificada, limites e `Idempotency-Key`.                                                                                       |
+| `429` no `fulfill` do checkout                | Teto de 10 chamadas por minuto por token de sessao; esperar a janela (`THROTTLE_TTL_MS`).                                                                               |
+| Achar a entrega de um evento no log do worker | O log da entrega (`warn` na falha, `debug` no sucesso) traz `outboxEventId` (o evento) e `deliveryIds` (o `X-Hockpay-Webhook-Id` de cada destino, o id do webhook log). |
 
 ## Criterios de Aceite Local
 
