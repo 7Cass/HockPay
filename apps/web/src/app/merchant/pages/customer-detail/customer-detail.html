@@ -141,34 +141,198 @@
       <div class="cus-side">
         <!-- ─── Cadastro ─────────────────────────────────────────────────── -->
         <mer-panel heading="Cadastro" note="O que a loja sabe deste pagador">
-          <dl class="cus-facts">
-            <div>
-              <dt>{{ customer().documentType }}</dt>
-              <dd class="mer-mono">{{ customer().formattedDocument || '—' }}</dd>
-            </div>
-            <div>
-              <dt>E-mail</dt>
-              <dd>{{ customer().email || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Telefone</dt>
-              <dd>{{ customer().phone || '—' }}</dd>
-            </div>
-            @if (customer().externalId) {
-              <div>
-                <dt>External ID</dt>
-                <dd class="mer-mono">{{ customer().externalId }}</dd>
-              </div>
+          <ng-container panelActions>
+            @if (draft()) {
+              <button merButton type="button" size="sm" variant="ghost" (click)="cancel()">
+                Cancelar
+              </button>
+              <button
+                merButton
+                type="button"
+                size="sm"
+                variant="primary"
+                [loading]="saving()"
+                (click)="save()"
+              >
+                Salvar
+              </button>
+            } @else {
+              <button
+                merButton
+                type="button"
+                size="sm"
+                [disabled]="!customer().id"
+                (click)="edit()"
+              >
+                Editar
+              </button>
             }
-            <div>
-              <dt>Cliente desde</dt>
-              <dd>{{ day(customer().createdAt) }}</dd>
+          </ng-container>
+
+          @if (draft(); as form) {
+            <mer-notice>
+              O cadastro é da loja, e não do ambiente: vale para TEST e LIVE. Pagamentos e recibos
+              já emitidos continuam com o pagador como era.
+            </mer-notice>
+
+            <div class="cus-form">
+              <mer-field label="Nome">
+                <input
+                  id="cus-name"
+                  maxlength="255"
+                  autocomplete="off"
+                  [value]="form.name"
+                  (input)="setField('name', $any($event.target).value)"
+                />
+              </mer-field>
+
+              <mer-field label="E-mail" [error]="errors().email">
+                <input
+                  id="cus-email"
+                  type="email"
+                  autocomplete="off"
+                  [value]="form.email"
+                  (input)="setField('email', $any($event.target).value)"
+                />
+              </mer-field>
+
+              <mer-field label="Telefone">
+                <input
+                  id="cus-phone"
+                  type="tel"
+                  maxlength="20"
+                  autocomplete="off"
+                  [value]="form.phone"
+                  (input)="setField('phone', $any($event.target).value)"
+                />
+              </mer-field>
+
+              <mer-field label="Rua">
+                <input
+                  id="cus-street"
+                  maxlength="255"
+                  autocomplete="off"
+                  [value]="form.street"
+                  (input)="setField('street', $any($event.target).value)"
+                />
+              </mer-field>
+
+              <div class="cus-form-row">
+                <mer-field label="Número">
+                  <input
+                    id="cus-number"
+                    maxlength="20"
+                    autocomplete="off"
+                    [value]="form.number"
+                    (input)="setField('number', $any($event.target).value)"
+                  />
+                </mer-field>
+
+                <mer-field label="Complemento" grow>
+                  <input
+                    id="cus-complement"
+                    maxlength="100"
+                    autocomplete="off"
+                    [value]="form.complement"
+                    (input)="setField('complement', $any($event.target).value)"
+                  />
+                </mer-field>
+              </div>
+
+              <div class="cus-form-row">
+                <mer-field label="Cidade" grow>
+                  <input
+                    id="cus-city"
+                    maxlength="100"
+                    autocomplete="off"
+                    [value]="form.city"
+                    (input)="setField('city', $any($event.target).value)"
+                  />
+                </mer-field>
+
+                <mer-field label="UF">
+                  <input
+                    id="cus-state"
+                    class="cus-short"
+                    maxlength="2"
+                    autocomplete="off"
+                    [value]="form.state"
+                    (input)="setField('state', $any($event.target).value)"
+                  />
+                </mer-field>
+              </div>
+
+              <div class="cus-form-row">
+                <mer-field label="CEP" grow [error]="errors().zipCode">
+                  <input
+                    id="cus-zip"
+                    inputmode="numeric"
+                    placeholder="00000-000"
+                    autocomplete="off"
+                    [value]="form.zipCode"
+                    (input)="setField('zipCode', $any($event.target).value)"
+                  />
+                </mer-field>
+
+                <mer-field label="País">
+                  <input
+                    id="cus-country"
+                    class="cus-short"
+                    maxlength="2"
+                    autocomplete="off"
+                    [value]="form.country"
+                    (input)="setField('country', $any($event.target).value)"
+                  />
+                </mer-field>
+              </div>
             </div>
-            <div>
-              <dt>ID</dt>
-              <dd><mer-copy [value]="customer().id" /></dd>
-            </div>
-          </dl>
+
+            @if (formError()) {
+              <mer-notice tone="bad">{{ formError() }}</mer-notice>
+            }
+
+            <dl class="cus-facts">
+              <div>
+                <dt>{{ customer().documentType }}</dt>
+                <dd class="mer-mono">{{ customer().formattedDocument || '—' }}</dd>
+              </div>
+              @if (customer().externalId) {
+                <div>
+                  <dt>External ID</dt>
+                  <dd class="mer-mono">{{ customer().externalId }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <dl class="cus-facts">
+              <div>
+                <dt>{{ customer().documentType }}</dt>
+                <dd class="mer-mono">{{ customer().formattedDocument || '—' }}</dd>
+              </div>
+              <div>
+                <dt>E-mail</dt>
+                <dd>{{ customer().email || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Telefone</dt>
+                <dd>{{ customer().phone || '—' }}</dd>
+              </div>
+              @if (customer().externalId) {
+                <div>
+                  <dt>External ID</dt>
+                  <dd class="mer-mono">{{ customer().externalId }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Cliente desde</dt>
+                <dd>{{ day(customer().createdAt) }}</dd>
+              </div>
+              <div>
+                <dt>ID</dt>
+                <dd><mer-copy [value]="customer().id" /></dd>
+              </div>
+            </dl>
+          }
         </mer-panel>
 
         <!-- ─── Endereço ─────────────────────────────────────────────────── -->

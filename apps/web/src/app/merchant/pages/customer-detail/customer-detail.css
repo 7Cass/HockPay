@@ -43,6 +43,29 @@
   overflow-wrap: anywhere;
 }
 
+/* A edição mora na coluna estreita do cadastro: um campo por linha, e os
+   curtos (número, UF, CEP, país) dividem a linha com o vizinho. */
+.cus-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.cus-form-row {
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.cus-short {
+  width: 3.5rem;
+}
+
+.cus-split mer-notice {
+  margin-bottom: 0.75rem;
+}
+
 @media (max-width: 1000px) {
   .cus-split {
     grid-template-columns: minmax(0, 1fr);

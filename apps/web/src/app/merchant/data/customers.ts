@@ -2,8 +2,9 @@ import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
 import type { ListPaymentsResponseDto } from '../domain/api-contracts';
+import type { CustomerChanges } from '../domain/customer-form';
 import type { ListParams } from '../domain/list-params';
-import { MerchantApi } from './api';
+import { MerchantApi, type Result } from './api';
 import { EMPTY_PAGE } from './payments';
 import { EMPTY_RECEIPTS, type ReceiptPage } from './receipts';
 import { readable } from './resource-value';
@@ -73,10 +74,9 @@ export function customerName(customer: CustomerRow): string {
 /**
  * O cadastro completo, com endereço e metadata.
  *
- * A lista mostra quem é; o detalhe mostra o que se sabe. Nada aqui é editável
- * pelo console — `PATCH /customers/:externalId` existe na API e nunca teve
- * tela, e continua sem: abrir edição de cadastro é decisão de produto, não
- * acabamento de migração.
+ * A lista mostra quem é; o detalhe mostra o que se sabe, e o lojista corrige o
+ * cadastro por `customerCommands`. Documento e `externalId` ficam fora da
+ * edição.
  */
 export interface CustomerDetail extends CustomerRow {
   readonly storeId: string;
@@ -120,6 +120,28 @@ export function customerResource(id: Signal<string>) {
       { defaultValue: { customer: EMPTY_CUSTOMER } },
     ),
   );
+}
+
+/**
+ * A escrita do cadastro.
+ *
+ * Pelo id interno, como a leitura: é a única rota que alcança o cliente
+ * nascido no payment link ou no checkout, que não tem `externalId`. Sem
+ * `Idempotency-Key`: editar duas vezes com o mesmo corpo dá o mesmo cadastro.
+ *
+ * A edição muda só o cadastro. Pagamentos e recibos já emitidos guardam a
+ * própria cópia do pagador e continuam como eram.
+ */
+export class CustomerCommands {
+  constructor(private readonly api: MerchantApi) {}
+
+  update(id: string, changes: CustomerChanges): Promise<Result<{ customer: CustomerDetail }>> {
+    return this.api.patch(`/customers/id/${id}`, changes);
+  }
+}
+
+export function customerCommands(): CustomerCommands {
+  return new CustomerCommands(inject(MerchantApi));
 }
 
 /** O endereço em uma linha, com o que existir. */

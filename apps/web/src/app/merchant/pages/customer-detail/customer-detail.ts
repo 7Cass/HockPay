@@ -1,10 +1,11 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
   addressLine,
+  customerCommands,
   customerName,
   customerPaymentsResource,
   customerReceiptsResource,
@@ -12,16 +13,26 @@ import {
   locationLine,
 } from '../../data/customers';
 import { toApiFailure } from '../../domain/api-error';
+import {
+  type CustomerDraft,
+  type CustomerField,
+  customerChanges,
+  customerDraft,
+  customerErrors,
+} from '../../domain/customer-form';
 import { PaymentStatus } from '../../domain/api-contracts';
 import {
   MerButton,
   MerChip,
   MerCopy,
+  MerField,
+  MerNotice,
   MerPageHeader,
   MerPageState,
   MerPanel,
   MerStat,
   MerTable,
+  MerToastService,
 } from '../../ui';
 
 /**
@@ -31,20 +42,34 @@ import {
  * comprou?" —, então o que ocupa a tela são as duas listas dela. O cadastro
  * fica ao lado, e não em cima.
  *
- * Nada aqui é editável. `PATCH /customers/:externalId` existe na API e nunca
- * teve tela; abrir edição de cadastro é decisão de produto, não acabamento de
- * migração — e está registrado como achado em aberto no `GOAL.md`.
+ * O cadastro se corrige aqui mesmo: "Editar" troca o painel por um formulário,
+ * no padrão do perfil da loja em Configurações. Documento e `externalId`
+ * aparecem e não se editam, e o aviso lembra que o cliente é da loja inteira —
+ * a mesma ficha vale em TEST e em LIVE.
  */
 @Component({
   selector: 'app-console-customer-detail',
   standalone: true,
-  imports: [MerButton, MerChip, MerCopy, MerPageHeader, MerPageState, MerPanel, MerStat, MerTable],
+  imports: [
+    MerButton,
+    MerChip,
+    MerCopy,
+    MerField,
+    MerNotice,
+    MerPageHeader,
+    MerPageState,
+    MerPanel,
+    MerStat,
+    MerTable,
+  ],
   templateUrl: './customer-detail.html',
   styleUrl: './customer-detail.css',
 })
 export class ConsoleCustomerDetail {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly commands = customerCommands();
+  private readonly toast = inject(MerToastService);
 
   protected readonly id = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
@@ -82,6 +107,66 @@ export class ConsoleCustomerDetail {
       )
       .reduce((total, payment) => total + payment.amount, 0),
   );
+
+  /* ── Edição do cadastro ─────────────────────────────────────────────── */
+
+  /** O rascunho aberto, ou `null` quando o painel só mostra. */
+  protected readonly draft = signal<CustomerDraft | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly formError = signal('');
+
+  /** O erro de campo só aparece depois do primeiro Salvar, e daí em diante ao vivo. */
+  private readonly tried = signal(false);
+
+  protected readonly errors = computed(() => {
+    const draft = this.draft();
+    return draft && this.tried() ? customerErrors(draft) : {};
+  });
+
+  protected edit(): void {
+    this.draft.set(customerDraft(this.customer()));
+    this.tried.set(false);
+    this.formError.set('');
+  }
+
+  protected cancel(): void {
+    this.draft.set(null);
+    this.formError.set('');
+  }
+
+  protected setField(field: CustomerField, value: string): void {
+    const draft = this.draft();
+    if (draft) this.draft.set({ ...draft, [field]: value });
+  }
+
+  protected async save(): Promise<void> {
+    const draft = this.draft();
+    if (!draft || this.saving()) return;
+
+    this.tried.set(true);
+    if (Object.keys(customerErrors(draft)).length > 0) return;
+
+    const changes = customerChanges(this.customer(), draft);
+    if (Object.keys(changes).length === 0) {
+      this.cancel();
+      return;
+    }
+
+    this.saving.set(true);
+    const result = await this.commands.update(this.customer().id, changes);
+    this.saving.set(false);
+
+    if (!result.ok) {
+      this.formError.set(result.failure.message);
+      return;
+    }
+
+    // A resposta é o cadastro gravado: ela entra no lugar do que estava na tela.
+    this.detail.set({ customer: result.value.customer });
+    this.draft.set(null);
+    this.formError.set('');
+    this.toast.ok('Cadastro atualizado.');
+  }
 
   protected reload(): void {
     this.detail.reload();
