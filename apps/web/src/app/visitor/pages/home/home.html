@@ -14,14 +14,14 @@
 
       <nav class="nav-links" aria-label="Seções">
         @for (link of navLinks; track link.href) {
-          <a [href]="link.href" class="roll" [attr.data-text]="link.label">
+          <a [href]="link.href" class="lp-roll" [attr.data-text]="link.label">
             <span>{{ link.label }}</span>
           </a>
         }
       </nav>
 
       <div class="nav-actions">
-        <a routerLink="/login" class="roll nav-login" data-text="Entrar"><span>Entrar</span></a>
+        <a routerLink="/login" class="lp-roll nav-login" data-text="Entrar"><span>Entrar</span></a>
         <a routerLink="/register" class="pill" appMagnetic data-cursor="começar">Criar conta</a>
         <button
           type="button"
@@ -87,7 +87,7 @@
             <a routerLink="/register" class="pill pill-lg" appMagnetic data-cursor="começar">
               Criar minha sandbox <span class="pill-arrow" aria-hidden="true">→</span>
             </a>
-            <a href="#api" class="roll" data-text="Ver a API"><span>Ver a API</span></a>
+            <a href="#api" class="lp-roll" data-text="Ver a API"><span>Ver a API</span></a>
           </div>
         </div>
       </app-payment-simulator>
@@ -162,7 +162,7 @@
             É melhor descobrir o comportamento estranho no seu simulador do que no extrato de um
             cliente.
           </p>
-          <a routerLink="/login" class="roll cta-login" data-text="Já tenho conta">
+          <a routerLink="/login" class="lp-roll cta-login" data-text="Já tenho conta">
             <span>Já tenho conta</span>
           </a>
         </div>

@@ -36,37 +36,6 @@
   font-size: 14px;
 }
 
-/* O mesmo link que rola da home: o texto sobe e uma cópia entra por baixo. */
-.roll {
-  position: relative;
-  display: inline-block;
-  overflow: hidden;
-  line-height: 1.25;
-  color: var(--color-bone-soft);
-}
-
-.roll > span,
-.roll::after {
-  display: block;
-  transition: translate 0.45s var(--ease);
-}
-
-.roll::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  translate: 0 105%;
-  color: var(--color-bone);
-}
-
-.roll:hover > span {
-  translate: 0 -105%;
-}
-
-.roll:hover::after {
-  translate: 0 0;
-}
-
 /* O nome sobe letra a letra quando o rodapé entra na tela. O tamanho segue a
    largura do rodapé (`cqi`), não a da janela: o rodapé para em 90rem, e com
    `vw` o nome passava dele em telas largas e o `overflow` cortava o "y". A
@@ -92,21 +61,13 @@
 }
 
 /* O `appReveal` do wordmark: a linha sobe e acende enquanto as letras saem de
-   baixo. Os valores são os que a primitiva global dava, antes de ela sair. */
-.wordmark.reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.75s var(--ease),
-    transform 0.75s var(--ease);
+   baixo, um pouco mais curta e mais rápida que a revelação padrão. */
+.wordmark.lp-reveal {
+  --lp-reveal-rise: 16px;
+  --lp-reveal-duration: 0.75s;
 }
 
-.wordmark.reveal-in {
-  opacity: 1;
-  transform: none;
-}
-
-.wordmark.reveal-in .wm-ch {
+.wordmark.lp-reveal-in .wm-ch {
   transform: none;
 }
 
@@ -128,7 +89,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wordmark.reveal,
   .wm-ch {
     opacity: 1;
     transform: none;

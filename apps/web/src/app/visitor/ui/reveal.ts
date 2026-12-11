@@ -11,8 +11,8 @@ import {
 /**
  * Reveals the host element once it enters the viewport.
  *
- * The element starts translated/faded (see `.reveal` in the consuming stylesheet)
- * and gets `.reveal-in` the first time it intersects. The bound value is a
+ * The element starts translated/faded (`.lp-reveal`, in `visitor/visitor.css`)
+ * and gets `.lp-reveal-in` the first time it intersects. The bound value is a
  * stagger delay in milliseconds, applied as the transition delay.
  *
  *   <div appReveal>…</div>
@@ -21,7 +21,7 @@ import {
 @Directive({
   selector: '[appReveal]',
   host: {
-    class: 'reveal',
+    class: 'lp-reveal',
     '[style.transition-delay]': 'delay()',
   },
 })
@@ -37,7 +37,7 @@ export class Reveal {
 
     afterNextRender(() => {
       if (typeof IntersectionObserver === 'undefined') {
-        host.classList.add('reveal-in');
+        host.classList.add('lp-reveal-in');
         return;
       }
 
@@ -45,7 +45,7 @@ export class Reveal {
         (entries) => {
           for (const entry of entries) {
             if (!entry.isIntersecting) continue;
-            entry.target.classList.add('reveal-in');
+            entry.target.classList.add('lp-reveal-in');
             observer?.unobserve(entry.target);
           }
         },

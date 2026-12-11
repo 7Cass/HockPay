@@ -49,37 +49,6 @@
   }
 }
 
-/* ── Links que rolam: o texto sobe e uma cópia entra por baixo ─────────── */
-.roll {
-  position: relative;
-  display: inline-block;
-  overflow: hidden;
-  line-height: 1.25;
-  color: var(--color-bone-soft);
-}
-
-.roll > span,
-.roll::after {
-  display: block;
-  transition: translate 0.45s var(--ease);
-}
-
-.roll::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  translate: 0 105%;
-  color: var(--color-bone);
-}
-
-.roll:hover > span {
-  translate: 0 -105%;
-}
-
-.roll:hover::after {
-  translate: 0 0;
-}
-
 /* ── Nav ──────────────────────────────────────────────────────────────── */
 .nav {
   position: fixed;
@@ -534,20 +503,6 @@
   rotate: 0deg;
 }
 
-/* ── Revelação ao rolar ───────────────────────────────────────────────── */
-.reveal {
-  opacity: 0;
-  transform: translateY(18px);
-  transition:
-    opacity 0.8s var(--ease),
-    transform 0.8s var(--ease);
-}
-
-.reveal-in {
-  opacity: 1;
-  transform: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .page::after,
   .rise,
@@ -557,11 +512,5 @@
   .sheet-link,
   .badge-ring {
     animation: none;
-  }
-
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }

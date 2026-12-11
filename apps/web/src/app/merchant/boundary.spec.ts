@@ -182,7 +182,12 @@ describe('fronteira do console', () => {
     // sem encapsulamento (`styles.css` e as que ele importa) só podem falar de
     // `adm-`, `mer-` e `lp-`, que nenhum componente usa por acaso.
     const src = dirname(dirname(MERCHANT));
-    const sheets = ['styles.css', 'app/admin/admin.css', 'app/merchant/merchant.css'];
+    const sheets = [
+      'styles.css',
+      'app/admin/admin.css',
+      'app/merchant/merchant.css',
+      'app/visitor/visitor.css',
+    ];
     const offenders = sheets.flatMap((sheet) =>
       unprefixedSelectors(readFileSync(join(src, sheet), 'utf8')).map(
         (selector) => `${sheet} -> ${selector}`,

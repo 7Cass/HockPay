@@ -79,7 +79,7 @@
   transition-delay: calc(0.4s + var(--i) * 0.18s);
 }
 
-.reveal-in .tick path {
+.lp-reveal-in .tick path {
   stroke-dashoffset: 0;
 }
 
@@ -192,27 +192,7 @@
   font-style: italic;
 }
 
-/* ── Revelação ao rolar ───────────────────────────────────────────────── */
-.reveal {
-  opacity: 0;
-  transform: translateY(18px);
-  transition:
-    opacity 0.8s var(--ease),
-    transform 0.8s var(--ease);
-}
-
-.reveal-in {
-  opacity: 1;
-  transform: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
   .line {
     animation: none;
   }

@@ -1,0 +1,60 @@
+/* A camada global de `visitor/`: as peças de movimento que a landing, o rodapé
+   e as telas de entrada dividem. Folha global, então todo seletor começa com
+   `lp-` (ADR 0009). O que cada superfície muda vem por custom property, e não
+   por uma cópia da regra.
+
+   `--ease` vem do `:host` de cada componente da landing; o fallback é o mesmo
+   valor, para a regra não depender de quem a usa. */
+
+/* ── Link que rola: o texto sobe e uma cópia entra por baixo ──────────── */
+.lp-roll {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  line-height: 1.25;
+  color: var(--lp-roll-color, var(--color-bone-soft));
+}
+
+.lp-roll > span,
+.lp-roll::after {
+  display: block;
+  transition: translate 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.lp-roll::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  translate: 0 105%;
+  color: var(--lp-roll-hover-color, var(--color-bone));
+}
+
+.lp-roll:hover > span {
+  translate: 0 -105%;
+}
+
+.lp-roll:hover::after {
+  translate: 0 0;
+}
+
+/* ── Revelação ao rolar: a classe que o `appReveal` põe e tira ─────────── */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(var(--lp-reveal-rise, 18px));
+  transition:
+    opacity var(--lp-reveal-duration, 0.8s) var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--lp-reveal-duration, 0.8s) var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.lp-reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

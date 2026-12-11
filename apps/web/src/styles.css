@@ -6,6 +6,8 @@
    seletor `mer-`, token `--mer-`, e a pele na raiz do console e não em `:root`,
    porque lojista e mesa dividem a origem. */
 @import './app/merchant/merchant.css';
+/* A camada da landing e das telas de entrada: seletor `lp-`, a mesma regra. */
+@import './app/visitor/visitor.css';
 
 @theme {
   /* ── HockPay landing: carvão e osso ────────────────────────────────

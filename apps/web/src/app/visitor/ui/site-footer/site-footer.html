@@ -6,12 +6,12 @@
     </p>
     <nav class="footer-links" aria-label="Rodapé">
       @for (link of links(); track link.href) {
-        <a [href]="link.href" class="roll" [attr.data-text]="link.label">
+        <a [href]="link.href" class="lp-roll" [attr.data-text]="link.label">
           <span>{{ link.label }}</span>
         </a>
       }
-      <a routerLink="/register" class="roll" data-text="Criar conta"><span>Criar conta</span></a>
-      <a routerLink="/login" class="roll" data-text="Entrar"><span>Entrar</span></a>
+      <a routerLink="/register" class="lp-roll" data-text="Criar conta"><span>Criar conta</span></a>
+      <a routerLink="/login" class="lp-roll" data-text="Entrar"><span>Entrar</span></a>
     </nav>
   </div>
 
@@ -24,6 +24,6 @@
   <div class="footer-base">
     <span>© 2026 hockpay · MIT</span>
     <span>São Paulo · {{ clock() }}</span>
-    <a href="#top" class="roll" data-text="Voltar ao topo ↑"><span>Voltar ao topo ↑</span></a>
+    <a href="#top" class="lp-roll" data-text="Voltar ao topo ↑"><span>Voltar ao topo ↑</span></a>
   </div>
 </footer>
