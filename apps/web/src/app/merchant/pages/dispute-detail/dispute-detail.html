@@ -284,9 +284,11 @@
           </div>
         </dl>
 
-        <a merButton size="sm" [routerLink]="['/dashboard/payments', item.paymentId]">
-          Ver o pagamento →
-        </a>
+        <div class="dsp-actions">
+          <a merButton size="sm" [routerLink]="['/dashboard/payments', item.paymentId]">
+            Ver o pagamento →
+          </a>
+        </div>
       </mer-panel>
     </div>
   </div>

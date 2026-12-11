@@ -9,6 +9,11 @@
   align-items: flex-end;
 }
 
+/* O motivo é uma frase curta: quebrada em quatro linhas, ela estica a linha. */
+.dsp-reason {
+  white-space: nowrap;
+}
+
 /* O prazo só ganha cor enquanto corre: aperta em vermelho no último dia. */
 .dsp-deadline {
   font-variant-numeric: tabular-nums;
