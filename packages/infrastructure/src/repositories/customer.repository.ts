@@ -80,18 +80,20 @@ export class CustomerRepository implements ICustomerRepository {
   async update(customer: DomainCustomer): Promise<void> {
     await this.prisma.customer.update({
       where: { id: customer.id },
+      // `?? null`: para o Prisma, `undefined` e "nao mexe". Um campo que a
+      // edicao limpou e `undefined` na entidade, e tem que virar `null` aqui.
       data: {
-        externalId: customer.externalId,
-        name: customer.name,
-        email: customer.email,
-        phone: customer.phone,
-        street: customer.street,
-        number: customer.number,
-        complement: customer.complement,
-        city: customer.city,
-        state: customer.state,
-        zipCode: customer.zipCode,
-        country: customer.country,
+        externalId: customer.externalId ?? null,
+        name: customer.name ?? null,
+        email: customer.email ?? null,
+        phone: customer.phone ?? null,
+        street: customer.street ?? null,
+        number: customer.number ?? null,
+        complement: customer.complement ?? null,
+        city: customer.city ?? null,
+        state: customer.state ?? null,
+        zipCode: customer.zipCode ?? null,
+        country: customer.country ?? null,
         metadata: toOptionalPrismaJson(customer.metadata),
         updatedAt: customer.updatedAt,
       },
