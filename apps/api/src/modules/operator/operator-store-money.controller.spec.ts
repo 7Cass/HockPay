@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Environment, StoreNotFoundError } from '@hockpay/core';
+import { Environment } from '@hockpay/core';
 import { OperatorStoreMoneyController } from './operator-store-money.controller';
 
 /**
@@ -27,31 +27,23 @@ describe('OperatorStoreMoneyController', () => {
           ),
       },
     };
-    const assertStoreExists = jest.fn(
-      async (storeId: string, txRepos: typeof repos) => {
-        if (!(await txRepos.storeRepository.findById(storeId))) {
-          throw new StoreNotFoundError(storeId);
-        }
-      },
-    );
     const operatorCreateWithdrawalUseCase = {
       executeInTransaction: jest.fn().mockResolvedValue({}),
-      assertStoreExists,
       ...overrides.withdrawal,
     };
     const operatorCreateRefundUseCase = {
       executeInTransaction: jest.fn().mockResolvedValue({}),
-      assertStoreExists,
       ...overrides.refund,
     };
     const reserve = jest.fn();
-    // Como o servico real: precondicao, reserva e operacao na mesma transacao.
+    // Como o servico real: precondicao, reserva e operacao na mesma transacao,
+    // e o que a precondicao leu chega a operacao.
     const idempotencyService = {
       execute: jest.fn(async (input: any) => {
-        await input.precondition?.(repos);
+        const preconditionResult = await input.precondition?.(repos);
         reserve();
         return {
-          body: await input.operation(repos),
+          body: await input.operation(repos, preconditionResult),
           status: 201,
           replayed: false,
         };
@@ -210,6 +202,28 @@ describe('OperatorStoreMoneyController', () => {
         reason: 'chamado #412',
       }),
       expect.anything(),
+    );
+  });
+
+  // A loja que a precondicao leu e a que o saque usa: uma leitura so.
+  it('reads the store once for a withdrawal and hands it to the use case', async () => {
+    const { controller, repos, operatorCreateWithdrawalUseCase } =
+      makeController();
+
+    await controller.createWithdrawal(
+      'store-1',
+      withdrawalDto,
+      operator,
+      makeRequest({ 'idempotency-key': 'key-1' }),
+      makeResponse(),
+    );
+
+    expect(repos.storeRepository.findById).toHaveBeenCalledTimes(1);
+    expect(
+      operatorCreateWithdrawalUseCase.executeInTransaction,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({ store: { id: 'store-1' } }),
+      repos,
     );
   });
 

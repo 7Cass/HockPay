@@ -2,7 +2,7 @@ import { AccountObject } from '../../domain/entities/account.entity';
 import { WithdrawalObject } from '../../domain/entities/withdrawal.entity';
 import { AccountNotFoundError } from '../../domain/errors/account-not-found.error';
 import { OperatorDecisionReasonRequiredError } from '../../domain/errors/operator-decision-reason-required.error';
-import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
+import { Store } from '../../domain/entities/store.entity';
 import {
   OPERATOR_AUDIT_ACTION,
   OperatorAuditLog,
@@ -22,6 +22,12 @@ export interface IOperatorCreateWithdrawalInput {
   environment: Environment;
   reason: string;
   requestId?: string;
+  /**
+   * The store, when the caller already read it in this transaction (the
+   * idempotency precondition, `requireStore`). Without it the withdrawal reads
+   * the store itself.
+   */
+  store?: Store;
 }
 
 export interface IOperatorCreateWithdrawalOutput {
@@ -65,19 +71,6 @@ export class OperatorCreateWithdrawalUseCase {
     return this.unitOfWork.execute((repos) => this.executeInTransaction(input, repos));
   }
 
-  /**
-   * The store the desk acts for has to exist before anything is written for
-   * it. The idempotency reservation runs ahead of this use case and has a
-   * foreign key to the store, so an unknown id used to surface as a 500; the
-   * caller runs this check first, in the same transaction, and the answer is
-   * the 404 this use case would give.
-   */
-  async assertStoreExists(storeId: string, repos: ITransactedRepositories): Promise<void> {
-    if (!(await repos.storeRepository.findById(storeId))) {
-      throw new StoreNotFoundError(storeId);
-    }
-  }
-
   async executeInTransaction(
     input: IOperatorCreateWithdrawalInput,
     repos: ITransactedRepositories,
@@ -114,6 +107,7 @@ export class OperatorCreateWithdrawalUseCase {
         environment: input.environment,
         requestId: input.requestId,
         operatorInitiated: true,
+        store: input.store,
       },
       repos,
     );

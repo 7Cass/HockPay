@@ -13,6 +13,7 @@ import type { Request, Response } from 'express';
 import {
   OperatorCreateRefundUseCase,
   OperatorCreateWithdrawalUseCase,
+  requireStore,
 } from '@hockpay/core';
 import { OperatorRoute } from './decorators/operator-route.decorator';
 import {
@@ -83,13 +84,13 @@ export class OperatorStoreMoneyController {
       path: req.path,
       body: dto,
       responseStatus: HttpStatus.CREATED,
-      precondition: (repos) =>
-        this.operatorCreateWithdrawalUseCase.assertStoreExists(storeId, repos),
-      operation: (repos) =>
+      precondition: (repos) => requireStore(repos, storeId),
+      operation: (repos, store) =>
         this.operatorCreateWithdrawalUseCase.executeInTransaction(
           {
             operatorId: operator.operatorId,
             storeId,
+            store,
             bankAccountId: dto.bankAccountId,
             amount: dto.amount,
             environment: dto.environment,
@@ -127,8 +128,7 @@ export class OperatorStoreMoneyController {
       path: req.path,
       body: dto,
       responseStatus: HttpStatus.CREATED,
-      precondition: (repos) =>
-        this.operatorCreateRefundUseCase.assertStoreExists(storeId, repos),
+      precondition: (repos) => requireStore(repos, storeId),
       operation: (repos) =>
         this.operatorCreateRefundUseCase.executeInTransaction(
           {

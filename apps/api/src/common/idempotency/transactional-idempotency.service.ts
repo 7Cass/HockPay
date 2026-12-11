@@ -12,7 +12,10 @@ import {
   IdempotencyFingerprint,
 } from './idempotency-fingerprint';
 
-export interface TransactionalIdempotencyInput<TResponse> {
+export interface TransactionalIdempotencyInput<
+  TResponse,
+  TPrecondition = void,
+> {
   idempotencyKey: string;
   storeId: string;
   environment: Environment;
@@ -31,10 +34,14 @@ export interface TransactionalIdempotencyInput<TResponse> {
   /**
    * Roda na mesma transacao, antes da reserva. A reserva tem FK para a loja:
    * quem recebe o `storeId` de fora da sessao (a mesa) confere aqui que ela
-   * existe, e a recusa sobe sem reservar a chave.
+   * existe, e a recusa sobe sem reservar a chave. O que ela devolve (a loja
+   * lida) chega a `operation`, que nao precisa ler de novo.
    */
-  precondition?: (repos: ITransactedRepositories) => Promise<void>;
-  operation: (repos: ITransactedRepositories) => Promise<TResponse>;
+  precondition?: (repos: ITransactedRepositories) => Promise<TPrecondition>;
+  operation: (
+    repos: ITransactedRepositories,
+    precondition: TPrecondition,
+  ) => Promise<TResponse>;
 }
 
 export interface TransactionalIdempotencyResult<TResponse> {
@@ -50,8 +57,8 @@ export class TransactionalIdempotencyService {
     private readonly cacheService: IdempotencyCacheService,
   ) {}
 
-  async execute<TResponse extends object>(
-    input: TransactionalIdempotencyInput<TResponse>,
+  async execute<TResponse extends object, TPrecondition = void>(
+    input: TransactionalIdempotencyInput<TResponse, TPrecondition>,
   ): Promise<TransactionalIdempotencyResult<TResponse>> {
     const fingerprint =
       input.fingerprint ??
@@ -63,7 +70,9 @@ export class TransactionalIdempotencyService {
     let cacheTtlSeconds = input.ttlSeconds;
 
     const result = await this.unitOfWork.execute(async (repos) => {
-      await input.precondition?.(repos);
+      const preconditionResult = (await input.precondition?.(
+        repos,
+      )) as TPrecondition;
 
       const reservation = await repos.idempotencyKeyRepository.reserve({
         key: input.idempotencyKey,
@@ -107,7 +116,7 @@ export class TransactionalIdempotencyService {
         };
       }
 
-      const body = await input.operation(repos);
+      const body = await input.operation(repos, preconditionResult);
       const persistedBody = this.toJsonRecord(body);
       await repos.idempotencyKeyRepository.complete(
         reservation.key.id,

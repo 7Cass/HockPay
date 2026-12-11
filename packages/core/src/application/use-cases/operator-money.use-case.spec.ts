@@ -13,6 +13,7 @@ import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environ
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { requireStore } from '../services/require-store';
 
 /**
  * A mesa movendo dinheiro pela loja.
@@ -155,6 +156,29 @@ describe('a mesa saca pela loja', () => {
     expect(fixture.trail).toHaveLength(0);
   });
 
+  // A precondicao ja leu a loja na mesma transacao: o saque usa essa leitura,
+  // e a loja nao e lida duas vezes.
+  it('nao le a loja de novo quando a precondicao ja a leu', async () => {
+    const fixture = makeFixture();
+    const store = suspendedStore();
+
+    const result = await fixture.useCase.executeInTransaction(
+      { ...input, store },
+      fixture.repos as any,
+    );
+
+    expect(result.withdrawal.amount).toBe(10_000);
+    expect(fixture.repos.storeRepository.findById).not.toHaveBeenCalled();
+  });
+
+  it('le a loja uma vez quando ninguem a leu antes', async () => {
+    const fixture = makeFixture();
+
+    await fixture.useCase.execute(input);
+
+    expect(fixture.repos.storeRepository.findById).toHaveBeenCalledTimes(1);
+  });
+
   it('le o saldo do "antes" travado, e nao pela leitura solta', async () => {
     const fixture = makeFixture();
 
@@ -289,40 +313,21 @@ describe('a mesa estorna pela loja', () => {
 /**
  * A reserva da Idempotency-Key roda antes do caso de uso e tem FK para a loja:
  * um id errado virava P2003 e 500. A mesa confere a loja antes de reservar, na
- * mesma transacao, e o erro e o 404 que o caso de uso daria.
+ * mesma transacao, e o erro e o 404 que o caso de uso daria. Saque e estorno
+ * conferem pela mesma funcao.
  */
-describe.each([
-  [
-    'saque',
-    (unitOfWork: any) =>
-      new OperatorCreateWithdrawalUseCase(unitOfWork, new CreateWithdrawalUseCase(unitOfWork)),
-  ],
-  [
-    'estorno',
-    (unitOfWork: any) =>
-      new OperatorCreateRefundUseCase(unitOfWork, new CreateRefundUseCase(unitOfWork)),
-  ],
-])('a mesa confere a loja antes do %s', (_label, build) => {
-  function makeFixture(store: Store | null) {
-    const repos = { storeRepository: { findById: vi.fn(async () => store) } } as any;
-    const unitOfWork = { execute: async (work: any) => work(repos) } as any;
-    return { repos, useCase: build(unitOfWork) };
-  }
-
+describe('a mesa confere a loja antes de mover dinheiro', () => {
   it('recusa uma loja que nao existe com STORE_NOT_FOUND', async () => {
-    const fixture = makeFixture(null);
+    const repos = { storeRepository: { findById: vi.fn(async () => null) } } as any;
 
-    await expect(
-      fixture.useCase.assertStoreExists('store-missing', fixture.repos),
-    ).rejects.toBeInstanceOf(StoreNotFoundError);
-    expect(fixture.repos.storeRepository.findById).toHaveBeenCalledWith('store-missing');
+    await expect(requireStore(repos, 'store-missing')).rejects.toBeInstanceOf(StoreNotFoundError);
+    expect(repos.storeRepository.findById).toHaveBeenCalledWith('store-missing');
   });
 
-  it('deixa passar uma loja que existe, mesmo suspensa', async () => {
-    const fixture = makeFixture(suspendedStore());
+  it('devolve a loja que existe, mesmo suspensa', async () => {
+    const store = suspendedStore();
+    const repos = { storeRepository: { findById: vi.fn(async () => store) } } as any;
 
-    await expect(
-      fixture.useCase.assertStoreExists('store-1', fixture.repos),
-    ).resolves.toBeUndefined();
+    await expect(requireStore(repos, 'store-1')).resolves.toBe(store);
   });
 });

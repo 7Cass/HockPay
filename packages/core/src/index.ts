@@ -209,6 +209,8 @@ export * from './application/services/line-item-resolver.service';
 // So a numeracao das tentativas: o repositorio de Payment Link a usa.
 export { enrichPaymentAttempts } from './application/services/payment-attempt-context.service';
 export * from './application/services/public-payment-view';
+// The desk's money routes check the store with it before reserving the key.
+export { requireStore } from './application/services/require-store';
 export * from './application/services/webhook-payload-builder.service';
 export * from './application/services/webhook-url-policy.service';
 export * from './application/services/withdrawal-policy.service';

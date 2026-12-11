@@ -7,7 +7,7 @@ import { BankAccountNotFoundError } from '../../domain/errors/bank-account-not-f
 import { BankAccountNotVerifiedError } from '../../domain/errors/bank-account-not-verified.error';
 import { InsufficientWithdrawalBalanceError } from '../../domain/errors/insufficient-withdrawal-balance.error';
 import { StoreInactiveError } from '../../domain/errors/store-inactive.error';
-import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
+import { Store } from '../../domain/entities/store.entity';
 import {
   ITransactedRepositories,
   IUnitOfWork,
@@ -15,6 +15,7 @@ import {
 import { WithdrawalPolicy } from '../services/withdrawal-policy.service';
 import { readWithdrawalDailyUsage } from '../services/withdrawal-daily-usage';
 import { assertLiveEnvironmentEnabled } from '../services/live-environment-guard';
+import { requireStore } from '../services/require-store';
 import { Environment } from '../../domain/value-objects/environment.vo';
 
 export interface ICreateWithdrawalInput {
@@ -33,6 +34,8 @@ export interface ICreateWithdrawalInput {
    * not get the benefit of the doubt.
    */
   operatorInitiated?: boolean;
+  /** The store, when the caller already read it in this transaction. */
+  store?: Store;
 }
 
 export interface ICreateWithdrawalOutput {
@@ -54,8 +57,7 @@ export class CreateWithdrawalUseCase {
     input: ICreateWithdrawalInput,
     repos: ITransactedRepositories,
   ): Promise<ICreateWithdrawalOutput> {
-    const store = await repos.storeRepository.findById(input.storeId);
-    if (!store) throw new StoreNotFoundError(input.storeId);
+    const store = input.store ?? (await requireStore(repos, input.storeId));
     if (!store.isActive) throw new StoreInactiveError(store.id);
 
     const environment = input.environment ?? Environment.TEST;

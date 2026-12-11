@@ -60,7 +60,7 @@ describe('TransactionalIdempotencyService', () => {
       requestHash: expect.any(String),
       ttlSeconds: undefined,
     });
-    expect(operation).toHaveBeenCalledWith(repos);
+    expect(operation).toHaveBeenCalledWith(repos, undefined);
     expect(repos.idempotencyKeyRepository.complete).toHaveBeenCalledWith(
       'db-idem-1',
       { payment: { id: 'pay-1' } },
@@ -211,6 +211,25 @@ describe('TransactionalIdempotencyService', () => {
 
     expect(precondition).toHaveBeenCalledWith(repos);
     expect(calls).toEqual(['precondition', 'reserve']);
+  });
+
+  // O que a precondicao leu (a loja da mesa) chega a operacao, que nao
+  // precisa ler de novo.
+  it('hands what the precondition read to the operation', async () => {
+    const { service, repos } = makeService({
+      status: IdempotencyReservationStatus.RESERVED,
+      key: { id: 'db-idem-1' },
+    });
+    const store = { id: 'store-1' };
+    const operation = jest.fn().mockResolvedValue({ ok: true });
+
+    await service.execute({
+      ...input,
+      precondition: jest.fn().mockResolvedValue(store),
+      operation,
+    });
+
+    expect(operation).toHaveBeenCalledWith(repos, store);
   });
 
   it('reserves nothing and runs nothing when the precondition refuses', async () => {

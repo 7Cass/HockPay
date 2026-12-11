@@ -254,7 +254,7 @@ Mutacoes financeiras/comerciais exigem header `Idempotency-Key`: `POST /payments
 - A chave tem no maximo 255 caracteres; acima disso a resposta e `400 IDEMPOTENCY_KEY_INVALID`.
 - O Redis e so atalho: o replay vindo do Postgres e recacheado pelo que resta ate o `expiresAt` do registro, nunca pelo TTL padrao.
 - Transacao que estoura o tempo do UnitOfWork (`P2028`), conflito de escrita ou deadlock (`P2034`) e a corrida de dois pagamentos criando o mesmo `Customer` respondem `409 TRANSACTION_CONFLICT` com `Retry-After`: o rollback levou a reserva da chave junto, entao repetir com a mesma chave e seguro.
-- Saque e estorno do operador conferem a loja antes de reservar a chave, pelo caso de uso (`assertStoreExists`) e na mesma transacao da reserva: id de loja inexistente e `404 STORE_NOT_FOUND`, e nao o `500` da FK da chave.
+- Saque e estorno do operador conferem a loja antes de reservar a chave, pela mesma funcao do core (`requireStore`) e na mesma transacao da reserva: id de loja inexistente e `404 STORE_NOT_FOUND`, e nao o `500` da FK da chave. O saque usa a loja que essa conferencia leu, sem ler de novo.
 
 ## Isolamento TEST/LIVE
 
