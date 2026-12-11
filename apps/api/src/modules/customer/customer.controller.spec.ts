@@ -1,3 +1,5 @@
+import 'reflect-metadata';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import {
   CreateCustomerUseCase,
   CustomerNotFoundError,
@@ -7,6 +9,31 @@ import {
   UpdateCustomerUseCase,
 } from '@hockpay/core';
 import { CustomerController } from './customer.controller';
+import { UpdateCustomerDto } from './dtos/update-customer.dto';
+
+// O mesmo pipe global de main.ts: e ele que decide 400 vs. o use case.
+const pipe = new ValidationPipe({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  transform: true,
+});
+
+function updateBody(value: unknown): Promise<UpdateCustomerDto> {
+  return pipe.transform(value, {
+    type: 'body',
+    metatype: UpdateCustomerDto,
+  }) as Promise<UpdateCustomerDto>;
+}
+
+const customerObject = {
+  id: 'customer-1',
+  storeId: 'store-1',
+  document: '52998224725',
+  formattedDocument: '529.982.247-25',
+  documentType: 'CPF' as const,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
 
 describe('CustomerController', () => {
   let controller: CustomerController;
@@ -88,5 +115,119 @@ describe('CustomerController', () => {
     await expect(
       controller.getCustomerById('customer-404', 'store-1'),
     ).rejects.toBeInstanceOf(CustomerNotFoundError);
+  });
+
+  describe('editing a customer', () => {
+    beforeEach(() => {
+      updateCustomerUseCase.execute.mockResolvedValue({
+        customer: customerObject,
+      });
+    });
+
+    it('edits by internal id for the dashboard, with null clearing a field', async () => {
+      const dto = await updateBody({ email: 'ana@novo.com', phone: null });
+
+      const result = await controller.updateCustomerById(
+        'customer-1',
+        dto,
+        'store-1',
+      );
+
+      expect(updateCustomerUseCase.execute).toHaveBeenCalledWith({
+        storeId: 'store-1',
+        customerId: 'customer-1',
+        email: 'ana@novo.com',
+        phone: null,
+      });
+      expect(result.customer.id).toBe('customer-1');
+    });
+
+    it('lets the externalId route clear with null too', async () => {
+      const dto = await updateBody({ phone: null });
+
+      await controller.updateCustomer('cust_123', dto, 'store-1');
+
+      expect(updateCustomerUseCase.execute).toHaveBeenCalledWith({
+        storeId: 'store-1',
+        externalId: 'cust_123',
+        phone: null,
+      });
+    });
+
+    it('passes fields the body did not send as absent, so they do not change', async () => {
+      const dto = await updateBody({ name: 'Ana S.' });
+
+      await controller.updateCustomerById('customer-1', dto, 'store-1');
+
+      expect(updateCustomerUseCase.execute).toHaveBeenCalledWith({
+        storeId: 'store-1',
+        customerId: 'customer-1',
+        name: 'Ana S.',
+      });
+    });
+
+    it('surfaces a customer of another store as not found', async () => {
+      updateCustomerUseCase.execute.mockRejectedValue(
+        new CustomerNotFoundError('customer-foreign'),
+      );
+
+      await expect(
+        controller.updateCustomerById(
+          'customer-foreign',
+          await updateBody({ name: 'X' }),
+          'store-1',
+        ),
+      ).rejects.toBeInstanceOf(CustomerNotFoundError);
+    });
+
+    describe('body validation', () => {
+      it('accepts null in every editable field', async () => {
+        const body = {
+          name: null,
+          email: null,
+          phone: null,
+          street: null,
+          number: null,
+          complement: null,
+          city: null,
+          state: null,
+          zipCode: null,
+          country: null,
+        };
+
+        await expect(updateBody(body)).resolves.toMatchObject(body);
+      });
+
+      it.each(['01000-000', '01000000'])(
+        'accepts the zipCode %s',
+        async (zipCode) => {
+          await expect(updateBody({ zipCode })).resolves.toMatchObject({
+            zipCode,
+          });
+        },
+      );
+
+      it.each([
+        { email: 'nao-e-email' },
+        { email: '' },
+        { zipCode: '0100-000' },
+        { zipCode: '01000-0000' },
+        { zipCode: 'abcde-fgh' },
+        { state: 'SAO' },
+      ])('rejects %j', async (body) => {
+        await expect(updateBody(body)).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+
+      it.each([{ document: '11222333000181' }, { externalId: 'cust_999' }])(
+        'rejects %j, which are not editable',
+        async (body) => {
+          await expect(updateBody(body)).rejects.toBeInstanceOf(
+            BadRequestException,
+          );
+        },
+      );
+    });
   });
 });

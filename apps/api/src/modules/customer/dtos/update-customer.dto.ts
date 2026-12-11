@@ -8,59 +8,63 @@ import {
 import { CustomerResponseDto } from './customer-response.dto';
 
 /**
- * DTO for updating a customer.
+ * DTO for updating a customer, nas duas rotas (por id e por externalId).
+ *
+ * Campo ausente nao muda; `null` limpa — `@IsOptional` pula a validacao dos
+ * dois. Documento e externalId nao estao aqui, e o pipe global recusa quem os
+ * manda.
  */
 export class UpdateCustomerDto {
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  name?: string;
+  name?: string | null;
 
   @IsOptional()
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  phone?: string;
+  phone?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  street?: string;
+  street?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  number?: string;
+  number?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  complement?: string;
+  complement?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  city?: string;
+  city?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(2)
-  state?: string;
+  state?: string | null;
 
   @IsOptional()
   @IsString()
   @Matches(/^\d{5}-?\d{3}$/, {
     message: 'zipCode must be in format 00000-000 or 00000000',
   })
-  zipCode?: string;
+  zipCode?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(2)
-  country?: string;
+  country?: string | null;
 }
 
 /**
