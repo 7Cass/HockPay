@@ -39,7 +39,9 @@ export class Customer {
     this._city = props.city;
     this._state = props.state;
     this._zipCode = props.zipCode;
-    this._country = props.country ?? 'BR';
+    // O padrao 'BR' e de quem cria (`create`), e nao de quem le: um pais limpo
+    // com `null` tem que voltar limpo do banco.
+    this._country = props.country;
     this._metadata = props.metadata;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
@@ -151,20 +153,22 @@ export class Customer {
 
   /**
    * Update customer fields.
-   * Only updates fields that are provided.
+   *
+   * Campo ausente (`undefined`) nao muda; `null` limpa. O documento nao esta
+   * aqui: e a identidade do cliente na loja.
    */
   update(props: UpdateCustomerProps): void {
     if (props.externalId !== undefined) this._externalId = props.externalId;
-    if (props.name !== undefined) this._name = props.name;
-    if (props.email !== undefined) this._email = props.email;
-    if (props.phone !== undefined) this._phone = props.phone;
-    if (props.street !== undefined) this._street = props.street;
-    if (props.number !== undefined) this._number = props.number;
-    if (props.complement !== undefined) this._complement = props.complement;
-    if (props.city !== undefined) this._city = props.city;
-    if (props.state !== undefined) this._state = props.state;
-    if (props.zipCode !== undefined) this._zipCode = props.zipCode;
-    if (props.country !== undefined) this._country = props.country;
+    if (props.name !== undefined) this._name = props.name ?? undefined;
+    if (props.email !== undefined) this._email = props.email ?? undefined;
+    if (props.phone !== undefined) this._phone = props.phone ?? undefined;
+    if (props.street !== undefined) this._street = props.street ?? undefined;
+    if (props.number !== undefined) this._number = props.number ?? undefined;
+    if (props.complement !== undefined) this._complement = props.complement ?? undefined;
+    if (props.city !== undefined) this._city = props.city ?? undefined;
+    if (props.state !== undefined) this._state = props.state ?? undefined;
+    if (props.zipCode !== undefined) this._zipCode = props.zipCode ?? undefined;
+    if (props.country !== undefined) this._country = props.country ?? undefined;
     this._updatedAt = new Date();
   }
 
@@ -217,20 +221,30 @@ export interface CreateCustomerProps {
 }
 
 /**
- * Properties for updating a Customer.
+ * Os campos do cadastro que a edicao muda: ausente nao muda, `null` limpa.
+ * Documento e `externalId` ficam de fora.
  */
-export interface UpdateCustomerProps {
+export interface EditableCustomerFields {
+  name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  street?: string | null;
+  number?: string | null;
+  complement?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zipCode?: string | null;
+  country?: string | null;
+}
+
+/**
+ * Properties for updating a Customer.
+ *
+ * `externalId` so preenche: e o enriquecimento do pagamento pela API que o
+ * grava num cliente que ainda nao tinha. A edicao do lojista nao o toca.
+ */
+export interface UpdateCustomerProps extends EditableCustomerFields {
   externalId?: string;
-  name?: string;
-  email?: string;
-  phone?: string;
-  street?: string;
-  number?: string;
-  complement?: string;
-  city?: string;
-  state?: string;
-  zipCode?: string;
-  country?: string;
 }
 
 /**
