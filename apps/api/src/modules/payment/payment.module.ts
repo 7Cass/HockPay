@@ -53,7 +53,7 @@ import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
       ['IUnitOfWork', PixQrCodeGeneratorService, ExpirationQueue, FeePolicy],
       () => [process.env.PIX_KEY ?? 'test@hockpay.com'],
     ),
-    provideUseCase(GetPaymentUseCase, ['IUnitOfWork']),
+    provideUseCase(GetPaymentUseCase, ['IPaymentRepository', 'IUnitOfWork']),
     provideUseCase(GetPaymentTimelineUseCase, [
       'IPaymentRepository',
       'IReceiptRepository',

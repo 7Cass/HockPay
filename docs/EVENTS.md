@@ -255,7 +255,7 @@ _Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou 
 
 A cobranca expirou sem pagamento e nao aceita mais tentativas.
 
-_Quando:_ Pelo job de expiracao no worker, ou pelo endpoint TEST de simulacao.
+_Quando:_ Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou pela primeira operacao que encontra o pagamento PENDING ja vencido: a confirmacao, `GET /payments/:id` e `GET /customer-history/customers/:customerExternalId/payments/:paymentId`. Todos expiram pelo mesmo caminho, na mesma transacao que trava o pagamento, entao o evento sai uma vez so, com o mesmo payload, seja qual for o caminho.
 
 ```json
 {
@@ -526,7 +526,7 @@ _Quando:_ Na liquidacao da tentativa que confirmou o link, logo apos o `payment.
 
 Um Payment Link expirou sem ser pago.
 
-_Quando:_ Quando a cobranca por tras do link expira: pelo job de expiracao, por simulacao TEST (expirar ou confirmar uma tentativa vencida) ou quando o pagar/falhar publico do link encontra a cobranca vencida -- neste ultimo caso mesmo sem nenhuma tentativa. Atencao: o job varre `Payment`, nao `PaymentLink` -- um link que venceu sem nenhuma tentativa e sem ninguem chamar pagar/falhar depois aparece como EXPIRED na leitura, mas nao produz este evento. Enquanto o status do link for derivado e nao houver varredura por link, conte com a leitura para esse caso.
+_Quando:_ Quando a cobranca por tras do link expira: pelo job de expiracao, por simulacao TEST (expirar ou confirmar uma tentativa vencida), pela leitura de uma tentativa vencida (as mesmas de `payment.expired`) ou quando o pagar/falhar publico do link encontra a cobranca vencida -- neste ultimo caso mesmo sem nenhuma tentativa. Atencao: o job varre `Payment`, nao `PaymentLink` -- um link que venceu sem nenhuma tentativa e sem ninguem chamar pagar/falhar depois aparece como EXPIRED na leitura, mas nao produz este evento. Enquanto o status do link for derivado e nao houver varredura por link, conte com a leitura para esse caso.
 
 ```json
 {

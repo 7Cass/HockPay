@@ -74,7 +74,12 @@ export const EVENT_CATALOG = {
     version: 1,
     aggregateType: 'Payment',
     summary: 'A cobranca expirou sem pagamento e nao aceita mais tentativas.',
-    emittedWhen: 'Pelo job de expiracao no worker, ou pelo endpoint TEST de simulacao.',
+    emittedWhen:
+      'Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou pela primeira ' +
+      'operacao que encontra o pagamento PENDING ja vencido: a confirmacao, ' +
+      '`GET /payments/:id` e `GET /customer-history/customers/:customerExternalId/payments/:paymentId`. ' +
+      'Todos expiram pelo mesmo caminho, na mesma transacao que trava o pagamento, entao o ' +
+      'evento sai uma vez so, com o mesmo payload, seja qual for o caminho.',
     delivery: 'subscribable',
   },
   'payment.released': {
@@ -114,7 +119,8 @@ export const EVENT_CATALOG = {
     summary: 'Um Payment Link expirou sem ser pago.',
     emittedWhen:
       'Quando a cobranca por tras do link expira: pelo job de expiracao, por simulacao TEST ' +
-      '(expirar ou confirmar uma tentativa vencida) ou quando o pagar/falhar publico do link ' +
+      '(expirar ou confirmar uma tentativa vencida), pela leitura de uma tentativa vencida ' +
+      '(as mesmas de `payment.expired`) ou quando o pagar/falhar publico do link ' +
       'encontra a cobranca vencida -- neste ultimo caso mesmo sem nenhuma tentativa. ' +
       'Atencao: o job varre `Payment`, nao `PaymentLink` -- um link que venceu sem nenhuma ' +
       'tentativa e sem ninguem chamar pagar/falhar depois aparece como EXPIRED na leitura, mas ' +
