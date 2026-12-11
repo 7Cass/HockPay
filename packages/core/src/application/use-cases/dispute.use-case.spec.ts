@@ -368,6 +368,25 @@ describe('Disputa: quem pode ser disputado', () => {
     expect(h.events()).toHaveLength(eventsBefore);
   });
 
+  it('disputa um cartao ja liberado: retem do disponivel e o pagamento continua RELEASED', async () => {
+    const h = makeHarness();
+    const payment = await h.card();
+    await h.release(payment.id);
+    expect(h.balance()).toEqual({ available: 9835, pending: 0, blocked: 0 });
+
+    const { dispute, payment: disputed } = await h.dispute(payment.id);
+
+    expect(dispute.status).toBe('OPEN');
+    expect(dispute.amount).toBe(10000);
+    expect(h.balance()).toEqual({ available: -1665, pending: 0, blocked: 10000 });
+    expect(disputed.status).toBe('RELEASED');
+    expect(disputed.dispute).toMatchObject({ id: dispute.id, status: 'OPEN', amount: 10000 });
+    expect(h.outbox.at(-1)?.payload).toMatchObject({
+      id: dispute.id,
+      payment: { id: payment.id, status: 'RELEASED' },
+    });
+  });
+
   it('recusa a simulacao em LIVE e a chave de um ambiente agindo no outro', async () => {
     const h = makeHarness();
     const live = await h.card({ environment: Environment.LIVE });
@@ -561,6 +580,37 @@ describe('Disputa: o estorno nos tres momentos', () => {
     expect(refunded.totalRefunded).toBe(4000);
     // 4.000 de 10.000 devolvem 66 da taxa de 165: saem 3.934 do pendente.
     expect(h.balance()).toEqual({ available: -1500, pending: 5901, blocked: 0 });
+  });
+
+  it('num cartao liberado, ganhar devolve ao disponivel e o estorno volta a sair do disponivel', async () => {
+    const h = makeHarness();
+    const payment = await h.card();
+    await h.release(payment.id);
+    const { dispute } = await h.dispute(payment.id);
+
+    await expect(h.refund(payment.id, 1000)).rejects.toMatchObject({ code: 'PAYMENT_DISPUTED' });
+    const { payment: won } = await h.simulate(dispute.id, 'win');
+    expect(won.status).toBe('RELEASED');
+    expect(h.balance()).toEqual({ available: 8335, pending: 0, blocked: 0 });
+
+    const { payment: refunded } = await h.refund(payment.id, 4000);
+
+    expect(refunded.totalRefunded).toBe(4000);
+    // 4.000 de 10.000 devolvem 66 da taxa de 165: saem 3.934 do disponivel.
+    expect(h.balance()).toEqual({ available: 4401, pending: 0, blocked: 0 });
+  });
+
+  it('num cartao liberado, perder tira do bloqueado, o negativo fica e o estorno segue recusado', async () => {
+    const h = makeHarness();
+    const payment = await h.card();
+    await h.release(payment.id);
+    const { dispute } = await h.dispute(payment.id);
+
+    const { payment: lost } = await h.simulate(dispute.id, 'lose');
+
+    expect(lost.status).toBe('RELEASED');
+    expect(h.balance()).toEqual({ available: -1665, pending: 0, blocked: 0 });
+    await expect(h.refund(payment.id, 1000)).rejects.toMatchObject({ code: 'PAYMENT_DISPUTED' });
   });
 
   it('recusa o estorno depois de perder', async () => {

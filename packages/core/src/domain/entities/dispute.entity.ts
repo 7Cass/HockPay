@@ -98,7 +98,7 @@ export interface DisputeDecisionInput {
 /**
  * Domain Entity: Disputa
  *
- * The issuer contesting a confirmed card payment. One per payment. It holds
+ * The issuer contesting an approved card payment, released or not. One per payment. It holds
  * the gross amount not yet refunded and charges the Tarifa de Disputa when it
  * opens; the money moves in the use cases, the transitions live here. Any move
  * the lifecycle does not allow is a domain error (409).

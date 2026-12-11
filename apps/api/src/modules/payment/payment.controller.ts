@@ -243,8 +243,9 @@ export class PaymentController {
   /**
    * POST /api/v1/payments/:id/simulate/dispute
    *
-   * Opens a Disputa on a CONFIRMED card payment (docs/adr/0015), with an
-   * optional `reason` (`fraudulent` when absent). TEST only, and unlike the
+   * Opens a Disputa on an approved (CONFIRMED or RELEASED) card payment
+   * (docs/adr/0015), with an optional `reason` (`fraudulent` when absent).
+   * TEST only, and unlike the
    * checkout actions below it takes the caller's credential (API key or
    * session): disputing is the integrator's simulation, not the buyer's.
    *

@@ -10,8 +10,8 @@ import {
 
 /**
  * Disputa de cartao pela API, ponta a ponta, contra a API, o worker e o banco
- * de verdade (spec #58, ticket #59): a abertura pela simulacao em TEST, as
- * 409, a Evidencia com replay, o ganho e a perda simulados com saldo,
+ * de verdade (spec #58, ticket #59): a abertura pela simulacao em TEST, num
+ * cartao ainda a liberar e num ja liberado, as 409, a Evidencia com replay, o ganho e a perda simulados com saldo,
  * extrato e eventos, o estorno depois de cada desfecho, o negativo compensado
  * numa liberacao com o saque recusado antes, e o isolamento entre TEST e
  * LIVE.
@@ -540,7 +540,14 @@ async function scenarioWebhooks(ctx) {
 
   step('7. Webhooks: the four dispute.* events arrive with the Disputa and its payment');
   const deadline = Date.now() + WEBHOOK_WAIT_MS;
-  const missing = () => expected.filter(([type, id]) => !find(type, id));
+  // Os webhooks do pagamento lidos abaixo entram na espera tambem: o
+  // payment.released sai pelo mesmo outbox e pode chegar depois dos dispute.*.
+  const awaited = [
+    ...expected,
+    ['payment.released', ctx.partial.payment.id],
+    ['payment.refunded', ctx.won.payment.id],
+  ];
+  const missing = () => awaited.filter(([type, id]) => !find(type, id));
   while (missing().length > 0 && Date.now() < deadline) {
     await sleep(500);
   }
@@ -578,6 +585,89 @@ async function scenarioWebhooks(ctx) {
   check(
     refunded?.body?.data?.dispute?.status === 'WON',
     `payment.refunded of the won payment is ${JSON.stringify(refunded?.body)}; expected dispute WON.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7b. Pagamento ja liberado, numa loja propria para nao mexer nas contas acima
+// ---------------------------------------------------------------------------
+
+async function scenarioReleased() {
+  step('7b. Released: two cards released before the dispute, in a store of their own');
+  const merchant = await createMerchant('released');
+  await createStore(merchant, 'released');
+  const key = await createApiKey(merchant, 'TEST');
+  const won = await charge(key, 'released-win');
+  const lost = await charge(key, 'released-lose');
+  for (const payment of [won, lost]) {
+    await new Client('release').ok(`/dev/simulate/${payment.id}/release`, {
+      method: 'POST',
+      headers: withKey(key),
+    });
+  }
+  await checkBalance(merchant, { available: 19670, pending: 0, blocked: 0 }, 'After releasing');
+
+  step('7b. Released: the dispute retains from available and the payment stays RELEASED');
+  const openedWon = await openDispute(key, won.id);
+  const openedLost = await openDispute(key, lost.id, { reason: 'duplicate' });
+  for (const [label, opened, payment] of [
+    ['win', openedWon, won],
+    ['lose', openedLost, lost],
+  ]) {
+    check(
+      opened.status === 200 &&
+        opened.body?.dispute?.status === 'OPEN' &&
+        opened.body.dispute.amount === 10000 &&
+        opened.body.payment?.id === payment.id &&
+        opened.body.payment.status === 'RELEASED' &&
+        opened.body.payment.dispute?.status === 'OPEN',
+      `Disputing the released card (${label}) answered ${describe(opened)}; expected 200 OPEN 10000 with the payment RELEASED.`,
+    );
+  }
+  // 19.670 - 2 x (10.000 + 1.500): o segundo ja deixa o disponivel negativo.
+  await checkBalance(
+    merchant,
+    { available: -3330, pending: 0, blocked: 20000 },
+    'After disputing two released cards',
+  );
+  const refusedOpen = await refund(merchant, won.id, 1000, 'released-open');
+  check(
+    refusedOpen.status === 409 && errorCode(refusedOpen) === 'PAYMENT_DISPUTED',
+    `Refunding a released card in dispute answered ${describe(refusedOpen)}; expected 409 PAYMENT_DISPUTED.`,
+  );
+
+  step('7b. Released: winning gives back to available, losing leaves blocked, both stay RELEASED');
+  const winResult = await decide(key, openedWon.body.dispute.id, 'win');
+  const loseResult = await decide(key, openedLost.body.dispute.id, 'lose');
+  check(
+    winResult.status === 200 &&
+      winResult.body.dispute.status === 'WON' &&
+      winResult.body.payment.status === 'RELEASED' &&
+      loseResult.status === 200 &&
+      loseResult.body.dispute.status === 'LOST' &&
+      loseResult.body.payment.status === 'RELEASED',
+    `The outcomes answered ${describe(winResult)} and ${describe(loseResult)}; expected WON and LOST on RELEASED payments.`,
+  );
+  await checkBalance(merchant, { available: 6670, pending: 0, blocked: 0 }, 'After the outcomes');
+
+  step('7b. Released: the won card refunds from available again; the lost one refuses');
+  const refundWon = await refund(merchant, won.id, 4000, 'released-won');
+  check(
+    refundWon.status === 201 &&
+      refundWon.body?.payment?.totalRefunded === 4000 &&
+      refundWon.body.payment.dispute?.status === 'WON',
+    `Refunding the won released card answered ${describe(refundWon)}; expected 201.`,
+  );
+  // 4.000 de 10.000 devolvem 66 da taxa de 165: saem 3.934 do disponivel.
+  await checkBalance(
+    merchant,
+    { available: 2736, pending: 0, blocked: 0 },
+    'After refunding the won released card',
+  );
+  const refundLost = await refund(merchant, lost.id, 1000, 'released-lost');
+  check(
+    refundLost.status === 409 && errorCode(refundLost) === 'PAYMENT_DISPUTED',
+    `Refunding the lost released card answered ${describe(refundLost)}; expected 409 PAYMENT_DISPUTED.`,
   );
 }
 
@@ -686,6 +776,7 @@ async function run() {
     await scenarioCompensation(ctx);
     await scenarioRead(ctx);
     await scenarioWebhooks(ctx);
+    await scenarioReleased();
     await scenarioIsolation(ctx);
   } finally {
     await receiver.close();

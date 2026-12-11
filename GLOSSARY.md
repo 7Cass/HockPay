@@ -73,7 +73,7 @@ _Avoid_: brand (na conversa), emissor
 ## Disputa
 
 **Disputa**:
-O emissor contestando uma compra de cartao ja confirmada. Uma por pagamento, sempre sobre o valor bruto ainda nao estornado. Abre `OPEN`, vai a `UNDER_REVIEW` com a **Evidencia** e fecha `WON` ou `LOST`. Retem o valor no bloqueado e cobra a **Tarifa de Disputa**; o status do pagamento nao muda (docs/adr/0015).
+O emissor contestando uma compra de cartao ja aprovada, liberada ou nao (`CONFIRMED` ou `RELEASED`). Uma por pagamento, sempre sobre o valor bruto ainda nao estornado. Abre `OPEN`, vai a `UNDER_REVIEW` com a **Evidencia** e fecha `WON` ou `LOST`. Retem o valor no bloqueado e cobra a **Tarifa de Disputa**; o status do pagamento nao muda (docs/adr/0015).
 _Avoid_: contestacao, chargeback, reclamacao
 
 **Motivo da Disputa**:

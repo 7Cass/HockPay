@@ -35,8 +35,9 @@ export interface IOpenDisputeOutput {
  *
  * Under the payment's row lock, so a refund and an opening on the same payment
  * run one after the other:
- * - only a CREDIT_CARD payment that is CONFIRMED, not fully refunded and
- *   without a Disputa is disputable;
+ * - only an approved CREDIT_CARD payment (CONFIRMED, or RELEASED: most
+ *   Disputas come after the settlement), not fully refunded and without a
+ *   Disputa is disputable. The payment keeps its status;
  * - the amount is the gross not yet refunded -- there is no partial Disputa;
  * - the amount moves from `available` to `blocked`, and the Tarifa de Disputa
  *   leaves `available`, which may go negative. `pending` is never touched: it
@@ -68,10 +69,10 @@ export class OpenDisputeUseCase {
     if (!payment.isCard()) {
       throw new PaymentNotDisputableError(payment.id, 'only card payments can be disputed');
     }
-    if (!payment.isConfirmed()) {
+    if (!payment.isConfirmed() && !payment.isReleased()) {
       throw new PaymentNotDisputableError(
         payment.id,
-        `only CONFIRMED card payments can be disputed, this one is ${payment.status}`,
+        `only CONFIRMED or RELEASED card payments can be disputed, this one is ${payment.status}`,
       );
     }
     const amount = payment.amount - payment.totalRefunded;

@@ -100,7 +100,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 ### Dispute
 
-- `Dispute` (tabela `disputes`) e a contestacao de um pagamento de cartao confirmado (docs/adr/0015). `payment_id` e unico: uma Disputa por pagamento. Pertence a `store_id + environment`, que escopam toda leitura e acao.
+- `Dispute` (tabela `disputes`) e a contestacao de um pagamento de cartao aprovado, `CONFIRMED` ou `RELEASED` (docs/adr/0015). `payment_id` e unico: uma Disputa por pagamento. Pertence a `store_id + environment`, que escopam toda leitura e acao.
 - `amount` e o bruto ainda nao estornado na abertura; `fee` e a Tarifa de Disputa (1500); `respondBy` e a abertura + 7 dias.
 - `status` (`DisputeStatus`): `OPEN` -> `UNDER_REVIEW` -> `WON` | `LOST`; `OPEN` tambem fecha direto. `reason` (`DisputeReason`) guarda o codigo em minusculas.
 - Evidencia em colunas: `evidence_text`, `evidence_tracking_code`, `evidence_delivered_at`, `evidence_order_url`, `evidence_submitted_at`, todas nulas ate a resposta.

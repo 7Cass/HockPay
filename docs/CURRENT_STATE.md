@@ -167,7 +167,7 @@ O motor so sinaliza (`docs/adr/0011`): nao recusa pagamento, nao segura liquidac
 
 ### Disputa
 
-1. `POST /api/v1/payments/:id/simulate/dispute` (API key ou sessao, so TEST, `reason` opcional, padrao `fraudulent`) abre a Disputa num cartao `CONFIRMED` ainda nao totalmente estornado e sem Disputa. Fora disso: `409` `PAYMENT_NOT_DISPUTABLE` ou `PAYMENT_ALREADY_DISPUTED`; motivo fora do conjunto, `400` `INVALID_DISPUTE_REASON`; em LIVE, `422` `LIVE_ENVIRONMENT_NOT_ALLOWED`.
+1. `POST /api/v1/payments/:id/simulate/dispute` (API key ou sessao, so TEST, `reason` opcional, padrao `fraudulent`) abre a Disputa num cartao `CONFIRMED` ou `RELEASED` ainda nao totalmente estornado e sem Disputa. Fora disso: `409` `PAYMENT_NOT_DISPUTABLE` ou `PAYMENT_ALREADY_DISPUTED`; motivo fora do conjunto, `400` `INVALID_DISPUTE_REASON`; em LIVE, `422` `LIVE_ENVIRONMENT_NOT_ALLOWED`.
 2. A abertura move o bruto nao estornado de `available` para `blocked` (`DISPUTE_OPENED`) e cobra a Tarifa de Disputa de 1500 de `available` (`FEE_CHARGED`, `referenceType` `DISPUTE`), que pode ficar negativo. Emite `dispute.opened`. O pagamento continua `CONFIRMED` e ganha `dispute { id, status, reason, amount }`.
 3. `POST /api/v1/disputes/:id/evidence` (com `Idempotency-Key` opcional) grava a unica resposta e passa a `UNDER_REVIEW` (`dispute.evidence_submitted`); fora de `OPEN` e `409` `DISPUTE_NOT_OPEN`.
 4. `POST /api/v1/disputes/:id/simulate/win|lose` (so TEST) fecha uma Disputa `OPEN` ou `UNDER_REVIEW`: ganhar devolve o valor a `available` (`DISPUTE_WON`, `dispute.won`), perder o tira de `blocked` (`DISPUTE_LOST`, `dispute.lost`). A tarifa nao volta. Fechada, `409` `INVALID_DISPUTE_TRANSITION`.

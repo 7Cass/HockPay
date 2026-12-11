@@ -368,7 +368,7 @@ Em LIVE, a mesma chamada com uma key `hk_live_` de loja aprovada pela mesa usa o
 
 ### Simular uma Disputa
 
-A Disputa e o emissor contestando um cartao ja confirmado (`docs/adr/0015`). Em TEST ela nasce pela simulacao, com a API key ou a sessao do dashboard; em LIVE as tres rotas de simulacao voltam `422` `LIVE_ENVIRONMENT_NOT_ALLOWED`. So disputa cartao `CONFIRMED`, sem Disputa e nao totalmente estornado (senao `409` `PAYMENT_NOT_DISPUTABLE` ou `PAYMENT_ALREADY_DISPUTED`). O `reason` e opcional: `fraudulent` (padrao), `product_not_received`, `product_unacceptable` ou `duplicate`.
+A Disputa e o emissor contestando um cartao ja aprovado, liberado ou nao (`docs/adr/0015`). Em TEST ela nasce pela simulacao, com a API key ou a sessao do dashboard; em LIVE as tres rotas de simulacao voltam `422` `LIVE_ENVIRONMENT_NOT_ALLOWED`. So disputa cartao `CONFIRMED` ou `RELEASED`, sem Disputa e nao totalmente estornado (senao `409` `PAYMENT_NOT_DISPUTABLE` ou `PAYMENT_ALREADY_DISPUTED`). O `reason` e opcional: `fraudulent` (padrao), `product_not_received`, `product_unacceptable` ou `duplicate`.
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/payments/PAYMENT_ID/simulate/dispute \
@@ -377,7 +377,7 @@ curl -X POST http://localhost:3000/api/v1/payments/PAYMENT_ID/simulate/dispute \
   -d '{"reason":"product_not_received"}'
 ```
 
-A resposta e `{ dispute, payment }`. O valor e o bruto nao estornado: sai do disponivel para o bloqueado, e a Tarifa de Disputa de R$ 15,00 sai do disponivel, que pode ficar negativo. O pagamento continua `CONFIRMED` e ganha `dispute { id, status, reason, amount }`. Enquanto a Disputa estiver aberta ou em analise, o estorno volta `409` `PAYMENT_DISPUTED`; com o disponivel negativo, o saque e recusado.
+A resposta e `{ dispute, payment }`. O valor e o bruto nao estornado: sai do disponivel para o bloqueado, e a Tarifa de Disputa de R$ 15,00 sai do disponivel, que pode ficar negativo. O pagamento mantem o status (`CONFIRMED` ou `RELEASED`) e ganha `dispute { id, status, reason, amount }`. Enquanto a Disputa estiver aberta ou em analise, o estorno volta `409` `PAYMENT_DISPUTED`; com o disponivel negativo, o saque e recusado.
 
 A resposta do lojista, uma so, passa a Disputa a `UNDER_REVIEW`. A mesma `Idempotency-Key` devolve a mesma resposta; uma segunda resposta e `409` `DISPUTE_NOT_OPEN`:
 
