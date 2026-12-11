@@ -309,7 +309,8 @@ describe('DisputeJob: perda no prazo', () => {
   it('nao toca na Disputa UNDER_REVIEW com o prazo vencido, nem na OPEN ainda no prazo', async () => {
     const h = makeHarness();
     const answered = h.openedDispute(7 * DAY_MS + MINUTE_MS);
-    answered.submitEvidence({ text: 'Entregue.' });
+    // Respondida dentro do prazo: no dia em que abriu.
+    answered.submitEvidence({ text: 'Entregue.' }, answered.openedAt);
     const inTime = h.openedDispute(7 * DAY_MS - MINUTE_MS);
     const before = h.balance();
 
