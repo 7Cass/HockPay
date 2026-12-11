@@ -46,6 +46,35 @@ describe('WithdrawalProcessingJob', () => {
     expect(deps.fail.execute).not.toHaveBeenCalled();
   });
 
+  it('schedules the retry by the core policy: 30 s after the first attempt, 2 min after the second', async () => {
+    const delaysByAttempt: Array<[number, number]> = [
+      [1, 30_000],
+      [2, 120_000],
+    ];
+
+    for (const [attempts, delayMs] of delaysByAttempt) {
+      const withdrawal = makeWithdrawal();
+      const deps = makeDeps([withdrawal], { claimedAttempts: attempts });
+      const job = new FailingWithdrawalProcessingJob(
+        deps.claim as any,
+        deps.markProcessing as any,
+        deps.complete as any,
+        deps.fail as any,
+        deps.recordRetry as any,
+      );
+
+      const before = Date.now();
+      await job.processPendingWithdrawals();
+      const after = Date.now();
+
+      const { nextProcessAt } = deps.recordRetry.execute.mock.calls[0][0] as {
+        nextProcessAt: Date;
+      };
+      expect(nextProcessAt.getTime()).toBeGreaterThanOrEqual(before + delayMs);
+      expect(nextProcessAt.getTime()).toBeLessThanOrEqual(after + delayMs);
+    }
+  });
+
   it('fails after the final technical attempt', async () => {
     const withdrawal = makeWithdrawal();
     const deps = makeDeps([withdrawal], { claimedAttempts: 3 });

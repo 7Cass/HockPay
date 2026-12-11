@@ -6,6 +6,7 @@ import {
   MarkWithdrawalProcessingUseCase,
   RecordWithdrawalProcessingErrorUseCase,
   WithdrawalObject,
+  decideWithdrawalRetry,
 } from '@hockpay/core';
 import { createWorkerRequestId } from '../common/request-id';
 import { runExclusiveCronJob } from '../common/cron-guard';
@@ -14,7 +15,6 @@ import { WorkerCronScheduler } from '../common/worker-cron-scheduler';
 @Injectable()
 export class WithdrawalProcessingJob implements OnModuleInit {
   private readonly logger = new Logger(WithdrawalProcessingJob.name);
-  private readonly maxAttempts = 3;
 
   constructor(
     private readonly claimProcessableWithdrawalsUseCase: ClaimProcessableWithdrawalsUseCase,
@@ -82,8 +82,12 @@ export class WithdrawalProcessingJob implements OnModuleInit {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const decision = decideWithdrawalRetry({
+        processingAttempts: withdrawal.processingAttempts,
+        now: new Date(),
+      });
 
-      if (withdrawal.processingAttempts >= this.maxAttempts) {
+      if (decision.action === 'fail') {
         await this.failWithdrawalUseCase.execute({
           withdrawalId: withdrawal.id,
           requestId,
@@ -95,7 +99,7 @@ export class WithdrawalProcessingJob implements OnModuleInit {
       await this.recordProcessingErrorUseCase.execute({
         withdrawalId: withdrawal.id,
         error: message,
-        nextProcessAt: this.nextRetryAt(withdrawal.processingAttempts),
+        nextProcessAt: decision.nextProcessAt,
       });
     }
   }
@@ -106,11 +110,5 @@ export class WithdrawalProcessingJob implements OnModuleInit {
     }
 
     await Promise.resolve(withdrawal);
-  }
-
-  private nextRetryAt(attempt: number): Date {
-    const delaysInSeconds = [30, 120, 300];
-    const delay = delaysInSeconds[Math.min(Math.max(attempt - 1, 0), delaysInSeconds.length - 1)];
-    return new Date(Date.now() + delay * 1000);
   }
 }
