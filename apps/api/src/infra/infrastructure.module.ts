@@ -39,6 +39,10 @@ import { PrismaService } from './database/prisma.service';
 import { JwtService } from './services/jwt.service';
 import { PixQrCodeGeneratorService } from './services/pix-qr-code-generator.service';
 import { TokenGeneratorService } from './services/token-generator.service';
+import {
+  WEBHOOK_CIRCUIT_BREAKER,
+  webhookCircuitBreakerProvider,
+} from './webhook-circuit-breaker.provider';
 
 /**
  * Repositorios que so dependem do Prisma, indexados pelo token de porta que o
@@ -138,13 +142,15 @@ const adapterProviders: Provider[] = [
       ),
     inject: [ConfigService],
   },
+  webhookCircuitBreakerProvider,
 ];
 
 /**
  * Infrastructure Module
  *
  * Registra uma unica vez toda a camada de adapters: repositorios Prisma,
- * servicos de cripto/HMAC/HTTP de webhook e a fila de expiracao.
+ * servicos de cripto/HMAC/HTTP de webhook, o breaker de webhook e a fila de
+ * expiracao.
  *
  * E `@Global()` de proposito: os tokens de repositorio sao string
  * (`'IPaymentRepository'`), entao sem escopo global cada feature module
@@ -167,6 +173,7 @@ const adapterProviders: Provider[] = [
     HmacSignerService,
     WebhookHttpClientService,
     ExpirationQueue,
+    WEBHOOK_CIRCUIT_BREAKER,
   ],
 })
 export class InfrastructureModule {}

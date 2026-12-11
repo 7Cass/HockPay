@@ -25,6 +25,7 @@ import { provideUseCase } from '../../common/provide-use-case';
 import { AuthModule } from '../auth/auth.module';
 import { ApiKeyModule } from '../api-key/api-key.module';
 import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
+import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.provider';
 
 /**
  * Webhook Module
@@ -32,17 +33,12 @@ import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
  * This module provides webhook-related endpoints and dependencies.
  * Use cases from the core layer are instantiated here with their dependencies.
  *
- * Repositorios, EncryptionService, HmacSignerService e WebhookHttpClientService
- * vem do InfrastructureModule global.
+ * Repositorios, EncryptionService, HmacSignerService, WebhookHttpClientService
+ * e o breaker de webhook vem do InfrastructureModule global.
  *
  * Dependencies:
  * - ApiKeyModule: Provides ValidateApiKeyUseCase for CombinedAuthGuard
  */
-import {
-  WEBHOOK_CIRCUIT_BREAKER,
-  webhookCircuitBreakerProvider,
-} from './webhook-circuit-breaker.provider';
-
 @Module({
   imports: [
     AuthModule,
@@ -62,7 +58,6 @@ import {
       TokenGeneratorService,
       EncryptionService,
     ]),
-    webhookCircuitBreakerProvider,
     provideUseCase(ListWebhookConfigsUseCase, [
       'IWebhookConfigRepository',
       WEBHOOK_CIRCUIT_BREAKER,
