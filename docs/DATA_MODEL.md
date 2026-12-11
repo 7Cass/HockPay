@@ -4,15 +4,16 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 ## Inventario
 
-| Grupo      | Entidades                                                                                    | Cobertura runtime                                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Identidade | `Merchant`, `RefreshToken`, `ApiKey`, `IdempotencyKey`                                       | Implementada.                                                                                                          |
-| Negocio    | `Store`, `Customer`, `CheckoutSession`, `PaymentLink`, `PaymentLinkItem`                     | Implementada.                                                                                                          |
-| Pagamento  | `Payment`, `PixCharge`, `PaymentItem`, `Product`                                             | Implementada para Pix e cartao de credito simulados, catalogo opcional e snapshots de itens.                           |
-| Financeiro | `Account`, `Transaction`, `Refund`, `Receipt`, `ReceiptCounter`, `BankAccount`, `Withdrawal` | Implementada para saldos, ledger, receipts, refunds, bank accounts e withdrawals simulados.                            |
-| Integracao | `WebhookConfig`, `WebhookLog`, `WebhookInboxEvent`, `OutboxEvent`                            | Implementada. `OutboxEvent.version` congela a versao do contrato na producao do evento; ver [EVENTS.md](EVENTS.md).    |
-| Alertas    | `AlertConfig`, `AlertDeliveryLog`                                                            | Implementada para alerta operacional.                                                                                  |
-| Risco      | `Suspicion`                                                                                  | Suspeitas de Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa do motor de risco (docs/adr/0011, 0012, 0014). |
+| Grupo      | Entidades                                                                                       | Cobertura runtime                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Identidade | `Merchant`, `RefreshToken`, `ApiKey`, `IdempotencyKey`                                          | Implementada.                                                                                                          |
+| Negocio    | `Store`, `Customer`, `CheckoutSession`, `CheckoutSessionItem`, `PaymentLink`, `PaymentLinkItem` | Implementada.                                                                                                          |
+| Pagamento  | `Payment`, `PixCharge`, `PaymentItem`, `Product`                                                | Implementada para Pix e cartao de credito simulados, catalogo opcional e snapshots de itens.                           |
+| Financeiro | `Account`, `Transaction`, `Refund`, `Receipt`, `ReceiptCounter`, `BankAccount`, `Withdrawal`    | Implementada para saldos, ledger, receipts, refunds, bank accounts e withdrawals simulados.                            |
+| Integracao | `WebhookConfig`, `WebhookLog`, `WebhookInboxEvent`, `OutboxEvent`                               | Implementada. `OutboxEvent.version` congela a versao do contrato na producao do evento; ver [EVENTS.md](EVENTS.md).    |
+| Alertas    | `AlertConfig`, `AlertDeliveryLog`                                                               | Implementada para alerta operacional.                                                                                  |
+| Operador   | `Operator`, `OperatorRefreshToken`, `OperatorAuditLog`                                          | Implementada: principal separado do merchant, com sessao propria e trilha append-only (docs/adr/0001, 0002).           |
+| Risco      | `Suspicion`                                                                                     | Suspeitas de Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa do motor de risco (docs/adr/0011, 0012, 0014). |
 
 ## Entidades Principais
 
@@ -48,6 +49,22 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - A resolucao (`reason`, `resolvedById` -> `Operator` com `RESTRICT`, `resolvedAt`) fica nula ate o operador confirmar ou descartar; o veredito e o proprio `status`. Sem retencao, como a trilha.
 - Indice parcial unico `suspicions_one_open_per_store_type_idx` em `(store_id, type) WHERE status = 'OPEN'` garante no maximo uma Suspeita aberta por loja e tipo, por baixo da trava do cron. Duas varreduras ao mesmo tempo: a segunda escrita bate no indice e o repositorio a traduz em `SuspicionAlreadyOpenError`, que a varredura pula. Como o de payments, a migration SQL e a fonte e o schema Prisma so documenta o nome; `one-open-suspicion-index.spec.ts` guarda os dois.
 
+### Customer
+
+- `Customer` e da loja, sem coluna de ambiente: o mesmo cadastro vale para TEST e LIVE.
+- `document` e obrigatorio e unico por `storeId + document`; `externalId` e opcional e unico por `storeId + externalId`. O cliente que nasce no payment link ou no checkout nao tem `externalId`.
+- Os campos editaveis sao dez: `name`, `email`, `phone` e o endereco (`street`, `number`, `complement`, `city`, `state`, `zipCode`, `country`, que nasce `BR`). `editableFieldsOf` (core) e a lista unica, usada pelo controller e pelo caso de uso. Na edicao, campo ausente nao muda e `null` grava nulo; `document` e `externalId` nao se editam.
+- `externalId` vem do integrador: nasce em `POST /customers` ou no pagamento pela API, que tambem o preenche num cliente que ainda nao o tinha. A edicao nunca o toca.
+- `metadata` (JSON) e do integrador e sai pelo conversor de `prisma-mapping.ts`, sem cast direto.
+- Pagamentos e recibos guardam a propria copia do pagador (`payerName`, `payerDocument`, `payerEmail`): editar o cliente nao reescreve nenhum dos dois.
+
+### Operator e trilha
+
+- `Operator` e o principal da mesa (docs/adr/0001): tabela propria, sem relacao com `Merchant` nem com loja. Nasce so por `pnpm operator:create`.
+- `OperatorRefreshToken` espelha `RefreshToken`: uma linha por principal (`operatorId` unico), com o token gravado so como SHA-256.
+- `OperatorAuditLog` (tabela `operator_audit_logs`) e a trilha append-only (docs/adr/0002): `operatorId` (`RESTRICT`: operador com linha na trilha nao se apaga), `action`, `targetType`/`targetId`, `before`/`after` (JSON), `reason` e `requestId`. A porta nao tem update nem delete, e a linha e escrita na mesma transacao da mudanca.
+- `action` e `String` no banco, mas o vocabulario e fechado: `OPERATOR_AUDIT_ACTION` no core. A leitura passa por `toDomainOperatorAuditAction`, que recusa valor fora dele com `InternalInvariantError`.
+
 ### PaymentLink
 
 - `PaymentLink` referencia uma `PixCharge` unica.
@@ -69,7 +86,8 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 
 - `BankAccount` pertence a uma store, pode ser default e precisa estar verificada para receber saque.
 - `Withdrawal` guarda valor bruto, taxa, liquido, status, tentativas de processamento, erro tecnico, referencia Pix simulada e `environment` da request de criacao.
-- Listagem de saque continua store-wide; `environment` serve para recusar acao TEST sobre reserva LIVE.
+- `environment` serve para recusar acao TEST sobre reserva LIVE e escopa a leitura: listagem, detalhe e resumo de saques sao do ambiente da request (a conta `storeId + environment`).
+- `processingAttempts` conta as tentativas do worker, e `nextProcessAt` agenda a proxima; a politica (tres tentativas, espera de 30 s e 2 min) e do core, em `withdrawal-retry.policy.ts`.
 - Estados de `Withdrawal`: `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`.
 - `Withdrawal` usa ledger:
   - `WITHDRAWAL_RESERVED`
@@ -107,6 +125,36 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - Cada tentativa de um Payment Link copia o snapshot com identidade propria, entao varias tentativas do mesmo link nao disputam ids de `PaymentItem`.
 - Metadata do produto nao e copiada automaticamente para o item.
 - `POST /api/v1/payments` continua API direta de baixo nivel e nao aceita `items` neste corte.
+
+## Enums
+
+Os valores sao os do schema:
+
+| Enum                     | Valores                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Environment`            | `TEST`, `LIVE`                                                                                                                                                                  |
+| `PaymentStatus`          | `PENDING`, `CONFIRMED`, `RELEASED`, `EXPIRED`, `FAILED`, `REFUNDED`                                                                                                             |
+| `PaymentMethod`          | `PIX`, `CREDIT_CARD`, `BOLETO`, `DEBIT_CARD` (os dois ultimos so modelados; a API os recusa)                                                                                    |
+| `CardBrand`              | `VISA`, `MASTERCARD`                                                                                                                                                            |
+| `PixChargeStatus`        | `OPEN`, `PAID`, `EXPIRED`, `CANCELLED`                                                                                                                                          |
+| `SessionStatus`          | `OPEN`, `COMPLETED`, `EXPIRED` (da `CheckoutSession`)                                                                                                                           |
+| `CustomerCollectionMode` | `IDENTIFIED`, `GUEST`                                                                                                                                                           |
+| `RefundStatus`           | `PENDING`, `PROCESSED`, `FAILED`                                                                                                                                                |
+| `ReceiptStatus`          | `ISSUED`, `CANCELLED`                                                                                                                                                           |
+| `WithdrawalStatus`       | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`                                                                                                                                  |
+| `TransactionType`        | `PAYMENT_RECEIVED`, `PAYMENT_RELEASED`, `REFUND_DEDUCTED`, `NEGATIVE_COMPENSATED`, `WITHDRAWAL_RESERVED`, `WITHDRAWAL_SENT`, `WITHDRAWAL_REVERSED`, `FEE_CHARGED`, `ADJUSTMENT` |
+| `PixKeyType`             | `CPF`, `CNPJ`, `EMAIL`, `PHONE`, `RANDOM`                                                                                                                                       |
+| `StoreLiveStatus`        | `NOT_REQUESTED`, `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED`                                                                                                                 |
+| `SuspicionType`          | `VOLUME`, `ATYPICAL_AMOUNT`, `RAPID_PAYMENTS`, `DECLINE_RATE`                                                                                                                   |
+| `SuspicionStatus`        | `OPEN`, `CONFIRMED`, `DISMISSED`                                                                                                                                                |
+| `SuspicionReference`     | `STORE_AVERAGE`, `FLOOR`                                                                                                                                                        |
+| `OutboxStatus`           | `PENDING`, `DISPATCHED`, `PROCESSED`, `FAILED`                                                                                                                                  |
+| `WebhookDeliveryStatus`  | `PENDING`, `DELIVERED`, `FAILED_RETRYABLE`, `FAILED_FINAL`                                                                                                                      |
+| `AlertChannel`           | `DISCORD`                                                                                                                                                                       |
+| `AlertDeliveryStatus`    | `PENDING`, `DELIVERED`, `FAILED`                                                                                                                                                |
+| `IdempotencyKeyStatus`   | `PENDING`, `COMPLETED`                                                                                                                                                          |
+
+`FEE_CHARGED` e `ADJUSTMENT` existem no enum, mas nenhum caminho os grava: a taxa do pagamento sai da coluna `fee` do `PAYMENT_RECEIVED`.
 
 ## Regras Financeiras Atuais
 
