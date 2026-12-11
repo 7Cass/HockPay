@@ -203,7 +203,7 @@ export class AdminShell {
       // Reload duro, não navegação: investigação, fila e loja aberta moram em
       // serviços `root`, e o próximo operador no mesmo navegador não pode
       // herdar nada disso.
-      next: () => this.reloader.reload('/operator/login'),
+      next: () => this.reloader.reload(),
       error: () => {
         this.isLeaving.set(false);
         this.toast.bad('Não foi possível encerrar a sessão.');

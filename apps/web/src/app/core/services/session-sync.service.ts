@@ -44,12 +44,8 @@ export class SessionSyncService implements OnDestroy {
     this.channel?.postMessage({ target });
   }
 
-  /**
-   * Reload duro: nenhum estado em memória da sessão anterior sobrevive.
-   * `/operator/login` nunca é anunciado: a sessão da mesa é outra, e sair dela
-   * não mexe nas abas do lojista.
-   */
-  reload(target: SessionChangeTarget | '/operator/login'): void {
+  /** Reload duro: nenhum estado em memória da sessão anterior sobrevive. */
+  reload(target: SessionChangeTarget): void {
     window.location.href = target;
   }
 

@@ -99,7 +99,7 @@ describe('AdminShell', () => {
 
     expect(api.post).toHaveBeenCalledWith('/operator/auth/logout', {});
     // Reload duro, não navegação: nada da sessão anterior fica em memória.
-    expect(reloader.reload).toHaveBeenCalledWith('/operator/login');
+    expect(reloader.reload).toHaveBeenCalledOnce();
   });
 
   it('sends the desk to its login when the session dies mid-use', async () => {

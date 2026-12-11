@@ -15,7 +15,8 @@ import { Injectable } from '@angular/core';
  */
 @Injectable({ providedIn: 'root' })
 export class OperatorReloadService {
-  reload(target: '/operator/login'): void {
-    window.location.href = target;
+  /** Recarrega a aba no login da mesa, o único destino de quem sai dela. */
+  reload(): void {
+    window.location.href = '/operator/login';
   }
 }
