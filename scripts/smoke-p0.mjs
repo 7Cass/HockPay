@@ -14,6 +14,7 @@ const state = {
   webhookId: undefined,
   paymentId: undefined,
   webhookLogId: undefined,
+  customerId: undefined,
 };
 
 const deliveries = [];
@@ -352,6 +353,7 @@ async function run() {
         name: 'Smoke Customer',
         email: `customer-${runId}@hockpay.local`,
         document: customerDocument,
+        phone: '11999990000',
       },
       metadata: {
         smokeRunId: runId,
@@ -428,6 +430,50 @@ async function run() {
   assert(
     typeof delivery.body.data?.storeId === 'string',
     'Webhook envelope arrived without data.storeId.',
+  );
+
+  // O cliente que o pagamento criou nao tem externalId: so a rota por id
+  // alcanca. O lojista troca o e-mail e limpa o telefone com null, e o
+  // pagamento antigo tem que continuar com o pagador como era.
+  step('Editing the payment customer by internal id from the dashboard');
+  state.customerId = confirmedPayment.payment.customerId;
+  assert(state.customerId, 'Payment did not link the customer it created.');
+  const customerPath = `/customers/id/${state.customerId}`;
+
+  const before = await requestJson(customerPath, { jwtCookie: true });
+  assert(
+    before?.customer?.externalId == null,
+    'Payment customer was expected to be born without externalId.',
+  );
+  assert(before.customer.phone === '11999990000', 'Payment customer did not keep the phone.');
+
+  const editedEmail = `customer-${runId}-edited@hockpay.local`;
+  await requestJson(customerPath, {
+    method: 'PATCH',
+    jwtCookie: true,
+    body: JSON.stringify({ email: editedEmail, phone: null }),
+  });
+
+  const after = await requestJson(customerPath, { jwtCookie: true });
+  assert(after?.customer?.email === editedEmail, 'Customer edit did not persist the new email.');
+  assert(after.customer.phone == null, 'Customer edit did not clear the phone sent as null.');
+  assert(
+    after.customer.name === before.customer.name,
+    'Customer edit changed a field the body did not send.',
+  );
+  assert(
+    after.customer.document === before.customer.document,
+    'Customer edit changed the document.',
+  );
+
+  const paymentAfterEdit = await requestJson(`/payments/${state.paymentId}`, {
+    headers: {
+      Authorization: `Bearer ${apiKey.plainKey}`,
+    },
+  });
+  assert(
+    paymentAfterEdit?.payment?.payerEmail === `customer-${runId}@hockpay.local`,
+    'Customer edit rewrote the payer of a payment already issued.',
   );
 
   step('Smoke flow completed');
