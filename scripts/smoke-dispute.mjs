@@ -13,8 +13,9 @@ import {
  * de verdade (spec #58, ticket #59): a abertura pela simulacao em TEST, num
  * cartao ainda a liberar e num ja liberado, as 409, a Evidencia com replay, o ganho e a perda simulados com saldo,
  * extrato e eventos, o estorno depois de cada desfecho, o negativo compensado
- * numa liberacao com o saque recusado antes, e o isolamento entre TEST e
- * LIVE.
+ * numa liberacao com o saque recusado antes, a decisao da mesa com o motivo
+ * na Trilha e a recusa de decidir uma Disputa OPEN (ticket #62), e o
+ * isolamento entre TEST e LIVE.
  *
  * O spec do core prova as regras com o banco em memoria. Este smoke e o
  * unico lugar que passa pela rota, pelo DTO, pelo mapa de erros, pela
@@ -672,6 +673,202 @@ async function scenarioReleased() {
 }
 
 // ---------------------------------------------------------------------------
+// 7c. A mesa decide, numa loja propria para nao mexer nas contas acima
+// ---------------------------------------------------------------------------
+
+async function scenarioDesk(ctx) {
+  const { receiver } = ctx;
+
+  step('7c. Desk: one Disputa answered (UNDER_REVIEW) and one still OPEN, in a store of its own');
+  const merchant = await createMerchant('desk');
+  const storeId = await createStore(merchant, 'desk');
+  const key = await createApiKey(merchant, 'TEST');
+  await new Client('desk webhook').ok('/webhooks', {
+    method: 'POST',
+    headers: withKey(key),
+    body: { url: receiver.url, events: ['dispute.won'] },
+  });
+  const answered = (await openDispute(key, (await charge(key, 'desk-answered')).id)).body.dispute;
+  const waiting = (await openDispute(key, (await charge(key, 'desk-waiting')).id)).body.dispute;
+  const evidence = await submitEvidence(key, answered.id, {
+    text: 'Entregue e assinado pela compradora.',
+    trackingCode: 'BR998877',
+  });
+  check(
+    evidence.status === 200 && evidence.body.dispute.status === 'UNDER_REVIEW',
+    `The evidence answered ${describe(evidence)}; expected UNDER_REVIEW.`,
+  );
+  await checkBalance(
+    merchant,
+    { available: -23000, pending: 19670, blocked: 20000 },
+    'Two Disputas open in the desk store',
+  );
+
+  step('7c. Desk: the operator logs in');
+  const operator = await createOperator('dispute');
+  const desk = operator.client;
+  const { operator: me } = await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  check(typeof me?.id === 'string', `The operator login answered ${JSON.stringify(me)}.`);
+
+  step('7c. Desk: the queue filters by store, status and environment, and counts the open ones');
+  const byStore = await desk.ok(`/operator/disputes?storeId=${storeId}`);
+  check(
+    byStore.total === 2 &&
+      JSON.stringify(byStore.data.map((item) => item.id)) ===
+        JSON.stringify([waiting.id, answered.id]) &&
+      byStore.data.every(
+        (item) => item.store?.id === storeId && item.environment === 'TEST' && item.payment?.id,
+      ),
+    `The desk queue of the store is ${JSON.stringify(byStore)}; expected the two Disputas, newest first, with store and payment.`,
+  );
+  const underReview = await desk.ok(`/operator/disputes?storeId=${storeId}&status=UNDER_REVIEW`);
+  check(
+    underReview.total === 1 && underReview.data[0]?.id === answered.id,
+    `The UNDER_REVIEW filter is ${JSON.stringify(underReview)}; expected only ${answered.id}.`,
+  );
+  const live = await desk.ok(`/operator/disputes?storeId=${storeId}&environment=LIVE`);
+  check(live.total === 0, `The LIVE filter of a TEST-only store counted ${live.total}.`);
+  const openCount = await desk.ok(
+    `/operator/disputes?storeId=${storeId}&environment=TEST&status=OPEN,UNDER_REVIEW&limit=1`,
+  );
+  check(
+    openCount.total === 2 && openCount.data.length === 1,
+    `The store count of open Disputas is ${JSON.stringify(openCount)}; expected total 2 on a page of 1.`,
+  );
+  const everyStore = await desk.ok('/operator/disputes?status=UNDER_REVIEW&limit=100');
+  check(
+    everyStore.data.some((item) => item.id === answered.id) &&
+      everyStore.data.every((item) => item.status === 'UNDER_REVIEW'),
+    `The unfiltered UNDER_REVIEW queue does not hold ${answered.id}: ${JSON.stringify(everyStore.data.map((item) => item.id))}.`,
+  );
+
+  step('7c. Desk: the detail shows the payment, the raw reason, the deadline and the Evidencia');
+  const { dispute: detail } = await desk.ok(`/operator/disputes/${answered.id}`);
+  check(
+    detail.reason === 'fraudulent' &&
+      detail.status === 'UNDER_REVIEW' &&
+      detail.respondBy === answered.respondBy &&
+      detail.evidence?.text === 'Entregue e assinado pela compradora.' &&
+      detail.evidence.trackingCode === 'BR998877' &&
+      detail.payment?.id === answered.paymentId &&
+      detail.store?.id === storeId,
+    `GET /operator/disputes/:id read ${JSON.stringify(detail)}; expected the payment, fraudulent, the deadline and the evidence.`,
+  );
+
+  step('7c. Desk: deciding an OPEN Disputa is 409, and nothing moves');
+  const early = await desk.request(`/operator/disputes/${waiting.id}/decision`, {
+    method: 'POST',
+    body: { outcome: 'LOST', environment: 'TEST', reason: `smoke dispute early ${runId}` },
+  });
+  check(
+    early.status === 409 && errorCode(early) === 'DISPUTE_NOT_UNDER_REVIEW',
+    `Deciding the OPEN Disputa answered ${describe(early)}; expected 409 DISPUTE_NOT_UNDER_REVIEW.`,
+  );
+
+  step('7c. Desk: deciding without a reason is 422, and in the other environment is refused');
+  const noReason = await desk.request(`/operator/disputes/${answered.id}/decision`, {
+    method: 'POST',
+    body: { outcome: 'WON', environment: 'TEST', reason: '   ' },
+  });
+  check(
+    noReason.status === 422 && errorCode(noReason) === 'OPERATOR_DECISION_REASON_REQUIRED',
+    `Deciding without a reason answered ${describe(noReason)}; expected 422.`,
+  );
+  const otherLedger = await desk.request(`/operator/disputes/${answered.id}/decision`, {
+    method: 'POST',
+    body: { outcome: 'WON', environment: 'LIVE', reason: `smoke dispute ledger ${runId}` },
+  });
+  check(
+    otherLedger.status === 422 && errorCode(otherLedger) === 'LIVE_ENVIRONMENT_NOT_ALLOWED',
+    `Deciding with the wrong environment answered ${describe(otherLedger)}; expected 422.`,
+  );
+  await checkBalance(
+    merchant,
+    { available: -23000, pending: 19670, blocked: 20000 },
+    'After the refused decisions',
+  );
+
+  step('7c. Desk: deciding WON with a reason gives the amount back, with the operator as author');
+  const reason = `smoke dispute desk won ${runId}`;
+  const decided = await desk.request(`/operator/disputes/${answered.id}/decision`, {
+    method: 'POST',
+    body: { outcome: 'WON', environment: 'TEST', reason },
+  });
+  check(
+    decided.status === 200 &&
+      decided.body.dispute?.status === 'WON' &&
+      decided.body.dispute.decision?.by === 'OPERATOR' &&
+      decided.body.dispute.decision.operatorId === me.id &&
+      decided.body.dispute.decision.reason === reason &&
+      decided.body.payment?.dispute?.status === 'WON',
+    `The desk decision answered ${describe(decided)}; expected 200 WON by OPERATOR ${me.id} with the reason.`,
+  );
+  await checkBalance(
+    merchant,
+    { available: -13000, pending: 19670, blocked: 10000 },
+    'After the desk decided WON',
+  );
+  const [wonEntry] = await ledger(merchant, 'DISPUTE_WON');
+  check(
+    wonEntry?.amount === 10000 && wonEntry.referenceId === answered.id,
+    `The statement has ${JSON.stringify(wonEntry)}; expected DISPUTE_WON 10000 on ${answered.id}.`,
+  );
+  const merchantRead = await new Client('desk merchant read').ok(`/disputes/${answered.id}`, {
+    headers: withKey(key),
+  });
+  check(
+    merchantRead.dispute.status === 'WON' && merchantRead.dispute.decision?.by === 'OPERATOR',
+    `The merchant reads ${JSON.stringify(merchantRead.dispute)}; expected WON by OPERATOR.`,
+  );
+
+  step('7c. Desk: a second decision is 409');
+  const again = await desk.request(`/operator/disputes/${answered.id}/decision`, {
+    method: 'POST',
+    body: { outcome: 'LOST', environment: 'TEST', reason: `smoke dispute again ${runId}` },
+  });
+  check(
+    again.status === 409 && errorCode(again) === 'DISPUTE_NOT_UNDER_REVIEW',
+    `A second decision answered ${describe(again)}; expected 409 DISPUTE_NOT_UNDER_REVIEW.`,
+  );
+
+  step('7c. Desk: the decision is on the trail, with operator, outcome, reason and Disputa');
+  const trail = await desk.ok(`/operator/audit-logs?operatorId=${me.id}&limit=100`);
+  const lines = trail.data.filter((line) => line.action.startsWith('store.dispute_'));
+  check(
+    lines.length === 1 &&
+      lines[0].action === 'store.dispute_won' &&
+      lines[0].operatorId === me.id &&
+      lines[0].targetType === 'store' &&
+      lines[0].targetId === storeId &&
+      lines[0].reason === reason &&
+      lines[0].before?.disputeStatus === 'UNDER_REVIEW' &&
+      lines[0].after?.disputeId === answered.id &&
+      lines[0].after.disputeStatus === 'WON' &&
+      lines[0].after.amount === 10000 &&
+      lines[0].after.environment === 'TEST',
+    `The trail has ${JSON.stringify(lines)}; expected one store.dispute_won line with the reason and the Disputa.`,
+  );
+
+  step('7c. Desk: dispute.won arrives with the operator as author');
+  const deadline = Date.now() + WEBHOOK_WAIT_MS;
+  const find = () =>
+    receiver.deliveries.find(
+      (item) => item.body?.type === 'dispute.won' && item.body?.data?.id === answered.id,
+    );
+  while (!find() && Date.now() < deadline) {
+    await sleep(500);
+  }
+  const won = find();
+  check(
+    won?.body?.data?.decision?.by === 'OPERATOR' && won.body.data.decision.reason === reason,
+    `dispute.won of the desk decision is ${JSON.stringify(won?.body)}; expected the operator decision.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // 8. Isolamento entre TEST e LIVE, e entre lojas
 // ---------------------------------------------------------------------------
 
@@ -777,6 +974,7 @@ async function run() {
     await scenarioRead(ctx);
     await scenarioWebhooks(ctx);
     await scenarioReleased();
+    await scenarioDesk(ctx);
     await scenarioIsolation(ctx);
   } finally {
     await receiver.close();
