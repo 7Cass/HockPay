@@ -17,7 +17,11 @@ export interface ListPaymentsOptions {
   externalId?: string;
   startDate?: Date;
   endDate?: Date;
-  environment?: Environment;
+  /**
+   * Required: the ledger is split by environment (docs/adr/0003), and a list
+   * without it mixed TEST and LIVE payments of the same store.
+   */
+  environment: Environment;
 }
 
 /**

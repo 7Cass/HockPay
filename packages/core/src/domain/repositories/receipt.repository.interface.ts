@@ -9,7 +9,11 @@ import { Environment } from '../value-objects/environment.vo';
 export interface ReceiptListFilters {
   receiptNumber?: string;
   customerId?: string;
-  environment?: Environment;
+  /**
+   * Required: receipts follow the environment of their payment (docs/adr/0003),
+   * and a list without it mixed TEST and LIVE receipts of the same store.
+   */
+  environment: Environment;
 }
 
 export interface IReceiptRepository {
@@ -18,9 +22,9 @@ export interface IReceiptRepository {
   findByReceiptNumber(receiptNumber: string): Promise<Receipt | null>;
   findByStoreId(
     storeId: string,
-    page?: number,
-    limit?: number,
-    filters?: ReceiptListFilters,
+    page: number,
+    limit: number,
+    filters: ReceiptListFilters,
   ): Promise<{ items: Receipt[]; total: number }>;
   save(receipt: Receipt): Promise<void>;
   update(receipt: Receipt): Promise<void>;

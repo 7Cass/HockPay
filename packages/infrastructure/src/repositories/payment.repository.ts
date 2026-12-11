@@ -194,11 +194,8 @@ export class PaymentRepository implements IPaymentRepository {
 
     const where: Prisma.PaymentWhereInput = {
       storeId: options.storeId,
+      environment: options.environment,
     };
-
-    if (options.environment) {
-      where.environment = options.environment;
-    }
 
     if (options.status) {
       where.status = options.status;

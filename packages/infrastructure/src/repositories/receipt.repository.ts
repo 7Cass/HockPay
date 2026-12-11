@@ -1,4 +1,4 @@
-import { Environment, IReceiptRepository, Receipt } from '@hockpay/core';
+import { IReceiptRepository, Receipt, ReceiptListFilters } from '@hockpay/core';
 import { PrismaClient, Prisma, Receipt as PrismaReceipt } from '@hockpay/database';
 import { toDomainCardBrand, toDomainPaymentMethod, toDomainReceiptStatus } from './prisma-mapping';
 
@@ -37,23 +37,19 @@ export class ReceiptRepository implements IReceiptRepository {
 
   async findByStoreId(
     storeId: string,
-    page = 1,
-    limit = 20,
-    filters?: {
-      receiptNumber?: string;
-      customerId?: string;
-      environment?: Environment;
-    },
+    page: number,
+    limit: number,
+    filters: ReceiptListFilters,
   ): Promise<{ items: Receipt[]; total: number }> {
     const skip = (page - 1) * limit;
-    const paymentFilter = {
-      ...(filters?.customerId ? { customerId: filters.customerId } : {}),
-      ...(filters?.environment ? { environment: filters.environment } : {}),
-    };
     const where: Prisma.ReceiptWhereInput = {
       storeId,
-      ...(filters?.receiptNumber ? { receiptNumber: filters.receiptNumber } : {}),
-      ...(Object.keys(paymentFilter).length > 0 ? { payment: paymentFilter } : {}),
+      ...(filters.receiptNumber ? { receiptNumber: filters.receiptNumber } : {}),
+      // O recibo nao tem coluna de ambiente: segue o do pagamento.
+      payment: {
+        environment: filters.environment,
+        ...(filters.customerId ? { customerId: filters.customerId } : {}),
+      },
     };
 
     const [items, total] = await Promise.all([
