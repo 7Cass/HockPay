@@ -30,7 +30,10 @@ import {
 import type { Request, Response } from 'express';
 import { Res } from '@nestjs/common';
 import { getRequestId } from '../../common/request-id';
-import { ThrottlePerPublicToken } from '../../common/decorators/throttle-per-public-token.decorator';
+import {
+  ThrottlePerPublicToken,
+  ThrottlePublicMutationPerToken,
+} from '../../common/decorators/throttle-per-public-token.decorator';
 
 @Controller('checkout-sessions')
 @Public()
@@ -102,9 +105,10 @@ export class CheckoutSessionController {
   // Publico e sem Idempotency-Key: a sessao e a chave. O claim trava a sessao
   // e, depois de fechada, um retry devolve o pagamento que a fechou. Recusa
   // deixa a sessao OPEN e cada retry grava outra tentativa: o teto por token,
-  // com o mesmo numero das rotas publicas de pay/fail do link, segura o laco.
+  // com o mesmo numero das rotas publicas de pay/fail do link, segura o laco,
+  // e o teto global por IP continua valendo.
   @Post(':token/fulfill')
-  @ThrottlePerPublicToken({ limit: 10 })
+  @ThrottlePublicMutationPerToken()
   @HttpCode(HttpStatus.OK)
   async fulfillSession(
     @Param('token') token: string,

@@ -35,6 +35,10 @@ import {
 } from '../../common/idempotency/idempotency-request-context';
 import { getRequestId } from '../../common/request-id';
 import { ThrottlePerPublicToken } from '../../common/decorators/throttle-per-public-token.decorator';
+import {
+  THROTTLE_PUBLIC_MUTATION_LIMIT,
+  THROTTLE_TTL_MS,
+} from '../../common/throttle-config';
 import type { Response } from 'express';
 import { Res } from '@nestjs/common';
 import { CreatePaymentLinkDto } from './dtos/create-payment-link.dto';
@@ -137,7 +141,9 @@ export class PaymentLinkController {
   // LIVE_ENVIRONMENT_NOT_ALLOWED. Simular link LIVE e so pela rota autenticada.
   // A resposta sai pela projecao publica: sem pagador, taxa nem metadata.
   @Post('public/:token/pay')
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Throttle({
+    default: { limit: THROTTLE_PUBLIC_MUTATION_LIMIT, ttl: THROTTLE_TTL_MS },
+  })
   @HttpCode(HttpStatus.OK)
   async payPublic(
     @Param('token') token: string,
@@ -154,7 +160,9 @@ export class PaymentLinkController {
   }
 
   @Post('public/:token/fail')
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Throttle({
+    default: { limit: THROTTLE_PUBLIC_MUTATION_LIMIT, ttl: THROTTLE_TTL_MS },
+  })
   @HttpCode(HttpStatus.OK)
   async failPublic(@Param('token') token: string, @Req() req?: Request) {
     const result = await this.failUseCase.execute({

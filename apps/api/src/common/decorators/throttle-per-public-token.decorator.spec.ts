@@ -7,13 +7,17 @@ import { ResilientThrottlerGuard } from '../guards/resilient-throttler.guard';
 import { CheckoutSessionController } from '../../modules/checkout-session/checkout-session.controller';
 import { PaymentLinkController } from '../../modules/payment-link/payment-link.controller';
 import {
+  PUBLIC_TOKEN_THROTTLER,
+  publicTokenThrottler,
   publicTokenTracker,
   ThrottlePerPublicToken,
+  ThrottlePublicMutationPerToken,
 } from './throttle-per-public-token.decorator';
 
 // O @nestjs/throttler nao exporta as chaves; elas sao `THROTTLER:<campo>` + nome.
-const TRACKER_METADATA = 'THROTTLER:TRACKERdefault';
-const LIMIT_METADATA = 'THROTTLER:LIMITdefault';
+const metadata = (field: 'TRACKER' | 'LIMIT' | 'TTL', throttler: string) =>
+  `THROTTLER:${field}${throttler}`;
+const TRACKER_METADATA = metadata('TRACKER', 'default');
 
 @Controller()
 class FakeCheckoutController {
@@ -24,7 +28,7 @@ class FakeCheckoutController {
   }
 
   @Post('sessions/:token/pay')
-  @ThrottlePerPublicToken({ limit: 1 })
+  @ThrottlePublicMutationPerToken()
   pay(@Param('token') token: string) {
     return { token };
   }
@@ -35,12 +39,34 @@ class FakeCheckoutController {
   }
 }
 
+// Os throttlers como o AppModule registra: o padrao por IP e o por token.
+async function bootWithIpLimit(ipLimit: number) {
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      ThrottlerModule.forRoot([
+        { ttl: 60_000, limit: ipLimit },
+        publicTokenThrottler,
+      ]),
+    ],
+    controllers: [FakeCheckoutController],
+    providers: [{ provide: APP_GUARD, useClass: ResilientThrottlerGuard }],
+  }).compile();
+  const app = moduleRef.createNestApplication();
+  await app.init();
+  return app;
+}
+
 describe('ThrottlePerPublicToken', () => {
   let app: INestApplication;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 2 }])],
+      imports: [
+        ThrottlerModule.forRoot([
+          { ttl: 60_000, limit: 2 },
+          publicTokenThrottler,
+        ]),
+      ],
       controllers: [FakeCheckoutController],
       providers: [{ provide: APP_GUARD, useClass: ResilientThrottlerGuard }],
     }).compile();
@@ -76,15 +102,6 @@ describe('ThrottlePerPublicToken', () => {
     await request(server).get('/other').expect(429);
   });
 
-  it('takes a tighter limit for a public mutation, still per token', async () => {
-    const server = app.getHttpServer();
-
-    await request(server).post('/sessions/token-a/pay').expect(201);
-    await request(server).post('/sessions/token-a/pay').expect(429);
-
-    await request(server).post('/sessions/token-b/pay').expect(201);
-  });
-
   it('tracks by the token in the path', () => {
     expect(publicTokenTracker({ params: { token: 'abc' } })).toBe(
       'public-token:abc',
@@ -106,19 +123,79 @@ describe('ThrottlePerPublicToken', () => {
     ).toBe(publicTokenTracker);
   });
 
+  it('does not count a route without the decorator per token', async () => {
+    await app.close();
+    app = await bootWithIpLimit(50);
+    const server = app.getHttpServer();
+
+    // Sem o skip, todas cairiam no balde `public-token:undefined`, de 10.
+    for (let hit = 0; hit < 12; hit += 1) {
+      await request(server).get('/other').expect(200);
+    }
+  });
+});
+
+describe('ThrottlePublicMutationPerToken', () => {
+  let app: INestApplication;
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('caps a public mutation at 10 per token, each token with its own bucket', async () => {
+    app = await bootWithIpLimit(50);
+    const server = app.getHttpServer();
+
+    for (let hit = 0; hit < 10; hit += 1) {
+      await request(server).post('/sessions/token-a/pay').expect(201);
+    }
+    await request(server).post('/sessions/token-a/pay').expect(429);
+
+    await request(server).post('/sessions/token-b/pay').expect(201);
+  });
+
+  // Trocar de token nao escapa do teto global do IP do comprador.
+  it('keeps counting the mutation against the caller IP too', async () => {
+    app = await bootWithIpLimit(3);
+    const server = app.getHttpServer();
+
+    await request(server).post('/sessions/token-a/pay').expect(201);
+    await request(server).post('/sessions/token-b/pay').expect(201);
+    await request(server).post('/sessions/token-c/pay').expect(201);
+    await request(server).post('/sessions/token-d/pay').expect(429);
+  });
+
   // O fulfill e publico e grava uma tentativa a cada Recusa: sem teto por
-  // token, um retry em laco infla as tentativas LIVE da Taxa de Recusa.
-  it('caps the public checkout fulfill per token, like the public pay route', () => {
+  // token, um retry em laco infla as tentativas LIVE da Taxa de Recusa. O
+  // comprador chama do navegador, entao o teto global por IP continua valendo.
+  it('caps the public checkout fulfill per token, 10 per minute, and keeps the IP limit', () => {
     const fulfill = CheckoutSessionController.prototype.fulfillSession;
 
-    expect(Reflect.getMetadata(TRACKER_METADATA, fulfill)).toBe(
-      publicTokenTracker,
-    );
-    expect(Reflect.getMetadata(LIMIT_METADATA, fulfill)).toBe(
-      Reflect.getMetadata(
-        LIMIT_METADATA,
-        PaymentLinkController.prototype.payPublic,
-      ),
-    );
+    expect(
+      Reflect.getMetadata(metadata('TRACKER', PUBLIC_TOKEN_THROTTLER), fulfill),
+    ).toBe(publicTokenTracker);
+    expect(
+      Reflect.getMetadata(metadata('LIMIT', PUBLIC_TOKEN_THROTTLER), fulfill),
+    ).toBe(10);
+    expect(
+      Reflect.getMetadata(metadata('TTL', PUBLIC_TOKEN_THROTTLER), fulfill),
+    ).toBe(60_000);
+    expect(Reflect.getMetadata(TRACKER_METADATA, fulfill)).toBeUndefined();
+    expect(
+      Reflect.getMetadata(metadata('LIMIT', 'default'), fulfill),
+    ).toBeUndefined();
+  });
+
+  it('gives the public pay/fail routes of the link the same 10 per minute, per IP', () => {
+    for (const route of [
+      PaymentLinkController.prototype.payPublic,
+      PaymentLinkController.prototype.failPublic,
+    ]) {
+      expect(Reflect.getMetadata(TRACKER_METADATA, route)).toBeUndefined();
+      expect(Reflect.getMetadata(metadata('LIMIT', 'default'), route)).toBe(10);
+      expect(Reflect.getMetadata(metadata('TTL', 'default'), route)).toBe(
+        60_000,
+      );
+    }
   });
 });

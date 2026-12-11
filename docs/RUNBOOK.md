@@ -42,18 +42,19 @@ Use `.env.example` como base local, sem copiar valores reais de `.env`. API e wo
 
 ### Root compartilhado
 
-| Variável                    | Uso                                                                                   | Default/placeholder local                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `NODE_ENV`                  | Seleciona comportamento de dev/test/prod em API, worker e checkout                    | `development`                                                                    |
-| `DATABASE_URL`              | PostgreSQL usado por Prisma, API, worker e migrations                                 | `postgresql://hockpay:hockpay_dev_password@localhost:5432/hockpay?schema=public` |
-| `JWT_SECRET`                | Assinatura de JWT do dashboard                                                        | placeholder forte local                                                          |
-| `OPERATOR_JWT_SECRET`       | Assinatura de JWT do operador; a API nao sobe sem ele e nao cai no `JWT_SECRET`       | placeholder forte local, diferente do `JWT_SECRET`                               |
-| `ENCRYPTION_KEY`            | Chave hex de 32 bytes para segredos sensíveis                                         | 64 caracteres hex placeholder                                                    |
-| `REDIS_URL`                 | Redis operacional de API, worker, throttling, idempotência/cache e BullMQ             | `redis://localhost:6379`                                                         |
-| `REDIS_HOST` / `REDIS_PORT` | Forma alternativa para o mesmo Redis operacional                                      | `localhost` / `6379`                                                             |
-| `THROTTLE_LIMIT`            | Requisicoes por IP em cada janela; nos GET publicos do checkout, por token da URL     | `100`                                                                            |
-| `THROTTLE_TTL_MS`           | Tamanho da janela do rate limit da API, em ms                                         | `60000`                                                                          |
-| `THROTTLE_LOGIN_LIMIT`      | Tentativas de `POST /auth/login` e `POST /operator/auth/login` por IP na mesma janela | `5`                                                                              |
+| Variável                         | Uso                                                                                                                                   | Default/placeholder local                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NODE_ENV`                       | Seleciona comportamento de dev/test/prod em API, worker e checkout                                                                    | `development`                                                                    |
+| `DATABASE_URL`                   | PostgreSQL usado por Prisma, API, worker e migrations                                                                                 | `postgresql://hockpay:hockpay_dev_password@localhost:5432/hockpay?schema=public` |
+| `JWT_SECRET`                     | Assinatura de JWT do dashboard                                                                                                        | placeholder forte local                                                          |
+| `OPERATOR_JWT_SECRET`            | Assinatura de JWT do operador; a API nao sobe sem ele e nao cai no `JWT_SECRET`                                                       | placeholder forte local, diferente do `JWT_SECRET`                               |
+| `ENCRYPTION_KEY`                 | Chave hex de 32 bytes para segredos sensíveis                                                                                         | 64 caracteres hex placeholder                                                    |
+| `REDIS_URL`                      | Redis operacional de API, worker, throttling, idempotência/cache e BullMQ                                                             | `redis://localhost:6379`                                                         |
+| `REDIS_HOST` / `REDIS_PORT`      | Forma alternativa para o mesmo Redis operacional                                                                                      | `localhost` / `6379`                                                             |
+| `THROTTLE_LIMIT`                 | Requisicoes por IP em cada janela; nos GET publicos do checkout, por token da URL                                                     | `100`                                                                            |
+| `THROTTLE_TTL_MS`                | Tamanho da janela do rate limit da API, em ms                                                                                         | `60000`                                                                          |
+| `THROTTLE_LOGIN_LIMIT`           | Tentativas de `POST /auth/login` e `POST /operator/auth/login` por IP na mesma janela                                                 | `5`                                                                              |
+| `THROTTLE_PUBLIC_MUTATION_LIMIT` | Mutacoes publicas na mesma janela: pay/fail publico do link por IP, `fulfill` do checkout por token (alem do `THROTTLE_LIMIT` por IP) | `10`                                                                             |
 
 > `NODE_ENV` nao e cosmetico no worker: fora de `development`/`dev`/`local`/`test` a politica de URL recusa todo destino HTTP, inclusive `127.0.0.1`. Um worker sem `NODE_ENV` entrega zero webhook em dev, e a falha aparece so no `last_error` do `webhook_logs`.
 
@@ -637,7 +638,7 @@ Settlement do worker libera, por store, os payments confirmados com `paidAt` ven
 | `401` em endpoints de dashboard               | Fazer login com cookie jar (`curl -c/-b`) ou usar a sessao do app web.                                                                                                  |
 | `401` em endpoints de integracao              | Conferir API key `hk_test_...`/`hk_live_...` e ambiente.                                                                                                                |
 | Saque nao pode ser criado                     | Conferir saldo `available`, bank account verificada, limites e `Idempotency-Key`.                                                                                       |
-| `429` no `fulfill` do checkout                | Teto de 10 chamadas por minuto por token de sessao; esperar a janela (`THROTTLE_TTL_MS`).                                                                               |
+| `429` no `fulfill` do checkout                | Teto de 10 chamadas por minuto por token de sessao (`THROTTLE_PUBLIC_MUTATION_LIMIT`), alem do teto global por IP; esperar a janela (`THROTTLE_TTL_MS`).                |
 | Achar a entrega de um evento no log do worker | O log da entrega (`warn` na falha, `debug` no sucesso) traz `outboxEventId` (o evento) e `deliveryIds` (o `X-Hockpay-Webhook-Id` de cada destino, o id do webhook log). |
 
 ## Criterios de Aceite Local

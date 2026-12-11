@@ -8,6 +8,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { ResilientThrottlerGuard } from './common/guards/resilient-throttler.guard';
 import { THROTTLE_LIMIT, THROTTLE_TTL_MS } from './common/throttle-config';
+import { publicTokenThrottler } from './common/decorators/throttle-per-public-token.decorator';
 import { PrismaModule } from './infra/database/prisma.module';
 import { InfrastructureModule } from './infra/infrastructure.module';
 import { MerchantModule } from './modules/merchant/merchant.module';
@@ -80,6 +81,7 @@ import { getOrCreateRequestId } from './common/request-id';
             ttl: THROTTLE_TTL_MS,
             limit: THROTTLE_LIMIT,
           },
+          publicTokenThrottler,
         ],
         storage: new ThrottlerStorageRedisService({
           ...parseRedisEnv({

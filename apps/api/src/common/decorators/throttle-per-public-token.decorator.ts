@@ -1,4 +1,13 @@
-import { Throttle } from '@nestjs/throttler';
+import {
+  applyDecorators,
+  type ExecutionContext,
+  SetMetadata,
+} from '@nestjs/common';
+import { Throttle, type ThrottlerOptions } from '@nestjs/throttler';
+import {
+  THROTTLE_PUBLIC_MUTATION_LIMIT,
+  THROTTLE_TTL_MS,
+} from '../throttle-config';
 
 /**
  * Conta o rate limit por token publico da URL, e nao por IP.
@@ -21,14 +30,50 @@ import { Throttle } from '@nestjs/throttler';
  * um token absurdo na URL nao vira uma chave absurda.
  *
  * So vale em rota com `:token` no caminho: o Express nao casa parametro vazio.
- *
- * Uma mutacao publica (o `fulfill` do checkout) passa um `limit` menor: o balde
- * continua sendo do token, mas cada Recusa grava uma tentativa, e o teto contem
- * um retry em laco que inflaria as tentativas da Taxa de Recusa.
  */
 export function publicTokenTracker(req: { params?: Record<string, string> }) {
   return `public-token:${req.params?.token}`;
 }
 
-export const ThrottlePerPublicToken = (options: { limit?: number } = {}) =>
-  Throttle({ default: { ...options, getTracker: publicTokenTracker } });
+export const ThrottlePerPublicToken = () =>
+  Throttle({ default: { getTracker: publicTokenTracker } });
+
+/** Nome do throttler que conta as mutacoes publicas por token. */
+export const PUBLIC_TOKEN_THROTTLER = 'public-token';
+
+const PUBLIC_MUTATION_PER_TOKEN = 'hockpay:public-mutation-per-token';
+
+/**
+ * Segundo throttler do AppModule, ao lado do padrao por IP. O Nest roda todo
+ * throttler registrado em toda rota; este so conta onde
+ * `@ThrottlePublicMutationPerToken()` marcou, e pula o resto.
+ */
+export const publicTokenThrottler: ThrottlerOptions = {
+  name: PUBLIC_TOKEN_THROTTLER,
+  ttl: THROTTLE_TTL_MS,
+  limit: THROTTLE_PUBLIC_MUTATION_LIMIT,
+  getTracker: publicTokenTracker,
+  skipIf: (context: ExecutionContext) =>
+    Reflect.getMetadata(PUBLIC_MUTATION_PER_TOKEN, context.getHandler()) !==
+    true,
+};
+
+/**
+ * Teto por token de uma mutacao publica (o `fulfill` do checkout), somado ao
+ * teto global por IP, que continua valendo: o comprador chama do navegador,
+ * entao o IP e o dele, e trocar de token nao escapa do teto do IP.
+ *
+ * Cada Recusa grava uma tentativa, e o teto por token contem um retry em laco
+ * que inflaria as tentativas da Taxa de Recusa.
+ */
+export const ThrottlePublicMutationPerToken = () =>
+  applyDecorators(
+    SetMetadata(PUBLIC_MUTATION_PER_TOKEN, true),
+    Throttle({
+      [PUBLIC_TOKEN_THROTTLER]: {
+        limit: THROTTLE_PUBLIC_MUTATION_LIMIT,
+        ttl: THROTTLE_TTL_MS,
+        getTracker: publicTokenTracker,
+      },
+    }),
+  );

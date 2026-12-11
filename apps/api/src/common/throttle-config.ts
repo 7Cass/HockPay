@@ -21,3 +21,13 @@ export const THROTTLE_LIMIT = readThrottleEnv('THROTTLE_LIMIT', 100);
 
 /** Teto de tentativas de login por IP — protecao contra forca bruta. */
 export const THROTTLE_LOGIN_LIMIT = readThrottleEnv('THROTTLE_LOGIN_LIMIT', 5);
+
+/**
+ * Teto das mutacoes publicas, sem login, em cada janela: o pay/fail publico do
+ * Payment Link (por IP) e o fulfill do checkout (por token, alem do teto
+ * global por IP). Cada chamada grava uma tentativa de pagamento.
+ */
+export const THROTTLE_PUBLIC_MUTATION_LIMIT = readThrottleEnv(
+  'THROTTLE_PUBLIC_MUTATION_LIMIT',
+  10,
+);
