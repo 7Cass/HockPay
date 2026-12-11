@@ -234,6 +234,55 @@ describe('cartao de credito pela API', () => {
     expect(receipt.card).toEqual({ brand: 'MASTERCARD', last4: '4444' });
   });
 
+  describe('o Cartao de teste que contesta', () => {
+    const CONTESTED_CARD = {
+      number: '4000000000000259',
+      expMonth: 12,
+      expYear: FUTURE_YEAR,
+      cvc: CVC,
+      holderName: 'ANA RIBEIRO',
+    };
+
+    it.each([Environment.TEST, Environment.LIVE])(
+      'em %s aprova como os outros e marca a Disputa para 2 minutos depois da aprovacao',
+      async (environment) => {
+        const h = makeHarness();
+
+        const { payment } = await h.charge({ environment, card: CONTESTED_CARD });
+
+        expect(payment.status).toBe(PaymentStatus.CONFIRMED);
+        expect(payment.card).toMatchObject({ brand: 'VISA', last4: '0259' });
+        expect(h.accounts.get(environment)?.pending).toBe(9835);
+        expect(h.outbox.map((event) => event.eventType)).toEqual(['payment.confirmed']);
+        const stored = h.payments.get(payment.id)!;
+        expect(stored.disputeScheduledAt!.getTime() - stored.paidAt!.getTime()).toBe(2 * 60_000);
+      },
+    );
+
+    it('os outros cartoes aprovados nao tem marcador', async () => {
+      const h = makeHarness();
+
+      const visa = await h.charge();
+      const mastercard = await h.charge({
+        card: { ...CONTESTED_CARD, number: '5555555555554444' },
+      });
+
+      expect(h.payments.get(visa.payment.id)?.disputeScheduledAt).toBeUndefined();
+      expect(h.payments.get(mastercard.payment.id)?.disputeScheduledAt).toBeUndefined();
+    });
+
+    it('vencido pela data, recusa com expired_card e nao marca nada', async () => {
+      const h = makeHarness();
+
+      const { payment } = await h.charge({
+        card: { ...CONTESTED_CARD, expMonth: 1, expYear: 2020 },
+      });
+
+      expect(payment.status).toBe(PaymentStatus.FAILED);
+      expect(h.payments.get(payment.id)?.disputeScheduledAt).toBeUndefined();
+    });
+  });
+
   it('nao cria cobranca Pix, nao tem expiracao e nao agenda expiracao', async () => {
     const h = makeHarness();
 

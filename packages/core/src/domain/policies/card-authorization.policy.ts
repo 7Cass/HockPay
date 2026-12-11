@@ -26,7 +26,12 @@ const CARD_INPUT_FIELDS: ReadonlySet<string> = new Set<keyof CardInput>([
 ]);
 
 export type CardAuthorization =
-  | { approved: true; card: PaymentCard }
+  | {
+      approved: true;
+      card: PaymentCard;
+      /** O Cartao de teste que contesta: a Disputa abre este tanto depois da aprovacao. */
+      disputeAfterMs?: number;
+    }
   | { approved: false; card: PaymentCard; declineReason: CardDeclineReason };
 
 /**
@@ -61,9 +66,12 @@ export function authorizeCard(input: CardInput | undefined, now: Date): CardAuth
     return { approved: false, card, declineReason: 'expired_card' };
   }
 
-  return testCard.outcome.approved
+  if (!testCard.outcome.approved) {
+    return { approved: false, card, declineReason: testCard.outcome.declineReason };
+  }
+  return testCard.outcome.disputeAfterMs === undefined
     ? { approved: true, card }
-    : { approved: false, card, declineReason: testCard.outcome.declineReason };
+    : { approved: true, card, disputeAfterMs: testCard.outcome.disputeAfterMs };
 }
 
 interface ParsedCard {

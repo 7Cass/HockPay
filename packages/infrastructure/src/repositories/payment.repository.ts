@@ -83,6 +83,7 @@ export class PaymentRepository implements IPaymentRepository {
         failedReason: payment.failedReason,
         failedAt: payment.failedAt ?? null,
         checkoutSessionId: payment.checkoutSessionId ?? null,
+        disputeScheduledAt: payment.disputeScheduledAt ?? null,
         metadata: toOptionalPrismaJson(payment.metadata),
         createdAt: payment.createdAt,
         updatedAt: payment.updatedAt,
@@ -294,6 +295,7 @@ export class PaymentRepository implements IPaymentRepository {
         payerName: payment.payerName,
         payerDocument: payment.payerDocument,
         payerEmail: payment.payerEmail,
+        disputeScheduledAt: payment.disputeScheduledAt ?? null,
         updatedAt: payment.updatedAt,
       },
     });
@@ -549,6 +551,7 @@ export class PaymentRepository implements IPaymentRepository {
       failedReason: prismaPayment.failedReason ?? undefined,
       failedAt: prismaPayment.failedAt ?? undefined,
       checkoutSessionId: prismaPayment.checkoutSessionId ?? undefined,
+      disputeScheduledAt: prismaPayment.disputeScheduledAt,
       metadata: fromPrismaJsonObject(prismaPayment.metadata),
       dispute: prismaPayment.dispute
         ? {

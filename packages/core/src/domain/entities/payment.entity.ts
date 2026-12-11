@@ -68,6 +68,7 @@ export class Payment {
   private _failedAt?: Date;
   private readonly _metadata?: Record<string, unknown>;
   private _dispute?: PaymentDisputeSummary;
+  private _disputeScheduledAt?: Date;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
 
@@ -102,6 +103,7 @@ export class Payment {
     this._failedAt = props.failedAt;
     this._metadata = props.metadata;
     this._dispute = props.dispute ?? undefined;
+    this._disputeScheduledAt = props.disputeScheduledAt ?? undefined;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
   }
@@ -281,6 +283,15 @@ export class Payment {
     return this._dispute;
   }
 
+  /**
+   * When the Cartao de teste that contests opens this payment's Disputa. Set
+   * on approval, cleared by the worker when it acts on it; absent on every
+   * other payment. Internal: the API and the events do not carry it.
+   */
+  get disputeScheduledAt(): Date | undefined {
+    return this._disputeScheduledAt;
+  }
+
   get createdAt(): Date {
     return this._createdAt;
   }
@@ -344,6 +355,31 @@ export class Payment {
    */
   attachDispute(summary: PaymentDisputeSummary): void {
     this._dispute = { ...summary };
+  }
+
+  /**
+   * Schedule the issuer's Disputa `delayMs` after the approval. Only the
+   * Cartao de teste that contests calls it, right after `confirm()`.
+   */
+  scheduleDispute(delayMs: number): void {
+    if (!this._paidAt) {
+      throw new InvalidPaymentStatusError(this._status, PaymentStatus.CONFIRMED);
+    }
+    this._disputeScheduledAt = new Date(this._paidAt.getTime() + delayMs);
+    this._updatedAt = new Date();
+  }
+
+  /** The scheduled Disputa is due: the marker is set and its time has come. */
+  isDisputeDue(now: Date): boolean {
+    return (
+      this._disputeScheduledAt !== undefined && this._disputeScheduledAt.getTime() <= now.getTime()
+    );
+  }
+
+  /** The worker acted on the marker: it opened the Disputa, or there was none to open. */
+  clearScheduledDispute(): void {
+    this._disputeScheduledAt = undefined;
+    this._updatedAt = new Date();
   }
 
   /**
@@ -568,6 +604,8 @@ export interface PaymentProps {
   metadata?: Record<string, unknown>;
   /** The Disputa summary, read with the payment. */
   dispute?: PaymentDisputeSummary | null;
+  /** When the scheduled Disputa opens; null when there is none. */
+  disputeScheduledAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

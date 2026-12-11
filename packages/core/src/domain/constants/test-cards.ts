@@ -4,7 +4,7 @@ import { CardBrand } from '../enums/card-brand.enum';
  * O catalogo publico e fechado de Cartoes de teste (ADR 0013).
  *
  * O Hockpay e simulado em TEST e em LIVE: nenhum cartao de verdade entra. Quem
- * decide o resultado da autorizacao e o proprio numero, entre os sete daqui.
+ * decide o resultado da autorizacao e o proprio numero, entre os oito daqui.
  * Qualquer outro numero, mesmo valido no Luhn, e erro de requisicao.
  *
  * Os numeros seguem a convencao que o integrador ja conhece de outros
@@ -34,7 +34,19 @@ export function isCardDeclineReason(value: unknown): value is CardDeclineReason 
 }
 
 export type TestCardOutcome =
-  { approved: true } | { approved: false; declineReason: CardDeclineReason };
+  | {
+      approved: true;
+      /**
+       * Quanto depois da aprovacao o emissor contesta a compra: o pagamento
+       * nasce com `disputeScheduledAt` e o `DisputeJob` abre a Disputa quando
+       * vence (ADR 0015). Ausente nos cartoes que so aprovam.
+       */
+      disputeAfterMs?: number;
+    }
+  | { approved: false; declineReason: CardDeclineReason };
+
+/** O cartao que contesta abre a Disputa 2 minutos depois de aprovar. */
+export const SCHEDULED_DISPUTE_DELAY_MS = 2 * 60 * 1000;
 
 export interface TestCard {
   number: string;
@@ -45,6 +57,11 @@ export interface TestCard {
 export const TEST_CARDS: readonly TestCard[] = Object.freeze([
   { number: '4242424242424242', brand: CardBrand.VISA, outcome: { approved: true } },
   { number: '5555555555554444', brand: CardBrand.MASTERCARD, outcome: { approved: true } },
+  {
+    number: '4000000000000259',
+    brand: CardBrand.VISA,
+    outcome: { approved: true, disputeAfterMs: SCHEDULED_DISPUTE_DELAY_MS },
+  },
   {
     number: '4000000000009995',
     brand: CardBrand.VISA,

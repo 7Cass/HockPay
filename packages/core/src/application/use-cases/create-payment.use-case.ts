@@ -313,6 +313,9 @@ export class CreatePaymentUseCase {
 
     if (authorization.approved) {
       payment.confirm();
+      if (authorization.disputeAfterMs !== undefined) {
+        payment.scheduleDispute(authorization.disputeAfterMs);
+      }
     } else {
       payment.fail(authorization.declineReason);
     }
