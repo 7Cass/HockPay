@@ -1,5 +1,5 @@
 import {
-  DashboardBalanceMovementProjection,
+  DashboardLedgerMovementProjection,
   DashboardOverviewDto,
   DashboardPerformanceProjection,
   Environment,
@@ -76,7 +76,11 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     };
   }
 
-  async getBalanceMovement(input: DashboardRange): Promise<DashboardBalanceMovementProjection> {
+  /**
+   * So soma por tipo. Que tipo mexe em qual saldo, e com que sinal, e regra do
+   * ledger: `balanceMovementFromLedger`, no core.
+   */
+  async getLedgerMovement(input: DashboardRange): Promise<DashboardLedgerMovementProjection> {
     const [
       paymentReceived,
       paymentReleased,
@@ -94,13 +98,12 @@ export class DashboardOverviewRepository implements IDashboardOverviewRepository
     ]);
 
     return {
-      available:
-        paymentReleased -
-        refundDeducted -
-        withdrawalSent +
-        withdrawalReversed +
-        negativeCompensated,
-      pending: paymentReceived,
+      paymentReceived,
+      paymentReleased,
+      refundDeducted,
+      withdrawalSent,
+      withdrawalReversed,
+      negativeCompensated,
     };
   }
 

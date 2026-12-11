@@ -1,5 +1,10 @@
 import { AccountNotFoundError } from '../../domain/errors/account-not-found.error';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import {
+  BalanceMovement,
+  LedgerMovementByType,
+  balanceMovementFromLedger,
+} from '../../domain/policies/balance-movement.policy';
 
 export type DashboardPaymentOrigin = 'api' | 'checkout' | 'payment_link' | 'unknown';
 
@@ -97,10 +102,14 @@ export interface DashboardPerformanceProjection {
   salesCount: number;
 }
 
-export interface DashboardBalanceMovementProjection {
-  available: number;
-  pending: number;
-}
+/** What the balance moved in a period; computed in core from the ledger sums. */
+export type DashboardBalanceMovementProjection = BalanceMovement;
+
+/**
+ * Sum of `netAmount` per transaction type in a period. The repository only
+ * adds; which type moves which bucket is `balanceMovementFromLedger`.
+ */
+export type DashboardLedgerMovementProjection = LedgerMovementByType;
 
 export interface DashboardDateRangeInput {
   storeId: string;
@@ -121,7 +130,7 @@ export interface IDashboardOverviewRepository {
     environment: Environment,
   ): Promise<DashboardAccountBalanceProjection | null>;
   getPerformance(input: DashboardDateRangeInput): Promise<DashboardPerformanceProjection>;
-  getBalanceMovement(input: DashboardDateRangeInput): Promise<DashboardBalanceMovementProjection>;
+  getLedgerMovement(input: DashboardDateRangeInput): Promise<DashboardLedgerMovementProjection>;
   getChart(input: DashboardDateRangeInput): Promise<DashboardOverviewDto['chart']>;
   getConversion(
     input: Omit<DashboardDateRangeInput, 'accountId'>,
@@ -187,8 +196,8 @@ export class GetDashboardOverviewUseCase {
     const [
       currentPerformance,
       previousPerformance,
-      currentBalanceMovement,
-      previousBalanceMovement,
+      currentLedgerMovement,
+      previousLedgerMovement,
       conversion,
       chart,
       paymentStatusBreakdown,
@@ -198,8 +207,8 @@ export class GetDashboardOverviewUseCase {
     ] = await Promise.all([
       this.dashboardOverviewRepository.getPerformance(currentRange),
       this.dashboardOverviewRepository.getPerformance(previousRange),
-      this.dashboardOverviewRepository.getBalanceMovement(currentRange),
-      this.dashboardOverviewRepository.getBalanceMovement(previousRange),
+      this.dashboardOverviewRepository.getLedgerMovement(currentRange),
+      this.dashboardOverviewRepository.getLedgerMovement(previousRange),
       this.dashboardOverviewRepository.getConversion(currentRange),
       this.dashboardOverviewRepository.getChart(currentRange),
       this.dashboardOverviewRepository.getPaymentStatusBreakdown(currentRange),
@@ -208,6 +217,8 @@ export class GetDashboardOverviewUseCase {
       this.dashboardOverviewRepository.getRecentPayments(input.storeId, environment, 10),
     ]);
 
+    const currentBalanceMovement = balanceMovementFromLedger(currentLedgerMovement);
+    const previousBalanceMovement = balanceMovementFromLedger(previousLedgerMovement);
     const currentAverageTicket = calculateAverageTicket(
       currentPerformance.grossVolume,
       currentPerformance.salesCount,
