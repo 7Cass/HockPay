@@ -32,6 +32,7 @@ import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
     provideUseCase(GetCustomerHistoryPaymentUseCase, [
       CustomerRepository,
       'IPaymentRepository',
+      'IUnitOfWork',
     ]),
     provideUseCase(ListCustomerHistoryReceiptsUseCase, [
       CustomerRepository,
