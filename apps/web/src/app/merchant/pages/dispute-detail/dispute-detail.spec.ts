@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService } from '../../domain/api-contracts';
 import type { DisputeView } from '../../data/disputes';
 import { dispute } from '../disputes/dispute.fixture';
 import { ConsoleDisputeDetail } from './dispute-detail';
