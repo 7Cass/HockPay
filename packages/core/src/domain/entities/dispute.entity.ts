@@ -49,6 +49,13 @@ export const DISPUTE_FEE = 1500;
 /** The Prazo de resposta: calendar days from the opening. */
 export const DISPUTE_RESPONSE_DAYS = 7;
 
+/**
+ * The reason the system records when it loses an OPEN Disputa at its
+ * deadline, for the desk detail and the trail. Data, so in Portuguese like
+ * the desk's own reasons.
+ */
+export const DISPUTE_DEADLINE_REASON = 'Prazo de resposta vencido sem Evidencia';
+
 /** Longest Evidencia text the merchant may send. */
 export const DISPUTE_EVIDENCE_TEXT_MAX = 2000;
 

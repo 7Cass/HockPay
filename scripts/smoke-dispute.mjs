@@ -43,6 +43,8 @@ const WEBHOOK_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_WAIT_MS ?? 3000
 const JOB_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_DISPUTE_JOB_WAIT_MS ?? 20000);
 /** O Cartao de teste que aprova e e contestado 2 minutos depois. */
 const CONTESTED_CARD = '4000000000000259';
+/** O motivo que o sistema grava ao perder uma Disputa no prazo. */
+const DEADLINE_REASON = 'Prazo de resposta vencido sem Evidencia';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const runId = `${Date.now()}-${randomInt(1000, 9999)}`;
@@ -1226,9 +1228,10 @@ async function scenarioDeadline(ctx) {
     check(
       lost.decision?.by === 'SYSTEM' &&
         lost.decision.operatorId === null &&
+        lost.decision.reason === DEADLINE_REASON &&
         typeof lost.closedAt === 'string' &&
         lost.evidence === null,
-      `The overdue Dispute (${label}) is ${JSON.stringify(lost)}; expected LOST by SYSTEM.`,
+      `The overdue Dispute (${label}) is ${JSON.stringify(lost)}; expected LOST by SYSTEM with "${DEADLINE_REASON}".`,
     );
   }
   // Uma volta a mais do job: a UNDER_REVIEW continua com a mesa.
@@ -1278,7 +1281,9 @@ async function scenarioDeadline(ctx) {
   );
   const lostEvent = find('dispute.lost', opened.apiTest.id)?.body;
   check(
-    lostEvent?.data?.status === 'LOST' && lostEvent.data.decision?.by === 'SYSTEM',
+    lostEvent?.data?.status === 'LOST' &&
+      lostEvent.data.decision?.by === 'SYSTEM' &&
+      lostEvent.data.decision.reason === DEADLINE_REASON,
     `dispute.lost is ${JSON.stringify(lostEvent)}; expected LOST by SYSTEM.`,
   );
 }

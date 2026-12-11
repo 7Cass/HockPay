@@ -439,7 +439,7 @@ Volta `201` `CONFIRMED` sem `dispute`. Uns 2 minutos depois (mais uma volta do j
 UPDATE payments SET dispute_scheduled_at = now() WHERE id = 'PAYMENT_ID';
 ```
 
-O mesmo job perde no prazo: toda Disputa `OPEN` com o `respondBy` vencido (7 dias depois da abertura) fecha `LOST`, com `decision.by` `SYSTEM`, `DISPUTE_LOST` no extrato e `dispute.lost` no webhook. Uma Disputa `UNDER_REVIEW` ja respondeu e espera a mesa: o prazo nao a toca. Para ver a perda sem esperar 7 dias:
+O mesmo job perde no prazo: toda Disputa `OPEN` com o `respondBy` vencido (7 dias depois da abertura) fecha `LOST`, com `decision.by` `SYSTEM` e `decision.reason` "Prazo de resposta vencido sem Evidencia" (o que a mesa le no detalhe), `DISPUTE_LOST` no extrato e `dispute.lost` no webhook. Uma Disputa `UNDER_REVIEW` ja respondeu e espera a mesa: o prazo nao a toca. Para ver a perda sem esperar 7 dias:
 
 ```sql
 UPDATE disputes SET respond_by = now() WHERE id = 'DISPUTE_ID';

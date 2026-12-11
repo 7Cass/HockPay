@@ -287,7 +287,12 @@ describe('DisputeJob: perda no prazo', () => {
 
       const lost = h.disputes.get(dispute.id)!;
       expect(lost.status).toBe('LOST');
-      expect(lost.decision).toMatchObject({ by: 'SYSTEM', operatorId: null });
+      // O motivo diz a mesa e a trilha por que o sistema decidiu.
+      expect(lost.decision).toMatchObject({
+        by: 'SYSTEM',
+        operatorId: null,
+        reason: 'Prazo de resposta vencido sem Evidencia',
+      });
       expect(lost.closedAt).toBeInstanceOf(Date);
       expect(h.balance(environment)).toEqual({ available: -10000, pending: 0, blocked: 0 });
       expect(h.ledger()).toEqual(['DISPUTE_LOST 10000 DISPUTE']);
@@ -295,7 +300,7 @@ describe('DisputeJob: perda no prazo', () => {
       expect(h.outbox[0].payload).toMatchObject({
         id: dispute.id,
         status: 'LOST',
-        decision: { by: 'SYSTEM' },
+        decision: { by: 'SYSTEM', reason: 'Prazo de resposta vencido sem Evidencia' },
         payment: { id: dispute.paymentId, status: 'CONFIRMED' },
       });
     },
