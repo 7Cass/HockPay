@@ -20,6 +20,8 @@ import { PrismaClient, Prisma } from '@hockpay/database';
 import {
   fromPrismaJsonObject,
   toDomainCardBrand,
+  toDomainDisputeReason,
+  toDomainDisputeStatus,
   toDomainEnvironment,
   toDomainPaymentMethod,
   toDomainPaymentStatus,
@@ -34,6 +36,8 @@ type PaymentLockRow = {
 const paymentInclude = {
   pixCharge: true,
   items: { orderBy: { createdAt: 'asc' } },
+  // O resumo da Disputa que o pagamento carrega nas respostas e nos webhooks.
+  dispute: { select: { id: true, status: true, reason: true, amount: true } },
 } as const satisfies Prisma.PaymentInclude;
 
 type PaymentWithRelations = Prisma.PaymentGetPayload<{ include: typeof paymentInclude }>;
@@ -546,6 +550,14 @@ export class PaymentRepository implements IPaymentRepository {
       failedAt: prismaPayment.failedAt ?? undefined,
       checkoutSessionId: prismaPayment.checkoutSessionId ?? undefined,
       metadata: fromPrismaJsonObject(prismaPayment.metadata),
+      dispute: prismaPayment.dispute
+        ? {
+            id: prismaPayment.dispute.id,
+            status: toDomainDisputeStatus(prismaPayment.dispute.status),
+            reason: toDomainDisputeReason(prismaPayment.dispute.reason),
+            amount: prismaPayment.dispute.amount,
+          }
+        : null,
       createdAt: prismaPayment.createdAt,
       updatedAt: prismaPayment.updatedAt,
     };

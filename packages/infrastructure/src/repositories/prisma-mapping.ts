@@ -17,6 +17,9 @@
 import {
   CardBrand,
   CustomerCollectionMode,
+  DisputeDecider,
+  DisputeReason,
+  DisputeStatus,
   Environment,
   IdempotencyKeyStatus,
   InternalInvariantError,
@@ -96,6 +99,10 @@ export const toDomainSuspicionReference = enumFromPrisma<
   SuspicionReference,
   $Enums.SuspicionReference
 >(true);
+
+export const toDomainDisputeStatus = enumFromPrisma<DisputeStatus, $Enums.DisputeStatus>(true);
+export const toDomainDisputeReason = enumFromPrisma<DisputeReason, $Enums.DisputeReason>(true);
+export const toDomainDisputeDecider = enumFromPrisma<DisputeDecider, $Enums.DisputeDecider>(true);
 
 const OPERATOR_AUDIT_ACTIONS: ReadonlySet<string> = new Set(Object.values(OPERATOR_AUDIT_ACTION));
 

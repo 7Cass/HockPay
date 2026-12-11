@@ -71,6 +71,12 @@ enum TransactionType {
   WITHDRAWAL_REVERSED
   FEE_CHARGED
   ADJUSTMENT
+  // Disputa (docs/adr/0015): abertura (disponivel para bloqueado), ganho
+  // (bloqueado para disponivel) e perda (sai do bloqueado). A Tarifa de
+  // Disputa e um FEE_CHARGED com reference_type DISPUTE.
+  DISPUTE_OPENED
+  DISPUTE_WON
+  DISPUTE_LOST
 }
 
 enum StoreLiveStatus {
@@ -101,6 +107,29 @@ enum SuspicionStatus {
 enum SuspicionReference {
   STORE_AVERAGE
   FLOOR
+}
+
+// Disputa de cartao (docs/adr/0015). Conjuntos fechados, espelhados no
+// dominio. O motivo e guardado como codigo; quem mostra traduz.
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  WON
+  LOST
+}
+
+enum DisputeReason {
+  fraudulent
+  product_not_received
+  product_unacceptable
+  duplicate
+}
+
+// Quem fechou a Disputa: a mesa, o sistema (prazo vencido) ou a simulacao TEST.
+enum DisputeDecider {
+  OPERATOR
+  SYSTEM
+  SIMULATION
 }
 
 enum PixKeyType {
@@ -226,6 +255,7 @@ model Store {
   receipts           Receipt[]
   receiptCounters    ReceiptCounter[]
   suspicions         Suspicion[]
+  disputes           Dispute[]
 
   @@map("stores")
 }
@@ -404,56 +434,60 @@ model PaymentItem {
 // ============================================================================
 
 model Payment {
-  id             String        @id @default(uuid())
-  storeId        String        @map("store_id")
-  customerId     String?       @map("customer_id")
-  pixChargeId    String?       @map("pix_charge_id")
-  externalId     String?       @map("external_id")
-  amount         Int
-  fee            Int
-  netAmount      Int           @map("net_amount")
-  currency       String        @default("BRL")
-  description    String?
-  payerName      String?       @map("payer_name")
-  payerDocument  String?       @map("payer_document")
-  payerEmail     String?       @map("payer_email")
-  status         PaymentStatus
-  environment    Environment   @default(TEST)
-  paymentMethod  PaymentMethod @default(PIX) @map("payment_method")
-  paymentDetails Json?         @map("payment_details")
-  acquirerId     String?       @map("acquirer_id")
-  totalRefunded  Int           @default(0) @map("total_refunded")
+  id                 String        @id @default(uuid())
+  storeId            String        @map("store_id")
+  customerId         String?       @map("customer_id")
+  pixChargeId        String?       @map("pix_charge_id")
+  externalId         String?       @map("external_id")
+  amount             Int
+  fee                Int
+  netAmount          Int           @map("net_amount")
+  currency           String        @default("BRL")
+  description        String?
+  payerName          String?       @map("payer_name")
+  payerDocument      String?       @map("payer_document")
+  payerEmail         String?       @map("payer_email")
+  status             PaymentStatus
+  environment        Environment   @default(TEST)
+  paymentMethod      PaymentMethod @default(PIX) @map("payment_method")
+  paymentDetails     Json?         @map("payment_details")
+  acquirerId         String?       @map("acquirer_id")
+  totalRefunded      Int           @default(0) @map("total_refunded")
   // Do cartao so ficam a Bandeira, o final e a validade, e so em CREDIT_CARD.
   // O numero inteiro e o CVV nao tem coluna (docs/adr/0013).
-  cardBrand      CardBrand?    @map("card_brand")
-  cardLast4      String?       @map("card_last4")
-  cardExpMonth   Int?          @map("card_exp_month")
-  cardExpYear    Int?          @map("card_exp_year")
+  cardBrand          CardBrand?    @map("card_brand")
+  cardLast4          String?       @map("card_last4")
+  cardExpMonth       Int?          @map("card_exp_month")
+  cardExpYear        Int?          @map("card_exp_year")
   // Nulo no cartao, que nasce decidido e nao expira.
-  expiresAt      DateTime?     @map("expires_at")
-  paidAt         DateTime?     @map("paid_at")
-  releasedAt     DateTime?     @map("released_at")
-  failedReason   String?       @map("failed_reason")
+  expiresAt          DateTime?     @map("expires_at")
+  paidAt             DateTime?     @map("paid_at")
+  releasedAt         DateTime?     @map("released_at")
+  failedReason       String?       @map("failed_reason")
   // Gravado em todo FAILED desde o cartao; os antigos ficam nulos.
-  failedAt       DateTime?     @map("failed_at")
+  failedAt           DateTime?     @map("failed_at")
   // A checkout session que originou o pagamento. Toda tentativa do checkout
   // hospedado fica ligada a ela, inclusive o cartao recusado, que nao fecha a
   // sessao. O pagamento que fechou e o `payment_id` da sessao.
-  checkoutSessionId String?    @map("checkout_session_id")
-  metadata       Json?
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
+  checkoutSessionId  String?       @map("checkout_session_id")
+  // Quando o Cartao de teste que contesta abre a Disputa deste pagamento.
+  // Nulo em todos os outros; o worker abre e apaga (docs/adr/0015).
+  disputeScheduledAt DateTime?     @map("dispute_scheduled_at")
+  metadata           Json?
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
 
-  store              Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  customer           Customer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  pixCharge          PixCharge?          @relation(fields: [pixChargeId], references: [id], onDelete: SetNull)
-  checkoutSession    CheckoutSession?    @relation("CheckoutSessionClosingPayment")
-  originCheckoutSession CheckoutSession? @relation("CheckoutSessionAttempts", fields: [checkoutSessionId], references: [id], onDelete: SetNull)
-  items              PaymentItem[]
-  refunds            Refund[]
-  receipt            Receipt?
-  webhookLogs        WebhookLog[]
-  webhookInboxEvents WebhookInboxEvent[]
+  store                 Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer              Customer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  pixCharge             PixCharge?          @relation(fields: [pixChargeId], references: [id], onDelete: SetNull)
+  checkoutSession       CheckoutSession?    @relation("CheckoutSessionClosingPayment")
+  originCheckoutSession CheckoutSession?    @relation("CheckoutSessionAttempts", fields: [checkoutSessionId], references: [id], onDelete: SetNull)
+  items                 PaymentItem[]
+  refunds               Refund[]
+  receipt               Receipt?
+  webhookLogs           WebhookLog[]
+  webhookInboxEvents    WebhookInboxEvent[]
+  dispute               Dispute?
 
   @@unique([storeId, environment, externalId])
   @@index([storeId, status])
@@ -523,10 +557,10 @@ model CheckoutSession {
   createdAt              DateTime               @default(now()) @map("created_at")
   updatedAt              DateTime               @updatedAt @map("updated_at")
 
-  store   Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  payment Payment?              @relation("CheckoutSessionClosingPayment", fields: [paymentId], references: [id], onDelete: SetNull)
-  attempts Payment[]            @relation("CheckoutSessionAttempts")
-  items   CheckoutSessionItem[]
+  store    Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  payment  Payment?              @relation("CheckoutSessionClosingPayment", fields: [paymentId], references: [id], onDelete: SetNull)
+  attempts Payment[]             @relation("CheckoutSessionAttempts")
+  items    CheckoutSessionItem[]
 
   @@map("checkout_sessions")
 }
@@ -914,6 +948,7 @@ model Operator {
   refreshTokens      OperatorRefreshToken[]
   auditLogs          OperatorAuditLog[]
   resolvedSuspicions Suspicion[]
+  decidedDisputes    Dispute[]
 
   @@map("operators")
 }
@@ -996,4 +1031,43 @@ model Suspicion {
   // tipo, por baixo da trava do cron. Do not db push this model without
   // re-applying that SQL.
   @@map("suspicions")
+}
+
+// Disputa de cartao (docs/adr/0015, spec #58): o emissor contesta um pagamento
+// de cartao confirmado. Uma por pagamento. O valor e o bruto nao estornado na
+// abertura, e a tarifa e a constante de 1.500 centavos. A Evidencia e o
+// desfecho ficam nulos ate acontecerem.
+model Dispute {
+  id                   String          @id @default(uuid())
+  storeId              String          @map("store_id")
+  environment          Environment
+  paymentId            String          @unique @map("payment_id")
+  status               DisputeStatus   @default(OPEN)
+  reason               DisputeReason
+  amount               Int
+  fee                  Int
+  currency             String          @default("BRL")
+  respondBy            DateTime        @map("respond_by")
+  evidenceText         String?         @map("evidence_text")
+  evidenceTrackingCode String?         @map("evidence_tracking_code")
+  evidenceDeliveredAt  DateTime?       @map("evidence_delivered_at")
+  evidenceOrderUrl     String?         @map("evidence_order_url")
+  evidenceSubmittedAt  DateTime?       @map("evidence_submitted_at")
+  decidedBy            DisputeDecider? @map("decided_by")
+  decidedByOperatorId  String?         @map("decided_by_operator_id")
+  decisionReason       String?         @map("decision_reason")
+  decidedAt            DateTime?       @map("decided_at")
+  closedAt             DateTime?       @map("closed_at")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+
+  store             Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  payment           Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  decidedByOperator Operator? @relation(fields: [decidedByOperatorId], references: [id], onDelete: Restrict)
+
+  // Lista do lojista, mais recente primeiro, por loja e ambiente.
+  @@index([storeId, environment, createdAt(sort: Desc)])
+  // As abertas vencidas, para o prazo.
+  @@index([status, respondBy])
+  @@map("disputes")
 }

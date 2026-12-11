@@ -19,7 +19,11 @@ describe('PaymentRepository', () => {
     expect(String(prisma.$queryRaw.mock.calls[0][0].join(' '))).toContain('FOR UPDATE');
     expect(prisma.payment.findUnique).toHaveBeenCalledWith({
       where: { id: 'payment-1' },
-      include: { pixCharge: true, items: { orderBy: { createdAt: 'asc' } } },
+      include: {
+        pixCharge: true,
+        items: { orderBy: { createdAt: 'asc' } },
+        dispute: { select: { id: true, status: true, reason: true, amount: true } },
+      },
     });
     expect(payment?.id).toBe('payment-1');
     expect(payment?.totalRefunded).toBe(2_500);
@@ -103,7 +107,11 @@ describe('PaymentRepository', () => {
         id: 'payment-1',
         storeId: 'store-1',
       },
-      include: { pixCharge: true, items: { orderBy: { createdAt: 'asc' } } },
+      include: {
+        pixCharge: true,
+        items: { orderBy: { createdAt: 'asc' } },
+        dispute: { select: { id: true, status: true, reason: true, amount: true } },
+      },
     });
     expect(payment?.id).toBe('payment-1');
   });

@@ -253,6 +253,10 @@ export class Dispute {
     return this._fee;
   }
 
+  get currency(): string {
+    return this._currency;
+  }
+
   get respondBy(): Date {
     return this._respondBy;
   }
@@ -271,6 +275,10 @@ export class Dispute {
 
   get closedAt(): Date | null {
     return this._closedAt;
+  }
+
+  get updatedAt(): Date {
+    return this._updatedAt;
   }
 
   /** What the payment carries about its Disputa. */

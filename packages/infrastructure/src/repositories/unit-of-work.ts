@@ -21,6 +21,7 @@ import { OperatorRepository } from './operator.repository';
 import { OperatorRefreshTokenRepository } from './operator-refresh-token.repository';
 import { OperatorAuditLogRepository } from './operator-audit-log.repository';
 import { SuspicionRepository } from './suspicion.repository';
+import { DisputeRepository } from './dispute.repository';
 
 /**
  * Shared implementation of IUnitOfWork using Prisma.
@@ -60,6 +61,7 @@ export class UnitOfWork implements IUnitOfWork {
           operatorRefreshTokenRepository: new OperatorRefreshTokenRepository(tx),
           operatorAuditLogRepository: new OperatorAuditLogRepository(tx),
           suspicionRepository: new SuspicionRepository(tx),
+          disputeRepository: new DisputeRepository(tx),
         };
 
         return work(repos);
