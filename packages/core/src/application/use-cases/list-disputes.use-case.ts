@@ -1,5 +1,6 @@
 import { DisputeStatus } from '../../domain/entities/dispute.entity';
 import { InternalInvariantError } from '../../domain/errors/internal-invariant.error';
+import { HeldDisputesSummary } from '../../domain/repositories/dispute.repository.interface';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { DisputeView, toDisputeView } from '../services/dispute-view';
@@ -18,6 +19,11 @@ export interface IListDisputesOutput {
   page: number;
   limit: number;
   totalPages: number;
+  /**
+   * The part of `blocked` the Disputas hold (OPEN and UNDER_REVIEW), over
+   * every Disputa of the store and environment, not just this page.
+   */
+  summary: HeldDisputesSummary;
 }
 
 const DEFAULT_LIMIT = 20;
@@ -26,7 +32,8 @@ const MAX_LIMIT = 100;
 /**
  * Use Case: the Disputas of the caller's store and environment, newest first,
  * filtered by status and paginated like the other merchant lists
- * (`page`/`limit`, `total`, `totalPages`).
+ * (`page`/`limit`, `total`, `totalPages`), plus how much of the balance
+ * they hold.
  */
 export class ListDisputesUseCase {
   constructor(private readonly unitOfWork: IUnitOfWork) {}
@@ -47,6 +54,10 @@ export class ListDisputesUseCase {
         offset: (page - 1) * limit,
       });
       const total = await repos.disputeRepository.count(filter);
+      const summary = await repos.disputeRepository.summarizeHeld({
+        storeId: input.storeId,
+        environment: input.environment,
+      });
       const payments = await repos.paymentRepository.findByIdsAndStoreId(
         disputes.map((dispute) => dispute.paymentId),
         input.storeId,
@@ -67,6 +78,7 @@ export class ListDisputesUseCase {
         page,
         limit,
         totalPages: Math.ceil(total / limit),
+        summary,
       };
     });
   }

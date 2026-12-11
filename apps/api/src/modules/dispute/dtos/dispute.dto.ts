@@ -83,4 +83,6 @@ export interface ListDisputesResponseDto {
   page: number;
   limit: number;
   totalPages: number;
+  /** How much of `blocked` the OPEN and UNDER_REVIEW Disputas hold. */
+  summary: { heldCount: number; heldAmount: number };
 }

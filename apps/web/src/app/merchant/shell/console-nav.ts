@@ -6,8 +6,8 @@
  * nomes para manter em dia.
  *
  * Os ícones são desenhados à mão, em `path` de SVG, e não vêm de biblioteca: o
- * console tem doze destinos, e doze caminhos custam menos que uma dependência
- * de ícones que chega inteira no bundle para entregar doze.
+ * console tem treze destinos, e treze caminhos custam menos que uma dependência
+ * de ícones que chega inteira no bundle para entregar treze.
  */
 export interface NavItem {
   /** O rótulo humano. Vira item do trilho e migalha da trilha. */
@@ -30,6 +30,7 @@ const ICON = {
   overview: 'M4 13h7V4H4v9Zm0 7h7v-5H4v5Zm9 0h7v-9h-7v9Zm0-16v5h7V4h-7Z',
   links: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1m-2 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
   payments: 'M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 3h3v3h-3v-3Zm3-3h3v3h-3v-3Z',
+  disputes: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Zm0 5v5m0 3v.01',
   customers:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.9',
   products: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Zm-3 4h18M16 10a4 4 0 0 1-8 0',
@@ -65,6 +66,12 @@ export const CONSOLE_NAV: readonly NavGroup[] = [
         route: '/dashboard/payments',
         hint: 'Todo pagamento, Pix ou cartão, e seu desfecho',
         icon: ICON.payments,
+      },
+      {
+        label: 'Disputas',
+        route: '/dashboard/disputes',
+        hint: 'Compras de cartão contestadas, e o prazo para responder',
+        icon: ICON.disputes,
       },
       {
         label: 'Clientes',

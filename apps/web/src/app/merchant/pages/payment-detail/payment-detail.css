@@ -208,6 +208,17 @@
   text-align: right;
 }
 
+/* ── Selo da Disputa ───────────────────────────────────────────────────── */
+.pd-dispute-seal {
+  display: inline-flex;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.pd-dispute-seal:hover {
+  filter: brightness(1.15);
+}
+
 /* ── Desfecho e tentativas ─────────────────────────────────────────────── */
 .pd-actions {
   display: flex;

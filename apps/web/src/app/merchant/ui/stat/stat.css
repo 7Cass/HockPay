@@ -17,6 +17,14 @@
   color: var(--mer-text);
 }
 
+:host([data-tone='bad']) .value {
+  color: var(--mer-bad);
+}
+
+:host([data-tone='warn']) .value {
+  color: var(--mer-warn);
+}
+
 .delta {
   margin: 0;
   font-size: 11.5px;

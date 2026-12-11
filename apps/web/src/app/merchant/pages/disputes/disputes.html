@@ -1,0 +1,127 @@
+<mer-page-header
+  heading="Disputas"
+  description="Compras de cartão contestadas pelo emissor. O valor fica retido até o desfecho, e você tem 7 dias para responder com uma Evidência."
+>
+  <ng-container pageActions>
+    <button
+      merButton
+      type="button"
+      variant="ghost"
+      iconOnly
+      aria-label="Atualizar"
+      [loading]="disputes.isLoading()"
+      (click)="reload()"
+    >
+      ↻
+    </button>
+  </ng-container>
+</mer-page-header>
+
+<mer-panel [head]="query.touched()">
+  <ng-container panelActions>
+    @if (query.touched()) {
+      <button merButton type="button" variant="ghost" size="sm" (click)="clear()">Limpar</button>
+    }
+  </ng-container>
+
+  <div class="dsp-filters">
+    <mer-field label="Status">
+      <select [value]="params().status" (change)="setStatus($any($event.target).value)">
+        @for (option of statusOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </mer-field>
+  </div>
+</mer-panel>
+
+@if (failure(); as error) {
+  <mer-page-state
+    variant="error"
+    heading="Não foi possível ler as Disputas"
+    [message]="error.message"
+    [code]="error.code"
+  >
+    <button pageStateAction merButton type="button" size="sm" (click)="reload()">
+      Tentar de novo
+    </button>
+  </mer-page-state>
+} @else if (disputes.isLoading() && page().disputes.length === 0) {
+  <mer-page-state variant="loading" message="Lendo as Disputas…" />
+} @else if (isEmpty()) {
+  <mer-page-state variant="empty" heading="Nenhuma Disputa" [message]="emptyMessage()">
+    @if (query.touched()) {
+      <button pageStateAction merButton type="button" size="sm" (click)="clear()">
+        Limpar filtros
+      </button>
+    }
+  </mer-page-state>
+} @else {
+  <mer-panel flush>
+    <mer-table>
+      <table>
+        <thead>
+          <tr>
+            <th>Aberta em</th>
+            <th>Pagamento</th>
+            <th>Motivo</th>
+            <th class="mer-col-num">Valor</th>
+            <th>Prazo</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (dispute of page().disputes; track dispute.id) {
+            <tr class="is-clickable">
+              <td>
+                <span class="mer-cell">
+                  <span class="mer-cell-main mer-num">{{
+                    dispute.openedAt | date: 'dd/MM/yy'
+                  }}</span>
+                  <span class="mer-cell-sub mer-mono">{{ dispute.openedAt | date: 'HH:mm' }}</span>
+                </span>
+              </td>
+
+              <td class="is-flex">
+                <a class="mer-cell" [routerLink]="['/dashboard/disputes', dispute.id]">
+                  <span class="mer-cell-main">
+                    {{ dispute.payment.description || 'Sem descrição' }}
+                  </span>
+                  @let method = methodCell(dispute);
+                  <span class="mer-cell-sub mer-mono">{{ method.card || method.method }}</span>
+                </a>
+              </td>
+
+              <td class="dsp-reason">{{ reasonLabel(dispute.reason) }}</td>
+
+              <td class="mer-col-num">{{ money(dispute.amount) }}</td>
+
+              <td>
+                <span class="dsp-deadline" [attr.data-tone]="deadlineTone(dispute)">
+                  {{ deadline(dispute) }}
+                </span>
+              </td>
+
+              <td>
+                <mer-chip
+                  [status]="dispute.status"
+                  [label]="statusLabel(dispute.status)"
+                  [tone]="statusTone(dispute.status)"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </mer-table>
+
+    <mer-pagination
+      [page]="page().page"
+      [totalPages]="page().totalPages"
+      [total]="page().total"
+      [shown]="page().disputes.length"
+      noun="Disputas"
+      (goTo)="goTo($event)"
+    />
+  </mer-panel>
+}

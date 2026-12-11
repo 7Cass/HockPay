@@ -1,0 +1,295 @@
+<mer-page-header
+  heading="Disputa"
+  backTo="/dashboard/disputes"
+  backLabel="Disputas"
+  description="O emissor contestou esta compra. Responda com uma Evidência dentro do prazo; depois a decisão é da mesa."
+>
+  @if (dispute(); as item) {
+    <ng-container pageStatus>
+      <mer-chip
+        [status]="item.status"
+        [label]="statusLabel(item.status)"
+        [tone]="statusTone(item.status)"
+      />
+    </ng-container>
+  }
+
+  <ng-container pageActions>
+    <button
+      merButton
+      type="button"
+      variant="ghost"
+      iconOnly
+      aria-label="Atualizar"
+      [loading]="data.isLoading()"
+      (click)="reload()"
+    >
+      ↻
+    </button>
+  </ng-container>
+</mer-page-header>
+
+@if (failure(); as error) {
+  <mer-page-state
+    variant="error"
+    heading="Não foi possível ler a Disputa"
+    [message]="error.message"
+    [code]="error.code"
+  >
+    <a pageStateAction merButton routerLink="/dashboard/disputes">Voltar para a lista</a>
+  </mer-page-state>
+} @else if (data.isLoading() && !dispute()) {
+  <mer-page-state variant="loading" message="Lendo a Disputa…" />
+} @else if (dispute(); as item) {
+  <section class="dsp-stats">
+    <mer-stat label="Valor disputado" [value]="money(item.amount)" [note]="outcomeEffect(item)" />
+    <mer-stat
+      label="Tarifa de Disputa"
+      [value]="'−' + money(item.fee)"
+      note="Cobrada na abertura. Não volta, nem quando você ganha."
+    />
+  </section>
+
+  <div class="dsp-grid">
+    <div class="dsp-column">
+      <mer-panel heading="A Disputa" [note]="'#' + item.id.slice(0, 8)">
+        <dl class="dsp-facts">
+          <div>
+            <dt>Pagamento</dt>
+            <dd>
+              <a class="dsp-link" [routerLink]="['/dashboard/payments', item.paymentId]">
+                {{ item.payment.description || 'Sem descrição' }} →
+              </a>
+            </dd>
+          </div>
+          <div>
+            <dt>Motivo</dt>
+            <dd>
+              {{ reasonLabel(item.reason) }}
+              <span class="dsp-quiet mer-mono">{{ item.reason }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Valor disputado</dt>
+            <dd class="mer-num">{{ money(item.amount) }}</dd>
+          </div>
+          <div>
+            <dt>Tarifa de Disputa</dt>
+            <dd class="mer-num">{{ money(item.fee) }}</dd>
+          </div>
+          <div>
+            <dt>Prazo de resposta</dt>
+            <dd class="mer-num">
+              {{ item.respondBy | date: 'dd/MM/yy HH:mm' }}
+              @if (item.status === 'OPEN') {
+                <span class="dsp-deadline" [attr.data-tone]="deadlineTone(item)">
+                  · {{ deadline(item) }}
+                </span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Aberta em</dt>
+            <dd class="mer-num">{{ item.openedAt | date: 'dd/MM/yy HH:mm' }}</dd>
+          </div>
+          <div>
+            <dt>Desfecho</dt>
+            <dd>
+              {{ outcome(item) }}
+              @if (item.closedAt) {
+                <span class="dsp-quiet mer-num">em {{ item.closedAt | date: 'dd/MM/yy' }}</span>
+              }
+            </dd>
+          </div>
+          @if (item.decision?.reason; as reason) {
+            <div>
+              <dt>Motivo da decisão</dt>
+              <dd>{{ reason }}</dd>
+            </div>
+          }
+        </dl>
+      </mer-panel>
+
+      @if (item.status === 'OPEN') {
+        <mer-panel heading="Responder com uma Evidência" note="uma vez só">
+          <p class="dsp-quiet">
+            Explique por que a compra foi legítima. Depois de enviada, a Evidência não se edita, e a
+            Disputa passa para a análise da mesa.
+          </p>
+
+          <div class="dsp-form">
+            <mer-field label="Texto" [note]="text().length + ' / ' + textMax">
+              <textarea
+                id="dsp-text"
+                rows="6"
+                [attr.maxlength]="textMax"
+                placeholder="O pedido foi entregue no endereço do comprador, com assinatura."
+                [value]="text()"
+                (input)="text.set($any($event.target).value)"
+              ></textarea>
+            </mer-field>
+
+            <div class="dsp-row">
+              <mer-field label="Código de rastreio" hint="opcional" grow>
+                <input
+                  id="dsp-tracking"
+                  type="text"
+                  maxlength="100"
+                  placeholder="BR123456789"
+                  [value]="trackingCode()"
+                  (input)="trackingCode.set($any($event.target).value)"
+                />
+              </mer-field>
+
+              <mer-field label="Data de entrega" hint="opcional">
+                <input
+                  id="dsp-delivered"
+                  type="date"
+                  [value]="deliveredAt()"
+                  (input)="deliveredAt.set($any($event.target).value)"
+                />
+              </mer-field>
+            </div>
+
+            <mer-field label="URL do pedido" hint="opcional">
+              <input
+                id="dsp-order-url"
+                type="url"
+                maxlength="2000"
+                placeholder="https://sualoja.com/pedidos/123"
+                [value]="orderUrl()"
+                (input)="orderUrl.set($any($event.target).value)"
+              />
+            </mer-field>
+          </div>
+
+          @if (sendError()) {
+            <mer-notice tone="bad">{{ sendError() }}</mer-notice>
+          }
+
+          <div class="dsp-actions">
+            <button
+              merButton
+              type="button"
+              variant="primary"
+              [disabled]="!canSend()"
+              [loading]="sending()"
+              (click)="send()"
+            >
+              Enviar Evidência
+            </button>
+          </div>
+        </mer-panel>
+      } @else {
+        <mer-panel
+          heading="Evidência"
+          [note]="item.evidence ? 'o que você enviou' : 'sem resposta'"
+        >
+          @if (item.evidence; as evidence) {
+            <dl class="dsp-facts">
+              <div class="dsp-text">
+                <dt>Texto</dt>
+                <dd>{{ evidence.text }}</dd>
+              </div>
+              <div>
+                <dt>Rastreio</dt>
+                <dd class="mer-mono">{{ evidence.trackingCode || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Entregue em</dt>
+                <dd class="mer-num">
+                  {{
+                    evidence.deliveredAt ? (evidence.deliveredAt | date: 'dd/MM/yyyy' : 'UTC') : '—'
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>URL do pedido</dt>
+                <dd class="mer-mono">{{ evidence.orderUrl || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Enviada em</dt>
+                <dd class="mer-num">{{ evidence.submittedAt | date: 'dd/MM/yy HH:mm' }}</dd>
+              </div>
+            </dl>
+          } @else {
+            <p class="dsp-quiet">{{ missingEvidence(item) }}</p>
+          }
+        </mer-panel>
+      }
+    </div>
+
+    <div class="dsp-column">
+      @if (canSimulate()) {
+        <mer-panel heading="Simular o desfecho" note="ambiente de teste">
+          <p class="dsp-quiet">
+            Decida a Disputa agora, sem esperar a mesa. Ganhar devolve o valor ao disponível; perder
+            o tira do saldo de vez.
+          </p>
+
+          @if (simulateError()) {
+            <mer-notice tone="bad">{{ simulateError() }}</mer-notice>
+          }
+
+          <div class="dsp-actions">
+            <button
+              merButton
+              type="button"
+              variant="quiet"
+              [loading]="simulating() === 'win'"
+              [disabled]="!!simulating()"
+              (click)="simulate('win')"
+            >
+              Simular ganho
+            </button>
+            <button
+              merButton
+              type="button"
+              variant="danger"
+              [loading]="simulating() === 'lose'"
+              [disabled]="!!simulating()"
+              (click)="simulate('lose')"
+            >
+              Simular perda
+            </button>
+          </div>
+        </mer-panel>
+      }
+
+      <mer-panel heading="Pagamento" [note]="methodCell(item).method">
+        <dl class="dsp-facts">
+          @if (methodCell(item).card; as card) {
+            <div>
+              <dt>Cartão</dt>
+              <dd class="mer-mono">{{ card }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Bruto</dt>
+            <dd class="mer-num">{{ money(item.payment.amount) }}</dd>
+          </div>
+          <div>
+            <dt>Estornado antes</dt>
+            <dd class="mer-num">{{ money(item.payment.totalRefunded) }}</dd>
+          </div>
+          <div>
+            <dt>Pago em</dt>
+            <dd class="mer-num">
+              {{ item.payment.paidAt ? (item.payment.paidAt | date: 'dd/MM/yy HH:mm') : '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt>External ID</dt>
+            <dd><mer-copy [value]="item.payment.externalId" [truncate]="16" /></dd>
+          </div>
+        </dl>
+
+        <div class="dsp-actions">
+          <a merButton size="sm" [routerLink]="['/dashboard/payments', item.paymentId]">
+            Ver o pagamento →
+          </a>
+        </div>
+      </mer-panel>
+    </div>
+  </div>
+}

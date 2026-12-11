@@ -53,7 +53,10 @@ export type TransactionKind =
   | 'WITHDRAWAL_SENT'
   | 'WITHDRAWAL_REVERSED'
   | 'FEE_CHARGED'
-  | 'ADJUSTMENT';
+  | 'ADJUSTMENT'
+  | 'DISPUTE_OPENED'
+  | 'DISPUTE_WON'
+  | 'DISPUTE_LOST';
 
 export interface LedgerEntry {
   readonly id: string;
@@ -121,16 +124,76 @@ export const LEDGER_LABELS: Readonly<Record<string, string>> = {
   PAYMENT_RECEIVED: 'Pagamento recebido',
   PAYMENT_RELEASED: 'Saldo liberado',
   REFUND_DEDUCTED: 'Estorno debitado',
-  NEGATIVE_COMPENSATED: 'Compensação negativa',
+  NEGATIVE_COMPENSATED: 'Saldo negativo compensado',
   WITHDRAWAL_RESERVED: 'Saque reservado',
   WITHDRAWAL_SENT: 'Saque enviado',
   WITHDRAWAL_REVERSED: 'Saldo devolvido',
   FEE_CHARGED: 'Taxa',
   ADJUSTMENT: 'Ajuste',
+  DISPUTE_OPENED: 'Disputa aberta',
+  DISPUTE_WON: 'Disputa ganha',
+  DISPUTE_LOST: 'Disputa perdida',
 };
 
-export function ledgerLabel(type: string): string {
+/**
+ * A frase de um lançamento. A Tarifa de Disputa é um `FEE_CHARGED` como
+ * qualquer taxa, e é a referência à Disputa que diz qual taxa ela é.
+ */
+export function ledgerLabel(type: string, referenceType?: string): string {
+  if (type === 'FEE_CHARGED' && referenceType?.toUpperCase() === 'DISPUTE') {
+    return 'Tarifa de Disputa';
+  }
   return LEDGER_LABELS[type] ?? type;
+}
+
+/**
+ * Para onde o dinheiro de um lançamento foi.
+ *
+ * A API grava todo lançamento sem sinal (`netAmount` sempre positivo, estorno
+ * e saque inclusive), então o sinal na tela não sai do número: sai do tipo.
+ *
+ * - `credit` entra no saldo da loja;
+ * - `debit` sai dele;
+ * - `move` só troca o dinheiro de balde, e o total não muda — por isso vem
+ *   sem cor e com o caminho (`Disponível → Bloqueado`);
+ * - `info` não move saldo nenhum (o `NEGATIVE_COMPENSATED` conta a história
+ *   de uma liberação que já moveu).
+ */
+export type LedgerDirection = 'credit' | 'debit' | 'move' | 'info';
+
+export interface LedgerFlow {
+  readonly direction: LedgerDirection;
+  /** De que balde para qual, num movimento interno. */
+  readonly route?: string;
+}
+
+const LEDGER_FLOWS: Readonly<Record<string, LedgerFlow>> = {
+  PAYMENT_RECEIVED: { direction: 'credit' },
+  PAYMENT_RELEASED: { direction: 'move', route: 'A receber → Disponível' },
+  REFUND_DEDUCTED: { direction: 'debit' },
+  NEGATIVE_COMPENSATED: { direction: 'info' },
+  WITHDRAWAL_RESERVED: { direction: 'move', route: 'Disponível → Bloqueado' },
+  WITHDRAWAL_SENT: { direction: 'debit' },
+  WITHDRAWAL_REVERSED: { direction: 'move', route: 'Bloqueado → Disponível' },
+  FEE_CHARGED: { direction: 'debit' },
+  DISPUTE_OPENED: { direction: 'move', route: 'Disponível → Bloqueado' },
+  DISPUTE_WON: { direction: 'move', route: 'Bloqueado → Disponível' },
+  DISPUTE_LOST: { direction: 'debit' },
+};
+
+/** Tipo desconhecido (ou o `ADJUSTMENT`, que vai para os dois lados) segue o número. */
+export function ledgerFlow(entry: { type: string; netAmount: number }): LedgerFlow {
+  return (
+    LEDGER_FLOWS[entry.type] ?? {
+      direction: entry.netAmount < 0 ? 'debit' : entry.netAmount > 0 ? 'credit' : 'info',
+    }
+  );
+}
+
+/** O líquido com o sinal da direção: débito negativo, o resto como veio. */
+export function signedNet(entry: { type: string; netAmount: number }): number {
+  const magnitude = Math.abs(entry.netAmount);
+  return ledgerFlow(entry).direction === 'debit' ? -magnitude : magnitude;
 }
 
 /* ── Destinos Pix ─────────────────────────────────────────────────────────── */

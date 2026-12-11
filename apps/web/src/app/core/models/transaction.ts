@@ -7,7 +7,10 @@ export type TransactionType =
   | 'WITHDRAWAL_SENT'
   | 'WITHDRAWAL_REVERSED'
   | 'FEE_CHARGED'
-  | 'ADJUSTMENT';
+  | 'ADJUSTMENT'
+  | 'DISPUTE_OPENED'
+  | 'DISPUTE_WON'
+  | 'DISPUTE_LOST';
 
 export interface TransactionObject {
   id: string;

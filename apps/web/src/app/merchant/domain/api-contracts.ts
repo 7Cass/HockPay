@@ -66,6 +66,14 @@ export {
   type PaymentMethod,
 } from '../../core/models/payment-method';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
+export type {
+  DisputeEvidenceInput,
+  DisputeReason,
+  DisputeStatus,
+  DisputeView,
+  ListDisputesResponse,
+  PaymentDisputeSummary,
+} from '../../core/models/dispute';
 export type { Withdrawal, WithdrawalPolicy, WithdrawalStatus } from '../../core/models/withdrawal';
 export type { PixKeyType } from '../../core/models/bank-account';
 export type { Account } from '../../core/models/account';

@@ -55,6 +55,17 @@ describe('ConsoleShell', () => {
     };
   }
 
+  it('o menu leva às Disputas, logo depois dos Pagamentos', async () => {
+    const shell = await render();
+
+    const links = Array.from(shell.el.querySelectorAll<HTMLAnchorElement>('a[href]')).map((link) =>
+      link.getAttribute('href'),
+    );
+    const payments = links.indexOf('/dashboard/payments');
+    expect(payments).toBeGreaterThanOrEqual(0);
+    expect(links[payments + 1]).toBe('/dashboard/disputes');
+  });
+
   it('fecha a gaveta do celular no Escape, que é a saída de quem não usa o ponteiro', async () => {
     const shell = await render();
 

@@ -30,7 +30,7 @@ import type { Tone } from '../../domain/tone';
     }
   `,
   styleUrl: './stat.css',
-  host: { class: 'mer-stat' },
+  host: { class: 'mer-stat', '[attr.data-tone]': 'tone()' },
 })
 export class MerStat {
   readonly label = input.required<string>();
@@ -49,4 +49,11 @@ export class MerStat {
   readonly delta = input<string | null>();
 
   readonly deltaTone = input<Tone | null>(null);
+
+  /**
+   * O tom do próprio número, para o valor que é um alarme por si (o
+   * disponível negativo). Ausente na regra: número de dinheiro não ganha cor
+   * só por existir.
+   */
+  readonly tone = input<Tone | null>(null);
 }

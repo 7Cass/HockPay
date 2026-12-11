@@ -398,7 +398,7 @@ curl -X POST http://localhost:3000/api/v1/disputes/DISPUTE_ID/simulate/lose \
   -H "Authorization: Bearer hk_test_xxx"
 ```
 
-Leitura: `GET /api/v1/disputes?status=OPEN&page=1&limit=20` e `GET /api/v1/disputes/DISPUTE_ID`, so do ambiente da key. A proxima liberacao (`/dev/simulate/PAYMENT_ID/release` ou o settlement) cobre o disponivel negativo e grava um `NEGATIVE_COMPENSATED` no extrato. `pnpm smoke:dispute` executa estas receitas na CI.
+Leitura: `GET /api/v1/disputes?status=OPEN&page=1&limit=20` e `GET /api/v1/disputes/DISPUTE_ID`, so do ambiente da key. A lista traz `summary { heldCount, heldAmount }`: quanto do bloqueado as Disputas abertas e em analise seguram, qualquer que seja o filtro. A proxima liberacao (`/dev/simulate/PAYMENT_ID/release` ou o settlement) cobre o disponivel negativo e grava um `NEGATIVE_COMPENSATED` no extrato. `pnpm smoke:dispute` executa estas receitas na CI.
 
 ### Decidir uma Disputa pela mesa
 

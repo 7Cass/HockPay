@@ -203,6 +203,11 @@ async function scenarioOpen(ctx) {
       feeEntry.referenceId === dispute.id,
     `The statement has ${JSON.stringify({ openedEntry, feeEntry })}; expected DISPUTE_OPENED 7500 and FEE_CHARGED 1500 on ${dispute.id}.`,
   );
+  const { summary } = await merchant.client.ok('/disputes?status=WON');
+  check(
+    summary?.heldCount === 1 && summary.heldAmount === 7500,
+    `GET /disputes summary is ${JSON.stringify(summary)}; expected the 7500 held, whatever the filter.`,
+  );
 
   step('1. Open: the payment keeps its status and reads the dispute summary');
   const read = await readPayment(testKey, card.id);
@@ -515,6 +520,10 @@ async function scenarioRead(ctx) {
       all.body.disputes.map((dispute) => dispute.id).join() ===
         [ctx.won.dispute.id, ctx.partial.dispute.id].join(),
     `GET /disputes answered ${describe(all)}; expected the two disputes, newest first.`,
+  );
+  check(
+    all.body.summary?.heldCount === 0 && all.body.summary?.heldAmount === 0,
+    `GET /disputes summary was ${JSON.stringify(all.body.summary)}; both are closed, so nothing is held.`,
   );
   const lost = await read('/disputes?status=LOST');
   check(

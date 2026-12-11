@@ -1,8 +1,10 @@
 import {
   LEDGER_QUERY,
   WITHDRAWAL_QUERY,
+  ledgerFlow,
   ledgerLabel,
   ledgerParams,
+  signedNet,
   withdrawalsParams,
 } from './money';
 
@@ -37,6 +39,26 @@ describe('parâmetros do dinheiro', () => {
 
     it('devolve o próprio tipo quando não conhece', () => {
       expect(ledgerLabel('ALGO_NOVO')).toBe('ALGO_NOVO');
+    });
+
+    it('o sinal vem do tipo, porque a API grava todo lançamento sem sinal', () => {
+      // Saída do saldo: negativa.
+      expect(signedNet({ type: 'REFUND_DEDUCTED', netAmount: 2459 })).toBe(-2459);
+      expect(signedNet({ type: 'WITHDRAWAL_SENT', netAmount: 5000 })).toBe(-5000);
+      // Entrada: positiva.
+      expect(signedNet({ type: 'PAYMENT_RECEIVED', netAmount: 9835 })).toBe(9835);
+      // Troca de balde: sem sinal, com o caminho.
+      expect(ledgerFlow({ type: 'WITHDRAWAL_RESERVED', netAmount: 5000 })).toEqual({
+        direction: 'move',
+        route: 'Disponível → Bloqueado',
+      });
+      expect(ledgerFlow({ type: 'PAYMENT_RELEASED', netAmount: 9835 }).direction).toBe('move');
+      expect(ledgerFlow({ type: 'NEGATIVE_COMPENSATED', netAmount: 900 }).direction).toBe('info');
+    });
+
+    it('o ajuste, que vai para os dois lados, segue o número', () => {
+      expect(signedNet({ type: 'ADJUSTMENT', netAmount: -300 })).toBe(-300);
+      expect(ledgerFlow({ type: 'ADJUSTMENT', netAmount: 300 }).direction).toBe('credit');
     });
   });
 

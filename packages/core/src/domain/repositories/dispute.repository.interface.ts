@@ -33,6 +33,12 @@ export interface IDisputeRepository {
   findOverdueOpen(now: Date, take: number): Promise<Array<{ id: string }>>;
 
   /**
+   * How much of the store's `blocked` the Disputas still hold in one
+   * environment: the OPEN and UNDER_REVIEW ones, whatever page is asked.
+   */
+  summarizeHeld(scope: DisputeScope): Promise<HeldDisputesSummary>;
+
+  /**
    * A page of the desk's queue: every store and both environments unless the
    * filter narrows them, newest first.
    */
@@ -55,8 +61,16 @@ export interface DeskDisputeFilter {
   statuses?: DisputeStatus[];
 }
 
-export interface DisputeListFilter {
+export interface DisputeScope {
   storeId: string;
   environment: Environment;
+}
+
+export interface HeldDisputesSummary {
+  heldCount: number;
+  heldAmount: number;
+}
+
+export interface DisputeListFilter extends DisputeScope {
   status?: DisputeStatus;
 }
