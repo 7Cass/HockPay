@@ -10,8 +10,9 @@ import { CardBrand } from '../enums/card-brand.enum';
  * Os numeros seguem a convencao que o integrador ja conhece de outros
  * gateways, passam no Luhn e tem a Bandeira no BIN (4 Visa, 5 Mastercard).
  * O catalogo e publico, mas o checkout hospedado e o dashboard nao dependem de
- * `@hockpay/core`: cada um tem a sua copia (`apps/checkout/src/lib/cards.ts`,
- * `apps/web/.../merchant/domain/charge-outcomes.ts`), e o RUNBOOK a tabela.
+ * `@hockpay/core`: o checkout tem a sua copia do catalogo
+ * (`apps/checkout/src/lib/cards.ts`), o dashboard a dos rotulos de Recusa
+ * (`apps/web/.../merchant/domain/charge-outcomes.ts`), e o RUNBOOK a tabela.
  * Mudou aqui, muda la.
  */
 

@@ -283,6 +283,10 @@ describe('CheckoutPage com cartao', () => {
     expect(within(catalog).getByText('4000 0000 0000 9995')).toBeTruthy();
     expect(within(catalog).getAllByText('Aprovado')).toHaveLength(2);
     expect(within(catalog).getByText('Saldo insuficiente')).toBeTruthy();
+    // O que contesta aprova, e o rotulo avisa que a Disputa vem depois.
+    const contested = within(catalog).getByText('4000 0000 0000 0259').closest('li')!;
+    expect(within(contested).getByText('Visa')).toBeTruthy();
+    expect(within(contested).getByText('Aprovado, contestado em 2 min')).toBeTruthy();
     expect(within(catalog).queryByText(/simulado/i)).toBeNull();
   });
 

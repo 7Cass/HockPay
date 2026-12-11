@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { CARD_BRAND_LABELS, TEST_CARDS, declineReasonLabel, groupCardNumber } from '@/lib/cards';
+import {
+  CARD_BRAND_LABELS,
+  TEST_CARDS,
+  groupCardNumber,
+  testCardOutcomeLabel,
+} from '@/lib/cards';
 import type { Environment } from '@/types/checkout';
 
 interface TestCardsCatalogProps {
@@ -54,7 +59,7 @@ export function TestCardsCatalog({ environment }: TestCardsCatalogProps) {
                 <span className="font-mono text-gray-900">{groupCardNumber(card.number)}</span>
                 <span className="text-gray-500">{CARD_BRAND_LABELS[card.brand]}</span>
                 <span className={card.declineReason ? 'text-red-700' : 'text-green-700'}>
-                  {card.declineReason ? declineReasonLabel(card.declineReason) : 'Aprovado'}
+                  {testCardOutcomeLabel(card)}
                 </span>
               </li>
             ))}

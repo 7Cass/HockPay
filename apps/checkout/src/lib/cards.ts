@@ -37,17 +37,26 @@ export interface TestCardEntry {
   brand: CardBrand;
   /** `null` quando aprova; o codigo da Recusa quando recusa. */
   declineReason: string | null;
+  /** Aprova, e o emissor contesta a compra 2 minutos depois (a Disputa). */
+  contested?: true;
 }
 
 export const TEST_CARDS: readonly TestCardEntry[] = [
   { number: '4242424242424242', brand: 'VISA', declineReason: null },
   { number: '5555555555554444', brand: 'MASTERCARD', declineReason: null },
+  { number: '4000000000000259', brand: 'VISA', declineReason: null, contested: true },
   { number: '4000000000009995', brand: 'VISA', declineReason: 'insufficient_funds' },
   { number: '4000000000009979', brand: 'VISA', declineReason: 'stolen_card' },
   { number: '4000000000000127', brand: 'VISA', declineReason: 'incorrect_cvc' },
   { number: '4000000000000069', brand: 'VISA', declineReason: 'expired_card' },
   { number: '4000000000000002', brand: 'VISA', declineReason: 'generic_decline' },
 ];
+
+/** O que o catalogo diz de cada Cartao de teste: aprova, aprova e e contestado, ou a Recusa. */
+export function testCardOutcomeLabel(card: TestCardEntry): string {
+  if (card.declineReason) return declineReasonLabel(card.declineReason);
+  return card.contested ? 'Aprovado, contestado em 2 min' : 'Aprovado';
+}
 
 /** `4242424242424242` -> `4242 4242 4242 4242`. */
 export function groupCardNumber(digits: string): string {
