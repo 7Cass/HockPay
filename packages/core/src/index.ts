@@ -99,7 +99,7 @@ export * from './domain/errors/invalid-dispute-reason.error';
 export * from './domain/errors/invalid-dispute-evidence.error';
 export * from './domain/errors/payment-not-disputable.error';
 export * from './domain/errors/payment-already-disputed.error';
-export * from './domain/errors/refund-blocked-by-dispute.error';
+export * from './domain/errors/payment-disputed.error';
 export * from './domain/errors/no-current-store.error';
 export * from './domain/errors/slug-already-exists.error';
 export * from './domain/errors/invalid-slug-format.error';

@@ -5,7 +5,7 @@ import { DomainError } from './domain-error';
  * held for the issuer) or LOST (the issuer already took it back). Refunding
  * would return the same money twice. After WON the refund is allowed again.
  */
-export class RefundBlockedByDisputeError extends DomainError {
+export class PaymentDisputedError extends DomainError {
   constructor(paymentId: string, disputeStatus: string) {
     const why =
       disputeStatus === 'LOST'
