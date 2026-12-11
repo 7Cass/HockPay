@@ -290,25 +290,15 @@
             @if (formError()) {
               <mer-notice tone="bad">{{ formError() }}</mer-notice>
             }
+          }
 
-            <dl class="cus-facts">
-              <div>
-                <dt>{{ customer().documentType }}</dt>
-                <dd class="mer-mono">{{ customer().formattedDocument || '—' }}</dd>
-              </div>
-              @if (customer().externalId) {
-                <div>
-                  <dt>External ID</dt>
-                  <dd class="mer-mono">{{ customer().externalId }}</dd>
-                </div>
-              }
-            </dl>
-          } @else {
-            <dl class="cus-facts">
-              <div>
-                <dt>{{ customer().documentType }}</dt>
-                <dd class="mer-mono">{{ customer().formattedDocument || '—' }}</dd>
-              </div>
+          <!-- Documento e External ID não se editam: aparecem nos dois modos. -->
+          <dl class="cus-facts">
+            <div>
+              <dt>{{ customer().documentType }}</dt>
+              <dd class="mer-mono">{{ customer().formattedDocument || '—' }}</dd>
+            </div>
+            @if (!draft()) {
               <div>
                 <dt>E-mail</dt>
                 <dd>{{ customer().email || '—' }}</dd>
@@ -317,12 +307,14 @@
                 <dt>Telefone</dt>
                 <dd>{{ customer().phone || '—' }}</dd>
               </div>
-              @if (customer().externalId) {
-                <div>
-                  <dt>External ID</dt>
-                  <dd class="mer-mono">{{ customer().externalId }}</dd>
-                </div>
-              }
+            }
+            @if (customer().externalId) {
+              <div>
+                <dt>External ID</dt>
+                <dd class="mer-mono">{{ customer().externalId }}</dd>
+              </div>
+            }
+            @if (!draft()) {
               <div>
                 <dt>Cliente desde</dt>
                 <dd>{{ day(customer().createdAt) }}</dd>
@@ -331,8 +323,8 @@
                 <dt>ID</dt>
                 <dd><mer-copy [value]="customer().id" /></dd>
               </div>
-            </dl>
-          }
+            }
+          </dl>
         </mer-panel>
 
         <!-- ─── Endereço ─────────────────────────────────────────────────── -->
