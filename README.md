@@ -15,6 +15,7 @@ HockPay is a developer-first **simulated Pix payments platform**: a full-stack T
 - **Ledger-based financials.** Each store has separate TEST and LIVE accounts with `pending`, `available` and `blocked` balances, plus refunds, receipts, bank accounts and simulated withdrawals that reserve balance through the ledger.
 - **TEST/LIVE environments.** Stores start in TEST. LIVE requires operator approval, and the dashboard session carries the active environment.
 - **Operator console.** A separate principal with its own authentication approves stores for LIVE, changes commercial terms, investigates stores and moves money on a store's behalf. Every decision is written to an append-only audit trail in the same transaction.
+- **Risk engine.** A worker sweep flags LIVE stores with four independent Suspicion types (volume, atypical amount, rapid payments and card decline rate) for the operator to confirm or dismiss. It only flags: no payment is declined and no store is suspended by it.
 - **Clean architecture.** Domain rules, ports and use cases live in `packages/core`. Prisma repositories, a `UnitOfWork` and the other adapters live in `packages/infrastructure`.
 
 ## Architecture
@@ -59,7 +60,7 @@ flowchart LR
 | Path                      | Role                                                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/api`                | REST API: auth, stores, products, payments, payment links, checkout sessions, webhooks, alerts, receipts, financials, bank accounts, withdrawals and operator endpoints. |
-| `apps/worker`             | Async jobs: outbox dispatch, webhook delivery, alerts, expiration, settlement, simulated withdrawals and cleanup.                                                        |
+| `apps/worker`             | Async jobs: outbox dispatch, webhook delivery, alerts, expiration, settlement, simulated withdrawals, the risk sweep and cleanup.                                        |
 | `apps/web`                | Landing page, auth, merchant dashboard and operator console (`/operator`).                                                                                               |
 | `apps/checkout`           | Buyer checkout for checkout sessions and public payment links (`/pay/:token`).                                                                                           |
 | `apps/demo-mediakit`      | Reference study case: a merchant integrating hosted checkout and signed webhooks.                                                                                        |
@@ -92,10 +93,10 @@ pnpm run seed:demo
 GitHub Actions runs on every pull request:
 
 - a production dependency audit, lint and format checks;
-- a full workspace build and a full API typecheck (specs included);
+- a full workspace build and a typecheck with specs included in `api`, `worker`, `checkout`, `core` and `infrastructure` (the Angular tests compile the web specs);
 - unit tests for `core`, `infrastructure`, `api`, `worker`, the checkout, the root scripts and the Angular dashboard;
 - API end-to-end tests;
-- a concurrency, idempotency and webhook-isolation smoke against Dockerized PostgreSQL and Redis.
+- smoke suites against Dockerized PostgreSQL and Redis: database concurrency, idempotency (including Redis going down), the TEST/LIVE environment selector, webhook isolation, the operator console and credit card.
 
 A smaller smoke suite (`p0`, `payment-link`) also runs daily on a schedule and on demand.
 
@@ -116,6 +117,8 @@ pnpm run smoke:webhook-isolation  # a hanging webhook endpoint must not block ot
 pnpm run smoke:idempotency        # concurrent requests with the same Idempotency-Key
 pnpm run smoke:db-concurrency     # database concurrency
 pnpm run smoke:withdrawals        # withdrawal lifecycle
+pnpm run smoke:operator           # operator console, including the risk engine recipes
+pnpm run smoke:card               # credit card with test cards, on payments and checkout sessions
 pnpm run smoke:system             # higher-volume system run
 pnpm run smoke:docker             # starts PostgreSQL/Redis in Docker and runs the default suite
 ```
@@ -125,15 +128,18 @@ pnpm run smoke:docker             # starts PostgreSQL/Redis in Docker and runs t
 Implemented and covered by tests:
 
 - simulated Pix payments and payment links;
+- simulated credit card payments, decided on the spot by a public catalog of test cards;
 - checkout sessions and a product catalog;
 - webhooks, alerts, receipts and refunds;
 - financials and withdrawals;
-- TEST/LIVE environments and the operator console.
+- TEST/LIVE environments and the operator console;
+- a risk engine that flags suspicious LIVE activity for the operator (it never blocks a payment).
 
 Out of scope for now:
 
-- real card, boleto or debit processing (modeled in the schema only);
-- anti-fraud;
+- real card processing (credit card is simulated, with no acquirer);
+- boleto and debit (modeled in the schema only; the API rejects them);
+- automatic anti-fraud actions (the risk engine flags, the operator decides);
 - marketplace and split payments.
 
 [Current State](./docs/CURRENT_STATE.md) is the canonical, feature-by-feature status.
