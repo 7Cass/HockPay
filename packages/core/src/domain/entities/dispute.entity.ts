@@ -179,12 +179,16 @@ export class Dispute {
   }
 
   /**
-   * The merchant's one answer: OPEN -> UNDER_REVIEW. Anything but OPEN is
-   * `DISPUTE_NOT_OPEN`.
+   * The merchant's one answer: OPEN -> UNDER_REVIEW, before the Prazo de
+   * resposta. Anything but OPEN, or an OPEN one past its deadline (lost, even
+   * if the worker has not closed it yet), is `DISPUTE_NOT_OPEN`.
    */
   submitEvidence(input: DisputeEvidenceInput, at: Date = new Date()): void {
     if (this._status !== DISPUTE_STATUS.OPEN) {
       throw new DisputeNotOpenError(this._id, this._status);
+    }
+    if (this.isOverdue(at)) {
+      throw new DisputeNotOpenError(this._id, this._status, this._respondBy);
     }
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (text.length < 1 || text.length > DISPUTE_EVIDENCE_TEXT_MAX) {

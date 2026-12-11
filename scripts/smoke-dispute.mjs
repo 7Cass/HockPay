@@ -1225,6 +1225,13 @@ async function scenarioDeadline(ctx) {
     await makeDeadlineDue(dispute.id);
   }
 
+  step('10. Deadline: late evidence is 409 DISPUTE_NOT_OPEN, whether or not the job ran');
+  const late = await submitEvidence(testKey, opened.apiTest.id, { text: 'Tarde demais.' });
+  check(
+    late.status === 409 && errorCode(late) === 'DISPUTE_NOT_OPEN',
+    `Evidence past the deadline answered ${describe(late)}; expected 409 DISPUTE_NOT_OPEN.`,
+  );
+
   step('10. Deadline: the DisputeJob loses the OPEN ones, by the system, in TEST and LIVE');
   for (const [label, key] of [
     ['apiTest', testKey],

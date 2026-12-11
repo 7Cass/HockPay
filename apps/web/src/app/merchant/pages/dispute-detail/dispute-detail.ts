@@ -11,6 +11,7 @@ import { toApiFailure } from '../../domain/api-error';
 import { paymentMethodCell } from '../../domain/charge-outcomes';
 import {
   EVIDENCE_TEXT_MAX,
+  canAnswerDispute,
   canSimulateDispute,
   deadlineLabel,
   deadlineTone,
@@ -40,8 +41,8 @@ const DECIDERS: Readonly<Record<string, string>> = {
  * O detalhe de uma Disputa: o que está em jogo, a resposta do lojista e o
  * desfecho.
  *
- * A Evidência se envia uma vez só. Por isso o formulário existe só com a
- * Disputa aberta, e depois dela a tela mostra exatamente o que foi enviado,
+ * A Evidência se envia uma vez só e dentro do prazo. Por isso o formulário
+ * existe só com a Disputa aberta e o prazo correndo, e depois dela a tela mostra exatamente o que foi enviado,
  * em leitura — o lojista precisa saber o que a mesa está lendo.
  */
 @Component({
@@ -93,6 +94,11 @@ export class ConsoleDisputeDetail {
   protected readonly orderUrl = signal('');
   protected readonly sending = signal(false);
   protected readonly sendError = signal('');
+
+  /** Aberta e no prazo: vencido, a API já recusa a Evidência. */
+  protected answerable(dispute: DisputeView): boolean {
+    return canAnswerDispute(dispute);
+  }
 
   protected readonly canSend = computed(
     () => this.text().trim().length > 0 && this.text().length <= EVIDENCE_TEXT_MAX,
@@ -178,7 +184,9 @@ export class ConsoleDisputeDetail {
   protected outcome(dispute: DisputeView): string {
     switch (dispute.status) {
       case 'OPEN':
-        return 'Aguardando a sua Evidência';
+        return canAnswerDispute(dispute)
+          ? 'Aguardando a sua Evidência'
+          : 'Prazo vencido sem Evidência';
       case 'UNDER_REVIEW':
         return 'Em análise pela mesa';
       default: {
@@ -200,8 +208,14 @@ export class ConsoleDisputeDetail {
     }
   }
 
-  /** Fechada sem Evidência: o prazo venceu, ou a simulação decidiu antes. */
+  /**
+   * Sem Evidência: o prazo venceu (a perda já veio, ou vem na próxima volta
+   * do job), ou a simulação decidiu antes.
+   */
   protected missingEvidence(dispute: DisputeView): string {
+    if (dispute.status === 'OPEN') {
+      return 'O prazo de resposta passou sem Evidência, e a Disputa será encerrada como perdida.';
+    }
     return dispute.decision?.by === 'SYSTEM'
       ? 'O prazo passou sem resposta, e a Disputa foi perdida.'
       : 'Nenhuma Evidência foi enviada.';

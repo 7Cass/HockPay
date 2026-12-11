@@ -196,6 +196,15 @@ describe('ConsoleDisputeDetail', () => {
     expect(text()).toContain('Perdida');
   });
 
+  it('OPEN past its deadline has no form: the deadline passed, and the loss is on its way', async () => {
+    await open(dispute({ respondBy: new Date(Date.now() - 60_000).toISOString() }));
+
+    expect(el.querySelector('#dsp-text')).toBeNull();
+    expect(button('Enviar Evidência')).toBeUndefined();
+    expect(text()).toContain('O prazo de resposta passou');
+    expect(fact('Prazo de resposta')).toContain('Prazo vencido');
+  });
+
   it('a won one shows the evidence that was sent and the outcome', async () => {
     await open(
       dispute({

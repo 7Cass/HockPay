@@ -1,13 +1,17 @@
 import { DomainError } from './domain-error';
 
 /**
- * Evidencia on a Disputa that is not OPEN. The merchant answers once: after
- * the answer the Disputa is UNDER_REVIEW, and after the outcome it is closed.
+ * Evidencia on a Disputa that is not OPEN, or OPEN past its Prazo de
+ * resposta. The merchant answers once and in time: after the answer the
+ * Disputa is UNDER_REVIEW, after the deadline it is lost, and after the
+ * outcome it is closed.
  */
 export class DisputeNotOpenError extends DomainError {
-  constructor(id: string, status: string) {
+  constructor(id: string, status: string, respondBy?: Date) {
     super(
-      `Dispute ${id} is ${status}: evidence is only accepted while it is OPEN`,
+      respondBy
+        ? `Dispute ${id} passed its response deadline (${respondBy.toISOString()}): evidence is no longer accepted`
+        : `Dispute ${id} is ${status}: evidence is only accepted while it is OPEN`,
       'DISPUTE_NOT_OPEN',
     );
   }

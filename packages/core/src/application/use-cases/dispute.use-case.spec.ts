@@ -476,6 +476,43 @@ describe('Disputa: Evidencia', () => {
     expect(h.events()).toHaveLength(eventsBefore);
   });
 
+  it('passado o prazo de resposta, a Evidencia volta DISPUTE_NOT_OPEN e a Disputa segue OPEN para a perda no prazo', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-01T12:00:00.000Z'));
+      const h = makeHarness();
+      const { dispute: opened } = await h.dispute((await h.card()).id);
+      const eventsBefore = h.events().length;
+
+      vi.setSystemTime(new Date('2026-12-08T12:00:00.000Z'));
+
+      await expect(h.evidence(opened.id, { text: 'Tarde demais.' })).rejects.toMatchObject({
+        code: 'DISPUTE_NOT_OPEN',
+      });
+      expect(h.disputes.get(opened.id)?.status).toBe('OPEN');
+      expect(h.disputes.get(opened.id)?.evidence).toBeNull();
+      expect(h.events()).toHaveLength(eventsBefore);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('um minuto antes do prazo, a Evidencia ainda entra', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-01T12:00:00.000Z'));
+      const h = makeHarness();
+      const { dispute: opened } = await h.dispute((await h.card()).id);
+
+      vi.setSystemTime(new Date('2026-12-08T11:59:00.000Z'));
+      const { dispute } = await h.evidence(opened.id, { text: 'No limite.' });
+
+      expect(dispute.status).toBe('UNDER_REVIEW');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('outra loja ou outro ambiente nao enxergam a Disputa', async () => {
     const h = makeHarness();
     const { dispute: opened } = await h.dispute((await h.card()).id);

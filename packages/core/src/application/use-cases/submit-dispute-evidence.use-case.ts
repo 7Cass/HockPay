@@ -23,7 +23,9 @@ export interface ISubmitDisputeEvidenceOutput {
 /**
  * Use Case: the merchant answers a Disputa with its Evidencia.
  *
- * Once: OPEN -> UNDER_REVIEW, and anything else is `DISPUTE_NOT_OPEN`. No
+ * Once and in time: OPEN -> UNDER_REVIEW before `respondBy`. Anything else,
+ * including an OPEN one the DisputeJob has not lost yet, is
+ * `DISPUTE_NOT_OPEN`. No
  * money moves. `dispute.evidence_submitted` goes to the outbox in the same
  * transaction. The API wraps `executeInTransaction` in the Idempotency-Key, so
  * a replay returns the stored answer instead of a 409.

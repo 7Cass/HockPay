@@ -81,6 +81,18 @@ export function deadlineLabel(
   return 'menos de 1 h';
 }
 
+/**
+ * O lojista ainda pode responder: a Disputa está aberta e o Prazo de resposta
+ * não passou. Vencido, a API recusa a Evidência (`DISPUTE_NOT_OPEN`) mesmo
+ * antes de o job encerrar a Disputa como perdida.
+ */
+export function canAnswerDispute(
+  dispute: { status: string; respondBy: string },
+  now: number = Date.now(),
+): boolean {
+  return dispute.status === 'OPEN' && new Date(dispute.respondBy).getTime() > now;
+}
+
 /** O prazo aperta quando falta menos de um dia. */
 export function deadlineTone(
   dispute: { status: string; respondBy: string },

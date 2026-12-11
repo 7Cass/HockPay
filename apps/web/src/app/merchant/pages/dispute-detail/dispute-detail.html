@@ -110,7 +110,7 @@
         </dl>
       </mer-panel>
 
-      @if (item.status === 'OPEN') {
+      @if (answerable(item)) {
         <mer-panel heading="Responder com uma Evidência" note="uma vez só">
           <p class="dsp-quiet">
             Explique por que a compra foi legítima. Depois de enviada, a Evidência não se edita, e a

@@ -381,7 +381,7 @@ curl -X POST http://localhost:3000/api/v1/payments/PAYMENT_ID/simulate/dispute \
 
 A resposta e `{ dispute, payment }`. O valor e o bruto nao estornado: sai do disponivel para o bloqueado, e a Tarifa de Disputa de R$ 15,00 sai do disponivel, que pode ficar negativo. O pagamento mantem o status (`CONFIRMED` ou `RELEASED`) e ganha `dispute { id, status, reason, amount }`. Enquanto a Disputa estiver aberta ou em analise, o estorno volta `409` `PAYMENT_DISPUTED`; com o disponivel negativo, o saque e recusado.
 
-A resposta do lojista, uma so, passa a Disputa a `UNDER_REVIEW`. A mesma `Idempotency-Key` devolve a mesma resposta; uma segunda resposta e `409` `DISPUTE_NOT_OPEN`:
+A resposta do lojista, uma so, passa a Disputa a `UNDER_REVIEW`. A mesma `Idempotency-Key` devolve a mesma resposta; uma segunda resposta, ou uma resposta depois do `respondBy` (mesmo antes de o DisputeJob perder a Disputa), e `409` `DISPUTE_NOT_OPEN`:
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/disputes/DISPUTE_ID/evidence \
