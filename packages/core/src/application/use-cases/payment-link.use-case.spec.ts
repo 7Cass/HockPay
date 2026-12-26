@@ -863,7 +863,7 @@ describe('PaymentLink use cases', () => {
           publicToken: 'public-token',
           environment: Environment.TEST,
           customer: { document: '52998224725' },
-        } as any),
+        }),
       ).rejects.toThrow('Payment link has expired');
 
       expect(committed).toBe(true);

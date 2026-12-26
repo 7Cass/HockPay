@@ -42,8 +42,8 @@
     "db:deploy": "pnpm --filter @hockpay/database db:migrate:deploy"
   },
   "devDependencies": {
-    "prettier": "3.10.2",
-    "turbo": "^2.11.14"
+    "prettier": "3.10.3",
+    "turbo": "^2.11.17"
   },
   "workspaces": [
     "apps/*",

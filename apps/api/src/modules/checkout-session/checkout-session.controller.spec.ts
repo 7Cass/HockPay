@@ -174,7 +174,7 @@ describe('CheckoutSessionController', () => {
     );
 
     await expect(
-      controller.fulfillSession('token', { customer: {} } as any, {} as any),
+      controller.fulfillSession('token', { customer: {} }, {} as any),
     ).rejects.toBeInstanceOf(CustomerIdentityConflictError);
   });
 

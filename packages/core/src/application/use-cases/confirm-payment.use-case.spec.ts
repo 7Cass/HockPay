@@ -199,7 +199,7 @@ describe('ConfirmPaymentUseCase', () => {
     };
 
     await expect(
-      new ConfirmPaymentUseCase(unitOfWork as any).execute({
+      new ConfirmPaymentUseCase(unitOfWork).execute({
         storeId: 'store-1',
         paymentId: payment.id,
         callerEnvironment: Environment.TEST,
@@ -238,7 +238,7 @@ describe('ConfirmPaymentUseCase', () => {
     };
 
     await expect(
-      new ConfirmPaymentUseCase(unitOfWork as any).execute({
+      new ConfirmPaymentUseCase(unitOfWork).execute({
         storeId: 'store-1',
         paymentId: payment.id,
         callerEnvironment: Environment.TEST,
@@ -362,7 +362,7 @@ describe('ConfirmPaymentUseCase', () => {
     };
 
     await expect(
-      new ConfirmPaymentUseCase(unitOfWork as any).execute({
+      new ConfirmPaymentUseCase(unitOfWork).execute({
         storeId: 'store-1',
         paymentId: payment.id,
         callerEnvironment: Environment.TEST,

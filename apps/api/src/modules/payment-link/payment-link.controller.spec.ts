@@ -111,7 +111,7 @@ describe('PaymentLinkController', () => {
         {
           items: [{ productId: 'product-1', quantity: 1 }],
           title: 'Catalog order',
-        } as any,
+        },
         'store-1',
         Environment.TEST,
         {
