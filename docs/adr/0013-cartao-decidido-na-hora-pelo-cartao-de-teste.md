@@ -6,7 +6,7 @@ A ordem das checagens e contrato. Formato invalido (Luhn, mes, ano, CVV, titular
 
 Do cartao o Hockpay guarda so a **Bandeira**, os 4 ultimos digitos e a validade, em colunas tipadas do pagamento. O numero inteiro e o CVV nao tem coluna, nao entram em resposta, evento ou log, e o request so deixa no banco o hash que a idempotencia ja guardava. Um replay devolve a resposta guardada e nao autoriza de novo.
 
-O cartao nao passa por `PENDING`, nao cria cobranca Pix e nao expira (`expires_at` nulo). Aprovado segue o acerto do Pix confirmado, com a mesma taxa e o mesmo prazo da condicao comercial (`0008`); recusado nao toca no ledger. Como o resultado ja foi decidido, as simulacoes `confirm`, `fail` e `expire` recusam cartao com `409`; `release` continua valendo.
+O cartao nao passa por `PENDING`, nao cria cobranca Pix e nao expira (`expires_at` nulo). Aprovado segue o acerto do Pix confirmado, com a taxa e o prazo da linha do cartao na condicao comercial (`0016`); recusado nao toca no ledger. Como o resultado ja foi decidido, as simulacoes `confirm`, `fail` e `expire` recusam cartao com `409`; `release` continua valendo.
 
 ## Considered Options
 
@@ -17,4 +17,6 @@ O cartao nao passa por `PENDING`, nao cria cobranca Pix e nao expira (`expires_a
 
 Emendada pela `0015`: o oitavo Cartao de teste, `4000000000000259`, aprova como os outros e agenda uma Disputa para 2 minutos depois da aprovacao, que o `DisputeJob` abre em TEST e em LIVE. O resto desta decisao continua valendo.
 
-Reabre com adquirente de verdade, ou quando taxa e prazo passarem a depender do metodo.
+Emendada pela `0016`: o cartao tinha a mesma taxa e o mesmo prazo do Pix, e passou a ter os dele.
+
+Reabre com adquirente de verdade.

@@ -16,3 +16,5 @@ Os centesimos existem porque a media das transacoes rapidas quase sempre fica ab
 Reabre quando um tipo nao couber no molde. A Taxa de Recusa, por exemplo, precisa do tamanho da amostra.
 
 Emendada pela `0014`: a Taxa de Recusa tem amostra minima antes do molde e guarda o tamanho da amostra em `sample_size`, uma coluna nula que so ela preenche. O resto desta decisao continua valendo.
+
+Emendada pela `0017`: no Indice de Disputa o Limiar e so o piso, e o corte da janela vale para as Disputas, e nao para as vendas.

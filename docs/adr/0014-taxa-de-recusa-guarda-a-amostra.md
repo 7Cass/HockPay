@@ -15,4 +15,6 @@ Esta ADR emenda a `0012` so nesse ponto. A independencia entre os tipos, o corte
 - **Guardar a amostra e nao a taxa.** A medida, o Limiar e a Referencia deixariam de estar na unidade de uma comparacao, e "medida >= limiar" deixaria de ser a regra lida direto da linha.
 - **Sem amostra minima, so com o piso.** Uma loja nova com 1 cartao recusado levantaria uma Suspeita de 100%.
 
+Emendada pela `0017`: o Indice de Disputa tambem preenche `sample_size`, com os cartoes aprovados. A amostra minima dele e de Disputas, e nao de tentativas.
+
 Reabre quando outro tipo precisar de um numero que nao seja da mesma unidade da linha.

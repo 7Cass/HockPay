@@ -41,7 +41,7 @@ export function isDisputeReason(value: unknown): value is DisputeReason {
 
 /**
  * The Tarifa de Disputa, in cents. A constant, outside the store's commercial
- * terms (docs/adr/0008): it is charged when the Disputa opens and never comes
+ * terms (docs/adr/0015): it is charged when the Disputa opens and never comes
  * back, won or lost.
  */
 export const DISPUTE_FEE = 1500;

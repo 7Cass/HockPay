@@ -31,19 +31,23 @@ O que o **Motor de risco** levanta sobre uma loja, com a evidencia como estava n
 _Avoid_: alerta, anomalia, flag, caso
 
 **Tipo de Suspeita**:
-O padrao que uma **Suspeita** aponta: **Volume** (dinheiro demais pago na janela), **Valor atipico** (um pagamento muito acima do ticket medio da loja), **Transacoes rapidas** (pagamentos demais criados em pouco tempo) ou **Taxa de Recusa** (cartoes demais recusados na janela). Os tipos sao independentes: o mesmo movimento pode levantar uma **Suspeita** de cada.
+O padrao que uma **Suspeita** aponta: **Volume** (dinheiro demais pago na janela), **Valor atipico** (um pagamento muito acima do ticket medio da loja), **Transacoes rapidas** (pagamentos demais criados em pouco tempo), **Taxa de Recusa** (cartoes demais recusados na janela) ou **Indice de Disputa** (**Disputas** demais para o que a loja vendeu no cartao). Os tipos sao independentes: o mesmo movimento pode levantar uma **Suspeita** de cada.
 _Avoid_: velocity, ticket alto, rajada
 
 **Taxa de Recusa**:
 O **Tipo de Suspeita** do teste de cartao: a parte das tentativas de cartao LIVE da ultima hora que terminou em **Recusa**, de qualquer motivo e de qualquer origem (API ou tentativa do checkout). Tentativa e todo cartao LIVE criado na janela, aprovado ou recusado; Pix falho ou expirado nao conta. So e julgada com ao menos 10 tentativas na janela, e a **Suspeita** guarda quantas foram: "70% (7 de 10 tentativas)".
 _Avoid_: taxa de falha, taxa de erro, decline rate (na conversa)
 
+**Indice de Disputa**:
+O **Tipo de Suspeita** da loja contestada demais: as **Disputas** LIVE abertas nos ultimos 30 dias, qualquer que seja o desfecho, divididas pelos cartoes LIVE aprovados nos mesmos 30 dias, com teto de 100%, que e tambem o indice de quem nao vendeu nada neles. So e julgado com ao menos 3 Disputas, sem contar as que uma **Suspeita** anterior ja contou.
+_Avoid_: taxa de Disputa (confunde com a **Tarifa de Disputa**), indice de chargeback, dispute rate (na conversa)
+
 **Media da loja**:
-A linha de base de uma loja para um **Tipo de Suspeita**, tirada do movimento LIVE anterior a janela, na unidade do tipo: dinheiro por hora no **Volume**, ticket medio no **Valor atipico**, pagamentos por 10 minutos nas **Transacoes rapidas**, a taxa de **Recusa** historica, em pontos-base, na **Taxa de Recusa** (zero quando a historia tem menos de 10 tentativas).
+A linha de base de uma loja para um **Tipo de Suspeita**, tirada do movimento LIVE anterior a janela, na unidade do tipo: dinheiro por hora no **Volume**, ticket medio no **Valor atipico**, pagamentos por 10 minutos nas **Transacoes rapidas**, a taxa de **Recusa** historica, em pontos-base, na **Taxa de Recusa** (zero quando a historia tem menos de 10 tentativas), o indice dos 30 dias anteriores, em pontos-base, no **Indice de Disputa**.
 _Avoid_: referencia da loja, baseline
 
 **Limiar**:
-O que a medida da janela precisa alcancar para levantar a **Suspeita**: o maior entre um multiplo da **Media da loja** e um piso fixo do tipo. A **Referencia** e qual dos dois venceu.
+O que a medida da janela precisa alcancar para levantar a **Suspeita**: o maior entre um multiplo da **Media da loja** e um piso fixo do tipo. No **Indice de Disputa** e so o piso, 1,5%: ter muita **Disputa** nunca e o normal de uma loja. A **Referencia** e qual dos dois venceu.
 _Avoid_: gatilho, threshold (na conversa)
 
 **Referencia**:
@@ -55,6 +59,20 @@ _Avoid_: referencia da loja (para a **Media da loja**)
 **Alerta**:
 Aviso que o lojista configura para receber, no canal dele, quando um evento da propria loja acontece. Nao tem relacao com **Suspeita**.
 _Avoid_: notificacao
+
+## Condicao comercial
+
+**Condicao comercial**:
+O que a loja paga e quando recebe, em uma linha por metodo de pagamento (Pix e cartao): taxa percentual, taxa fixa e **Prazo de liberacao**. So um **Operador** a muda, a condicao inteira de uma vez e com motivo, e a mudanca so vale para pagamento novo.
+_Avoid_: plano, tarifario, contrato
+
+**Liberacao**:
+O momento em que o liquido de um pagamento confirmado deixa de estar a receber e vira saldo disponivel.
+_Avoid_: liquidacao, repasse, settlement (na conversa)
+
+**Prazo de liberacao**:
+Quantos dias corridos, no calendario de Brasilia, separam a confirmacao de um pagamento da **Liberacao** dele: pago na segunda com prazo de 1 dia, libera na virada para terca. E fixado no pagamento quando ele nasce, junto com a taxa.
+_Avoid_: prazo de liquidacao, prazo de recebimento
 
 ## Cartao
 
@@ -89,9 +107,9 @@ Ate quando o lojista pode enviar a Evidencia: 7 dias corridos depois da abertura
 _Avoid_: deadline, vencimento
 
 **Tarifa de Disputa**:
-Os R$ 15,00 cobrados do disponivel quando a Disputa abre. Constante, fora da Condicao comercial, e nunca volta, nem quando o lojista ganha.
-_Avoid_: multa, taxa de chargeback
+Os R$ 15,00 cobrados do disponivel quando a Disputa abre. Constante, fora da **Condicao comercial**, e nunca volta, nem quando o lojista ganha.
+_Avoid_: multa, taxa de Disputa, taxa de chargeback
 
 **Saldo negativo**:
-O disponivel abaixo de zero, que so a abertura de uma Disputa produz. Enquanto dura, a loja nao saca, e as proximas liberacoes o cobrem primeiro (`NEGATIVE_COMPENSATED` no extrato). O pendente e o bloqueado nunca ficam negativos.
+O disponivel abaixo de zero, que so a abertura de uma Disputa produz. Enquanto dura, a loja nao saca, e as proximas **Liberacoes** o cobrem primeiro (`NEGATIVE_COMPENSATED` no extrato). O pendente e o bloqueado nunca ficam negativos.
 _Avoid_: divida, saldo devedor
