@@ -557,7 +557,7 @@ async function scenarioAutomaticRelease() {
   // O mais antigo manda na data. O outro so soma se for do mesmo dia: a virada
   // em Brasilia pode cair entre as duas confirmacoes.
   const sameDay = (await read(pendingId)).expectedReleaseAt === before.expectedReleaseAt;
-  const other = sameDay ? 9835 : 0;
+  const other = sameDay ? 9881 : 0;
   const checkNextRelease = async (amount) => {
     const expected = JSON.stringify({ at: before.expectedReleaseAt, amount });
     const bySession = await merchant.client.ok('/accounts/me');
@@ -578,7 +578,7 @@ async function scenarioAutomaticRelease() {
       );
     }
   };
-  await checkNextRelease(9835 + other);
+  await checkNextRelease(9881 + other);
 
   step('3b. Release: a partial refund comes off the next release, with its part of the fee');
   await merchant.client.ok('/refunds', {
@@ -586,8 +586,8 @@ async function scenarioAutomaticRelease() {
     headers: { 'Idempotency-Key': `smoke-release-refund-${runId}` },
     body: { paymentId: oldId, amount: 4000 },
   });
-  // Dos 165 de taxa voltam 66: o liquido cai 3.934.
-  await checkNextRelease(9835 - 3934 + other);
+  // Dos 119 de taxa voltam 48: o liquido cai 3.952.
+  await checkNextRelease(9881 - 3952 + other);
 }
 
 // ---------------------------------------------------------------------------
