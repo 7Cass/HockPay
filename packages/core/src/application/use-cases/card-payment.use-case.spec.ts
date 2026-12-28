@@ -15,6 +15,7 @@ import { ConfirmPaymentUseCase } from './confirm-payment.use-case';
 import { ExpirePaymentUseCase } from './expire-payment.use-case';
 import { FailPaymentUseCase } from './fail-payment.use-case';
 import { ReleasePaymentUseCase } from './release-payment.use-case';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 /**
  * Cartao de credito pela API, pelo caso de uso de criar pagamento, com o
@@ -36,9 +37,7 @@ function storeAt(liveStatus: StoreLiveStatus): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus,
-    settlementDays: 2,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 2 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
@@ -648,8 +647,8 @@ describe('data prevista da Liberacao', () => {
     vi.useRealTimers();
   });
 
-  const shorten = (store: Store, settlementDays: number) =>
-    store.updateCommercialTerms({ feePercent: 1.5, feeFixed: 15, settlementDays });
+  const shorten = (store: Store, releaseDays: number) =>
+    store.updateCommercialTerms(sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays }));
 
   it('o cartao aprovado ja nasce com ela, na resposta, no banco e no evento', async () => {
     const h = makeHarness();

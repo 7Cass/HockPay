@@ -69,6 +69,8 @@ export {
   type CardBrand,
   type PaymentMethod,
 } from '../../core/models/payment-method';
+// As linhas da Condição comercial, na mesma ordem em que a mesa as muda.
+export { COMMERCIAL_TERMS_METHODS, type MethodTerms } from '../../core/models/commercial-terms';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
 // O status e o motivo da Disputa com as mesmas palavras da mesa.
 export {

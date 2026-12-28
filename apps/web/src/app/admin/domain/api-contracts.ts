@@ -45,6 +45,13 @@ export {
   type CardBrand,
   type PaymentMethod,
 } from '../../core/models/payment-method';
+// A Condição comercial tem as mesmas linhas para quem a muda e para quem a lê.
+export {
+  COMMERCIAL_TERMS_METHODS,
+  type CommercialTerms,
+  type CommercialTermsMethod,
+  type MethodTerms,
+} from '../../core/models/commercial-terms';
 export type { WebhookConfig, WebhookLog } from '../../core/models/webhook';
 export type { TransactionObject } from '../../core/models/transaction';
 export type { BankAccount } from '../../core/models/bank-account';

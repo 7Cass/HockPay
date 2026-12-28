@@ -9,6 +9,11 @@ import { OperatorStoreDetail } from './store-detail';
 
 const API = 'http://localhost:3000/api/v1';
 
+const TERMS: AdminStore['commercialTerms'] = {
+  PIX: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+  CREDIT_CARD: { feePercent: 3.5, feeFixed: 25, releaseDays: 60 },
+};
+
 function store(overrides: Partial<AdminStore> = {}): AdminStore {
   return {
     id: 'store-1',
@@ -19,9 +24,7 @@ function store(overrides: Partial<AdminStore> = {}): AdminStore {
     liveStatus: 'APPROVED',
     liveStatusReason: 'Documentos conferem.',
     liveStatusChangedAt: '2026-09-01T12:00:00.000Z',
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: TERMS,
     createdAt: '2026-08-01T12:00:00.000Z',
     updatedAt: '2026-09-01T12:00:00.000Z',
     ...overrides,
@@ -147,10 +150,27 @@ describe('OperatorStoreDetail', () => {
   it('starts the form on the condition the store has today', async () => {
     await open();
 
-    expect(field('fee-percent').value).toBe('1.5');
-    expect(field('fee-fixed').value).toBe('15');
-    expect(field('settlement-days').value).toBe('30');
+    expect(field('fee-percent-PIX').value).toBe('1.5');
+    expect(field('fee-fixed-PIX').value).toBe('15');
+    expect(field('release-days-PIX').value).toBe('30');
+    expect(field('fee-percent-CREDIT_CARD').value).toBe('3.5');
+    expect(field('fee-fixed-CREDIT_CARD').value).toBe('25');
+    expect(field('release-days-CREDIT_CARD').value).toBe('60');
     expect(saveButton().disabled).toBe(true);
+  });
+
+  it('names the method of every field, in one group per method', async () => {
+    await open();
+
+    const groups = Array.from(el.querySelectorAll('.terms fieldset'));
+    expect(groups.map((group) => group.querySelector('legend')?.textContent?.trim())).toEqual([
+      'Pix',
+      'Cartão de crédito',
+    ]);
+    for (const input of el.querySelectorAll<HTMLInputElement>('.terms fieldset input')) {
+      expect(input.labels).toHaveLength(1);
+    }
+    expect(el.querySelectorAll('.terms textarea')).toHaveLength(1);
   });
 
   it('shows the before and the after only once something actually changed', async () => {
@@ -158,10 +178,25 @@ describe('OperatorStoreDetail', () => {
 
     expect(el.querySelector('[data-testid="terms-diff"]')).toBeNull();
 
-    await type('fee-percent', '2.9');
+    await type('fee-percent-PIX', '2.9');
 
     const rows = Array.from(el.querySelectorAll('[data-testid="terms-diff"] tbody tr'));
-    expect(rows.map((row) => row.classList.contains('is-changed'))).toEqual([true, false, false]);
+    expect(rows.map((row) => row.classList.contains('is-changed'))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(rows.map((row) => row.querySelector('td')?.textContent?.trim())).toEqual([
+      'Pix · Taxa variável',
+      'Pix · Taxa fixa',
+      'Pix · Prazo de liberação',
+      'Cartão de crédito · Taxa variável',
+      'Cartão de crédito · Taxa fixa',
+      'Cartão de crédito · Prazo de liberação',
+    ]);
     const [before, after] = Array.from(rows[0].querySelectorAll('td.adm-col-num')).map((td) =>
       td.textContent.trim(),
     );
@@ -170,7 +205,7 @@ describe('OperatorStoreDetail', () => {
 
   it('will not send a change without a reason', async () => {
     await open();
-    await type('fee-percent', '2.9');
+    await type('fee-percent-PIX', '2.9');
 
     expect(saveButton().disabled).toBe(true);
 
@@ -183,45 +218,78 @@ describe('OperatorStoreDetail', () => {
     await open();
     await type('terms-reason', 'Renegociação anual.');
 
-    await type('fee-percent', '150');
+    await type('fee-percent-PIX', '150');
     expect(el.querySelector('.adm-field-error')?.textContent).toContain('fora da faixa');
     expect(saveButton().disabled).toBe(true);
 
-    await type('fee-percent', '2.9');
-    await type('settlement-days', '2.5');
+    await type('fee-percent-PIX', '2.9');
+    await type('release-days-PIX', '2.5');
     expect(saveButton().disabled).toBe(true);
 
     httpMock.expectNone(`${API}/operator/stores/store-1/commercial-terms`);
   });
 
-  it('sends the three fields together, with the reason', async () => {
+  it('blocks on the card line alone, and points at the field that is wrong', async () => {
+    await open();
+    await type('terms-reason', 'Renegociação anual.');
+    await type('fee-percent-PIX', '1.19');
+    await type('release-days-CREDIT_CARD', '91');
+
+    expect(saveButton().disabled).toBe(true);
+    expect(field('release-days-CREDIT_CARD').getAttribute('aria-invalid')).toBe('true');
+    expect(field('release-days-PIX').getAttribute('aria-invalid')).toBe('false');
+    expect(el.querySelectorAll('.adm-field-error')).toHaveLength(1);
+
+    // Um campo vazio na outra linha não apaga o aviso.
+    await type('fee-percent-PIX', '');
+    expect(el.querySelectorAll('.adm-field-error')).toHaveLength(1);
+
+    httpMock.expectNone(`${API}/operator/stores/store-1/commercial-terms`);
+  });
+
+  it('will not send with a field left empty in any line', async () => {
+    await open();
+    await type('terms-reason', 'Renegociação anual.');
+    await type('fee-percent-PIX', '1.19');
+    await type('fee-fixed-CREDIT_CARD', '');
+
+    expect(saveButton().disabled).toBe(true);
+    expect(el.querySelector('[data-testid="terms-diff"]')).toBeNull();
+  });
+
+  it('sends the whole condition with the reason, also when only one line changed', async () => {
     await open();
 
-    await type('fee-percent', '2.9');
-    await type('fee-fixed', '39');
+    await type('fee-percent-PIX', '2.9');
+    await type('fee-fixed-PIX', '39');
     await type('terms-reason', 'Renegociação anual.');
 
     saveButton().click();
 
     const request = httpMock.expectOne(`${API}/operator/stores/store-1/commercial-terms`);
     expect(request.request.body).toEqual({
-      feePercent: 2.9,
-      feeFixed: 39,
-      settlementDays: 30,
+      commercialTerms: {
+        PIX: { feePercent: 2.9, feeFixed: 39, releaseDays: 30 },
+        CREDIT_CARD: TERMS.CREDIT_CARD,
+      },
       reason: 'Renegociação anual.',
     });
 
-    request.flush({ store: store({ feePercent: 2.9, feeFixed: 39 }) });
+    request.flush({
+      store: store({
+        commercialTerms: { ...TERMS, PIX: { feePercent: 2.9, feeFixed: 39, releaseDays: 30 } },
+      }),
+    });
     await settle();
 
     expect(el.querySelector('[data-testid="terms-diff"]')).toBeNull();
-    expect(field('fee-percent').value).toBe('2.9');
+    expect(field('fee-percent-PIX').value).toBe('2.9');
     expect(el.querySelector<HTMLTextAreaElement>('#terms-reason')!.value).toBe('');
   });
 
   it('says the change reaches only new payments, also when it shortens the term', async () => {
     await open();
-    await type('settlement-days', '2');
+    await type('release-days-PIX', '2');
 
     const terms = el.querySelector('.terms')!.textContent.replace(/\s+/g, ' ');
     expect(terms).toContain('A mudança vale só para pagamentos novos');
@@ -232,13 +300,15 @@ describe('OperatorStoreDetail', () => {
   it('puts the form back where it was when the change is discarded', async () => {
     await open();
 
-    await type('fee-percent', '9');
+    await type('fee-percent-PIX', '9');
+    await type('fee-percent-CREDIT_CARD', '9');
     await type('terms-reason', 'Testando.');
 
     el.querySelector<HTMLButtonElement>('.terms-actions [data-variant="quiet"]')!.click();
     await settle();
 
-    expect(field('fee-percent').value).toBe('1.5');
+    expect(field('fee-percent-PIX').value).toBe('1.5');
+    expect(field('fee-percent-CREDIT_CARD').value).toBe('3.5');
     expect(el.querySelector<HTMLTextAreaElement>('#terms-reason')!.value).toBe('');
     expect(el.querySelector('[data-testid="terms-diff"]')).toBeNull();
   });

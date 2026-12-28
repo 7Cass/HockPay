@@ -38,7 +38,7 @@ function makeStore() {
     name: 'Hockpay Store',
     isActive: true,
     isLiveEnabled: () => true,
-    settlementDays: 2,
+    termsFor: () => ({ feePercent: 0, feeFixed: 0, releaseDays: 2 }),
   };
 }
 

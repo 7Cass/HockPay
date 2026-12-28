@@ -8,6 +8,7 @@ import { Store } from '../../domain/entities/store.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { StoreLiveNotEnabledError } from '../../domain/errors/store-live-not-enabled.error';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 /**
  * A habilitacao LIVE fecha a saida de dinheiro, e nao so a entrada.
@@ -30,9 +31,7 @@ function storeAt(liveStatus: StoreLiveStatus): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus,
-    settlementDays: 1,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 1 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });

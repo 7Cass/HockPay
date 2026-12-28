@@ -76,16 +76,6 @@ export class CreateCheckoutSessionUseCase {
       items: input.items,
     });
 
-    // A taxa so e cobrada no pagamento, mas um valor que nao cobre a taxa da
-    // loja nunca vai poder ser pago. Recusar aqui, com o mesmo
-    // INVALID_PAYMENT_AMOUNT do pagamento, evita nascer um link/sessao ativo e
-    // impagavel. Se a mesa subir a taxa depois, o pagamento continua recusando.
-    new FeePolicy().calculate({
-      amountInCents: resolvedItems.amount,
-      feePercent: store.feePercent,
-      feeFixed: store.feeFixed,
-    });
-
     const expirationSeconds = input.expiresInSeconds ?? 30 * 60;
     const expiresAt = new Date(Date.now() + expirationSeconds * 1000);
 
@@ -104,6 +94,20 @@ export class CreateCheckoutSessionUseCase {
       items: resolvedItems.items,
       expiresAt,
     });
+
+    // A taxa so e cobrada no pagamento, mas um valor que nao cobre a taxa do
+    // metodo nunca vai poder ser pago com ele. Recusar aqui, com o mesmo
+    // INVALID_PAYMENT_AMOUNT do pagamento, evita oferecer um metodo impagavel.
+    // Cada metodo aceito e checado pela linha dele. Se a mesa subir a taxa
+    // depois, o pagamento continua recusando.
+    const feePolicy = new FeePolicy();
+    for (const paymentMethod of session.paymentMethods) {
+      feePolicy.calculate({
+        amountInCents: session.amount,
+        paymentMethod,
+        terms: store.termsFor(paymentMethod),
+      });
+    }
 
     await repos.checkoutSessionRepository.save(session);
 

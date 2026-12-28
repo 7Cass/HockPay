@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { ApiClientService } from './api-client.service';
 import { AuthService } from './auth.service';
 import { SessionSyncService } from './session-sync.service';
+import type { CommercialTerms } from '../models/commercial-terms';
 import { map, Observable, switchMap, tap } from 'rxjs';
 
 export type StoreLiveStatus = 'NOT_REQUESTED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -14,9 +15,7 @@ export interface Store {
   liveStatus: StoreLiveStatus;
   liveStatusReason?: string;
   liveStatusChangedAt?: string;
-  settlementDays: number;
-  feePercent: number;
-  feeFixed: number;
+  commercialTerms: CommercialTerms;
   city?: string;
   createdAt: string;
   updatedAt: string;

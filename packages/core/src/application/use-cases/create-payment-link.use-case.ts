@@ -1,5 +1,6 @@
 import { PaymentLink, PaymentLinkListItem } from '../../domain/entities/payment-link.entity';
 import { CreateLineItemInput } from '../../domain/entities/line-item.entity';
+import { PaymentMethod } from '../../domain/entities/payment.entity';
 import { PixCharge } from '../../domain/entities/pix-charge.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import {
@@ -81,11 +82,12 @@ export class CreatePaymentLinkUseCase {
     // A taxa so e cobrada no pagamento, mas um valor que nao cobre a taxa da
     // loja nunca vai poder ser pago. Recusar aqui, com o mesmo
     // INVALID_PAYMENT_AMOUNT do pagamento, evita nascer um link/sessao ativo e
-    // impagavel. Se a mesa subir a taxa depois, o pagamento continua recusando.
+    // impagavel. O link so aceita Pix, entao vale a linha do Pix. Se a mesa
+    // subir a taxa depois, o pagamento continua recusando.
     new FeePolicy().calculate({
       amountInCents: amount,
-      feePercent: store.feePercent,
-      feeFixed: store.feeFixed,
+      paymentMethod: PaymentMethod.PIX,
+      terms: store.termsFor(PaymentMethod.PIX),
     });
 
     const txId = this.generateTxId();

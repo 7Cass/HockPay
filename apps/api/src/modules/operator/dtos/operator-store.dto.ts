@@ -4,11 +4,18 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
-import { StoreLiveStatus } from '@hockpay/core';
+import { Type } from 'class-transformer';
+import {
+  type CommercialTerms,
+  type MethodTerms,
+  StoreLiveStatus,
+} from '@hockpay/core';
 import { OperatorOffsetPageQueryDto } from './operator-offset-page-query.dto';
 
 /**
@@ -42,17 +49,8 @@ export class OperatorStoreDto {
   createdAt!: Date;
 }
 
-/**
- * The desk's commercial condition for a store.
- *
- * The three fields are required together: there is no partial update, because
- * a before/after that only carries the changed field makes whoever reads the
- * trail reconstruct the rest from older lines.
- *
- * Shape is validated here; the accepted range lives in the `Store` entity, so
- * a direct HTTP client cannot reach an out-of-range value by skipping this DTO.
- */
-export class UpdateCommercialTermsDto {
+/** One method's line of the commercial condition. */
+export class MethodTermsDto implements MethodTerms {
   @IsNumber()
   feePercent!: number;
 
@@ -60,7 +58,41 @@ export class UpdateCommercialTermsDto {
   feeFixed!: number;
 
   @IsInt()
-  settlementDays!: number;
+  releaseDays!: number;
+}
+
+/**
+ * One line per payment method. A new method is one more property here, and the
+ * `implements` is what makes the compiler ask for it.
+ */
+export class CommercialTermsDto implements CommercialTerms {
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MethodTermsDto)
+  PIX!: MethodTermsDto;
+
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MethodTermsDto)
+  CREDIT_CARD!: MethodTermsDto;
+}
+
+/**
+ * The desk's commercial condition for a store.
+ *
+ * Every method and every field is required, and an unknown method is refused:
+ * there is no partial update, because a before/after that only carries the
+ * changed line makes whoever reads the trail reconstruct the rest from older
+ * lines.
+ *
+ * Shape is validated here; the accepted range lives in the `Store` entity, so
+ * a direct HTTP client cannot reach an out-of-range value by skipping this DTO.
+ */
+export class UpdateCommercialTermsDto {
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CommercialTermsDto)
+  commercialTerms!: CommercialTermsDto;
 
   @IsString()
   @IsNotEmpty()

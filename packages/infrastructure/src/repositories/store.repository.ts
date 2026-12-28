@@ -1,11 +1,19 @@
 import {
   Account,
+  COMMERCIAL_TERMS_METHODS,
+  CommercialTerms,
   Environment,
+  InternalInvariantError,
   IStoreRepository,
   Store as DomainStore,
   StoreLiveStatus,
 } from '@hockpay/core';
-import { PrismaClient, Prisma, Store as PrismaStore } from '@hockpay/database';
+import {
+  PrismaClient,
+  Prisma,
+  Store as PrismaStore,
+  StoreCommercialTerms as PrismaStoreCommercialTerms,
+} from '@hockpay/database';
 import { toDomainStoreLiveStatus } from './prisma-mapping';
 
 interface StoreRow {
@@ -17,12 +25,46 @@ interface StoreRow {
   liveStatus: PrismaStore['liveStatus'];
   liveStatusReason: string | null;
   liveStatusChangedAt: Date | null;
-  settlementDays: number;
-  feePercent: unknown;
-  feeFixed: number;
   city: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+type StoreWithTerms = StoreRow & { commercialTerms: PrismaStoreCommercialTerms[] };
+
+const WITH_TERMS = { commercialTerms: true } as const;
+
+/** A condicao como as linhas da tabela, uma por metodo. */
+function toTermsRows(store: DomainStore) {
+  const terms = store.commercialTerms();
+  return COMMERCIAL_TERMS_METHODS.map((paymentMethod) => ({
+    paymentMethod,
+    ...terms[paymentMethod],
+  }));
+}
+
+/**
+ * As linhas da tabela como a condicao inteira. Uma loja sem a linha de um
+ * metodo e dado corrompido: falha aqui, dizendo qual, em vez de cobrar pelo
+ * padrao uma taxa que ninguem decidiu.
+ */
+function toDomainTerms(storeId: string, rows: PrismaStoreCommercialTerms[]): CommercialTerms {
+  return Object.fromEntries(
+    COMMERCIAL_TERMS_METHODS.map((method) => {
+      const row = rows.find((candidate) => candidate.paymentMethod === method);
+      if (!row) {
+        throw new InternalInvariantError(`Store ${storeId} has no commercial terms for ${method}`);
+      }
+      return [
+        method,
+        {
+          feePercent: Number(row.feePercent),
+          feeFixed: row.feeFixed,
+          releaseDays: row.releaseDays,
+        },
+      ];
+    }),
+  ) as CommercialTerms;
 }
 
 export class StoreRepository implements IStoreRepository {
@@ -47,12 +89,10 @@ export class StoreRepository implements IStoreRepository {
           liveStatus: store.liveStatus,
           liveStatusReason: store.liveStatusReason,
           liveStatusChangedAt: store.liveStatusChangedAt,
-          settlementDays: store.settlementDays,
-          feePercent: store.feePercent,
-          feeFixed: store.feeFixed,
           city: store.city,
           createdAt: store.createdAt,
           updatedAt: store.updatedAt,
+          commercialTerms: { create: toTermsRows(store) },
         },
       });
 
@@ -81,6 +121,7 @@ export class StoreRepository implements IStoreRepository {
   async findById(id: string): Promise<DomainStore | null> {
     const data = await this.prisma.store.findUnique({
       where: { id },
+      include: WITH_TERMS,
     });
 
     if (!data) return null;
@@ -98,9 +139,6 @@ export class StoreRepository implements IStoreRepository {
         live_status AS "liveStatus",
         live_status_reason AS "liveStatusReason",
         live_status_changed_at AS "liveStatusChangedAt",
-        settlement_days AS "settlementDays",
-        fee_percent AS "feePercent",
-        fee_fixed AS "feeFixed",
         city,
         created_at AS "createdAt",
         updated_at AS "updatedAt"
@@ -110,12 +148,19 @@ export class StoreRepository implements IStoreRepository {
     `;
 
     const row = rows[0];
-    return row ? this.toDomainFromRaw(row) : null;
+    if (!row) return null;
+
+    // Lidas depois da trava da loja: quem muda a condicao trava a loja antes.
+    const commercialTerms = await this.prisma.storeCommercialTerms.findMany({
+      where: { storeId: id },
+    });
+    return this.toDomain({ ...row, commercialTerms });
   }
 
   async findByIdAndMerchantId(id: string, merchantId: string): Promise<DomainStore | null> {
     const data = await this.prisma.store.findFirst({
       where: { id, merchantId },
+      include: WITH_TERMS,
     });
 
     if (!data) return null;
@@ -125,6 +170,7 @@ export class StoreRepository implements IStoreRepository {
   async findBySlug(slug: string): Promise<DomainStore | null> {
     const data = await this.prisma.store.findUnique({
       where: { slug },
+      include: WITH_TERMS,
     });
 
     if (!data) return null;
@@ -134,6 +180,7 @@ export class StoreRepository implements IStoreRepository {
   async findByMerchantId(merchantId: string): Promise<DomainStore[]> {
     const data = await this.prisma.store.findMany({
       where: { merchantId },
+      include: WITH_TERMS,
     });
 
     return data.map((item) => this.toDomain(item));
@@ -148,11 +195,17 @@ export class StoreRepository implements IStoreRepository {
         liveStatus: store.liveStatus,
         liveStatusReason: store.liveStatusReason ?? null,
         liveStatusChangedAt: store.liveStatusChangedAt ?? null,
-        settlementDays: store.settlementDays,
-        feePercent: store.feePercent,
-        feeFixed: store.feeFixed,
         city: store.city,
         updatedAt: store.updatedAt,
+        commercialTerms: {
+          upsert: toTermsRows(store).map((row) => ({
+            where: {
+              storeId_paymentMethod: { storeId: store.id, paymentMethod: row.paymentMethod },
+            },
+            create: row,
+            update: row,
+          })),
+        },
       },
     });
   }
@@ -181,7 +234,10 @@ export class StoreRepository implements IStoreRepository {
 
   async findByIds(ids: string[]): Promise<DomainStore[]> {
     if (ids.length === 0) return [];
-    const rows = await this.prisma.store.findMany({ where: { id: { in: ids } } });
+    const rows = await this.prisma.store.findMany({
+      where: { id: { in: ids } },
+      include: WITH_TERMS,
+    });
     return rows.map((row) => this.toDomain(row));
   }
 
@@ -190,6 +246,7 @@ export class StoreRepository implements IStoreRepository {
       where: {
         isActive: true,
       },
+      include: WITH_TERMS,
     });
     return rows.map((row) => this.toDomain(row));
   }
@@ -201,6 +258,7 @@ export class StoreRepository implements IStoreRepository {
   }): Promise<DomainStore[]> {
     const rows = await this.prisma.store.findMany({
       where: this.liveStatusWhere(params.liveStatus),
+      include: WITH_TERMS,
       // O id desempata: com dois registros no mesmo milissegundo, so
       // createdAt deixa o banco escolher a ordem a cada query, e a paginacao
       // por offset repete ou pula um item entre paginas.
@@ -221,26 +279,7 @@ export class StoreRepository implements IStoreRepository {
     return liveStatus ? { liveStatus } : undefined;
   }
 
-  private toDomainFromRaw(row: StoreRow): DomainStore {
-    return DomainStore.reconstitute({
-      id: row.id,
-      merchantId: row.merchantId,
-      name: row.name,
-      slug: row.slug,
-      isActive: row.isActive,
-      liveStatus: toDomainStoreLiveStatus(row.liveStatus),
-      liveStatusReason: row.liveStatusReason ?? undefined,
-      liveStatusChangedAt: row.liveStatusChangedAt ?? undefined,
-      settlementDays: row.settlementDays,
-      feePercent: Number(row.feePercent),
-      feeFixed: row.feeFixed,
-      city: row.city ?? undefined,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-    });
-  }
-
-  private toDomain(data: PrismaStore): DomainStore {
+  private toDomain(data: StoreWithTerms): DomainStore {
     return DomainStore.reconstitute({
       id: data.id,
       merchantId: data.merchantId,
@@ -250,9 +289,7 @@ export class StoreRepository implements IStoreRepository {
       liveStatus: toDomainStoreLiveStatus(data.liveStatus),
       liveStatusReason: data.liveStatusReason ?? undefined,
       liveStatusChangedAt: data.liveStatusChangedAt ?? undefined,
-      settlementDays: data.settlementDays,
-      feePercent: Number(data.feePercent),
-      feeFixed: data.feeFixed,
+      commercialTerms: toDomainTerms(data.id, data.commercialTerms),
       city: data.city ?? undefined,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,

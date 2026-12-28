@@ -232,14 +232,12 @@ model Store {
   liveStatus          StoreLiveStatus @default(NOT_REQUESTED) @map("live_status")
   liveStatusReason    String?         @map("live_status_reason")
   liveStatusChangedAt DateTime?       @map("live_status_changed_at")
-  settlementDays      Int             @default(30) @map("settlement_days")
-  feePercent          Decimal         @default(1.5) @map("fee_percent") @db.Decimal(5, 2)
-  feeFixed            Int             @default(15) @map("fee_fixed")
   city                String?
   createdAt           DateTime        @default(now()) @map("created_at")
   updatedAt           DateTime        @updatedAt @map("updated_at")
 
   merchant           Merchant            @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  commercialTerms    StoreCommercialTerms[]
   accounts           Account[]
   apiKeys            ApiKey[]
   bankAccounts       BankAccount[]
@@ -259,6 +257,22 @@ model Store {
   disputes           Dispute[]
 
   @@map("stores")
+}
+
+// A Condicao comercial da loja, uma linha por metodo (docs/adr/0016). A faixa e
+// o padrao de loja nova vivem no dominio, e nao aqui. Um metodo novo e mais uma
+// linha.
+model StoreCommercialTerms {
+  storeId       String        @map("store_id")
+  paymentMethod PaymentMethod @map("payment_method")
+  feePercent    Decimal       @map("fee_percent") @db.Decimal(5, 2)
+  feeFixed      Int           @map("fee_fixed")
+  releaseDays   Int           @map("release_days")
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([storeId, paymentMethod])
+  @@map("store_commercial_terms")
 }
 
 model BankAccount {

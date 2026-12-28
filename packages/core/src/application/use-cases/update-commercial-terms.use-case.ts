@@ -1,4 +1,5 @@
-import { CommercialTerms, StoreObject } from '../../domain/entities/store.entity';
+import { StoreObject } from '../../domain/entities/store.entity';
+import { CommercialTerms } from '../../domain/value-objects/commercial-terms.vo';
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { OperatorDecisionReasonRequiredError } from '../../domain/errors/operator-decision-reason-required.error';
 import {
@@ -7,9 +8,11 @@ import {
 } from '../../domain/entities/operator-audit-log.entity';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 
-export interface IUpdateCommercialTermsInput extends CommercialTerms {
+export interface IUpdateCommercialTermsInput {
   operatorId: string;
   storeId: string;
+  /** The whole condition, every method. There is no change of a single line. */
+  commercialTerms: CommercialTerms;
   reason: string;
   requestId?: string;
 }
@@ -52,11 +55,7 @@ export class UpdateCommercialTermsUseCase {
 
       const before = store.commercialTerms();
 
-      store.updateCommercialTerms({
-        feePercent: input.feePercent,
-        feeFixed: input.feeFixed,
-        settlementDays: input.settlementDays,
-      });
+      store.updateCommercialTerms(input.commercialTerms);
 
       await repos.storeRepository.update(store);
 

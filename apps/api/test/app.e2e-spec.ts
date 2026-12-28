@@ -24,9 +24,10 @@ const store = {
   slug: 'main-store',
   isActive: true,
   isLiveEnabled: () => true,
-  settlementDays: 2,
-  feePercent: 2.99,
-  feeFixed: 49,
+  commercialTerms: {
+    PIX: { feePercent: 0.99, feeFixed: 5, releaseDays: 1 },
+    CREDIT_CARD: { feePercent: 2.99, feeFixed: 49, releaseDays: 30 },
+  },
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
 };

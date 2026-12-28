@@ -1,4 +1,5 @@
 import { IStoreRepository } from '../../domain/repositories/store.repository.interface';
+import { CommercialTerms } from '../../domain/value-objects/commercial-terms.vo';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 
 /**
@@ -12,9 +13,7 @@ export interface StoreListItem {
   liveStatus: StoreLiveStatus;
   liveStatusReason?: string;
   liveStatusChangedAt?: Date;
-  settlementDays: number;
-  feePercent: number;
-  feeFixed: number;
+  commercialTerms: CommercialTerms;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,9 +52,7 @@ export class ListStoresUseCase {
         liveStatus: store.liveStatus,
         liveStatusReason: store.liveStatusReason,
         liveStatusChangedAt: store.liveStatusChangedAt,
-        settlementDays: store.settlementDays,
-        feePercent: store.feePercent,
-        feeFixed: store.feeFixed,
+        commercialTerms: store.commercialTerms(),
         createdAt: store.createdAt,
         updatedAt: store.updatedAt,
       })),

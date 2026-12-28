@@ -17,6 +17,7 @@ import {
 } from '../../domain/entities/checkout-session.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { CheckoutSessionExpiredError } from '../../domain/errors/checkout-session-expired.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 describe('FulfillCheckoutSessionUseCase', () => {
   function makeUseCase(
@@ -290,9 +291,7 @@ function makeCheckoutHarness(paymentMethods?: PaymentMethod[]) {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus: StoreLiveStatus.APPROVED,
-    settlementDays: 2,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 2 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
@@ -382,6 +381,7 @@ function makeCheckoutHarness(paymentMethods?: PaymentMethod[]) {
   const fulfill = new FulfillCheckoutSessionUseCase(unitOfWork, createPayment);
 
   return {
+    store,
     session: load,
     payments,
     outbox,
@@ -398,6 +398,29 @@ function makeCheckoutHarness(paymentMethods?: PaymentMethod[]) {
 }
 
 describe('cartao no checkout hospedado', () => {
+  it('cobra a linha do metodo escolhido, com a condicao do momento do pagamento', async () => {
+    const h = makeCheckoutHarness([PaymentMethod.PIX, PaymentMethod.CREDIT_CARD]);
+    // A mesa muda a condicao entre a sessao e o pagamento.
+    h.store.updateCommercialTerms({
+      PIX: { feePercent: 1.19, feeFixed: 0, releaseDays: 2 },
+      CREDIT_CARD: { feePercent: 3.99, feeFixed: 39, releaseDays: 30 },
+    });
+
+    const declined = await h.pay({
+      paymentMethod: PaymentMethod.CREDIT_CARD,
+      card: testCard(INSUFFICIENT_FUNDS),
+    });
+    const pix = await h.pay({ paymentMethod: PaymentMethod.PIX });
+
+    // R$ 100,00: 399 + 39 no cartao, 119 no Pix.
+    const lineOf = (id: string) => {
+      const { fee, netAmount, releaseDays } = h.payments.get(id)!;
+      return { fee, netAmount, releaseDays };
+    };
+    expect(lineOf(declined.paymentId)).toEqual({ fee: 438, netAmount: 9562, releaseDays: 30 });
+    expect(lineOf(pix.paymentId)).toEqual({ fee: 119, netAmount: 9881, releaseDays: 2 });
+  });
+
   it('um cartao recusado grava a tentativa FAILED ligada a sessao, emite payment.failed e deixa a sessao aberta', async () => {
     const h = makeCheckoutHarness([PaymentMethod.PIX, PaymentMethod.CREDIT_CARD]);
 

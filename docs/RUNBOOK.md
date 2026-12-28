@@ -330,7 +330,7 @@ curl -X POST http://localhost:3000/api/v1/payments \
   }'
 ```
 
-O liquido entra no saldo a liberar com a taxa da condicao comercial da loja e e liberado na data prevista (`expectedReleaseAt`, que a resposta ja traz), como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
+O liquido entra no saldo a liberar com a taxa da linha do cartao na condicao comercial da loja e e liberado na data prevista (`expectedReleaseAt`, que a resposta ja traz), como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
 
 ```bash
 for NUMBER in 4000000000009995 4000000000009979 4000000000000127 4000000000000069 4000000000000002; do
@@ -569,7 +569,7 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                                                                        |
 | `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                                                                       |
 | `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                                                                                 |
-| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos. Vale so para pagamento novo.                                           |
+| `POST /operator/stores/:id/commercial-terms`                     | `{"commercialTerms","reason"}`, com as linhas `PIX` e `CREDIT_CARD` juntas (exemplo abaixo). Vale so para pagamento novo.                     |
 | `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                                                                    |
 | `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                                                                              |
 | `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                                                                    |
@@ -584,6 +584,20 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `GET /operator/disputes?status=&environment=&storeId=`           | Disputas de todas as lojas, mais recente primeiro, com `total`. Filtros opcionais; `status` aceita varios. Leitura pura.                      |
 | `GET /operator/disputes/:id`                                     | A Disputa com loja, pagamento, motivo cru, prazo e Evidencia. Leitura pura.                                                                   |
 | `POST /operator/disputes/:id/decision`                           | `{"outcome":"WON"\|"LOST","environment","reason"}`, so em `UNDER_REVIEW`; grava a linha na trilha.                                            |
+
+A condicao comercial vai inteira, com os dois metodos e os tres campos de cada um:
+
+```json
+{
+  "commercialTerms": {
+    "PIX": { "feePercent": 2.5, "feeFixed": 50, "releaseDays": 7 },
+    "CREDIT_CARD": { "feePercent": 4, "feeFixed": 100, "releaseDays": 14 }
+  },
+  "reason": "condicao negociada"
+}
+```
+
+Falta de um metodo ou de um campo e metodo desconhecido sao `400`. Fora da faixa (0-10%, 0-1000 centavos, 0-90 dias) em qualquer linha e `422` `INVALID_COMMERCIAL_TERMS`.
 
 Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
 
@@ -738,7 +752,7 @@ O que o workflow `.github/workflows/ci.yml` roda, job por job, esta em [CURRENT_
 
 ### Liberacao e data prevista
 
-Cada pagamento grava ao nascer o Prazo de liberacao que a loja tem naquele momento (`payments.release_days`, interno) e, na confirmacao, a data prevista da Liberacao, `expectedReleaseAt` (`docs/adr/0016`). A conta e em dias corridos no calendario de Brasilia, qualquer que seja o fuso do servidor: a virada do dia, tantos dias depois da confirmacao quanto o prazo mandar; com 0 dias, a propria confirmacao.
+Cada pagamento grava ao nascer o Prazo de liberacao que a loja tem naquele momento para o metodo dele (`payments.release_days`, interno) e, na confirmacao, a data prevista da Liberacao, `expectedReleaseAt` (`docs/adr/0016`). A conta e em dias corridos no calendario de Brasilia, qualquer que seja o fuso do servidor: a virada do dia, tantos dias depois da confirmacao quanto o prazo mandar; com 0 dias, a propria confirmacao.
 
 | Confirmado em (Brasilia) | Prazo   | `expectedReleaseAt` (Brasilia)         | Em UTC, como a API devolve |
 | ------------------------ | ------- | -------------------------------------- | -------------------------- |
@@ -764,7 +778,7 @@ A proxima Liberacao sai junto do saldo, em `nextRelease`: `GET /accounts/me` (se
 
 O `SettlementJob` do worker libera, por store ativa, os payments `CONFIRMED` com `expectedReleaseAt` vencido em ordem `(expectedReleaseAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Ele roda a cada 15 minutos por padrao, entao um pagamento cai em ate 15 minutos depois da data. **Um `.env` antigo, com `WORKER_CRON_SETTLEMENT="0 0 * * *"`, continua com uma execucao por dia, na meia-noite do servidor, ate ser trocado a mao** por `"*/15 * * * *"`.
 
-Para ver a Liberacao automatica sem esperar dias: com a sessao de operador, ponha `settlementDays` em `0` na condicao da loja, crie e confirme um pagamento novo e espere a proxima execucao do job. Um pagamento que ja existia, mesmo `PENDING`, mantem o prazo com que nasceu. Para liberar na hora em TEST, sem olhar a data, use `/dev/simulate/PAYMENT_ID/release`. `pnpm smoke:operator` executa esta receita na CI.
+Para ver a Liberacao automatica sem esperar dias: com a sessao de operador, ponha `releaseDays` em `0` na linha `PIX` da condicao da loja (a chamada leva as duas linhas), crie e confirme um Pix novo e espere a proxima execucao do job. Um pagamento que ja existia, mesmo `PENDING`, mantem o prazo com que nasceu, e um cartao segue o prazo da linha dele. Para liberar na hora em TEST, sem olhar a data, use `/dev/simulate/PAYMENT_ID/release`. `pnpm smoke:operator` executa esta receita na CI.
 
 ### Expiracao
 

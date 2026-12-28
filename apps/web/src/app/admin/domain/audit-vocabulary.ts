@@ -1,6 +1,7 @@
 import type { StoreLiveStatus } from './store';
 import type { Tone } from '../ui/tone';
 import { LIVE_STATUS_LABEL } from './live-status';
+import { COMMERCIAL_TERMS_METHODS, paymentMethodLabel, type PaymentMethod } from './api-contracts';
 import { DISPUTE_STATUS_LABEL, type DisputeStatus } from './dispute';
 import {
   SUSPICION_STATUS_LABEL,
@@ -55,6 +56,8 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   liveStatus: 'Habilitação LIVE',
   feePercent: 'Taxa variável',
   feeFixed: 'Taxa fixa',
+  releaseDays: 'Prazo de liberação',
+  // As linhas de antes da condição por método, que a trilha guarda para sempre.
   settlementDays: 'Prazo de liberação',
   suspicionId: 'Suspeita',
   type: 'Tipo',
@@ -72,8 +75,12 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
  * Percorre a união das chaves dos dois lados: um campo que só existe depois
  * (ou só antes) é uma mudança, e sumir dela seria esconder exatamente o que a
  * trilha existe para mostrar. Campos iguais dos dois lados não entram —
- * `store.commercial_terms_changed` grava os três sempre, e listar os que não
- * mudaram afogaria o que mudou.
+ * `store.commercial_terms_changed` grava a condição inteira sempre, e listar o
+ * que não mudou afogaria o que mudou.
+ *
+ * Essa ação grava uma linha por método, e cada uma se abre nos campos dela, com
+ * o método no rótulo: "Pix · Taxa variável". Antes da condição por método, a
+ * mesma ação gravava os três campos soltos, e eles continuam sem método.
  */
 export function readableChanges(
   before: Record<string, unknown> | null,
@@ -83,13 +90,42 @@ export function readableChanges(
 
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
 
-  return keys
-    .filter((key) => !isSame(before?.[key], after?.[key]))
+  return keys.flatMap((key) => {
+    const [from, to] = [before?.[key], after?.[key]];
+    const [fromTerms, toTerms] = [methodTerms(key, from), methodTerms(key, to)];
+
+    return fromTerms && toTerms
+      ? changesOf(fromTerms, toTerms, `${paymentMethodLabel(key as PaymentMethod)} · `)
+      : changesOf({ [key]: from }, { [key]: to });
+  });
+}
+
+/** Os campos que mudaram entre dois objetos rasos, com o prefixo no rótulo. */
+function changesOf(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  prefix = '',
+): ReadableChange[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => !isSame(before[key], after[key]))
     .map((key) => ({
-      field: FIELD_LABEL[key] ?? key,
-      before: formatValue(key, before?.[key]),
-      after: formatValue(key, after?.[key]),
+      field: `${prefix}${FIELD_LABEL[key] ?? key}`,
+      before: formatValue(key, before[key]),
+      after: formatValue(key, after[key]),
     }));
+}
+
+/**
+ * A linha de um método num dos lados. Ausente, ela é vazia: um método que só
+ * existe depois é uma mudança. `null` quando a chave não é de método, ou quando
+ * o valor não tem a forma de uma linha e por isso aparece como veio.
+ */
+function methodTerms(key: string, value: unknown): Record<string, unknown> | null {
+  if (!(COMMERCIAL_TERMS_METHODS as readonly string[]).includes(key)) return null;
+  if (value === undefined || value === null) return {};
+  return typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 function isSame(a: unknown, b: unknown): boolean {
@@ -107,6 +143,7 @@ function formatValue(key: string, value: unknown): string {
     case 'feeFixed':
     case 'amount':
       return formatCents(value);
+    case 'releaseDays':
     case 'settlementDays':
       return `${asText(value)} ${value === 1 ? 'dia' : 'dias'}`;
     case 'type':
