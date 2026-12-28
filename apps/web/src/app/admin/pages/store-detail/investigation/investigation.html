@@ -387,6 +387,11 @@
           <span class="adm-mono">{{ code }}</span>
         </adm-fact>
       }
+      @if (expectedReleaseOf(payment); as date) {
+        <adm-fact label="Liberação prevista" data-testid="expected-release">
+          <span class="adm-num">{{ date }}</span>
+        </adm-fact>
+      }
     </adm-facts>
 
     @if (isTimelineLoading()) {

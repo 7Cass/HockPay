@@ -206,7 +206,8 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
     "attemptNumber": 1,
     "attemptCount": 1,
     "isLatestAttempt": true,
-    "paidAt": "2026-05-15T12:04:12.000Z"
+    "paidAt": "2026-05-15T12:04:12.000Z",
+    "expectedReleaseAt": "2026-06-14T03:00:00.000Z"
   }
 }
 ```
@@ -363,7 +364,8 @@ _Quando:_ Na liberacao do repasse, apos o periodo de retencao.
     "attemptCount": 1,
     "isLatestAttempt": true,
     "paidAt": "2026-05-15T12:04:12.000Z",
-    "releasedAt": "2026-05-17T12:04:12.000Z"
+    "expectedReleaseAt": "2026-06-14T03:00:00.000Z",
+    "releasedAt": "2026-06-14T03:00:07.000Z"
   }
 }
 ```
@@ -419,7 +421,8 @@ _Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
     "attemptNumber": 1,
     "attemptCount": 1,
     "isLatestAttempt": true,
-    "paidAt": "2026-05-15T12:04:12.000Z"
+    "paidAt": "2026-05-15T12:04:12.000Z",
+    "expectedReleaseAt": "2026-06-14T03:00:00.000Z"
   }
 }
 ```

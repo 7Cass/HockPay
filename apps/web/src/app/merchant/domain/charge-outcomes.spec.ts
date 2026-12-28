@@ -19,7 +19,7 @@ describe('desfechos de uma cobrança', () => {
   });
 
   it('oferece só a liberação depois de confirmada', () => {
-    // É o que o settlement faria sozinho em D+30.
+    // É o que o worker faria sozinho na data prevista.
     expect(outcomesFor('CONFIRMED').map((o) => o.action)).toEqual(['release']);
   });
 
@@ -38,6 +38,13 @@ describe('desfechos de uma cobrança', () => {
     for (const outcome of outcomesFor('PENDING')) {
       expect(outcome.effect.length).toBeGreaterThan(20);
     }
+  });
+
+  it('não promete um prazo ao liberar: cada pagamento tem a sua data', () => {
+    const [release] = outcomesFor('CONFIRMED');
+
+    expect(release.effect).toContain('sem esperar a data prevista');
+    expect(release.effect).not.toMatch(/D\+|liquida/i);
   });
 });
 
@@ -126,13 +133,13 @@ describe('estorno', () => {
     ).toBeNull();
   });
 
-  it('aceita estornar cobrança já liquidada', () => {
+  it('aceita estornar cobrança já liberada', () => {
     expect(refundBlocker({ status: 'RELEASED', amount: 10000, requested: 10000 })).toBeNull();
   });
 
   it('recusa cobrança que não confirmou', () => {
     expect(refundBlocker({ status: 'PENDING', amount: 10000, requested: 100 })).toContain(
-      'confirmada ou liquidada',
+      'confirmada ou liberada',
     );
   });
 

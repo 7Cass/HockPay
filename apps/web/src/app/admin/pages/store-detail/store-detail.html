@@ -70,8 +70,8 @@
     <div class="terms">
       <p class="terms-lead">
         Os três campos mudam juntos: não existe mudança parcial, porque a trilha guarda a condição
-        inteira dos dois lados. Cobranças já gravadas não mudam — a taxa delas é um retrato tirado
-        no momento da cobrança.
+        inteira dos dois lados. A mudança vale só para pagamentos novos: os que já existem mantêm a
+        taxa e o prazo com que nasceram, inclusive os pendentes.
       </p>
 
       <div class="terms-grid">
@@ -120,7 +120,7 @@
         </adm-field>
 
         <adm-field
-          label="Prazo de liquidação (dias)"
+          label="Prazo de liberação (dias)"
           for="settlement-days"
           [changed]="fieldChanged('settlementDays')"
           [error]="outOfRange().includes('settlementDays') ? 'inteiro, dentro da faixa' : ''"
@@ -168,7 +168,7 @@
                     <td class="adm-col-num">{{ next.feeFixed / 100 | currency: 'BRL' }}</td>
                   </tr>
                   <tr [class.is-changed]="fieldChanged('settlementDays')">
-                    <td>Prazo</td>
+                    <td>Prazo de liberação</td>
                     <td class="adm-col-num">{{ store.settlementDays }} dias</td>
                     <td class="adm-col-num">{{ next.settlementDays }} dias</td>
                   </tr>
@@ -177,14 +177,6 @@
             </adm-table>
           </div>
         }
-      }
-
-      @if (shortensSettlement()) {
-        <adm-notice tone="warn" data-testid="settlement-warning">
-          Encurtar o prazo antecipa a liberação de pagamentos que já estão pendentes. O prazo é
-          promessa da loja, não do pagamento — e é a única parte desta condição que alcança o que já
-          foi cobrado.
-        </adm-notice>
       }
 
       <adm-field

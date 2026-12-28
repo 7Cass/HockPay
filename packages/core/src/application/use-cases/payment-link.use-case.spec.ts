@@ -1067,6 +1067,14 @@ describe('PaymentLink use cases', () => {
     expect(result.payment.status).toBe(PaymentStatus.CONFIRMED);
     expect(result.payment.pixCharge?.status).toBe(PixChargeStatus.PAID);
     expect(result.payment.customerId).toBeDefined();
+    // O prazo da loja, de 0 dias, vira a data na confirmacao: a propria
+    // confirmacao. O payment.created sai antes dela, sem data.
+    expect(result.payment.paidAt).toBeInstanceOf(Date);
+    expect(result.payment.expectedReleaseAt).toEqual(result.payment.paidAt);
+    expect(outboxWriter.save.mock.calls[0][0].payload.expectedReleaseAt).toBeUndefined();
+    expect(outboxWriter.save.mock.calls[1][0].payload.expectedReleaseAt).toEqual(
+      result.payment.paidAt,
+    );
   });
 
   it('rejects public pay without a customer document', async () => {
@@ -1292,6 +1300,7 @@ function makeStore() {
     isLiveEnabled: () => true,
     feePercent: 0,
     feeFixed: 90,
+    settlementDays: 0,
   };
 }
 

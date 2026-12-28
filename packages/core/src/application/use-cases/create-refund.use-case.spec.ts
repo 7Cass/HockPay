@@ -18,6 +18,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
     payment.confirm();
@@ -252,6 +253,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.LIVE,
     });
@@ -279,6 +281,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.LIVE,
     });
@@ -334,6 +337,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
     payment.confirm();
@@ -343,6 +347,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
     const { useCase, repos } = createUseCase(payment);
@@ -369,6 +374,7 @@ describe('CreateRefundUseCase', () => {
         amount,
         fee,
         netAmount: amount - fee,
+        releaseDays: 30,
         expiresAt: new Date(Date.now() + 60_000),
       });
       created.confirm();

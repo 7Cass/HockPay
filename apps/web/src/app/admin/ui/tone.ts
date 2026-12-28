@@ -42,7 +42,7 @@ const LABELS: Readonly<Record<string, string>> = {
   PENDING: 'Pendente',
   PROCESSING: 'Processando',
   REFUNDED: 'Estornado',
-  RELEASED: 'Liquidado',
+  RELEASED: 'Liberado',
 };
 
 /**

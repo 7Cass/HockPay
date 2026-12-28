@@ -76,7 +76,7 @@ export function feeLine(feePercent: number, feeFixed: number): string {
   return `${percent}% + ${fixed}`;
 }
 
-/** `D+0` é liquidação no mesmo dia, e vale dizer isso em palavras. */
+/** O Prazo de liberação em palavras: 0 dias é no mesmo dia, e vale dizer isso. */
 export function settlementLine(days: number): string {
   if (days <= 0) return 'No mesmo dia';
   return days === 1 ? 'Em 1 dia' : `Em ${days} dias`;

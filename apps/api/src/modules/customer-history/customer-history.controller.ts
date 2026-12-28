@@ -183,6 +183,7 @@ export class CustomerHistoryController {
       pixTxId: payment.pixCharge?.pixTxId,
       expiresAt: payment.expiresAt,
       paidAt: payment.paidAt,
+      expectedReleaseAt: payment.expectedReleaseAt,
       releasedAt: payment.releasedAt,
       failedReason: payment.failedReason,
       failedAt: payment.failedAt,

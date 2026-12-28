@@ -62,6 +62,7 @@ export class PaymentRepository implements IPaymentRepository {
         amount: payment.amount,
         fee: payment.fee,
         netAmount: payment.netAmount,
+        releaseDays: payment.releaseDays ?? null,
         currency: payment.currency,
         description: payment.description,
         payerName: payment.payerName,
@@ -79,6 +80,7 @@ export class PaymentRepository implements IPaymentRepository {
         cardExpYear: payment.card?.expYear ?? null,
         expiresAt: payment.expiresAt ?? null,
         paidAt: payment.paidAt,
+        expectedReleaseAt: payment.expectedReleaseAt ?? null,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
         failedAt: payment.failedAt ?? null,
@@ -288,6 +290,7 @@ export class PaymentRepository implements IPaymentRepository {
       data: {
         status: payment.status,
         paidAt: payment.paidAt,
+        expectedReleaseAt: payment.expectedReleaseAt ?? null,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
         failedAt: payment.failedAt,
@@ -325,7 +328,7 @@ export class PaymentRepository implements IPaymentRepository {
 
   async findConfirmedForSettlement(
     storeId: string,
-    paidAtOnOrBefore: Date,
+    now: Date,
     take: number,
     after?: SettlementCursor,
   ): Promise<SettlementCursor[]> {
@@ -333,23 +336,25 @@ export class PaymentRepository implements IPaymentRepository {
       where: {
         storeId,
         status: PaymentStatus.CONFIRMED,
-        paidAt: { lte: paidAtOnOrBefore },
+        expectedReleaseAt: { lte: now },
         ...(after
           ? {
               OR: [
-                { paidAt: { gt: after.paidAt } },
-                { paidAt: after.paidAt, id: { gt: after.id } },
+                { expectedReleaseAt: { gt: after.expectedReleaseAt } },
+                { expectedReleaseAt: after.expectedReleaseAt, id: { gt: after.id } },
               ],
             }
           : {}),
       },
-      select: { id: true, paidAt: true },
-      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, expectedReleaseAt: true },
+      orderBy: [{ expectedReleaseAt: 'asc' }, { id: 'asc' }],
       take,
     });
 
-    // O filtro `lte` ja exclui paidAt nulo; o laco so estreita o tipo.
-    return rows.flatMap((row) => (row.paidAt ? [{ id: row.id, paidAt: row.paidAt }] : []));
+    // O filtro `lte` ja exclui a data nula; o laco so estreita o tipo.
+    return rows.flatMap(({ id, expectedReleaseAt }) =>
+      expectedReleaseAt ? [{ id, expectedReleaseAt }] : [],
+    );
   }
 
   async findPendingExpired(
@@ -514,6 +519,7 @@ export class PaymentRepository implements IPaymentRepository {
       amount: prismaPayment.amount,
       fee: prismaPayment.fee,
       netAmount: prismaPayment.netAmount,
+      releaseDays: prismaPayment.releaseDays,
       currency: prismaPayment.currency,
       description: prismaPayment.description ?? undefined,
       payerName: prismaPayment.payerName ?? undefined,
@@ -559,6 +565,7 @@ export class PaymentRepository implements IPaymentRepository {
       card: toDomainPaymentCard(prismaPayment),
       expiresAt: prismaPayment.expiresAt ?? undefined,
       paidAt: prismaPayment.paidAt ?? undefined,
+      expectedReleaseAt: prismaPayment.expectedReleaseAt ?? undefined,
       releasedAt: prismaPayment.releasedAt ?? undefined,
       failedReason: prismaPayment.failedReason ?? undefined,
       failedAt: prismaPayment.failedAt ?? undefined,

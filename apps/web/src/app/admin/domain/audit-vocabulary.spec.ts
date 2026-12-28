@@ -83,7 +83,7 @@ describe('audit vocabulary', () => {
     ).toEqual([
       { field: 'Taxa variável', before: '1.5%', after: '2.9%' },
       { field: 'Taxa fixa', before: 'R$ 0,15', after: 'R$ 0,39' },
-      { field: 'Prazo de liquidação', before: '30 dias', after: '2 dias' },
+      { field: 'Prazo de liberação', before: '30 dias', after: '2 dias' },
     ]);
   });
 
@@ -93,7 +93,7 @@ describe('audit vocabulary', () => {
         { feePercent: 1.5, feeFixed: 15, settlementDays: 30 },
         { feePercent: 1.5, feeFixed: 15, settlementDays: 2 },
       ),
-    ).toEqual([{ field: 'Prazo de liquidação', before: '30 dias', after: '2 dias' }]);
+    ).toEqual([{ field: 'Prazo de liberação', before: '30 dias', after: '2 dias' }]);
   });
 
   it('reads a LIVE decision with the desk vocabulary', () => {
@@ -131,7 +131,7 @@ describe('audit vocabulary', () => {
     ).toEqual([
       { field: 'Taxa variável', before: '1.5%', after: '{"value":2.9}%' },
       { field: 'Habilitação LIVE', before: 'Pendente', after: '{"status":"APPROVED"}' },
-      { field: 'Prazo de liquidação', before: '30 dias', after: '{"days":2} dias' },
+      { field: 'Prazo de liberação', before: '30 dias', after: '{"days":2} dias' },
     ]);
   });
 

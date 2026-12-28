@@ -442,6 +442,9 @@ model Payment {
   amount             Int
   fee                Int
   netAmount          Int           @map("net_amount")
+  // O Prazo de liberacao da loja quando o pagamento nasceu (docs/adr/0016).
+  // Nulo so nos que ja tinham acabado quando a coluna chegou.
+  releaseDays        Int?          @map("release_days")
   currency           String        @default("BRL")
   description        String?
   payerName          String?       @map("payer_name")
@@ -462,6 +465,8 @@ model Payment {
   // Nulo no cartao, que nasce decidido e nao expira.
   expiresAt          DateTime?     @map("expires_at")
   paidAt             DateTime?     @map("paid_at")
+  // Gravada na confirmacao; o SettlementJob libera por ela.
+  expectedReleaseAt  DateTime?     @map("expected_release_at")
   releasedAt         DateTime?     @map("released_at")
   failedReason       String?       @map("failed_reason")
   // Gravado em todo FAILED desde o cartao; os antigos ficam nulos.
@@ -499,6 +504,8 @@ model Payment {
   @@index([storeId, environment, paidAt])
   @@index([storeId, environment, createdAt])
   @@index([checkoutSessionId])
+  // O SettlementJob anda pelos CONFIRMED vencidos de cada loja nesta ordem.
+  @@index([storeId, status, expectedReleaseAt, id])
   // O DisputeJob procura os marcadores vencidos a cada minuto.
   @@index([disputeScheduledAt])
   // Prisma cannot express the partial unique index created in

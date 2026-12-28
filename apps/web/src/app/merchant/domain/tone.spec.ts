@@ -29,6 +29,10 @@ describe('vocabulário de estado do console', () => {
     expect(statusLabel('confirmed')).toBe('Confirmado');
   });
 
+  it('chama de liberado o pagamento que já virou saldo disponível', () => {
+    expect(statusLabel('RELEASED')).toBe('Liberado');
+  });
+
   it('devolve o próprio status quando não tem tradução', () => {
     expect(statusLabel('ALGO_NOVO')).toBe('ALGO_NOVO');
   });

@@ -35,7 +35,7 @@ export class SettlementJob implements OnModuleInit {
     this.cronScheduler?.registerCronJob({
       name: SettlementJob.name,
       envName: 'WORKER_CRON_SETTLEMENT',
-      defaultExpression: '0 0 * * *',
+      defaultExpression: '*/15 * * * *',
       onTick: () => this.handleSettlement(),
     });
   }
@@ -48,13 +48,14 @@ export class SettlementJob implements OnModuleInit {
   }
 
   async processSettlements(): Promise<void> {
+    const now = new Date();
     const stores = await this.storeRepository.listActive();
     let totalReleased = 0;
     let errors = 0;
 
     for (const store of stores) {
       try {
-        const released = await this.processStorePayments(store.id, store.settlementDays);
+        const released = await this.processStorePayments(store.id, now);
         totalReleased += released;
       } catch (error) {
         this.logger.error(`Failed to process store ${store.id}:`, error);
@@ -65,19 +66,18 @@ export class SettlementJob implements OnModuleInit {
     this.logger.log(`Settlement completed: ${totalReleased} payments released, ${errors} errors`);
   }
 
-  private async processStorePayments(storeId: string, settlementDays: number): Promise<number> {
-    const releaseDate = new Date();
-    releaseDate.setDate(releaseDate.getDate() - settlementDays);
-
-    // Le em ordem (paidAt, id) e anda com o cursor ate o lote vir incompleto.
-    // O cursor passa tambem pelos pagamentos cuja liberacao falhou, entao eles
-    // nao voltam no lote seguinte nem bloqueiam os que estao atras deles.
+  private async processStorePayments(storeId: string, now: Date): Promise<number> {
+    // A data prevista ja vem gravada no pagamento; o prazo da loja nao entra
+    // aqui (docs/adr/0016). Le em ordem (expectedReleaseAt, id) e anda com o
+    // cursor ate o lote vir incompleto. O cursor passa tambem pelos pagamentos
+    // cuja liberacao falhou, entao eles nao voltam no lote seguinte nem
+    // bloqueiam os que estao atras deles.
     let released = 0;
     let cursor: SettlementCursor | undefined;
     for (let batch = 0; batch < SETTLEMENT_MAX_BATCHES_PER_STORE; batch++) {
       const payments = await this.paymentRepository.findConfirmedForSettlement(
         storeId,
-        releaseDate,
+        now,
         SETTLEMENT_BATCH_SIZE,
         cursor,
       );

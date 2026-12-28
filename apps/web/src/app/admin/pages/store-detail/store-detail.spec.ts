@@ -219,18 +219,14 @@ describe('OperatorStoreDetail', () => {
     expect(el.querySelector<HTMLTextAreaElement>('#terms-reason')!.value).toBe('');
   });
 
-  it('says out loud that shortening the settlement reaches payments already pending', async () => {
+  it('says the change reaches only new payments, also when it shortens the term', async () => {
     await open();
-
-    expect(el.querySelector('[data-testid="settlement-warning"]')).toBeNull();
-
     await type('settlement-days', '2');
-    expect(el.querySelector('[data-testid="settlement-warning"]')?.textContent).toContain(
-      'antecipa a liberação',
-    );
 
-    await type('settlement-days', '60');
-    expect(el.querySelector('[data-testid="settlement-warning"]')).toBeNull();
+    const terms = el.querySelector('.terms')!.textContent.replace(/\s+/g, ' ');
+    expect(terms).toContain('A mudança vale só para pagamentos novos');
+    expect(terms).toContain('Prazo de liberação');
+    expect(terms).not.toMatch(/antecipa|liquida/i);
   });
 
   it('puts the form back where it was when the change is discarded', async () => {

@@ -125,6 +125,7 @@ describe('gate de habilitacao LIVE na saida de dinheiro', () => {
         amount: 10_000,
         fee: 1_000,
         netAmount: 9_000,
+        releaseDays: 30,
         environment,
         expiresAt: new Date(Date.now() + 60_000),
       });

@@ -16,6 +16,7 @@ import { PaymentLinkNotFoundError } from '../../domain/errors/payment-link-not-f
 import { PaymentLinkUnavailableError } from '../../domain/errors/payment-link-unavailable.error';
 import { emitPaymentLinkEvent } from '../services/payment-link-event.service';
 import { CustomerDocumentRequiredError } from '../../domain/errors/customer-document-required.error';
+import type { Store } from '../../domain/entities/store.entity';
 import { Customer } from '../../domain/entities/customer.entity';
 import { Document } from '../../domain/value-objects/document.vo';
 import { PaymentCustomerInput } from './create-payment.use-case';
@@ -163,7 +164,7 @@ export class PayPaymentLinkUseCase {
     input: IPayPaymentLinkInput,
     item: PaymentLinkListItem,
     pixCharge: PixChargeObject,
-    store: { feePercent: number; feeFixed: number },
+    store: Pick<Store, 'feePercent' | 'feeFixed' | 'settlementDays'>,
     customer: Customer,
   ): Payment {
     const feeResult = this.feePolicy.calculate({
@@ -183,6 +184,7 @@ export class PayPaymentLinkUseCase {
       amount: item.amount,
       fee: feeResult.feeInCents,
       netAmount: feeResult.netAmountInCents,
+      releaseDays: store.settlementDays,
       currency: item.currency,
       description: item.description ?? item.title ?? undefined,
       environment: item.environment ?? input.environment,
