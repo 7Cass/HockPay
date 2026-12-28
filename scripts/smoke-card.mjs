@@ -22,8 +22,9 @@ import {
  * Os Cartoes de teste e os motivos de Recusa estao escritos aqui como
  * literais, copiados do catalogo publico do RUNBOOK, e nao importados do core:
  * se o catalogo mudar, o smoke tem que discordar. Os valores de dinheiro
- * tambem sao literais: a condicao default da loja e 1,5% + 15 centavos, entao
- * 10.000 deixam 165 de taxa e 9.835 de liquido.
+ * tambem sao literais: a linha do cartao na condicao default da loja e
+ * 3,99% + 39 centavos, entao 10.000 deixam 438 de taxa e 9.562 de liquido, e a
+ * do Pix e 1,19%, sem taxa fixa.
  *
  * Nada aqui escreve direto no banco. O unico atalho e `operator-create.mjs`,
  * para a mesa aprovar a loja em LIVE, como no smoke:operator.
@@ -128,9 +129,9 @@ function checkApproved(label, response, brand, last4) {
       typeof payment.paidAt === 'string' &&
       payment.failedReason === undefined &&
       payment.failedAt === undefined &&
-      payment.fee === 165 &&
-      payment.netAmount === 9835,
-    `${label} answered ${describe(response)}; expected 201 CONFIRMED with paidAt, fee 165, net 9835.`,
+      payment.fee === 438 &&
+      payment.netAmount === 9562,
+    `${label} answered ${describe(response)}; expected 201 CONFIRMED with paidAt, fee 438, net 9562.`,
   );
   checkCardShape(label, payment, brand, last4);
 }
@@ -176,8 +177,8 @@ async function scenarioCatalog(ctx) {
 
   const afterApproved = await balance(merchant);
   check(
-    afterApproved.pending === 19670 && afterApproved.available === 0,
-    `After two approved cards the balance is ${JSON.stringify(afterApproved)}; expected pending 19670.`,
+    afterApproved.pending === 19124 && afterApproved.available === 0,
+    `After two approved cards the balance is ${JSON.stringify(afterApproved)}; expected pending 19124.`,
   );
 
   step('1. TEST: each declining Test Card answers 201 FAILED with its reason');
@@ -216,7 +217,7 @@ async function scenarioCatalog(ctx) {
 
   const afterDeclined = await balance(merchant);
   check(
-    afterDeclined.pending === 19670 && afterDeclined.available === 0,
+    afterDeclined.pending === 19124 && afterDeclined.available === 0,
     `Declined cards moved money: ${JSON.stringify(afterDeclined)}.`,
   );
 
@@ -380,7 +381,7 @@ async function scenarioSimulation(ctx) {
   }
   const unchanged = await balance(merchant);
   check(
-    unchanged.pending === 19670 && unchanged.available === 0,
+    unchanged.pending === 19124 && unchanged.available === 0,
     `A refused simulation moved money: ${JSON.stringify(unchanged)}.`,
   );
 
@@ -392,8 +393,8 @@ async function scenarioSimulation(ctx) {
   );
   const afterRelease = await balance(merchant);
   check(
-    afterRelease.pending === 9835 && afterRelease.available === 9835,
-    `After release the balance is ${JSON.stringify(afterRelease)}; expected pending 9835, available 9835.`,
+    afterRelease.pending === 9562 && afterRelease.available === 9562,
+    `After release the balance is ${JSON.stringify(afterRelease)}; expected pending 9562, available 9562.`,
   );
 }
 
@@ -419,11 +420,11 @@ async function scenarioRefund(ctx) {
     after.payment.status === 'REFUNDED' && after.payment.totalRefunded === 10000,
     `After the refund the card reads ${JSON.stringify(after.payment)}; expected REFUNDED 10000.`,
   );
-  // Estorno total antes da liberacao: o liquido de 9.835 sai do pendente.
+  // Estorno total antes da liberacao: o liquido de 9.562 sai do pendente.
   const afterBalance = await balance(merchant);
   check(
-    afterBalance.pending === 0 && afterBalance.available === 9835,
-    `After the refund the balance is ${JSON.stringify(afterBalance)}; expected pending 0, available 9835.`,
+    afterBalance.pending === 0 && afterBalance.available === 9562,
+    `After the refund the balance is ${JSON.stringify(afterBalance)}; expected pending 0, available 9562.`,
   );
 }
 
@@ -457,6 +458,66 @@ function fulfill(token, label, body) {
     method: 'POST',
     body: { customer: { name: 'Ana Ribeiro' }, ...body },
   });
+}
+
+/**
+ * R$ 0,30: na condicao default o cartao custa 1 + 39 = 40 e nao cabe; o Pix
+ * custa 1,19% de 30, que arredonda para zero.
+ */
+async function checkSmallAmount({ testKey, merchant }) {
+  step('5. Checkout: a R$ 0.30 session with Pix and card is refused, naming the card');
+  const withCard = await new Client('checkout small both').request('/checkout-sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${testKey}`,
+      'Idempotency-Key': `checkout-small-both-${runId}`,
+    },
+    body: { amount: 30, customerCollectionMode: 'GUEST', paymentMethods: ['PIX', 'CREDIT_CARD'] },
+  });
+  check(
+    withCard.status === 400 &&
+      errorCode(withCard) === 'INVALID_PAYMENT_AMOUNT' &&
+      withCard.body.error.message.includes('CREDIT_CARD'),
+    `The R$ 0.30 session with card answered ${describe(withCard)}; expected 400 INVALID_PAYMENT_AMOUNT naming CREDIT_CARD.`,
+  );
+
+  step('5. Checkout: the same session with only Pix is accepted and paid, with zero fee');
+  const before = await balance(merchant);
+  const session = await createCheckoutSession(testKey, 'small-pix', {
+    amount: 30,
+    paymentMethods: ['PIX'],
+  });
+  const fulfilled = await fulfill(session.checkoutToken, 'small-pix', { paymentMethod: 'PIX' });
+  const pixId = fulfilled.body?.payment?.id;
+  check(
+    fulfilled.status === 200 && fulfilled.body.payment.status === 'PENDING' && pixId,
+    `Fulfilling the R$ 0.30 Pix answered ${describe(fulfilled)}; expected 200 with a PENDING Pix.`,
+  );
+  await new Client('confirm small-pix').ok(`/dev/simulate/${pixId}/confirm`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${testKey}` },
+  });
+  const { payment } = await new Client('read').ok(`/payments/${pixId}`, {
+    headers: { Authorization: `Bearer ${testKey}` },
+  });
+  check(
+    payment.status === 'CONFIRMED' &&
+      payment.paymentMethod === 'PIX' &&
+      payment.amount === 30 &&
+      payment.fee === 0 &&
+      payment.netAmount === 30,
+    `The R$ 0.30 Pix is ${JSON.stringify(payment)}; expected CONFIRMED with fee 0 and net 30.`,
+  );
+  const paid = await buyer('small-pix').ok(`/checkout-sessions/${session.checkoutToken}`);
+  check(
+    paid.paymentId === pixId && paid.payment?.status === 'CONFIRMED',
+    `The R$ 0.30 session is ${JSON.stringify(paid)}; expected it paid by ${pixId}.`,
+  );
+  const after = await balance(merchant);
+  check(
+    after.pending - before.pending === 30 && after.available === before.available,
+    `Pending moved from ${before.pending} to ${after.pending}; expected +30 for the Pix without fee.`,
+  );
 }
 
 async function scenarioCheckout(ctx) {
@@ -574,8 +635,8 @@ async function scenarioCheckout(ctx) {
   );
   const after = await balance(merchant);
   check(
-    after.pending - before.pending === 9835 && after.available === before.available,
-    `Pending moved from ${before.pending} to ${after.pending}; expected +9835 only for the approved card.`,
+    after.pending - before.pending === 9562 && after.available === before.available,
+    `Pending moved from ${before.pending} to ${after.pending}; expected +9562 only for the approved card.`,
   );
 
   step('5. Checkout: a second card on the closed session returns the same payment');
@@ -589,6 +650,8 @@ async function scenarioCheckout(ctx) {
       again.body?.sessionStatus === 'COMPLETED',
     `A second card on the closed session answered ${describe(again)}; expected the same payment ${closing.id}.`,
   );
+
+  await checkSmallAmount(ctx);
 
   ctx.declined.push(attempt);
   ctx.approved.push(closing);

@@ -30,7 +30,7 @@ function storeWithDefaults(): Store {
 }
 
 describe('Store commercial terms', () => {
-  it('is born with the same line for every method', () => {
+  it('is born with the table of a real gateway, a line for each method', () => {
     const store = Store.create({
       merchantId: 'merchant-1',
       name: 'Ateliê Corvo',
@@ -38,8 +38,8 @@ describe('Store commercial terms', () => {
     });
 
     expect(store.commercialTerms()).toEqual({
-      PIX: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
-      CREDIT_CARD: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+      PIX: { feePercent: 1.19, feeFixed: 0, releaseDays: 2 },
+      CREDIT_CARD: { feePercent: 3.99, feeFixed: 39, releaseDays: 30 },
     });
   });
 

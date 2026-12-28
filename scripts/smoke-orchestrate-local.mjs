@@ -152,7 +152,8 @@ function smokeEnv(ports = smokePorts()) {
     // O smoke da mesa poe o prazo da loja em 0 dias e espera o SettlementJob
     // liberar um Pix sozinho. De segundo em segundo, a espera e curta; no
     // default (15 min) ela nao caberia no job de CI. Os outros smokes nao
-    // sentem: as lojas deles ficam com os 30 dias do padrao.
+    // sentem: as lojas deles ficam com o padrao, 2 dias no Pix e 30 no
+    // cartao.
     WORKER_CRON_SETTLEMENT: process.env.WORKER_CRON_SETTLEMENT ?? '* * * * * *',
   };
 }

@@ -79,8 +79,6 @@ const DAY = 24 * HOUR;
 const BRT_OFFSET = 3 * HOUR;
 /** TTL padrao da cobranca Pix na CreatePaymentUseCase. */
 const PIX_TTL = 30 * MINUTE;
-/** Prazo de liberacao padrao da loja: cada pagamento nasce com ele e cai 30 dias corridos depois. */
-const RELEASE_DAYS = 30;
 /**
  * Folga da janela de deslocamento: o que foi gravado ate 3 s antes da operacao
  * ainda conta como dela. Cobre o relogio do Postgres (VM do Docker) um pouco
@@ -908,6 +906,8 @@ async function seed(prisma, args, password) {
   });
 
   const storeId = store.id;
+  /** Prazo de liberacao da loja que nasceu agora, em dias corridos, pela linha do metodo. */
+  const releaseDays = (method) => store.commercialTerms[method].releaseDays;
   const account = await prisma.account.findUniqueOrThrow({
     where: { storeId_environment: { storeId, environment: 'TEST' } },
   });
@@ -1004,8 +1004,8 @@ async function seed(prisma, args, password) {
   // expiraria um pagamento entre a criacao e a confirmacao) e
   // `payments.expected_release_at` (o SettlementJob liberaria todo confirmado
   // com a data ja vencida no instante em que ele nasce; ate o acabamento ela
-  // fica 30 dias a frente de hoje). A terceira, `payments.paid_at`, espera
-  // junto, porque a data prevista e contada dela. Todas recebem o valor
+  // fica a frente de hoje, no prazo do metodo). A terceira, `payments.paid_at`,
+  // espera junto, porque a data prevista e contada dela. Todas recebem o valor
   // planejado no acabamento, em `settlePaidAt` e `settleExpirations`.
   const byStore = Prisma.sql`store_id = ${storeId}`;
   const byPayment = Prisma.sql`payment_id IN (SELECT id FROM payments WHERE store_id = ${storeId})`;
@@ -1354,7 +1354,10 @@ async function seed(prisma, args, password) {
 
     // Libera logo depois da data prevista, a virada do dia em Brasilia: o
     // SettlementJob roda a cada 15 minutos por padrao.
-    const expectedAt = expectedReleaseDate(new Date(paidAt), RELEASE_DAYS).getTime();
+    const expectedAt = expectedReleaseDate(
+      new Date(paidAt),
+      releaseDays(payment.paymentMethod),
+    ).getTime();
     const releaseAt = expectedAt + int(1, 15) * MINUTE;
     timeline.at(releaseAt, 'payment.release', async () => {
       if (payments.get(payment.id)?.status !== 'CONFIRMED') return;
@@ -1839,7 +1842,8 @@ async function seed(prisma, args, password) {
     });
   }
 
-  for (let at = dayAt(RELEASE_DAYS + int(2, 5)); at < horizon; at += between(5, 9) * DAY) {
+  // O primeiro espera o dinheiro do Pix, o que cai antes.
+  for (let at = dayAt(releaseDays('PIX') + int(2, 5)); at < horizon; at += between(5, 9) * DAY) {
     let when = localDayStart(at);
     while ([0, 6].includes(localParts(when + 12 * HOUR).weekday)) when += DAY;
     const morning = when + 10 * HOUR + int(0, 80) * MINUTE;
