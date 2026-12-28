@@ -218,6 +218,7 @@ export * from './application/ports/webhook-circuit-breaker.port';
 
 // Application - Services
 export * from './application/services/fee-policy.service';
+export type { NextRelease } from './application/services/next-release';
 export * from './application/services/offset-page';
 export * from './application/services/pix-merchant-city';
 export * from './application/services/line-item-resolver.service';

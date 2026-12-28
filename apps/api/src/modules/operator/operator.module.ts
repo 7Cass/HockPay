@@ -141,7 +141,10 @@ import { WEBHOOK_CIRCUIT_BREAKER } from '../../infra/webhook-circuit-breaker.pro
       'ITransactionRepository',
       'IWebhookLogRepository',
     ]),
-    provideUseCase(GetAccountUseCase, ['IAccountRepository']),
+    provideUseCase(GetAccountUseCase, [
+      'IAccountRepository',
+      'IPaymentRepository',
+    ]),
     provideUseCase(ListTransactionsUseCase, [
       'ITransactionRepository',
       'IAccountRepository',

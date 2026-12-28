@@ -93,6 +93,55 @@ describe('PaymentRepository', () => {
     });
   });
 
+  it('reads the earliest expected release of the store in one environment', async () => {
+    const expectedReleaseAt = new Date('2026-12-30T03:00:00Z');
+    const findFirst = vi.fn().mockResolvedValueOnce({ expectedReleaseAt });
+    const repository = new PaymentRepository({ payment: { findFirst } } as never);
+
+    await expect(
+      repository.findEarliestExpectedRelease('store-1', Environment.LIVE),
+    ).resolves.toEqual(expectedReleaseAt);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        storeId: 'store-1',
+        environment: Environment.LIVE,
+        status: PaymentStatus.CONFIRMED,
+        expectedReleaseAt: { not: null },
+      },
+      select: { expectedReleaseAt: true },
+      orderBy: { expectedReleaseAt: 'asc' },
+    });
+
+    findFirst.mockResolvedValueOnce(null);
+    await expect(
+      repository.findEarliestExpectedRelease('store-1', Environment.LIVE),
+    ).resolves.toBeNull();
+  });
+
+  it('sums the releases of a day as numbers, and is null when none is left', async () => {
+    const earliest = new Date('2026-12-30T03:00:00Z');
+    const before = new Date('2026-12-31T03:00:00Z');
+    const $queryRaw = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { earliest, amount: 20_000n, fee: 238n, refundedAmount: null, refundedFee: null },
+      ])
+      .mockResolvedValueOnce([
+        { earliest, amount: 20_000n, fee: 238n, refundedAmount: 5_000n, refundedFee: 59n },
+      ])
+      // Agregacao sem linha nenhuma.
+      .mockResolvedValueOnce([
+        { earliest: null, amount: null, fee: null, refundedAmount: null, refundedFee: null },
+      ]);
+    const repository = new PaymentRepository({ $queryRaw } as never);
+    const read = () => repository.sumConfirmedReleasingBefore('store-1', Environment.TEST, before);
+
+    const sums = { earliest, amount: 20_000, fee: 238 };
+    await expect(read()).resolves.toEqual({ ...sums, refundedAmount: 0, refundedFee: 0 });
+    await expect(read()).resolves.toEqual({ ...sums, refundedAmount: 5_000, refundedFee: 59 });
+    await expect(read()).resolves.toBeNull();
+  });
+
   it('locks and rehydrates a store-scoped payment by id', async () => {
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'payment-1' }]),

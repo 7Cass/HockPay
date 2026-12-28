@@ -46,6 +46,7 @@ Este documento resume o schema Prisma e sua cobertura real no runtime. A fonte t
 - Indice parcial `payments_one_paid_per_pix_charge_idx` garante no maximo um payment `CONFIRMED`/`RELEASED` por `pixChargeId`. Tentativas `FAILED`/`PENDING`/`EXPIRED` na mesma charge continuam permitidas. A migration SQL e a fonte; o schema Prisma documenta o nome porque nao expressa `WHERE`.
 - Indice `payments(store_id, environment, paid_at)` serve a varredura de risco, que le o LIVE pago de uma loja por `paidAt`: a soma e os ids do Volume, a soma e a quantidade do historico, o maior pago e os ids a partir do limiar do Valor atipico.
 - Indice `payments(store_id, status, expected_release_at, id)` serve o `SettlementJob`, que anda pelos `CONFIRMED` com a data prevista vencida de cada loja nessa ordem.
+- Indice `payments(store_id, environment, status, expected_release_at)` serve a proxima Liberacao do saldo (`nextRelease`): a data mais proxima entre os `CONFIRMED` de um ambiente, e os que caem naquele dia.
 - Indice `payments(store_id, environment, created_at)` serve as Transacoes rapidas, que contam os pagamentos LIVE criados de uma loja por `createdAt`, em qualquer status: a quantidade e os ids da janela de 10 min e a quantidade do historico de 30 dias. A Taxa de Recusa usa o mesmo indice, so com os cartoes de credito (`payment_method = CREDIT_CARD`): quantas tentativas e quais Recusas (`FAILED`) na janela de 1 hora, e quantas tentativas e Recusas no historico de 30 dias.
 
 ### Suspicion

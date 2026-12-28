@@ -723,6 +723,18 @@ Cada pagamento grava ao nascer o Prazo de liberacao que a loja tem naquele momen
 
 O campo aparece onde `releasedAt` aparece para a loja e para a mesa, e nos eventos `payment.*`; fica ausente ate a confirmacao, e nos pagamentos que ja tinham sido liberados antes de ele existir. A data nao muda com a condicao da loja, com estorno parcial nem com Disputa. `releasedAt` continua dizendo quando o dinheiro liberou de fato.
 
+A proxima Liberacao sai junto do saldo, em `nextRelease`: `GET /accounts/me` (sessao ou API key) a devolve ao lado de `account`, e a Visao geral (`GET /dashboard/overview`), dentro de `balance`, a mesma qualquer que seja o periodo.
+
+```json
+{ "account": { "pending": 19762 }, "nextRelease": { "at": "2026-12-30T03:00:00.000Z", "amount": 9881 } }
+```
+
+- `at` e a data prevista mais proxima entre os pagamentos `CONFIRMED` da loja no ambiente de quem chama. Pode ja ter vencido, enquanto espera a proxima execucao do job.
+- `amount`, em centavos, soma o liquido dos que caem no mesmo dia de Brasilia, o mesmo que o job vai liberar: sem o que ja foi estornado, com a taxa devolvida em cada estorno. Uma data vencida conta como hoje, entao as vencidas somam com as de hoje.
+- Sem nada a receber, `nextRelease` e `null`.
+
+"A receber", em Saldo e na Visao geral, mostra "R$ 98,81 em 30/12", ou "R$ 98,81 hoje" quando a data e de hoje ou ja venceu, no fuso de Brasilia.
+
 O `SettlementJob` do worker libera, por store ativa, os payments `CONFIRMED` com `expectedReleaseAt` vencido em ordem `(expectedReleaseAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Ele roda a cada 15 minutos por padrao, entao um pagamento cai em ate 15 minutos depois da data. **Um `.env` antigo, com `WORKER_CRON_SETTLEMENT="0 0 * * *"`, continua com uma execucao por dia, na meia-noite do servidor, ate ser trocado a mao** por `"*/15 * * * *"`.
 
 Para ver a Liberacao automatica sem esperar dias: com a sessao de operador, ponha `settlementDays` em `0` na condicao da loja, crie e confirme um pagamento novo e espere a proxima execucao do job. Um pagamento que ja existia, mesmo `PENDING`, mantem o prazo com que nasceu. Para liberar na hora em TEST, sem olhar a data, use `/dev/simulate/PAYMENT_ID/release`. `pnpm smoke:operator` executa esta receita na CI.

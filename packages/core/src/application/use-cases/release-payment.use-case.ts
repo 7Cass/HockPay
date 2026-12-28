@@ -5,6 +5,7 @@ import { Transaction, TransactionType } from '../../domain/entities/transaction.
 import { PaymentNotFoundError } from '../../domain/errors/payment-not-found.error';
 import { AccountNotFoundError } from '../../domain/errors/account-not-found.error';
 import { PaymentNotConfirmedError } from '../../domain/errors/payment-not-confirmed.error';
+import { releaseAmounts } from '../../domain/policies/release-amount.policy';
 import { IUnitOfWork } from '../../domain/repositories/unit-of-work.interface';
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
 import { Environment } from '../../domain/value-objects/environment.vo';
@@ -110,11 +111,12 @@ export class ReleasePaymentUseCase {
       const processedRefunds = (await repos.refundRepository.findByPaymentId(payment.id)).filter(
         (refund) => refund.isProcessed(),
       );
-      const refundedAmount = processedRefunds.reduce((total, refund) => total + refund.amount, 0);
-      const refundedFee = processedRefunds.reduce((total, refund) => total + refund.feeRefunded, 0);
-      const releaseAmount = payment.amount - refundedAmount;
-      const releaseFee = payment.fee - refundedFee;
-      const releaseNetAmount = releaseAmount - releaseFee;
+      const release = releaseAmounts({
+        amount: payment.amount,
+        fee: payment.fee,
+        refundedAmount: processedRefunds.reduce((total, refund) => total + refund.amount, 0),
+        refundedFee: processedRefunds.reduce((total, refund) => total + refund.feeRefunded, 0),
+      });
 
       // Release the payment
       payment.release();
@@ -122,7 +124,7 @@ export class ReleasePaymentUseCase {
 
       // Move funds from pending to available
       const availableBefore = account.available;
-      account.releaseFromPending(releaseNetAmount);
+      account.releaseFromPending(release.netAmount);
       await repos.accountRepository.update(account);
 
       // Create transaction record
@@ -130,9 +132,9 @@ export class ReleasePaymentUseCase {
       const transaction = Transaction.create({
         accountId: account.id,
         type: TransactionType.PAYMENT_RELEASED,
-        amount: releaseAmount,
-        fee: releaseFee,
-        netAmount: releaseNetAmount,
+        amount: release.amount,
+        fee: release.fee,
+        netAmount: release.netAmount,
         balanceAfter,
         referenceType: 'PAYMENT',
         referenceId: payment.id,
@@ -144,7 +146,7 @@ export class ReleasePaymentUseCase {
       // no disponivel e, por isso mesmo, cobre primeiro o que faltava. O
       // extrato conta essa parte num lancamento informativo, que nao move
       // saldo de novo (docs/adr/0015).
-      const compensated = Math.min(releaseNetAmount, Math.max(0, -availableBefore));
+      const compensated = Math.min(release.netAmount, Math.max(0, -availableBefore));
       if (compensated > 0) {
         await repos.transactionRepository.save(
           Transaction.create({

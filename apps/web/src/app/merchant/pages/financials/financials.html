@@ -22,11 +22,7 @@
     [note]="availableNote()"
     [tone]="negative() ? 'bad' : null"
   />
-  <mer-stat
-    label="A receber"
-    [value]="money(balance().pending)"
-    note="Confirmado, esperando liberação"
-  />
+  <mer-stat label="A receber" [value]="money(balance().pending)" [note]="pendingNote()" />
   <mer-stat label="Bloqueado" [value]="money(balance().blocked)" [note]="blockedNote()" />
 </section>
 

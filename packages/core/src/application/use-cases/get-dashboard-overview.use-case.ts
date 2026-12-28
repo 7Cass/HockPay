@@ -1,9 +1,11 @@
 import { AccountNotFoundError } from '../../domain/errors/account-not-found.error';
+import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import {
   LedgerMovementByType,
   balanceMovementFromLedger,
 } from '../../domain/policies/balance-movement.policy';
+import { NextRelease, findNextRelease } from '../services/next-release';
 
 export type DashboardPaymentOrigin = 'api' | 'checkout' | 'payment_link' | 'unknown';
 
@@ -21,6 +23,8 @@ export interface DashboardOverviewDto {
     currency: string;
     availableDelta: number | null;
     pendingDelta: number | null;
+    /** The same the balance answers, whatever the period. */
+    nextRelease: NextRelease | null;
   };
   performance: {
     grossVolume: number;
@@ -149,7 +153,10 @@ export interface GetDashboardOverviewInput {
 }
 
 export class GetDashboardOverviewUseCase {
-  constructor(private readonly dashboardOverviewRepository: IDashboardOverviewRepository) {}
+  constructor(
+    private readonly dashboardOverviewRepository: IDashboardOverviewRepository,
+    private readonly paymentRepository: IPaymentRepository,
+  ) {}
 
   async execute(input: GetDashboardOverviewInput): Promise<DashboardOverviewDto> {
     const { previousStartDate, previousEndDate } = calculatePreviousPeriod(
@@ -194,6 +201,7 @@ export class GetDashboardOverviewUseCase {
       attention,
       integrationsHealth,
       recentPayments,
+      nextRelease,
     ] = await Promise.all([
       this.dashboardOverviewRepository.getPerformance(currentRange),
       this.dashboardOverviewRepository.getPerformance(previousRange),
@@ -205,6 +213,7 @@ export class GetDashboardOverviewUseCase {
       this.dashboardOverviewRepository.getAttention(currentRange),
       this.dashboardOverviewRepository.getIntegrationsHealth(currentRange),
       this.dashboardOverviewRepository.getRecentPayments(input.storeId, environment, 10),
+      findNextRelease(this.paymentRepository, input.storeId, environment),
     ]);
 
     const currentBalanceMovement = balanceMovementFromLedger(currentLedgerMovement);
@@ -238,6 +247,7 @@ export class GetDashboardOverviewUseCase {
           currentBalanceMovement.pending,
           previousBalanceMovement.pending,
         ),
+        nextRelease,
       },
       performance: {
         grossVolume: currentPerformance.grossVolume,

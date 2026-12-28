@@ -14,3 +14,13 @@ export interface Account {
   currency: string;
   updatedAt: string;
 }
+
+/**
+ * A próxima Liberação, que sai junto do saldo: a data prevista mais próxima e
+ * o líquido que cai naquele dia de Brasília. `at` pode já ter vencido, quando
+ * só falta a próxima execução do job.
+ */
+export interface NextRelease {
+  at: string;
+  amount: number;
+}

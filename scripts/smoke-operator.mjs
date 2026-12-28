@@ -458,6 +458,42 @@ async function scenarioAutomaticRelease() {
     balance.available === 9835 && balance.pending === 19670 && balance.blocked === 0,
     `The balance is ${JSON.stringify(balance)}; expected available 9835, pending 19670, blocked 0.`,
   );
+
+  step('3b. Release: what stayed confirmed is the next release of the balance');
+  // O mais antigo manda na data. O outro so soma se for do mesmo dia: a virada
+  // em Brasilia pode cair entre as duas confirmacoes.
+  const sameDay = (await read(pendingId)).expectedReleaseAt === before.expectedReleaseAt;
+  const other = sameDay ? 9835 : 0;
+  const checkNextRelease = async (amount) => {
+    const expected = JSON.stringify({ at: before.expectedReleaseAt, amount });
+    const bySession = await merchant.client.ok('/accounts/me');
+    const byKey = await new Client('balance by key').ok('/accounts/me', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    const overview = await merchant.client.ok(
+      '/dashboard/overview?startDate=2020-01-01T00:00:00.000Z&endDate=2020-01-02T00:00:00.000Z',
+    );
+    for (const [label, found] of [
+      ['balance by session', bySession.nextRelease],
+      ['balance by API key', byKey.nextRelease],
+      ['overview of an old period', overview.balance.nextRelease],
+    ]) {
+      check(
+        JSON.stringify({ at: found?.at, amount: found?.amount }) === expected,
+        `The next release in the ${label} is ${JSON.stringify(found)}; expected ${expected}.`,
+      );
+    }
+  };
+  await checkNextRelease(9835 + other);
+
+  step('3b. Release: a partial refund comes off the next release, with its part of the fee');
+  await merchant.client.ok('/refunds', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `smoke-release-refund-${runId}` },
+    body: { paymentId: oldId, amount: 4000 },
+  });
+  // Dos 165 de taxa voltam 66: o liquido cai 3.934.
+  await checkNextRelease(9835 - 3934 + other);
 }
 
 // ---------------------------------------------------------------------------

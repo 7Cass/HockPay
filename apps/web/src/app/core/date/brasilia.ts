@@ -25,3 +25,23 @@ export function brasiliaDate(value?: Date | string | null): string | null {
     timeZone: BRASILIA,
   });
 }
+
+/** `30/12`, para a data que está perto o bastante para dispensar o ano. */
+export function brasiliaDayMonth(value?: Date | string | null): string | null {
+  return brasiliaDate(value)?.slice(0, 5) ?? null;
+}
+
+/** Se o dia de Brasília da data já chegou: hoje, ou antes. */
+export function isBrasiliaTodayOrPast(value: Date | string, now = new Date()): boolean {
+  return dayKey(new Date(value)) <= dayKey(now);
+}
+
+/** O dia de Brasília como `2026-12-30`, que se compara como texto. */
+function dayKey(date: Date): string {
+  return date.toLocaleDateString('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: BRASILIA,
+  });
+}
