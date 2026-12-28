@@ -32,7 +32,7 @@ O console do lojista tem quatro camadas numa direção só (`domain` <- `data` <
 
 - O app assume integração com a API principal em `http://localhost:3000/api/v1` por meio dos serviços Angular.
 - Products e uma area CRUD real; checkout sessions com items permanecem API-first no MVP.
-- Settings edita nome publico e cidade do EMV; nao e painel de taxa, liquidacao ou aprovacao.
+- Settings edita nome publico e cidade do EMV; nao e painel de taxa, prazo de liberacao ou aprovacao.
 
 ## Documentação Canônica
 

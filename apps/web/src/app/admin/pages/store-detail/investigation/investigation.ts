@@ -14,6 +14,7 @@ import type {
 } from '../../../services/operator-money.service';
 import {
   PaymentStatus,
+  brasiliaDate,
   cardLabel,
   paymentMethodLabel,
   type ApiEnvironment,
@@ -268,6 +269,11 @@ export class OperatorInvestigation {
   /** O código da Recusa num cartão recusado, como o lojista o vê no webhook. */
   protected declineOf(payment: PaymentObject): string | null {
     return declineCode(payment);
+  }
+
+  /** O dia de Brasília em que a Liberação está prevista, ou `null` sem data. */
+  protected expectedReleaseOf(payment: PaymentObject): string | null {
+    return brasiliaDate(payment.expectedReleaseAt);
   }
 
   /** Estornável é o que a API aceitaria estornar: o estado certo, e sobra. */

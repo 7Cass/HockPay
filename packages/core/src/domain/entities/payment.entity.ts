@@ -7,6 +7,8 @@ import { Environment } from '../value-objects/environment.vo';
 import { InvalidPaymentStatusError } from '../errors/invalid-payment-status.error';
 import { InvalidRefundAmountError } from '../errors/invalid-refund-amount.error';
 import { InvalidPaymentAmountError } from '../errors/invalid-payment-amount.error';
+import { InternalInvariantError } from '../errors/internal-invariant.error';
+import { expectedReleaseDate } from '../policies/release-date.policy';
 import { PixChargeObject } from './pix-charge.entity';
 import { LineItemObject } from './line-item.entity';
 import { CardBrand } from '../enums/card-brand.enum';
@@ -46,6 +48,7 @@ export class Payment {
   private readonly _amount: number;
   private readonly _fee: number;
   private readonly _netAmount: number;
+  private readonly _releaseDays?: number;
   private readonly _currency: string;
   private _description?: string;
   private readonly _payerName?: string;
@@ -63,6 +66,7 @@ export class Payment {
   private readonly _checkoutSessionId?: string;
   private readonly _expiresAt?: Date;
   private _paidAt?: Date;
+  private _expectedReleaseAt?: Date;
   private _releasedAt?: Date;
   private _failedReason?: string;
   private _failedAt?: Date;
@@ -81,6 +85,7 @@ export class Payment {
     this._amount = props.amount;
     this._fee = props.fee;
     this._netAmount = props.netAmount;
+    this._releaseDays = props.releaseDays ?? undefined;
     this._currency = props.currency ?? 'BRL';
     this._description = props.description;
     this._payerName = props.payerName;
@@ -98,6 +103,7 @@ export class Payment {
     this._checkoutSessionId = props.checkoutSessionId;
     this._expiresAt = props.expiresAt;
     this._paidAt = props.paidAt;
+    this._expectedReleaseAt = props.expectedReleaseAt;
     this._releasedAt = props.releasedAt;
     this._failedReason = props.failedReason;
     this._failedAt = props.failedAt;
@@ -124,6 +130,7 @@ export class Payment {
       amount: props.amount,
       fee: props.fee,
       netAmount: props.netAmount,
+      releaseDays: props.releaseDays,
       currency: props.currency ?? 'BRL',
       description: props.description,
       payerName: props.payerName,
@@ -186,6 +193,16 @@ export class Payment {
 
   get netAmount(): number {
     return this._netAmount;
+  }
+
+  /**
+   * The store's Prazo de liberacao when this payment was born, in days. Fixed
+   * here like `fee`, so a later change of the condition never reaches it.
+   * Internal: the API and the events do not carry it. Absent only on payments
+   * that were already over when the column arrived.
+   */
+  get releaseDays(): number | undefined {
+    return this._releaseDays;
   }
 
   get currency(): string {
@@ -257,6 +274,14 @@ export class Payment {
 
   get paidAt(): Date | undefined {
     return this._paidAt;
+  }
+
+  /**
+   * When the Liberacao is expected, set by `confirm()` and never changed after
+   * that. `releasedAt` says when it actually happened.
+   */
+  get expectedReleaseAt(): Date | undefined {
+    return this._expectedReleaseAt;
   }
 
   get releasedAt(): Date | undefined {
@@ -385,12 +410,20 @@ export class Payment {
   /**
    * Confirm the payment (PENDING → CONFIRMED).
    * Called when the customer successfully pays the Pix QR code.
+   *
+   * It also fixes the expected date of the Liberacao, from the Prazo de
+   * liberacao the payment was born with. Without one the payment would never be
+   * released, so it refuses instead of confirming.
    */
   confirm(): void {
     this.validateTransition(PaymentStatus.CONFIRMED);
+    if (this._releaseDays === undefined) {
+      throw new InternalInvariantError(`Payment ${this._id} has no releaseDays to confirm with`);
+    }
 
     this._status = PaymentStatus.CONFIRMED;
     this._paidAt = new Date();
+    this._expectedReleaseAt = expectedReleaseDate(this._paidAt, this._releaseDays);
     this._updatedAt = new Date();
   }
 
@@ -502,6 +535,7 @@ export class Payment {
       checkoutSessionId: this._checkoutSessionId,
       expiresAt: this._expiresAt,
       paidAt: this._paidAt,
+      expectedReleaseAt: this._expectedReleaseAt,
       releasedAt: this._releasedAt,
       failedReason: this._failedReason,
       failedAt: this._failedAt,
@@ -542,6 +576,8 @@ export interface CreatePaymentProps {
   amount: number;
   fee: number;
   netAmount: number;
+  /** The store's Prazo de liberacao at this moment, in days. */
+  releaseDays: number;
   currency?: string;
   description?: string;
   payerName?: string;
@@ -576,6 +612,8 @@ export interface PaymentProps {
   amount: number;
   fee: number;
   netAmount: number;
+  /** Null on payments that were already over when the column arrived. */
+  releaseDays?: number | null;
   currency: string;
   description?: string;
   payerName?: string;
@@ -598,6 +636,7 @@ export interface PaymentProps {
   checkoutSessionId?: string;
   expiresAt?: Date;
   paidAt?: Date;
+  expectedReleaseAt?: Date;
   releasedAt?: Date;
   failedReason?: string;
   failedAt?: Date;
@@ -644,6 +683,8 @@ export interface PaymentObject {
   checkoutSessionId?: string;
   expiresAt?: Date;
   paidAt?: Date;
+  /** When the Liberacao is expected; absent until the confirmation. */
+  expectedReleaseAt?: Date;
   releasedAt?: Date;
   failedReason?: string;
   failedAt?: Date;

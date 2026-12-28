@@ -149,6 +149,11 @@ function smokeEnv(ports = smokePorts()) {
     // resposta no banco e espera o DisputeJob. De segundo em segundo, a espera
     // e curta; no default (a cada minuto) ela passaria do teto de cada espera.
     WORKER_CRON_DISPUTES: process.env.WORKER_CRON_DISPUTES ?? '* * * * * *',
+    // O smoke da mesa poe o prazo da loja em 0 dias e espera o SettlementJob
+    // liberar um Pix sozinho. De segundo em segundo, a espera e curta; no
+    // default (15 min) ela nao caberia no job de CI. Os outros smokes nao
+    // sentem: as lojas deles ficam com os 30 dias do padrao.
+    WORKER_CRON_SETTLEMENT: process.env.WORKER_CRON_SETTLEMENT ?? '* * * * * *',
   };
 }
 
@@ -473,6 +478,7 @@ async function main() {
   // que o smoke dela espera ver na lista. O cartao precisa dos dois: os webhooks de
   // payment.confirmed e payment.failed e a Suspeita de Valor atipico. A
   // Disputa espera a entrega dos webhooks dispute.* e payment.*.
+  // A mesa espera tambem a Liberacao automatica, que e do SettlementJob.
   const workerSuites = new Set(['webhook-isolation', 'operator', 'card', 'dispute']);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
   const withoutCheckout =

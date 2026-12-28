@@ -59,6 +59,11 @@ export interface PaymentObject {
   /** Nulo no cartão, que nasce decidido e não expira. */
   expiresAt?: Date | string | null;
   paidAt?: Date;
+  /**
+   * Quando a Liberação está prevista. Ausente até a confirmação, e em pagamento
+   * liberado antes de o campo existir. É dia de Brasília: ver `brasiliaDate`.
+   */
+  expectedReleaseAt?: Date | string;
   releasedAt?: Date;
   failedReason?: string;
   failedAt?: Date | string;

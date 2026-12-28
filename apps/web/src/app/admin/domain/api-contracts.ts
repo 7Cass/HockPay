@@ -27,6 +27,8 @@ export { toHttpParams } from '../../core/http/list-query';
 export { createIdempotencyKey } from '../../core/http/idempotency-key';
 export { apiErrorMessage } from '../../core/http/api-error-message';
 export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
+// A data prevista da Liberação é dia de Brasília, e o console a escreve igual.
+export { brasiliaDate } from '../../core/date/brasilia';
 
 export type {
   GetPaymentTimelineResponseDto,

@@ -11,8 +11,8 @@ import type { Tone } from './tone';
  * continua sendo quem decide.
  *
  * A ordem importa. `PENDING` oferece os três finais de uma cobrança viva;
- * `CONFIRMED` oferece só a liberação, que é o que o settlement faria sozinho
- * em D+30. Estado morto não oferece nada — e a tela some com o painel em vez
+ * `CONFIRMED` oferece só a liberação, que o worker faria sozinho na data
+ * prevista. Estado morto não oferece nada — e a tela some com o painel em vez
  * de mostrar botão desligado, porque botão desligado convida ao clique.
  */
 export type OutcomeAction = 'confirm' | 'fail' | 'expire' | 'release';
@@ -37,7 +37,7 @@ const OUTCOMES: Readonly<Record<OutcomeAction, Outcome>> = {
     action: 'release',
     label: 'Liberar',
     effect:
-      'O líquido sai do saldo a receber e entra no disponível — é o que a liquidação faria em D+30.',
+      'O líquido sai do saldo a receber e entra no disponível agora, sem esperar a data prevista.',
     tone: 'ok',
   },
   fail: {
@@ -59,7 +59,7 @@ const OUTCOMES: Readonly<Record<OutcomeAction, Outcome>> = {
  *
  * O cartão nasce decidido: a autorização já disse aprovado ou recusado, e a
  * API responde 409 a confirmar, falhar ou expirar um cartão. Dele só sobra a
- * liberação, que é do settlement e vale para qualquer método.
+ * liberação, que não depende da autorização e vale para qualquer método.
  */
 export function outcomesFor(status: string, paymentMethod?: PaymentMethod): readonly Outcome[] {
   if (isCard(paymentMethod)) {
@@ -204,7 +204,7 @@ export function refundBlocker(input: {
   const remaining = refundableAmount(input.amount, input.totalRefunded);
 
   if (status !== 'CONFIRMED' && status !== 'RELEASED') {
-    return 'Só cobrança confirmada ou liquidada pode ser estornada.';
+    return 'Só cobrança confirmada ou liberada pode ser estornada.';
   }
   if (remaining <= 0) return 'Esta cobrança já foi estornada por inteiro.';
   if (input.requested < 1) return 'Informe um valor maior que zero.';

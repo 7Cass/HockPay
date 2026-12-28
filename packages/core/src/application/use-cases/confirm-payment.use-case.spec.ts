@@ -28,6 +28,7 @@ describe('ConfirmPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       payerName: 'Visitante',
       payerEmail: 'guest@example.com',
       expiresAt: new Date(Date.now() + 60_000),
@@ -97,6 +98,7 @@ describe('ConfirmPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.TEST,
     });
@@ -174,6 +176,7 @@ describe('ConfirmPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.TEST,
     });
@@ -218,6 +221,7 @@ describe('ConfirmPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.LIVE,
     });
@@ -264,6 +268,7 @@ describe('ConfirmPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.TEST,
     });
@@ -333,6 +338,7 @@ describe('ConfirmPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() - 60_000),
       environment: Environment.TEST,
     });

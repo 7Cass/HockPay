@@ -30,6 +30,8 @@ const EXAMPLE_WITHDRAWAL_ID = 'wdl_1a5c8e93';
 const createdAt = new Date('2026-05-15T12:00:00.000Z');
 const expiresAt = new Date('2026-05-15T12:30:00.000Z');
 const paidAt = new Date('2026-05-15T12:04:12.000Z');
+/** 30 dias corridos depois, na virada do dia em Brasilia. */
+const expectedReleaseAt = new Date('2026-06-14T03:00:00.000Z');
 
 const pixCharge: PixChargeObject = {
   id: EXAMPLE_CHARGE_ID,
@@ -77,6 +79,7 @@ const confirmedPayment: PaymentAttemptView = {
   ...basePayment,
   status: PaymentStatus.CONFIRMED,
   paidAt,
+  expectedReleaseAt,
   updatedAt: paidAt,
   pixCharge: { ...pixCharge, status: PixChargeStatus.PAID, updatedAt: paidAt },
 };
@@ -245,7 +248,7 @@ export const EVENT_EXAMPLES: Record<PublicEventType, Record<string, unknown>> = 
   'payment.released': withStoreId({
     ...confirmedPayment,
     status: PaymentStatus.RELEASED,
-    releasedAt: new Date('2026-05-17T12:04:12.000Z'),
+    releasedAt: new Date('2026-06-14T03:00:07.000Z'),
   }),
   'payment.refunded': withStoreId({
     ...confirmedPayment,

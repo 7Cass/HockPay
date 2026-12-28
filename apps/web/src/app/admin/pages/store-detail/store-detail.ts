@@ -17,7 +17,6 @@ import {
   AdmFact,
   AdmFacts,
   AdmField,
-  AdmNotice,
   AdmPageHeader,
   AdmPageState,
   AdmPanel,
@@ -57,7 +56,6 @@ interface TermsDraft {
     AdmFact,
     AdmFacts,
     AdmField,
-    AdmNotice,
     AdmPageHeader,
     AdmPageState,
     AdmPanel,
@@ -170,13 +168,6 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
       terms.feeFixed !== store.feeFixed ||
       terms.settlementDays !== store.settlementDays
     );
-  });
-
-  /** Encurtar o prazo antecipa a liberação do que já está pendente (D3). */
-  protected readonly shortensSettlement = computed(() => {
-    const store = this.desk.store();
-    const terms = this.parsed();
-    return !!store && !!terms && terms.settlementDays < store.settlementDays;
   });
 
   protected readonly canSave = computed(

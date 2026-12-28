@@ -104,7 +104,7 @@ describe('OperatorAuditLogPage', () => {
     expect(changes).toEqual([
       ['Taxa variável', '1.5%', '2.9%'],
       ['Taxa fixa', 'R$ 0,15', 'R$ 0,39'],
-      ['Prazo de liquidação', '30 dias', '2 dias'],
+      ['Prazo de liberação', '30 dias', '2 dias'],
     ]);
     expect(el.textContent).not.toContain('{');
   });

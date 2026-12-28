@@ -43,7 +43,7 @@ export interface ListPaymentsResult {
  */
 export interface SettlementCursor {
   id: string;
-  paidAt: Date;
+  expectedReleaseAt: Date;
 }
 
 export interface IPaymentRepository {
@@ -121,14 +121,14 @@ export interface IPaymentRepository {
   externalIdExists(externalId: string, storeId: string, environment: Environment): Promise<boolean>;
 
   /**
-   * One page of confirmed payments eligible for settlement, oldest first
-   * (`paidAt`, then `id`). Pass the last item of the previous page as `after`
+   * One page of the store's confirmed payments whose expected release date is
+   * at or before `now`, oldest first (`expectedReleaseAt`, then `id`). Pass the last item of the previous page as `after`
    * to read the next one: the cursor moves past payments whose release failed,
    * so they never take the place of the ones behind them.
    */
   findConfirmedForSettlement(
     storeId: string,
-    paidAtOnOrBefore: Date,
+    now: Date,
     take: number,
     after?: SettlementCursor,
   ): Promise<SettlementCursor[]>;

@@ -197,6 +197,7 @@ describe('a mesa estorna pela loja', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       environment: paymentEnvironment,
       expiresAt: new Date(Date.now() + 60_000),
     });

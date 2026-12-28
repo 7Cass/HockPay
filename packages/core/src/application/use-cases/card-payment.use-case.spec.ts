@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreatePaymentUseCase, ICreatePaymentInput } from './create-payment.use-case';
 import { Account } from '../../domain/entities/account.entity';
 import { OutboxEvent } from '../../domain/entities/outbox-event.entity';
@@ -633,5 +633,99 @@ describe('cartao de credito pela API', () => {
         'payment.released',
       ]);
     });
+  });
+});
+
+describe('data prevista da Liberacao', () => {
+  // Segunda 28/12, 10:00 em Brasilia; a loja libera em 2 dias.
+  const EXPECTED = new Date('2026-12-30T03:00:00.000Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T13:00:00.000Z'), toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const shorten = (store: Store, settlementDays: number) =>
+    store.updateCommercialTerms({ feePercent: 1.5, feeFixed: 15, settlementDays });
+
+  it('o cartao aprovado ja nasce com ela, na resposta, no banco e no evento', async () => {
+    const h = makeHarness();
+
+    const { payment } = await h.charge();
+
+    expect(payment.expectedReleaseAt).toEqual(EXPECTED);
+    expect(h.payments.get(payment.id)?.expectedReleaseAt).toEqual(EXPECTED);
+    expect(h.outbox[0].payload).toMatchObject({ expectedReleaseAt: EXPECTED });
+    // O prazo e interno: nem a resposta nem o evento o levam.
+    expect(payment).not.toHaveProperty('releaseDays');
+    expect(h.outbox[0].payload).not.toHaveProperty('releaseDays');
+  });
+
+  it('o cartao recusado grava o prazo e nao ganha data', async () => {
+    const h = makeHarness();
+
+    const { payment } = await h.charge({
+      card: {
+        number: '4000000000009995',
+        expMonth: 12,
+        expYear: FUTURE_YEAR,
+        cvc: CVC,
+        holderName: 'ANA RIBEIRO',
+      },
+    });
+
+    expect(payment.status).toBe(PaymentStatus.FAILED);
+    expect(payment.expectedReleaseAt).toBeUndefined();
+    expect(h.payments.get(payment.id)?.releaseDays).toBe(2);
+  });
+
+  it('o Pix so a ganha na confirmacao, contada dela e com o prazo com que nasceu', async () => {
+    const h = makeHarness();
+    const { payment } = await h.charge({ paymentMethod: PaymentMethod.PIX, card: undefined });
+    expect(payment.expectedReleaseAt).toBeUndefined();
+    expect(h.outbox[0].payload.expectedReleaseAt).toBeUndefined();
+
+    // A mesa encurta o prazo com o Pix ainda PENDING.
+    shorten(h.store, 0);
+    const confirmed = await new ConfirmPaymentUseCase(h.unitOfWork).execute({
+      storeId: h.store.id,
+      paymentId: payment.id,
+      callerEnvironment: Environment.TEST,
+    });
+
+    expect(confirmed.payment.expectedReleaseAt).toEqual(EXPECTED);
+    expect(h.outbox.at(-1)).toMatchObject({
+      eventType: 'payment.confirmed',
+      payload: { expectedReleaseAt: EXPECTED },
+    });
+  });
+
+  it('a mudanca do prazo so alcanca o pagamento seguinte', async () => {
+    const h = makeHarness();
+    const { payment: before } = await h.charge();
+
+    shorten(h.store, 0);
+    const { payment: after } = await h.charge();
+
+    expect(h.payments.get(before.id)?.expectedReleaseAt).toEqual(EXPECTED);
+    expect(after.expectedReleaseAt).toEqual(after.paidAt);
+  });
+
+  it('a simulacao release libera na hora, sem olhar nem mexer na data', async () => {
+    const h = makeHarness();
+    const { payment } = await h.charge();
+
+    const released = await new ReleasePaymentUseCase(h.unitOfWork).execute({
+      storeId: h.store.id,
+      paymentId: payment.id,
+      callerEnvironment: Environment.TEST,
+    });
+
+    expect(released.payment.status).toBe(PaymentStatus.RELEASED);
+    expect(released.payment.releasedAt).toEqual(new Date('2026-12-28T13:00:00.000Z'));
+    expect(released.payment.expectedReleaseAt).toEqual(EXPECTED);
   });
 });

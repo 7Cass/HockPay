@@ -56,6 +56,8 @@ export class CustomerHistoryPaymentDto {
   /** Ausente no cartao, que nasce decidido e nao expira. */
   expiresAt?: Date;
   paidAt?: Date;
+  /** Quando a Liberacao esta prevista; ausente ate a confirmacao. */
+  expectedReleaseAt?: Date;
   releasedAt?: Date;
   /** No cartao recusado, o motivo da Recusa (`insufficient_funds`...). */
   failedReason?: string;

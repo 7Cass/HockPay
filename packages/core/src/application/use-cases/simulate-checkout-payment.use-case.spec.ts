@@ -14,6 +14,7 @@ describe('SimulateCheckoutPaymentUseCase', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.TEST,
       ...overrides,
