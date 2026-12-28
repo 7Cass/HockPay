@@ -1,4 +1,4 @@
-import type { StoreLiveStatus } from './api-contracts';
+import type { MethodTerms, StoreLiveStatus } from './api-contracts';
 import type { Tone } from './tone';
 
 /**
@@ -62,12 +62,22 @@ export function canRequestLive(status: StoreLiveStatus): boolean {
   return status === 'NOT_REQUESTED' || status === 'REJECTED';
 }
 
-/** A taxa da loja, em uma linha: percentual mais fixo. */
-export function feeLine(feePercent: number, feeFixed: number): string {
+/**
+ * A taxa de um método, em uma linha: percentual mais fixo. Taxa fixa zero não
+ * aparece, porque "1,19% + R$ 0,00" faz procurar uma cobrança que não existe.
+ */
+export function feeLine({
+  feePercent,
+  feeFixed,
+}: Pick<MethodTerms, 'feePercent' | 'feeFixed'>): string {
+  if (feePercent === 0 && feeFixed === 0) return 'Sem taxa';
+
   const percent = feePercent.toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+  if (feeFixed === 0) return `${percent}%`;
+
   const fixed = (feeFixed / 100).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
@@ -76,8 +86,8 @@ export function feeLine(feePercent: number, feeFixed: number): string {
   return `${percent}% + ${fixed}`;
 }
 
-/** `D+0` é liquidação no mesmo dia, e vale dizer isso em palavras. */
-export function settlementLine(days: number): string {
+/** O Prazo de liberação em palavras: 0 dias é no mesmo dia, e vale dizer isso. */
+export function releaseLine(days: number): string {
   if (days <= 0) return 'No mesmo dia';
   return days === 1 ? 'Em 1 dia' : `Em ${days} dias`;
 }

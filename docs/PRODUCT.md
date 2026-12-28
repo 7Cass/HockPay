@@ -27,7 +27,8 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 1. Merchant cria conta, store e API key TEST.
 2. Integrador chama `POST /api/v1/payments` com `Idempotency-Key`.
 3. Em TEST, confirma ou falha o pagamento por endpoint de simulacao.
-4. Dashboard mostra payment, timeline, receipt quando aplicavel, saldo e transaction.
+4. Dashboard mostra payment, timeline, receipt quando aplicavel, saldo e transaction,
+   e no pagamento confirmado a data prevista da **Liberacao**, que nao muda mais.
 5. Worker entrega webhook assinado ao integrador.
 
 ### Cartao de credito por API
@@ -37,8 +38,9 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 2. A resposta ja traz a autorizacao: aprovado volta `CONFIRMED`, recusado volta
    `FAILED` com o motivo da **Recusa** (`insufficient_funds`, `incorrect_cvc`...).
    Cartao mal formado ou fora do catalogo e `422`, erro de quem integra.
-3. O aprovado entra no saldo a liberar com a taxa e o prazo da loja, como o Pix,
-   e sai `payment.confirmed`; o recusado sai `payment.failed`.
+3. O aprovado entra no saldo a liberar com a taxa e o prazo da loja para cartao,
+   com a data prevista da **Liberacao** em `expectedReleaseAt`, e sai
+   `payment.confirmed`; o recusado sai `payment.failed`.
 4. Funciona igual em LIVE numa loja aprovada: LIVE tambem e simulado, e o
    catalogo e o mesmo. Do cartao o Hockpay guarda so a **Bandeira**, o final e a
    validade.
@@ -91,6 +93,8 @@ Suspeita, numa loja aprovada e sem historico (passo a passo em
 - **Transacoes rapidas**: 20 Pix criados em LIVE, mesmo sem pagar.
 - **Taxa de Recusa**: 10 cartoes LIVE, 7 com Cartoes de teste que recusam e 3
   com os que aprovam.
+- **Indice de Disputa**: 3 cartoes LIVE com o Cartao de teste que aprova e e
+  contestado 2 minutos depois.
 
 Nada disso aparece para o lojista, e nenhum pagamento e recusado.
 
@@ -113,18 +117,23 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    dois principais, e as duas sessoes convivem no mesmo browser sem se ver.
 2. A fila de habilitacao mostra as lojas que pediram LIVE. A mesa aprova,
    rejeita ou suspende, sempre com motivo escrito.
-3. No detalhe da loja, a mesa ajusta a condicao comercial -- taxa percentual,
-   taxa fixa e prazo de liquidacao -- **como um objeto so**, com o antes e o
-   depois visiveis. A mudanca vale para cobranca futura: o que ja foi cobrado
-   guarda a taxa do dia em que foi cobrado.
+3. No detalhe da loja, a mesa ajusta a condicao comercial, uma linha para o
+   Pix e outra para o cartao -- taxa percentual, taxa fixa e **Prazo de
+   liberacao** -- **como um objeto so**, com o antes e o depois visiveis. A
+   mudanca vale so para pagamento novo: o que ja existe guarda a taxa e o prazo
+   com que nasceu. Loja nova nasce com a tabela publica da Stripe no Brasil,
+   [precos](https://stripe.com/br/payments/pricing)
+   e [prazos](https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability),
+   em dezembro de 2026: Pix a 1,19%, sem taxa fixa, em 2 dias, e cartao a
+   3,99% + R$ 0,39 em 30 dias.
 4. Para investigar um chamado, a mesa le pagamento, timeline, saldo, extrato e
    entrega de webhook daquela loja, escolhendo o ambiente explicitamente. Abrir
    a loja ja deixa `store.investigated` na trilha.
 5. A trilha e legivel na propria mesa. Toda decisao esta la, com quem decidiu, o
    motivo, o antes e o depois.
 6. A pagina **Suspeitas** lista o que o motor de risco levantou sobre o LIVE
-   das lojas aprovadas, em quatro tipos independentes. Cada um compara a janela
-   recente com a historia da loja nos 30 dias anteriores e dispara quando chega
+   das lojas aprovadas, em cinco tipos independentes. Quatro comparam a janela
+   recente com a historia da loja nos 30 dias anteriores e disparam ao chegar
    ao maior entre um multiplo da media e um piso, que vale para quem nao tem
    historico: **Volume** (valor pago na ultima hora; 5 vezes a media por hora
    ou R$ 5.000), **Valor atipico** (maior pagamento pago na ultima hora; 10
@@ -132,8 +141,10 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    criados nos ultimos 10 minutos, em qualquer status; 5 vezes a media por 10
    minutos ou 20) e **Taxa de Recusa** (parte recusada das tentativas de cartao
    da ultima hora, so com ao menos 10 tentativas; 2 vezes a taxa da loja ou
-   50%). Cada Suspeita traz o tipo e a evidencia como estava quando foi
-   levantada. O motor so sinaliza: quem age e o operador, pelos poderes que ja
+   50%). O quinto, **Indice de Disputa**, divide as Disputas abertas em 30 dias
+   pelos cartoes aprovados nos mesmos 30 dias e dispara em 1,5%, com ao menos 3
+   Disputas, qualquer que seja a media da loja. Cada Suspeita traz o tipo e a
+   evidencia como estava quando foi levantada. O motor so sinaliza: quem age e o operador, pelos poderes que ja
    existem. O operador confirma ou descarta cada Suspeita, com
    motivo, e o veredito entra na trilha; confirmar nao suspende a loja. Cada item
    leva a investigar a loja, e o detalhe da loja mostra todas as Suspeitas dela,
@@ -175,8 +186,8 @@ se uma rota futura devolver qualquer um dos dois.
 | Withdrawals simulados           | Pronto para API e dashboard, em TEST ou LIVE.                                                                                                                                                                                               |
 | Alerts                          | Pronto para configuracao operacional basica.                                                                                                                                                                                                |
 | Products/catalog                | Pronto como catalogo opcional para checkout sessions.                                                                                                                                                                                       |
-| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista.                                                                                                                                      |
-| Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa (com o historico no detalhe da loja) e trilha. Sem papeis. |
+| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; taxa e prazo de cada metodo so de leitura para ele.                                                                                                                           |
+| Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas, Taxa de Recusa e Indice de Disputa (com o historico no detalhe da loja) e trilha. Sem papeis. |
 | Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao.                                                                                                                                                       |
 | Marketplace/split/multi-seller  | Fora do produto atual.                                                                                                                                                                                                                      |
 
@@ -184,7 +195,7 @@ se uma rota futura devolver qualquer um dos dois.
 
 - Hockpay nao movimenta dinheiro real.
 - Nao ha Pix real, adquirencia real, payout bancario real ou liquidacao externa.
-- Cartao de credito e so a vista e decidido pelo Cartao de teste: nenhum cartao de verdade entra, e nao ha parcelamento, pre-autorizacao, 3DS nem chargeback. Boleto e debito aparecem no modelo, mas a API os recusa.
+- Cartao de credito e so a vista e decidido pelo Cartao de teste: nenhum cartao de verdade entra, e nao ha parcelamento, pre-autorizacao nem 3DS. O chargeback e a Disputa, tambem simulada: nao ha emissor de verdade. Boleto e debito aparecem no modelo, mas a API os recusa.
 - Qualquer promessa publica deve deixar claro que o produto atual e simulador/dev tooling.
 
 ## Indicadores de Sucesso

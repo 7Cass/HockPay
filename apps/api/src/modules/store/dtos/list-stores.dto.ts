@@ -1,4 +1,4 @@
-import { StoreLiveStatus } from '@hockpay/core';
+import { type CommercialTerms, StoreLiveStatus } from '@hockpay/core';
 
 /**
  * Item DTO for store listing.
@@ -11,9 +11,7 @@ export class StoreListItemDto {
   liveStatus!: StoreLiveStatus;
   liveStatusReason?: string;
   liveStatusChangedAt?: Date;
-  settlementDays!: number;
-  feePercent!: number;
-  feeFixed!: number;
+  commercialTerms!: CommercialTerms;
   createdAt!: Date;
   updatedAt!: Date;
 }

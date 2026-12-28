@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Environment, PaymentMethod, PaymentStatus } from '@hockpay/core';
+import { Environment, Payment, PaymentMethod, PaymentStatus } from '@hockpay/core';
 import { PaymentRepository } from './payment.repository';
 
 describe('PaymentRepository', () => {
@@ -49,41 +49,97 @@ describe('PaymentRepository', () => {
     });
   });
 
-  it('pages settlement candidates oldest first and resumes after the cursor', async () => {
-    const paidAt = new Date('2026-11-01T10:00:00Z');
-    const cutoff = new Date('2026-12-01T00:00:00Z');
+  it('pages the payments due for release oldest first and resumes after the cursor', async () => {
+    const expectedReleaseAt = new Date('2026-11-30T03:00:00Z');
+    const now = new Date('2026-12-01T00:00:00Z');
     const prisma = {
       payment: {
-        findMany: vi.fn().mockResolvedValue([{ id: 'payment-2', paidAt }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'payment-2', expectedReleaseAt }]),
       },
     };
     const repository = new PaymentRepository(prisma as never);
 
-    await expect(repository.findConfirmedForSettlement('store-1', cutoff, 100)).resolves.toEqual([
-      { id: 'payment-2', paidAt },
+    await expect(repository.findConfirmedForSettlement('store-1', now, 100)).resolves.toEqual([
+      { id: 'payment-2', expectedReleaseAt },
     ]);
     expect(prisma.payment.findMany).toHaveBeenLastCalledWith({
-      where: { storeId: 'store-1', status: PaymentStatus.CONFIRMED, paidAt: { lte: cutoff } },
-      select: { id: true, paidAt: true },
-      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      where: {
+        storeId: 'store-1',
+        status: PaymentStatus.CONFIRMED,
+        expectedReleaseAt: { lte: now },
+      },
+      select: { id: true, expectedReleaseAt: true },
+      orderBy: [{ expectedReleaseAt: 'asc' }, { id: 'asc' }],
       take: 100,
     });
 
-    await repository.findConfirmedForSettlement('store-1', cutoff, 100, {
+    await repository.findConfirmedForSettlement('store-1', now, 100, {
       id: 'payment-1',
-      paidAt,
+      expectedReleaseAt,
     });
     expect(prisma.payment.findMany).toHaveBeenLastCalledWith({
       where: {
         storeId: 'store-1',
         status: PaymentStatus.CONFIRMED,
-        paidAt: { lte: cutoff },
-        OR: [{ paidAt: { gt: paidAt } }, { paidAt, id: { gt: 'payment-1' } }],
+        expectedReleaseAt: { lte: now },
+        OR: [
+          { expectedReleaseAt: { gt: expectedReleaseAt } },
+          { expectedReleaseAt, id: { gt: 'payment-1' } },
+        ],
       },
-      select: { id: true, paidAt: true },
-      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, expectedReleaseAt: true },
+      orderBy: [{ expectedReleaseAt: 'asc' }, { id: 'asc' }],
       take: 100,
     });
+  });
+
+  it('reads the earliest expected release of the store in one environment', async () => {
+    const expectedReleaseAt = new Date('2026-12-30T03:00:00Z');
+    const findFirst = vi.fn().mockResolvedValueOnce({ expectedReleaseAt });
+    const repository = new PaymentRepository({ payment: { findFirst } } as never);
+
+    await expect(
+      repository.findEarliestExpectedRelease('store-1', Environment.LIVE),
+    ).resolves.toEqual(expectedReleaseAt);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        storeId: 'store-1',
+        environment: Environment.LIVE,
+        status: PaymentStatus.CONFIRMED,
+        expectedReleaseAt: { not: null },
+      },
+      select: { expectedReleaseAt: true },
+      orderBy: { expectedReleaseAt: 'asc' },
+    });
+
+    findFirst.mockResolvedValueOnce(null);
+    await expect(
+      repository.findEarliestExpectedRelease('store-1', Environment.LIVE),
+    ).resolves.toBeNull();
+  });
+
+  it('sums the releases of a day as numbers, and is null when none is left', async () => {
+    const earliest = new Date('2026-12-30T03:00:00Z');
+    const before = new Date('2026-12-31T03:00:00Z');
+    const $queryRaw = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { earliest, amount: 20_000n, fee: 238n, refundedAmount: null, refundedFee: null },
+      ])
+      .mockResolvedValueOnce([
+        { earliest, amount: 20_000n, fee: 238n, refundedAmount: 5_000n, refundedFee: 59n },
+      ])
+      // Agregacao sem linha nenhuma.
+      .mockResolvedValueOnce([
+        { earliest: null, amount: null, fee: null, refundedAmount: null, refundedFee: null },
+      ]);
+    const repository = new PaymentRepository({ $queryRaw } as never);
+    const read = () => repository.sumConfirmedReleasingBefore('store-1', Environment.TEST, before);
+
+    const sums = { earliest, amount: 20_000, fee: 238 };
+    await expect(read()).resolves.toEqual({ ...sums, refundedAmount: 0, refundedFee: 0 });
+    await expect(read()).resolves.toEqual({ ...sums, refundedAmount: 5_000, refundedFee: 59 });
+    await expect(read()).resolves.toBeNull();
   });
 
   it('locks and rehydrates a store-scoped payment by id', async () => {
@@ -170,6 +226,46 @@ describe('PaymentRepository', () => {
     expect(payment?.acquirerId).toBe('acquirer-1');
   });
 
+  it('writes the term at birth and the expected release date on update, and reads both back', async () => {
+    const prisma = {
+      payment: {
+        create: vi.fn(),
+        update: vi.fn(),
+        findUnique: vi.fn(),
+      },
+    };
+    const repository = new PaymentRepository(prisma as never);
+    const payment = Payment.create({
+      storeId: 'store-1',
+      amount: 10_000,
+      fee: 165,
+      netAmount: 9_835,
+      releaseDays: 7,
+    });
+
+    await repository.save(payment);
+    expect(prisma.payment.create.mock.calls[0][0].data).toMatchObject({
+      releaseDays: 7,
+      expectedReleaseAt: null,
+    });
+
+    payment.confirm();
+    await repository.update(payment);
+    const { data } = prisma.payment.update.mock.calls[0][0];
+    expect(data.expectedReleaseAt).toEqual(payment.expectedReleaseAt);
+    // O prazo e o do nascimento: o update nunca o regrava.
+    expect(data).not.toHaveProperty('releaseDays');
+
+    prisma.payment.findUnique.mockResolvedValue({
+      ...makePaymentRow(),
+      releaseDays: 7,
+      expectedReleaseAt: payment.expectedReleaseAt,
+    });
+    const read = await repository.findById(payment.id);
+    expect(read?.releaseDays).toBe(7);
+    expect(read?.expectedReleaseAt).toEqual(payment.expectedReleaseAt);
+  });
+
   describe('card attempts of the Taxa de Recusa', () => {
     const range = {
       from: new Date('2026-12-06T14:00:00.000Z'),
@@ -217,6 +313,21 @@ describe('PaymentRepository', () => {
       expect(prisma.payment.count).toHaveBeenNthCalledWith(1, { where: cardWhere });
       expect(prisma.payment.count).toHaveBeenNthCalledWith(2, {
         where: { ...cardWhere, status: PaymentStatus.FAILED },
+      });
+    });
+
+    it('counts the sales by paidAt, in any status and without the Pix', async () => {
+      const prisma = { payment: { count: vi.fn().mockResolvedValue(12) } };
+      const repository = new PaymentRepository(prisma as never);
+
+      await expect(repository.liveCardSalesCountBetween('store-1', range)).resolves.toBe(12);
+      expect(prisma.payment.count).toHaveBeenCalledWith({
+        where: {
+          storeId: 'store-1',
+          environment: Environment.LIVE,
+          paidAt: { gte: range.from, lt: range.to },
+          paymentMethod: PaymentMethod.CREDIT_CARD,
+        },
       });
     });
   });

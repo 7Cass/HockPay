@@ -18,29 +18,32 @@ import {
  * recusado antes, a decisao da mesa com o motivo na Trilha e a recusa de
  * decidir uma Disputa OPEN, o isolamento entre TEST e LIVE, e o relogio do
  * DisputeJob: o Cartao de teste 4000000000000259 abrindo a Disputa sozinho e a
- * perda no prazo, em TEST e LIVE.
+ * perda no prazo, em TEST e LIVE. Por fim, a Suspeita de Indice de Disputa que
+ * essas Disputas levantam em LIVE (spec #69, ticket #74, docs/adr/0017).
  *
  * O spec do core prova as regras com o banco em memoria. Este smoke e o
  * unico lugar que passa pela rota, pelo DTO, pelo mapa de erros, pela
  * idempotencia, pela tabela do Prisma e pela entrega de webhook juntos.
  *
- * Os valores sao literais: a condicao default da loja e 1,5% + 15 centavos,
- * entao um cartao de 10.000 deixa 165 de taxa e 9.835 de liquido, e a Tarifa
- * de Disputa e 1.500. Um estorno de 2.500 devolve 41 da taxa (sai 2.459 do
- * pendente); um de 4.000 devolve 66 (sai 3.934).
+ * Os valores sao literais: a linha do cartao na condicao default da loja e
+ * 3,99% + 39 centavos, entao um cartao de 10.000 deixa 438 de taxa e 9.562 de
+ * liquido, e a Tarifa de Disputa e 1.500. Um estorno de 2.500 devolve 110 da
+ * taxa (sai 2.390 do pendente); um de 4.000 devolve 175 (sai 3.825).
  *
  * Dois atalhos escrevem no banco do `DATABASE_URL`, o da stack:
  * `operator-create.mjs`, para a mesa aprovar a loja em LIVE, como nos smokes
  * do cartao e da mesa; e o relogio da Disputa, que volta o
  * `dispute_scheduled_at` (2 minutos) e o `respond_by` (7 dias) para agora,
  * para o DisputeJob agir em segundos. O worker roda com
- * `WORKER_CRON_DISPUTES` a cada segundo no smoke:docker.
+ * `WORKER_CRON_DISPUTES` e `WORKER_CRON_RISK_SWEEP` a cada segundo no
+ * smoke:docker.
  */
 
 const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
 const WEBHOOK_PORT = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_PORT ?? 3999);
 const WEBHOOK_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_WAIT_MS ?? 30000);
 const JOB_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_DISPUTE_JOB_WAIT_MS ?? 20000);
+const RISK_SWEEP_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_RISK_SWEEP_WAIT_MS ?? 30000);
 /** O Cartao de teste que aprova e e contestado 2 minutos depois. */
 const CONTESTED_CARD = '4000000000000259';
 /** O motivo que o sistema grava ao perder uma Disputa no prazo. */
@@ -165,7 +168,7 @@ async function scenarioOpen(ctx) {
   const card = await charge(testKey, 'partial');
   const refunded = await refund(merchant, card.id, 2500, 'partial');
   check(refunded.status === 201, `The partial refund answered ${describe(refunded)}.`);
-  await checkBalance(merchant, { available: 0, pending: 7376, blocked: 0 }, 'Before the dispute');
+  await checkBalance(merchant, { available: 0, pending: 7172, blocked: 0 }, 'Before the dispute');
 
   step('1. Open: simulate/dispute opens an OPEN Disputa on the gross not refunded');
   const opened = await openDispute(testKey, card.id);
@@ -191,7 +194,7 @@ async function scenarioOpen(ctx) {
   );
 
   step('1. Open: available pays the amount and the fee, and goes negative; blocked holds');
-  await checkBalance(merchant, { available: -9000, pending: 7376, blocked: 7500 }, 'After opening');
+  await checkBalance(merchant, { available: -9000, pending: 7172, blocked: 7500 }, 'After opening');
   const [openedEntry] = await ledger(merchant, 'DISPUTE_OPENED');
   const [feeEntry] = await ledger(merchant, 'FEE_CHARGED');
   check(
@@ -219,7 +222,7 @@ async function scenarioOpen(ctx) {
   );
   const plain = await readPayment(testKey, (await charge(testKey, 'plain')).id);
   check(plain.dispute === null, `A payment without dispute reads dispute ${plain.dispute}.`);
-  ctx.extraPending = 9835;
+  ctx.extraPending = 9562;
 
   ctx.partial = { payment: card, dispute };
 }
@@ -264,7 +267,7 @@ async function scenarioConflicts(ctx) {
     badReason.status === 400 && errorCode(badReason) === 'INVALID_DISPUTE_REASON',
     `An unknown reason answered ${describe(badReason)}; expected 400 INVALID_DISPUTE_REASON.`,
   );
-  ctx.extraPending += 9835;
+  ctx.extraPending += 9562;
 
   step('2. Conflicts: refunding a payment with an OPEN Disputa is 409');
   const blocked = await refund(merchant, ctx.partial.payment.id, 1000, 'open');
@@ -277,7 +280,7 @@ async function scenarioConflicts(ctx) {
   check(
     after.available === before.available &&
       after.blocked === before.blocked &&
-      after.pending === before.pending + 9835,
+      after.pending === before.pending + 9562,
     `The refused requests moved money: ${JSON.stringify(before)} -> ${JSON.stringify(after)}.`,
   );
 }
@@ -340,7 +343,7 @@ async function scenarioEvidence(ctx) {
 
 async function scenarioOutcomes(ctx) {
   const { merchant, testKey } = ctx;
-  const pending = 7376 + ctx.extraPending;
+  const pending = 7172 + ctx.extraPending;
 
   step('4. Lose: the held amount leaves blocked for good, and the fee stays charged');
   const lost = await decide(testKey, ctx.partial.dispute.id, 'lose');
@@ -384,7 +387,7 @@ async function scenarioOutcomes(ctx) {
   );
   await checkBalance(
     merchant,
-    { available: -20500, pending: pending + 9835, blocked: 10000 },
+    { available: -20500, pending: pending + 9562, blocked: 10000 },
     'After the second opening',
   );
 
@@ -403,7 +406,7 @@ async function scenarioOutcomes(ctx) {
   );
   await checkBalance(
     merchant,
-    { available: -10500, pending: pending + 9835, blocked: 0 },
+    { available: -10500, pending: pending + 9562, blocked: 0 },
     'After winning',
   );
   const [wonEntry] = await ledger(merchant, 'DISPUTE_WON');
@@ -422,7 +425,7 @@ async function scenarioOutcomes(ctx) {
   );
   await checkBalance(
     merchant,
-    { available: -10500, pending: pending + 9835 - 3934, blocked: 0 },
+    { available: -10500, pending: pending + 9562 - 3825, blocked: 0 },
     'After the refund of the won payment',
   );
 
@@ -466,35 +469,35 @@ async function scenarioCompensation(ctx) {
     });
 
   step('5. Negative: a release smaller than the negative covers part of it');
-  // O pagamento da Disputa perdida libera o liquido que restou: 7.500 - 124.
+  // O pagamento da Disputa perdida libera o liquido que restou: 7.500 - 328.
   await release(ctx.partial.payment.id);
   const before = await balance(merchant);
   check(
-    before.available === -10500 + 7376,
-    `After the first release available is ${before.available}; expected ${-10500 + 7376}.`,
+    before.available === -10500 + 7172,
+    `After the first release available is ${before.available}; expected ${-10500 + 7172}.`,
   );
   let compensations = await ledger(merchant, 'NEGATIVE_COMPENSATED');
   check(
     compensations.length === 1 &&
-      compensations[0].amount === 7376 &&
+      compensations[0].amount === 7172 &&
       compensations[0].referenceId === ctx.partial.payment.id,
-    `NEGATIVE_COMPENSATED is ${JSON.stringify(compensations)}; expected one of 7376.`,
+    `NEGATIVE_COMPENSATED is ${JSON.stringify(compensations)}; expected one of 7172.`,
   );
 
   step('5. Negative: the next release covers the rest, and only the rest is compensated');
-  // O pagamento da Disputa ganha libera 6.000 - 99 = 5.901; o negativo era 3.124.
+  // O pagamento da Disputa ganha libera 6.000 - 263 = 5.737; o negativo era 3.328.
   await release(ctx.won.payment.id);
   const after = await balance(merchant);
   check(
-    after.available === -3124 + 5901 && after.blocked === 0,
-    `After the second release the balance is ${JSON.stringify(after)}; expected available 2777.`,
+    after.available === -3328 + 5737 && after.blocked === 0,
+    `After the second release the balance is ${JSON.stringify(after)}; expected available 2409.`,
   );
   compensations = await ledger(merchant, 'NEGATIVE_COMPENSATED');
   check(
     compensations.length === 2 &&
-      compensations[0].amount === 3124 &&
+      compensations[0].amount === 3328 &&
       compensations[0].referenceId === ctx.won.payment.id,
-    `NEGATIVE_COMPENSATED is ${JSON.stringify(compensations)}; expected 3124 on top.`,
+    `NEGATIVE_COMPENSATED is ${JSON.stringify(compensations)}; expected 3328 on top.`,
   );
 
   step('5. Negative: with available positive again the withdrawal goes through');
@@ -633,7 +636,7 @@ async function scenarioReleased() {
       headers: withKey(key),
     });
   }
-  await checkBalance(merchant, { available: 19670, pending: 0, blocked: 0 }, 'After releasing');
+  await checkBalance(merchant, { available: 19124, pending: 0, blocked: 0 }, 'After releasing');
 
   step('7b. Released: the dispute retains from available and the payment stays RELEASED');
   const openedWon = await openDispute(key, won.id);
@@ -652,10 +655,10 @@ async function scenarioReleased() {
       `Disputing the released card (${label}) answered ${describe(opened)}; expected 200 OPEN 10000 with the payment RELEASED.`,
     );
   }
-  // 19.670 - 2 x (10.000 + 1.500): o segundo ja deixa o disponivel negativo.
+  // 19.124 - 2 x (10.000 + 1.500): o segundo ja deixa o disponivel negativo.
   await checkBalance(
     merchant,
-    { available: -3330, pending: 0, blocked: 20000 },
+    { available: -3876, pending: 0, blocked: 20000 },
     'After disputing two released cards',
   );
   const refusedOpen = await refund(merchant, won.id, 1000, 'released-open');
@@ -676,7 +679,7 @@ async function scenarioReleased() {
       loseResult.body.payment.status === 'RELEASED',
     `The outcomes answered ${describe(winResult)} and ${describe(loseResult)}; expected WON and LOST on RELEASED payments.`,
   );
-  await checkBalance(merchant, { available: 6670, pending: 0, blocked: 0 }, 'After the outcomes');
+  await checkBalance(merchant, { available: 6124, pending: 0, blocked: 0 }, 'After the outcomes');
 
   step('7b. Released: the won card refunds from available again; the lost one refuses');
   const refundWon = await refund(merchant, won.id, 4000, 'released-won');
@@ -686,10 +689,10 @@ async function scenarioReleased() {
       refundWon.body.payment.dispute?.status === 'WON',
     `Refunding the won released card answered ${describe(refundWon)}; expected 201.`,
   );
-  // 4.000 de 10.000 devolvem 66 da taxa de 165: saem 3.934 do disponivel.
+  // 4.000 de 10.000 devolvem 175 da taxa de 438: saem 3.825 do disponivel.
   await checkBalance(
     merchant,
-    { available: 2736, pending: 0, blocked: 0 },
+    { available: 2299, pending: 0, blocked: 0 },
     'After refunding the won released card',
   );
   const refundLost = await refund(merchant, lost.id, 1000, 'released-lost');
@@ -727,7 +730,7 @@ async function scenarioDesk(ctx) {
   );
   await checkBalance(
     merchant,
-    { available: -23000, pending: 19670, blocked: 20000 },
+    { available: -23000, pending: 19124, blocked: 20000 },
     'Two Disputas open in the desk store',
   );
 
@@ -814,7 +817,7 @@ async function scenarioDesk(ctx) {
   );
   await checkBalance(
     merchant,
-    { available: -23000, pending: 19670, blocked: 20000 },
+    { available: -23000, pending: 19124, blocked: 20000 },
     'After the refused decisions',
   );
 
@@ -835,7 +838,7 @@ async function scenarioDesk(ctx) {
   );
   await checkBalance(
     merchant,
-    { available: -13000, pending: 19670, blocked: 10000 },
+    { available: -13000, pending: 19124, blocked: 10000 },
     'After the desk decided WON',
   );
   const [wonEntry] = await ledger(merchant, 'DISPUTE_WON');
@@ -1030,9 +1033,13 @@ async function makeDeadlineDue(disputeId) {
   });
 }
 
-/** Espera o DisputeJob agir: o `probe` devolve o resultado, ou nada enquanto nao. */
-async function waitForJob(label, probe) {
-  const deadline = Date.now() + JOB_WAIT_MS;
+/** Espera um job agir: o `probe` devolve o resultado, ou nada enquanto nao. */
+async function waitForJob(
+  label,
+  probe,
+  { job = 'DisputeJob', cron = 'WORKER_CRON_DISPUTES', waitMs = JOB_WAIT_MS } = {},
+) {
+  const deadline = Date.now() + waitMs;
   let result = await probe();
   while (!result && Date.now() < deadline) {
     await sleep(500);
@@ -1040,7 +1047,7 @@ async function waitForJob(label, probe) {
   }
   check(
     Boolean(result),
-    `After ${JOB_WAIT_MS}ms the DisputeJob did not ${label}. Is the worker up with WORKER_CRON_DISPUTES?`,
+    `After ${waitMs}ms the ${job} did not ${label}. Is the worker up with ${cron}?`,
   );
   return result;
 }
@@ -1114,10 +1121,10 @@ async function scenarioScheduled(ctx) {
     partial.status === 201 && full.status === 201,
     `The refunds answered ${describe(partial)} and ${describe(full)}.`,
   );
-  // 7.376 + 9.835 do checkout + 9.835 da 4242; o totalmente estornado zera.
+  // 7.172 + 9.562 do checkout + 9.562 da 4242; o totalmente estornado zera.
   await checkBalance(
     merchant,
-    { available: 0, pending: 27046, blocked: 0 },
+    { available: 0, pending: 26296, blocked: 0 },
     'Before the scheduled disputes',
   );
 
@@ -1164,7 +1171,7 @@ async function scenarioScheduled(ctx) {
   // 27.046 pendentes ficam; saem do disponivel 7.500 + 10.000 e duas tarifas.
   await checkBalance(
     merchant,
-    { available: -20500, pending: 27046, blocked: 17500 },
+    { available: -20500, pending: 26296, blocked: 17500 },
     'After the scheduled disputes in TEST',
   );
   const liveAccount = await new Client('clock live account').ok('/accounts/me', {
@@ -1172,9 +1179,9 @@ async function scenarioScheduled(ctx) {
   });
   check(
     liveAccount.account.available === -23000 &&
-      liveAccount.account.pending === 19670 &&
+      liveAccount.account.pending === 19124 &&
       liveAccount.account.blocked === 20000,
-    `The LIVE balance is ${JSON.stringify(liveAccount.account)}; expected available -23000, pending 19670, blocked 20000.`,
+    `The LIVE balance is ${JSON.stringify(liveAccount.account)}; expected available -23000, pending 19124, blocked 20000.`,
   );
   const openedEntries = await ledger(merchant, 'DISPUTE_OPENED');
   const feeEntries = await ledger(merchant, 'FEE_CHARGED');
@@ -1261,7 +1268,7 @@ async function scenarioDeadline(ctx) {
   step('10. Deadline: the lost amount leaves blocked for good, with DISPUTE_LOST');
   await checkBalance(
     merchant,
-    { available: -20500, pending: 27046, blocked: 10000 },
+    { available: -20500, pending: 26296, blocked: 10000 },
     'After losing at the deadline',
   );
   const [lostEntry] = (await ledger(merchant, 'DISPUTE_LOST')).filter(
@@ -1304,6 +1311,112 @@ async function scenarioDeadline(ctx) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// 11. Suspeita de Indice de Disputa (docs/adr/0017)
+// ---------------------------------------------------------------------------
+
+/** Uma loja LIVE com `count` cartoes contestados, ja com as Disputas abertas. */
+async function contestedStore(desk, label, count) {
+  const merchant = await createMerchant(label);
+  const storeId = await createStore(merchant, label);
+  await merchant.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
+  await desk.ok(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'approve', reason: `smoke dispute ${label} ${runId}` },
+  });
+  const liveKey = await createApiKey(merchant, 'LIVE');
+
+  const paymentIds = [];
+  for (let index = 1; index <= count; index += 1) {
+    const payment = await charge(liveKey, `${label}-${index}`, { number: CONTESTED_CARD });
+    check(
+      payment.status === 'CONFIRMED' && payment.environment === 'LIVE',
+      `The contested card ${label}-${index} is ${payment.status} in ${payment.environment}; expected CONFIRMED in LIVE.`,
+    );
+    paymentIds.push(payment.id);
+  }
+  for (const paymentId of paymentIds) {
+    await makeScheduleDue(paymentId);
+  }
+  await waitForJob(`open the ${count} Disputes of ${label}`, async () => {
+    const list = await new Client(`${label} disputes`).ok('/disputes', {
+      headers: withKey(liveKey),
+    });
+    return list.total === count;
+  });
+  return { storeId, paymentIds };
+}
+
+async function scenarioDisputeRate() {
+  step('11. Risk: the desk approves two stores in LIVE, with 2 and with 3 contested cards');
+  const operator = await createOperator('risk');
+  const desk = operator.client;
+  const { operator: me } = await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  // A de 2 vem antes: quando a de 3 levanta, a varredura ja viu as duas Disputas dela.
+  const two = await contestedStore(desk, 'risk-two', 2);
+  const three = await contestedStore(desk, 'risk-three', 3);
+  const suspicionsOf = async (storeId) =>
+    (await desk.ok(`/operator/stores/${storeId}/suspicions`)).data;
+
+  step('11. Risk: 3 Disputas over 3 approved cards raise a DISPUTE_RATE Suspicion');
+  const suspicion = await waitForJob(
+    'raise the DISPUTE_RATE Suspicion',
+    async () => (await suspicionsOf(three.storeId))[0],
+    { job: 'RiskSweepJob', cron: 'WORKER_CRON_RISK_SWEEP', waitMs: RISK_SWEEP_WAIT_MS },
+  );
+  const { evidence } = suspicion;
+  check(
+    suspicion.type === 'DISPUTE_RATE' &&
+      suspicion.status === 'OPEN' &&
+      evidence.measure === 10000 &&
+      evidence.storeAverage === 0 &&
+      evidence.floor === 150 &&
+      evidence.threshold === 150 &&
+      evidence.reference === 'FLOOR' &&
+      evidence.sampleSize === 3 &&
+      Date.parse(evidence.windowEnd) - Date.parse(evidence.windowStart) === 30 * DAY_MS &&
+      JSON.stringify([...evidence.paymentIds].sort()) ===
+        JSON.stringify([...three.paymentIds].sort()),
+    `The Suspicion is ${JSON.stringify(suspicion)}; expected OPEN DISPUTE_RATE, 10000 of 3 cards against the floor 150, in 30 days, with ${JSON.stringify(three.paymentIds)}.`,
+  );
+
+  step('11. Risk: the desk dismisses it, and the trail says the type');
+  const reason = `smoke dispute rate dismissed ${runId}`;
+  const dismissed = await desk.ok(`/operator/suspicions/${suspicion.id}/decision`, {
+    method: 'POST',
+    body: { verdict: 'dismissed', reason },
+  });
+  check(
+    dismissed.suspicion?.status === 'DISMISSED' && dismissed.suspicion.reason === reason,
+    `The decision answered ${JSON.stringify(dismissed)}; expected DISMISSED with the reason.`,
+  );
+  const trail = await desk.ok(`/operator/audit-logs?operatorId=${me.id}&limit=100`);
+  const line = trail.data.find((item) => item.action === 'store.suspicion_dismissed');
+  check(
+    line?.after?.suspicionId === suspicion.id &&
+      line.after.type === 'DISPUTE_RATE' &&
+      line.targetId === three.storeId &&
+      line.reason === reason,
+    `The trail has ${JSON.stringify(line)}; expected store.suspicion_dismissed of DISPUTE_RATE.`,
+  );
+
+  step('11. Risk: the same Disputas do not raise it again, and 2 Disputas raise nothing');
+  await sleep(3000);
+  const after = await suspicionsOf(three.storeId);
+  check(
+    after.length === 1 && after[0].id === suspicion.id && after[0].status === 'DISMISSED',
+    `After more sweeps the store has ${JSON.stringify(after.map((item) => [item.type, item.id, item.status]))}; expected only ${suspicion.id}, DISMISSED.`,
+  );
+  const ofTwo = await suspicionsOf(two.storeId);
+  check(
+    ofTwo.length === 0,
+    `The store with 2 Disputas has ${JSON.stringify(ofTwo.map((item) => [item.type, item.evidence]))}; expected no Suspicion.`,
+  );
+}
+
 async function run() {
   const startedAt = Date.now();
   step(`Using API ${API_URL}`);
@@ -1335,6 +1448,7 @@ async function run() {
     await scenarioIsolation(ctx);
     await scenarioScheduled(ctx);
     await scenarioDeadline(ctx);
+    await scenarioDisputeRate();
   } finally {
     await receiver.close();
     await prisma?.$disconnect();

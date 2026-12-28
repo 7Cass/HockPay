@@ -8,6 +8,7 @@ import { Environment } from '../../domain/value-objects/environment.vo';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { StoreLiveNotEnabledError } from '../../domain/errors/store-live-not-enabled.error';
 import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environment-not-allowed.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 /**
  * O que a fatia 3 entrega de observavel: a loja aprovada cobra em LIVE, e o
@@ -25,9 +26,7 @@ function storeAt(liveStatus: StoreLiveStatus): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus,
-    settlementDays: 2,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 2 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
@@ -77,6 +76,7 @@ function livePayment(): Payment {
     amount: 7990,
     fee: 135,
     netAmount: 7855,
+    releaseDays: 30,
     expiresAt: new Date(Date.now() + 60_000),
     environment: Environment.LIVE,
   });

@@ -17,14 +17,33 @@ describe('SettlementJob', () => {
     jest.useRealTimers();
   });
 
-  it('queries active approved stores and releases each eligible payment', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-01-31T12:00:00.000Z'));
+  it('runs every 15 minutes by default', () => {
+    const registerCronJob = jest.fn();
+    const job = new SettlementJob(
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        registerCronJob,
+      } as never,
+    );
+
+    job.onModuleInit();
+
+    expect(registerCronJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        envName: 'WORKER_CRON_SETTLEMENT',
+        defaultExpression: '*/15 * * * *',
+      }),
+    );
+  });
+
+  it('looks for the expected dates already due in each active store and releases them', async () => {
+    const now = new Date('2026-01-31T12:00:00.000Z');
+    jest.useFakeTimers().setSystemTime(now);
 
     const storeRepository = {
-      listActive: jest.fn().mockResolvedValue([
-        { id: 'store-1', settlementDays: 30 },
-        { id: 'store-2', settlementDays: 7 },
-      ]),
+      listActive: jest.fn().mockResolvedValue([{ id: 'store-1' }, { id: 'store-2' }]),
     };
     const paymentRepository = {
       findConfirmedForSettlement: jest
@@ -47,23 +66,58 @@ describe('SettlementJob', () => {
     expect(paymentRepository.findConfirmedForSettlement).toHaveBeenNthCalledWith(
       1,
       'store-1',
-      settlementCutoff(30),
+      now,
       100,
       undefined,
     );
     expect(paymentRepository.findConfirmedForSettlement).toHaveBeenNthCalledWith(
       2,
       'store-2',
-      settlementCutoff(7),
+      now,
       100,
       undefined,
     );
     expect(releasePaymentUseCase.execute).toHaveBeenCalledTimes(3);
   });
 
+  it('leaves an inactive store out, even with a payment due', async () => {
+    // A porta so devolve lojas ativas; o job nao busca pagamento de nenhuma outra.
+    const stores = [
+      { id: 'store-active', isActive: true },
+      { id: 'store-inactive', isActive: false },
+    ];
+    const storeRepository = {
+      listActive: jest.fn(async () => stores.filter((store) => store.isActive)),
+    };
+    const paymentRepository = {
+      findConfirmedForSettlement: jest.fn(async (storeId: string) => [
+        { id: `payment-of-${storeId}`, expectedReleaseAt: new Date('2026-01-01T03:00:00Z') },
+      ]),
+    };
+    const releasePaymentUseCase = {
+      execute: jest.fn().mockResolvedValue({ alreadyReleased: false }),
+    };
+    const job = new SettlementJob(
+      storeRepository as never,
+      paymentRepository as never,
+      releasePaymentUseCase as never,
+    );
+
+    await job.processSettlements();
+
+    expect(releasePaymentUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(releasePaymentUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storeId: 'store-active',
+        paymentId: 'payment-of-store-active',
+        systemInitiated: true,
+      }),
+    );
+  });
+
   it('does not call release when no payments are eligible', async () => {
     const storeRepository = {
-      listActive: jest.fn().mockResolvedValue([{ id: 'store-1', settlementDays: 30 }]),
+      listActive: jest.fn().mockResolvedValue([{ id: 'store-1' }]),
     };
     const paymentRepository = {
       findConfirmedForSettlement: jest.fn().mockResolvedValue([]),
@@ -82,7 +136,7 @@ describe('SettlementJob', () => {
 
   it('continues processing later payments when one release fails', async () => {
     const storeRepository = {
-      listActive: jest.fn().mockResolvedValue([{ id: 'store-1', settlementDays: 30 }]),
+      listActive: jest.fn().mockResolvedValue([{ id: 'store-1' }]),
     };
     const paymentRepository = {
       findConfirmedForSettlement: jest
@@ -108,19 +162,19 @@ describe('SettlementJob', () => {
   });
 
   it('drains the whole eligible backlog and moves past a payment that always fails', async () => {
-    // 250 elegiveis em ordem de paidAt; o primeiro falha em toda tentativa.
+    // 250 elegiveis em ordem de expectedReleaseAt; o primeiro falha em toda tentativa.
     const eligible = Array.from({ length: 250 }, (_, index) => ({
       id: `payment-${String(index).padStart(3, '0')}`,
-      paidAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+      expectedReleaseAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
     }));
     const released = new Set<string>();
     const storeRepository = {
-      listActive: jest.fn().mockResolvedValue([{ id: 'store-1', settlementDays: 1 }]),
+      listActive: jest.fn().mockResolvedValue([{ id: 'store-1' }]),
     };
     const paymentRepository = {
       // Simula a query: CONFIRMED (ainda nao liberado), ordenado e depois do cursor.
       findConfirmedForSettlement: jest.fn(
-        async (_storeId: string, _cutoff: Date, take: number, after?: { id: string }) =>
+        async (_storeId: string, _now: Date, take: number, after?: { id: string }) =>
           eligible
             .filter((payment) => !released.has(payment.id))
             .filter((payment) => !after || payment.id > after.id)
@@ -153,14 +207,14 @@ describe('SettlementJob', () => {
 
   it('stops at the batch ceiling and leaves the rest for the next run', async () => {
     const storeRepository = {
-      listActive: jest.fn().mockResolvedValue([{ id: 'store-1', settlementDays: 1 }]),
+      listActive: jest.fn().mockResolvedValue([{ id: 'store-1' }]),
     };
     let next = 0;
     const paymentRepository = {
       findConfirmedForSettlement: jest.fn(async () =>
         Array.from({ length: SETTLEMENT_BATCH_SIZE }, () => ({
           id: `payment-${next++}`,
-          paidAt: new Date('2026-01-01T00:00:00Z'),
+          expectedReleaseAt: new Date('2026-01-01T00:00:00Z'),
         })),
       ),
     };
@@ -181,9 +235,3 @@ describe('SettlementJob', () => {
     expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
   });
 });
-
-function settlementCutoff(settlementDays: number): Date {
-  const releaseDate = new Date();
-  releaseDate.setDate(releaseDate.getDate() - settlementDays);
-  return releaseDate;
-}

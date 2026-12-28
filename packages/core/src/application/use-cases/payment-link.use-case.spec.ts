@@ -18,6 +18,7 @@ import { ListPaymentLinksUseCase } from './list-payment-links.use-case';
 import { OpenPaymentLinkUseCase } from './open-payment-link.use-case';
 import { PayPaymentLinkUseCase } from './pay-payment-link.use-case';
 import { expectPublicPayment, makeFullPayment } from '../services/public-payment-view.test-support';
+import { FeePolicy } from '../services/fee-policy.service';
 
 describe('PaymentLink use cases', () => {
   it('creates an avulso payment link backed by an open Pix charge without creating a payment', async () => {
@@ -34,6 +35,7 @@ describe('PaymentLink use cases', () => {
         name: 'Hockpay Store',
         isActive: true,
         isLiveEnabled: () => true,
+        termsFor: linkTerms,
       }),
     };
     const tokenGenerator = {
@@ -140,6 +142,7 @@ describe('PaymentLink use cases', () => {
             name: 'Hockpay Store',
             isActive: true,
             isLiveEnabled: () => true,
+            termsFor: linkTerms,
           }),
         },
         productRepository: { findByIdAndStoreId: vi.fn() },
@@ -193,6 +196,7 @@ describe('PaymentLink use cases', () => {
             name: 'Hockpay Store',
             isActive: true,
             isLiveEnabled: () => true,
+            termsFor: linkTerms,
           }),
         },
         productRepository: productRepository,
@@ -252,6 +256,7 @@ describe('PaymentLink use cases', () => {
             name: 'Hockpay Store',
             isActive: true,
             isLiveEnabled: () => true,
+            termsFor: linkTerms,
           }),
         },
         productRepository: productRepository,
@@ -283,8 +288,7 @@ describe('PaymentLink use cases', () => {
             name: 'Hockpay Store',
             isActive: true,
             isLiveEnabled: () => true,
-            feePercent: 1.5,
-            feeFixed: 15,
+            termsFor: () => ({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
           }),
         },
         outboxWriter: outboxWriter,
@@ -318,6 +322,7 @@ describe('PaymentLink use cases', () => {
         name: 'Hockpay Store',
         isActive: true,
         isLiveEnabled: () => true,
+        termsFor: linkTerms,
       }),
     };
     const tokenGenerator = {
@@ -370,6 +375,7 @@ describe('PaymentLink use cases', () => {
         name: 'Hockpay Store',
         isActive: true,
         isLiveEnabled: () => true,
+        termsFor: linkTerms,
       }),
     };
     const tokenGenerator = {
@@ -906,7 +912,7 @@ describe('PaymentLink use cases', () => {
     const useCase = new FailPaymentLinkUseCase(
       { findPublicByToken: vi.fn().mockResolvedValue(item) } as any,
       unitOfWork,
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
+      new FeePolicy(),
     );
 
     const result = await useCase.execute({
@@ -917,6 +923,8 @@ describe('PaymentLink use cases', () => {
 
     expect(result.payment.status).toBe(PaymentStatus.FAILED);
     expect(result.payment.failedReason).toBe('card_declined');
+    expect(result.payment).toMatchObject({ fee: 90, netAmount: 4910 });
+    expect((savedPayment as Payment | null)?.releaseDays).toBe(0);
     expect(result.payment.attemptNumber).toBe(1);
     expect(result.payment.pixCharge?.status).toBe(PixChargeStatus.OPEN);
     expect(outboxWriter.save.mock.calls[0][0].eventType).toBe('payment.failed');
@@ -972,7 +980,7 @@ describe('PaymentLink use cases', () => {
           }),
         ),
       },
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
+      new FeePolicy(),
     );
 
     const result = await useCase.execute({
@@ -1038,7 +1046,7 @@ describe('PaymentLink use cases', () => {
           }),
         ),
       },
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
+      new FeePolicy(),
     );
 
     const result = await useCase.execute({
@@ -1067,6 +1075,15 @@ describe('PaymentLink use cases', () => {
     expect(result.payment.status).toBe(PaymentStatus.CONFIRMED);
     expect(result.payment.pixCharge?.status).toBe(PixChargeStatus.PAID);
     expect(result.payment.customerId).toBeDefined();
+    // A linha do Pix: 0% + 90, com 0 dias. O prazo vira a data na confirmacao: a propria
+    // confirmacao. O payment.created sai antes dela, sem data.
+    expect(result.payment).toMatchObject({ fee: 90, netAmount: 4910 });
+    expect(result.payment.paidAt).toBeInstanceOf(Date);
+    expect(result.payment.expectedReleaseAt).toEqual(result.payment.paidAt);
+    expect(outboxWriter.save.mock.calls[0][0].payload.expectedReleaseAt).toBeUndefined();
+    expect(outboxWriter.save.mock.calls[1][0].payload.expectedReleaseAt).toEqual(
+      result.payment.paidAt,
+    );
   });
 
   it('rejects public pay without a customer document', async () => {
@@ -1157,7 +1174,7 @@ describe('PaymentLink use cases', () => {
           }),
         ),
       },
-      { calculate: vi.fn().mockReturnValue({ feeInCents: 90, netAmountInCents: 4910 }) },
+      new FeePolicy(),
     );
 
     const first = await useCase.execute({
@@ -1284,14 +1301,23 @@ function transaction(repos: Record<string, unknown>): any {
   return { execute: vi.fn(async (work: any) => work(repos)) };
 }
 
+/**
+ * O link so aceita Pix: a linha do cartao e outra em tudo, para o teste pegar
+ * quem ler a errada.
+ */
+function linkTerms(method: PaymentMethod) {
+  return method === PaymentMethod.PIX
+    ? { feePercent: 0, feeFixed: 90, releaseDays: 0 }
+    : { feePercent: 10, feeFixed: 1000, releaseDays: 90 };
+}
+
 function makeStore() {
   return {
     id: 'store-1',
     name: 'Hockpay Store',
     isActive: true,
     isLiveEnabled: () => true,
-    feePercent: 0,
-    feeFixed: 90,
+    termsFor: linkTerms,
   };
 }
 

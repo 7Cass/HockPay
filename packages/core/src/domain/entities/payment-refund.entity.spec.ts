@@ -11,6 +11,7 @@ describe('Payment.addRefund and Refund.process', () => {
       amount: 1000,
       fee: 100,
       netAmount: 900,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
 
@@ -23,6 +24,7 @@ describe('Payment.addRefund and Refund.process', () => {
       amount: 1000,
       fee: 100,
       netAmount: 900,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
 

@@ -3,6 +3,7 @@ import { Store } from '../../domain/entities/store.entity';
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { UpdateStoreProfileUseCase } from './update-store-profile.use-case';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 function buildStore(): Store {
   return Store.reconstitute({
@@ -12,9 +13,7 @@ function buildStore(): Store {
     slug: 'old',
     isActive: true,
     liveStatus: StoreLiveStatus.NOT_REQUESTED,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -38,7 +37,7 @@ describe('UpdateStoreProfileUseCase', () => {
 
     expect(result.store.name).toBe('Nova Loja');
     expect(result.store.city).toBe('Curitiba');
-    expect(result.store.feePercent).toBe(1.5);
+    expect(result.store.commercialTerms.PIX.feePercent).toBe(1.5);
   });
 
   it('writes only the profile columns, never live status or commercial terms', async () => {

@@ -165,6 +165,32 @@ describe('CustomerHistoryController', () => {
 
   // A leitura pode expirar o pagamento, e o evento leva o requestId, como em
   // GET /payments/:id.
+  it('shows when the release of a confirmed payment is expected', async () => {
+    const paidAt = new Date('2026-12-28T13:00:00.000Z');
+    const expectedReleaseAt = new Date('2026-12-30T03:00:00.000Z');
+    getPaymentUseCase.execute.mockResolvedValue({
+      payment: {
+        id: 'payment-1',
+        status: 'CONFIRMED',
+        paidAt,
+        expectedReleaseAt,
+        createdAt: paidAt,
+        updatedAt: paidAt,
+      },
+    });
+
+    const { payment } = await controller.getPayment(
+      'cust_123',
+      'payment-1',
+      'store-1',
+      Environment.TEST,
+      { authType: 'api_key', store: { id: 'store-1' } } as never,
+    );
+
+    expect(payment.expectedReleaseAt).toEqual(expectedReleaseAt);
+    expect(payment.releasedAt).toBeUndefined();
+  });
+
   it('forwards the request id to the payment detail, which may expire it', async () => {
     getPaymentUseCase.execute.mockResolvedValue({
       payment: {

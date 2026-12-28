@@ -10,6 +10,8 @@ import {
   type CardBrand,
   type PaymentMethod,
   type PaymentObject,
+  PaymentStatus,
+  brasiliaDate,
   cardBrandLabel,
   isCardDecline,
   paymentMethodLabel,
@@ -115,6 +117,16 @@ export class ConsolePaymentDetail {
   protected readonly refundable = computed(() => {
     const payment = this.payment();
     return payment ? refundableAmount(payment.amount, payment.totalRefunded) : 0;
+  });
+
+  /**
+   * Quando o líquido cai, no dia de Brasília. Só entre a confirmação e a
+   * Liberação: antes não há data, e depois dela a previsão já passou.
+   */
+  protected readonly expectedRelease = computed(() => {
+    const payment = this.payment();
+    if (payment?.status !== PaymentStatus.CONFIRMED) return null;
+    return brasiliaDate(payment.expectedReleaseAt);
   });
 
   /* ── Forçar desfecho ────────────────────────────────────────────────── */

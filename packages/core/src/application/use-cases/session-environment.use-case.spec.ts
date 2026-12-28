@@ -13,6 +13,7 @@ import { LoginUseCase } from './login.use-case';
 import { RefreshTokenUseCase } from './refresh-token.use-case';
 import { SwitchEnvironmentUseCase } from './switch-environment.use-case';
 import { SwitchStoreUseCase } from './switch-store.use-case';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 /**
  * The environment of a merchant session: where it lives, who copies it into a
@@ -317,9 +318,7 @@ function makeWorld() {
         slug: id,
         isActive: true,
         liveStatus,
-        settlementDays: 30,
-        feePercent: 1.5,
-        feeFixed: 15,
+        commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });

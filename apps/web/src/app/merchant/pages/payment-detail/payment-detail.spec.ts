@@ -132,4 +132,50 @@ describe('ConsolePaymentDetail', () => {
     expect(disputeSeal()!.textContent).toContain('Ganha');
     expect(refundButton()?.disabled).toBe(false);
   });
+
+  describe('expected release', () => {
+    /** A virada de 30/12 em Brasília: em Manaus ainda é 29/12, 23h. */
+    const expectedReleaseAt = '2026-12-30T03:00:00.000Z';
+    const zone = process.env['TZ'];
+
+    function expectedRelease(): string | undefined {
+      return el
+        .querySelector('[data-testid="expected-release"]')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    afterEach(() => {
+      if (zone === undefined) delete process.env['TZ'];
+      else process.env['TZ'] = zone;
+    });
+
+    it('shows the day in Brasilia while the payment is confirmed, in a browser of another zone', async () => {
+      process.env['TZ'] = 'America/Manaus';
+      expect(new Date(expectedReleaseAt).getDate()).toBe(29);
+
+      await open(payment({ expectedReleaseAt }));
+
+      expect(expectedRelease()).toContain('Liberação prevista');
+      expect(expectedRelease()).toContain('30/12/26');
+    });
+
+    it('shows nothing on a confirmed payment that has no date', async () => {
+      await open(payment());
+
+      expect(expectedRelease()).toBeUndefined();
+    });
+
+    it.each([
+      PaymentStatus.PENDING,
+      PaymentStatus.RELEASED,
+      PaymentStatus.REFUNDED,
+      PaymentStatus.FAILED,
+      PaymentStatus.EXPIRED,
+    ])('shows nothing on a %s payment', async (status) => {
+      await open(payment({ status, expectedReleaseAt }));
+
+      expect(expectedRelease()).toBeUndefined();
+    });
+  });
 });

@@ -2,6 +2,7 @@ import { Payment } from '../entities/payment.entity';
 import { LineItemObject } from '../entities/line-item.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { CardAttemptCount } from '../policies/decline-rate-rule.policy';
+import { RefundableAmounts } from '../policies/release-amount.policy';
 import { Environment } from '../value-objects/environment.vo';
 import { TimeRange } from '../value-objects/time-range.vo';
 
@@ -43,7 +44,7 @@ export interface ListPaymentsResult {
  */
 export interface SettlementCursor {
   id: string;
-  paidAt: Date;
+  expectedReleaseAt: Date;
 }
 
 export interface IPaymentRepository {
@@ -121,17 +122,34 @@ export interface IPaymentRepository {
   externalIdExists(externalId: string, storeId: string, environment: Environment): Promise<boolean>;
 
   /**
-   * One page of confirmed payments eligible for settlement, oldest first
-   * (`paidAt`, then `id`). Pass the last item of the previous page as `after`
+   * One page of the store's confirmed payments whose expected release date is
+   * at or before `now`, oldest first (`expectedReleaseAt`, then `id`). Pass the last item of the previous page as `after`
    * to read the next one: the cursor moves past payments whose release failed,
    * so they never take the place of the ones behind them.
    */
   findConfirmedForSettlement(
     storeId: string,
-    paidAtOnOrBefore: Date,
+    now: Date,
     take: number,
     after?: SettlementCursor,
   ): Promise<SettlementCursor[]>;
+
+  /**
+   * The earliest expected release date among the store's CONFIRMED payments in
+   * that environment, overdue ones included. Null when there is none.
+   */
+  findEarliestExpectedRelease(storeId: string, environment: Environment): Promise<Date | null>;
+
+  /**
+   * The store's CONFIRMED payments in that environment expected to be released
+   * before `before`: the earliest date, and the sums of what they are worth and
+   * of what their processed refunds gave back. Null when there is none.
+   */
+  sumConfirmedReleasingBefore(
+    storeId: string,
+    environment: Environment,
+    before: Date,
+  ): Promise<ReleasingSum | null>;
 
   findPendingExpired(now: Date, take: number): Promise<Array<{ id: string; storeId: string }>>;
 
@@ -183,6 +201,17 @@ export interface IPaymentRepository {
 
   /** Same filter as `liveCardAttemptsBetween`: how many and how many declined. */
   liveCardAttemptSummaryBetween(storeId: string, range: TimeRange): Promise<CardAttemptCount>;
+
+  /**
+   * How many of the store's LIVE credit cards were approved in `[from, to)`:
+   * the filter of `liveVolumeBetween`, by `paidAt` and in any later status,
+   * without the Pix.
+   */
+  liveCardSalesCountBetween(storeId: string, range: TimeRange): Promise<number>;
+}
+
+export interface ReleasingSum extends RefundableAmounts {
+  earliest: Date;
 }
 
 export interface LiveCardAttempts {

@@ -11,7 +11,7 @@ Worker NestJS separado para processamento assíncrono e tarefas agendadas.
 - Papel principal:
   - despachar eventos do outbox para a fila
   - processar entrega de webhooks
-  - rodar cron jobs de manutenção e liquidação simulada
+  - rodar cron jobs de manutenção e a Liberação simulada
   - processar saques simulados de forma assíncrona
 
 > Embora não seja uma API pública de negócio, o processo atual sobe um listener HTTP por meio do bootstrap padrão do Nest.
@@ -32,11 +32,11 @@ Worker NestJS separado para processamento assíncrono e tarefas agendadas.
 | --------------------------- | -------------------------------------- | ---------------- | ---------------------------------------------------------------- |
 | `OutboxDispatcherJob`       | `WORKER_CRON_OUTBOX_DISPATCHER`        | `*/10 * * * * *` | lê `OutboxEvent` pendente e empilha no BullMQ                    |
 | `PaymentExpirationJob`      | `WORKER_CRON_PAYMENT_EXPIRATION`       | `* * * * *`      | expira pagamentos pendentes vencidos                             |
-| `SettlementJob`             | `WORKER_CRON_SETTLEMENT`               | `0 0 * * *`      | libera pagamentos confirmados conforme `settlementDays`          |
+| `SettlementJob`             | `WORKER_CRON_SETTLEMENT`               | `*/15 * * * *`   | libera os confirmados com `expectedReleaseAt` vencido            |
 | `WithdrawalProcessingJob`   | `WORKER_CRON_WITHDRAWAL_PROCESSING`    | `*/15 * * * * *` | processa saques pendentes com sucesso automático e retry técnico |
 | `CleanupLogsJob`            | `WORKER_CRON_CLEANUP_LOGS`             | `0 3 * * *`      | remove logs antigos e eventos processados                        |
 | `CleanupIdempotencyKeysJob` | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS` | `0 4 * * *`      | remove chaves expiradas                                          |
-| `RiskSweepJob`              | `WORKER_CRON_RISK_SWEEP`               | `*/5 * * * *`    | motor de risco: levanta Suspeitas de volume das lojas LIVE       |
+| `RiskSweepJob`              | `WORKER_CRON_RISK_SWEEP`               | `*/5 * * * *`    | motor de risco: levanta Suspeitas dos cinco tipos em LIVE        |
 | `DisputeJob`                | `WORKER_CRON_DISPUTES`                 | `* * * * *`      | abre as Disputas do Cartao de teste e perde as vencidas          |
 
 Os agendamentos aceitam expressoes cron de 5 campos ou 6 campos. Use 6 campos para testes com segundos, por exemplo:
@@ -48,6 +48,8 @@ WORKER_CRON_WITHDRAWAL_PROCESSING=*/15 * * * * *
 WORKER_CRON_RISK_SWEEP=*/30 * * * * *
 WORKER_CRON_DISPUTES=*/10 * * * * *
 ```
+
+O `SettlementJob` não lê o prazo da loja: a data prevista já vem gravada no pagamento desde a confirmação ([ADR 0016](../../docs/adr/0016-condicao-comercial-por-metodo-fixada-no-pagamento.md)). Um `.env` antigo com `WORKER_CRON_SETTLEMENT="0 0 * * *"` continua com uma execução por dia até ser trocado à mão.
 
 ## Fluxo Atual de Webhooks
 
@@ -97,7 +99,7 @@ Headers relevantes atualmente enviados ao merchant:
 | `ENCRYPTION_KEY`                       | Descriptografia de segredos de webhook, precisa ser a mesma da API                        | obrigatório          |
 | `WORKER_CRON_OUTBOX_DISPATCHER`        | Agendamento do dispatcher de outbox                                                       | `*/10 * * * * *`     |
 | `WORKER_CRON_PAYMENT_EXPIRATION`       | Agendamento de expiração de pagamentos                                                    | `* * * * *`          |
-| `WORKER_CRON_SETTLEMENT`               | Agendamento de settlement simulado                                                        | `0 0 * * *`          |
+| `WORKER_CRON_SETTLEMENT`               | Agendamento da Liberação simulada                                                         | `*/15 * * * *`       |
 | `WORKER_CRON_WITHDRAWAL_PROCESSING`    | Agendamento de processamento de saques                                                    | `*/15 * * * * *`     |
 | `WORKER_CRON_CLEANUP_LOGS`             | Agendamento de limpeza de logs                                                            | `0 3 * * *`          |
 | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS` | Agendamento de limpeza de chaves idempotentes                                             | `0 4 * * *`          |

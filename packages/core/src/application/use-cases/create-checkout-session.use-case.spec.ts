@@ -2,10 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { CreateCheckoutSessionUseCase } from './create-checkout-session.use-case';
 import { CustomerCollectionMode } from '../../domain/entities/checkout-session.entity';
 import { InvalidPaymentAmountError } from '../../domain/errors/invalid-payment-amount.error';
+import {
+  CommercialTerms,
+  CommercialTermsMethod,
+} from '../../domain/value-objects/commercial-terms.vo';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 function makeUseCase(
   onSave: (session: unknown) => void,
-  fees: { feePercent?: number; feeFixed?: number } = {},
+  terms: CommercialTerms = sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
 ) {
   return new CreateCheckoutSessionUseCase(
     {
@@ -16,7 +21,7 @@ function makeUseCase(
               id: 'store-1',
               isActive: true,
               isLiveEnabled: () => true,
-              ...fees,
+              termsFor: (method: CommercialTermsMethod) => terms[method],
             }),
           },
           productRepository: {},
@@ -37,12 +42,54 @@ function makeUseCase(
 describe('CreateCheckoutSessionUseCase', () => {
   it('refuses a session whose amount does not cover the store fee', async () => {
     const onSave = vi.fn();
-    const useCase = makeUseCase(onSave, { feePercent: 1.5, feeFixed: 15 });
+    const useCase = makeUseCase(onSave);
 
     await expect(useCase.execute({ storeId: 'store-1', amount: 10 })).rejects.toBeInstanceOf(
       InvalidPaymentAmountError,
     );
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  describe('checa a taxa de cada metodo aceito, pela linha dele', () => {
+    // Em R$ 0,30, o Pix custa 3 e cabe; o cartao custa 40 e nao.
+    const CARD_DEARER: CommercialTerms = {
+      PIX: { feePercent: 10, feeFixed: 0, releaseDays: 2 },
+      CREDIT_CARD: { feePercent: 3.99, feeFixed: 39, releaseDays: 30 },
+    };
+    const PIX_DEARER: CommercialTerms = {
+      PIX: CARD_DEARER.CREDIT_CARD,
+      CREDIT_CARD: CARD_DEARER.PIX,
+    };
+
+    it.each([
+      ['o cartao, com os dois', CARD_DEARER, ['PIX', 'CREDIT_CARD'], 'CREDIT_CARD'],
+      ['o cartao, sozinho', CARD_DEARER, ['CREDIT_CARD'], 'CREDIT_CARD'],
+      ['o Pix, com os dois', PIX_DEARER, ['PIX', 'CREDIT_CARD'], 'PIX'],
+      ['o Pix, sem paymentMethods', PIX_DEARER, undefined, 'PIX'],
+    ])('recusa quando nao cobre %s, com o nome dele', async (_label, terms, methods, named) => {
+      const onSave = vi.fn();
+      const useCase = makeUseCase(onSave, terms);
+
+      await expect(
+        useCase.execute({ storeId: 'store-1', amount: 30, paymentMethods: methods }),
+      ).rejects.toMatchObject({
+        code: 'INVALID_PAYMENT_AMOUNT',
+        message: expect.stringMatching(new RegExp(`\\b${named}\\b`)),
+      });
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['so com Pix', ['PIX']],
+      ['sem paymentMethods', undefined],
+    ])('aceita o mesmo valor %s, sem olhar a linha do cartao', async (_label, paymentMethods) => {
+      const onSave = vi.fn();
+      const useCase = makeUseCase(onSave, CARD_DEARER);
+
+      await useCase.execute({ storeId: 'store-1', amount: 30, paymentMethods });
+
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('defaults the customer collection mode to IDENTIFIED', async () => {

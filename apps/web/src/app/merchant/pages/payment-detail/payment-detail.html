@@ -69,6 +69,14 @@
     <mer-stat label="Bruto" [value]="money(item.amount)" />
     <mer-stat label="Taxa" [value]="'−' + money(item.fee)" />
     <mer-stat label="Líquido" [value]="money(item.netAmount)" />
+    @if (expectedRelease(); as date) {
+      <mer-stat
+        label="Liberação prevista"
+        [value]="date"
+        note="Quando o líquido vira saldo disponível"
+        data-testid="expected-release"
+      />
+    }
     <mer-stat
       label="Estornado"
       [value]="money(item.totalRefunded)"

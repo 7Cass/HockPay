@@ -119,7 +119,7 @@ export class Home {
   "data": {
     "id": "${CHARGE_ID}",
     "status": "CONFIRMED",
-    "net": 24850
+    "net": 24702
   }
 }`,
     },
@@ -213,7 +213,7 @@ Idempotency-Replayed: true
     {
       icon: 'lucideWallet',
       title: 'Saques e ledger',
-      body: 'Conta bancária, reserva de saldo e liquidação simulada de ponta a ponta.',
+      body: 'Conta bancária, reserva de saldo e saque simulado de ponta a ponta.',
     },
   ];
 

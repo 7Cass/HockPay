@@ -6,6 +6,7 @@ import {
   HeldDisputesSummary,
   IDisputeRepository,
   PaymentAlreadyDisputedError,
+  TimeRange,
 } from '@hockpay/core';
 import { Dispute as PrismaDispute, Prisma, PrismaClient } from '@hockpay/database';
 import {
@@ -119,6 +120,32 @@ export class DisputeRepository implements IDisputeRepository {
 
   async countAcrossStores(filter: DeskDisputeFilter): Promise<number> {
     return this.prisma.dispute.count({ where: this.deskWhere(filter) });
+  }
+
+  /** Ordena por (createdAt, id) para a evidencia da Suspeita sair estavel. */
+  async liveDisputedPaymentIdsBetween(storeId: string, range: TimeRange): Promise<string[]> {
+    const rows = await this.prisma.dispute.findMany({
+      where: this.liveOpenedWhere(storeId, range),
+      select: { paymentId: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => row.paymentId);
+  }
+
+  async liveOpenedCountBetween(storeId: string, range: TimeRange): Promise<number> {
+    return this.prisma.dispute.count({ where: this.liveOpenedWhere(storeId, range) });
+  }
+
+  /**
+   * LIVE, pela abertura em `[from, to)`, qualquer status. No indice
+   * (loja, ambiente, createdAt).
+   */
+  private liveOpenedWhere(storeId: string, range: TimeRange): Prisma.DisputeWhereInput {
+    return {
+      storeId,
+      environment: 'LIVE',
+      createdAt: { gte: range.from, lt: range.to },
+    };
   }
 
   /** A fila da mesa: cada campo do filtro so entra quando vem. */

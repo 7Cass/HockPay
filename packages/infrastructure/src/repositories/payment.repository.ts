@@ -5,6 +5,7 @@ import {
   Payment as DomainPayment,
   PaymentProps,
   PaymentStatus,
+  RefundStatus,
   Environment,
   LineItemObject,
   CardAttemptCount,
@@ -15,6 +16,7 @@ import {
   LiveVolume,
   TimeRange,
   SettlementCursor,
+  ReleasingSum,
 } from '@hockpay/core';
 import { PrismaClient, Prisma } from '@hockpay/database';
 import {
@@ -28,9 +30,19 @@ import {
   toDomainPixChargeStatus,
   toOptionalPrismaJson,
 } from './prisma-mapping';
+import { utcTimestamp } from '../sql/utc-timestamp';
 
 type PaymentLockRow = {
   id: string;
+};
+
+/** As somas de int4 chegam como `bigint`, e nulas sem linha nenhuma. */
+type ReleasingSumRow = {
+  earliest: Date | null;
+  amount: bigint | null;
+  fee: bigint | null;
+  refundedAmount: bigint | null;
+  refundedFee: bigint | null;
 };
 
 const paymentInclude = {
@@ -62,6 +74,7 @@ export class PaymentRepository implements IPaymentRepository {
         amount: payment.amount,
         fee: payment.fee,
         netAmount: payment.netAmount,
+        releaseDays: payment.releaseDays ?? null,
         currency: payment.currency,
         description: payment.description,
         payerName: payment.payerName,
@@ -79,6 +92,7 @@ export class PaymentRepository implements IPaymentRepository {
         cardExpYear: payment.card?.expYear ?? null,
         expiresAt: payment.expiresAt ?? null,
         paidAt: payment.paidAt,
+        expectedReleaseAt: payment.expectedReleaseAt ?? null,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
         failedAt: payment.failedAt ?? null,
@@ -288,6 +302,7 @@ export class PaymentRepository implements IPaymentRepository {
       data: {
         status: payment.status,
         paidAt: payment.paidAt,
+        expectedReleaseAt: payment.expectedReleaseAt ?? null,
         releasedAt: payment.releasedAt,
         failedReason: payment.failedReason,
         failedAt: payment.failedAt,
@@ -325,7 +340,7 @@ export class PaymentRepository implements IPaymentRepository {
 
   async findConfirmedForSettlement(
     storeId: string,
-    paidAtOnOrBefore: Date,
+    now: Date,
     take: number,
     after?: SettlementCursor,
   ): Promise<SettlementCursor[]> {
@@ -333,23 +348,86 @@ export class PaymentRepository implements IPaymentRepository {
       where: {
         storeId,
         status: PaymentStatus.CONFIRMED,
-        paidAt: { lte: paidAtOnOrBefore },
+        expectedReleaseAt: { lte: now },
         ...(after
           ? {
               OR: [
-                { paidAt: { gt: after.paidAt } },
-                { paidAt: after.paidAt, id: { gt: after.id } },
+                { expectedReleaseAt: { gt: after.expectedReleaseAt } },
+                { expectedReleaseAt: after.expectedReleaseAt, id: { gt: after.id } },
               ],
             }
           : {}),
       },
-      select: { id: true, paidAt: true },
-      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, expectedReleaseAt: true },
+      orderBy: [{ expectedReleaseAt: 'asc' }, { id: 'asc' }],
       take,
     });
 
-    // O filtro `lte` ja exclui paidAt nulo; o laco so estreita o tipo.
-    return rows.flatMap((row) => (row.paidAt ? [{ id: row.id, paidAt: row.paidAt }] : []));
+    // O filtro `lte` ja exclui a data nula; o laco so estreita o tipo.
+    return rows.flatMap(({ id, expectedReleaseAt }) =>
+      expectedReleaseAt ? [{ id, expectedReleaseAt }] : [],
+    );
+  }
+
+  async findEarliestExpectedRelease(
+    storeId: string,
+    environment: Environment,
+  ): Promise<Date | null> {
+    const row = await this.prisma.payment.findFirst({
+      where: {
+        storeId,
+        environment,
+        status: PaymentStatus.CONFIRMED,
+        expectedReleaseAt: { not: null },
+      },
+      select: { expectedReleaseAt: true },
+      orderBy: { expectedReleaseAt: 'asc' },
+    });
+
+    return row?.expectedReleaseAt ?? null;
+  }
+
+  async sumConfirmedReleasingBefore(
+    storeId: string,
+    environment: Environment,
+    before: Date,
+  ): Promise<ReleasingSum | null> {
+    // Uma consulta so, para os pagamentos e os estornos deles serem do mesmo
+    // instante: um estorno entre duas leituras sairia descontado pela metade.
+    const [row] = await this.prisma.$queryRaw<ReleasingSumRow[]>`
+      WITH releasing AS (
+        SELECT id, amount, fee, expected_release_at
+        FROM payments
+        WHERE store_id = ${storeId}
+          AND environment = ${environment}::"Environment"
+          AND status = ${PaymentStatus.CONFIRMED}::"PaymentStatus"
+          AND expected_release_at < ${utcTimestamp(before)}
+      ),
+      refunded AS (
+        SELECT SUM(r.amount) AS amount, SUM(r.fee_refunded) AS fee
+        FROM refunds r
+        JOIN releasing p ON p.id = r.payment_id
+        WHERE r.status = ${RefundStatus.PROCESSED}::"RefundStatus"
+      )
+      SELECT
+        MIN(expected_release_at) AS "earliest",
+        SUM(amount) AS "amount",
+        SUM(fee) AS "fee",
+        (SELECT amount FROM refunded) AS "refundedAmount",
+        (SELECT fee FROM refunded) AS "refundedFee"
+      FROM releasing
+    `;
+
+    // Agregacao sem linha nenhuma ainda devolve uma, toda nula.
+    if (!row?.earliest) return null;
+
+    return {
+      earliest: row.earliest,
+      amount: Number(row.amount),
+      fee: Number(row.fee),
+      refundedAmount: Number(row.refundedAmount ?? 0),
+      refundedFee: Number(row.refundedFee ?? 0),
+    };
   }
 
   async findPendingExpired(
@@ -470,6 +548,12 @@ export class PaymentRepository implements IPaymentRepository {
     return { attempts, declined };
   }
 
+  async liveCardSalesCountBetween(storeId: string, range: TimeRange): Promise<number> {
+    return this.prisma.payment.count({
+      where: { ...this.livePaidWhere(storeId, range), paymentMethod: PaymentMethod.CREDIT_CARD },
+    });
+  }
+
   /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
   private livePaidWhere(storeId: string, range: TimeRange): Prisma.PaymentWhereInput {
     return {
@@ -514,6 +598,7 @@ export class PaymentRepository implements IPaymentRepository {
       amount: prismaPayment.amount,
       fee: prismaPayment.fee,
       netAmount: prismaPayment.netAmount,
+      releaseDays: prismaPayment.releaseDays,
       currency: prismaPayment.currency,
       description: prismaPayment.description ?? undefined,
       payerName: prismaPayment.payerName ?? undefined,
@@ -559,6 +644,7 @@ export class PaymentRepository implements IPaymentRepository {
       card: toDomainPaymentCard(prismaPayment),
       expiresAt: prismaPayment.expiresAt ?? undefined,
       paidAt: prismaPayment.paidAt ?? undefined,
+      expectedReleaseAt: prismaPayment.expectedReleaseAt ?? undefined,
       releasedAt: prismaPayment.releasedAt ?? undefined,
       failedReason: prismaPayment.failedReason ?? undefined,
       failedAt: prismaPayment.failedAt ?? undefined,

@@ -9,6 +9,7 @@ import {
 } from '../../domain/repositories/unit-of-work.interface';
 import { IPaymentLinkRepository } from '../../domain/repositories/payment-link.repository.interface';
 import { assertLiveSimulationAllowed } from '../services/live-environment-guard';
+import type { Store } from '../../domain/entities/store.entity';
 import { FeePolicy } from '../services/fee-policy.service';
 import { forkLineItemSnapshot } from '../../domain/entities/line-item.entity';
 import { PaymentAttemptView } from '../../domain/read-models/payment-attempt';
@@ -115,12 +116,14 @@ export class FailPaymentLinkUseCase {
     input: IFailPaymentLinkInput,
     item: PaymentLinkListItem,
     pixCharge: PaymentLinkListItem['pixCharge'],
-    store: { feePercent: number; feeFixed: number },
+    store: Pick<Store, 'termsFor'>,
   ): Payment {
+    // O link so aceita Pix, entao e sempre a linha do Pix.
+    const terms = store.termsFor(PaymentMethod.PIX);
     const feeResult = this.feePolicy.calculate({
       amountInCents: item.amount,
-      feePercent: store.feePercent,
-      feeFixed: store.feeFixed,
+      paymentMethod: PaymentMethod.PIX,
+      terms,
     });
     const paymentExpiresAt = pixCharge.expiresAt ?? new Date(Date.now() + 30 * 60 * 1000);
 
@@ -130,6 +133,7 @@ export class FailPaymentLinkUseCase {
       amount: item.amount,
       fee: feeResult.feeInCents,
       netAmount: feeResult.netAmountInCents,
+      releaseDays: terms.releaseDays,
       currency: item.currency,
       description: item.description ?? item.title ?? undefined,
       environment: item.environment ?? input.environment,

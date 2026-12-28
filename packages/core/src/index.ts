@@ -40,6 +40,8 @@ export type { CardAttemptCount } from './domain/policies/decline-rate-rule.polic
 export type { LedgerMovementByType } from './domain/policies/balance-movement.policy';
 // The worker asks this policy what to do with a failed payout attempt.
 export { decideWithdrawalRetry } from './domain/policies/withdrawal-retry.policy';
+// The demo seed backdates a confirmation and has to move the expected date along.
+export { expectedReleaseDate } from './domain/policies/release-date.policy';
 
 // Domain - Enums
 export * from './domain/enums/payment-status.enum';
@@ -50,6 +52,7 @@ export * from './domain/value-objects/email.vo';
 export * from './domain/value-objects/document.vo';
 export * from './domain/value-objects/environment.vo';
 export * from './domain/value-objects/store-live-status.vo';
+export * from './domain/value-objects/commercial-terms.vo';
 export * from './domain/value-objects/time-range.vo';
 
 // Domain - Constants
@@ -216,6 +219,7 @@ export * from './application/ports/webhook-circuit-breaker.port';
 
 // Application - Services
 export * from './application/services/fee-policy.service';
+export type { NextRelease } from './application/services/next-release';
 export * from './application/services/offset-page';
 export * from './application/services/pix-merchant-city';
 export * from './application/services/line-item-resolver.service';

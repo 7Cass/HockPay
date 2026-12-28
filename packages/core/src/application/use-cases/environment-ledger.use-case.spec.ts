@@ -38,7 +38,7 @@ function makeStore() {
     name: 'Hockpay Store',
     isActive: true,
     isLiveEnabled: () => true,
-    settlementDays: 2,
+    termsFor: () => ({ feePercent: 0, feeFixed: 0, releaseDays: 2 }),
   };
 }
 
@@ -51,6 +51,7 @@ describe('ledger por ambiente', () => {
       amount: 7990,
       fee: 135,
       netAmount: 7855,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.TEST,
     });

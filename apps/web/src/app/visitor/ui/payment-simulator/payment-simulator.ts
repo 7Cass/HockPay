@@ -81,7 +81,7 @@ export class PaymentSimulator {
   readonly face = computed<StatusFace>(() => {
     switch (this.status()) {
       case 'confirmed':
-        return { label: 'CONFIRMED', caption: 'Liquidado · líquido R$ 248,50' };
+        return { label: 'CONFIRMED', caption: 'Confirmado · líquido R$ 247,02' };
       case 'failed':
         return { label: 'FAILED', caption: 'Recusado · insufficient_funds' };
       case 'expired':
@@ -156,7 +156,7 @@ export class PaymentSimulator {
       this.busy.set(false);
 
       if (outcome === 'confirmed') {
-        this.push('payment.confirmed', 'Liquidação simulada · líquido R$ 248,50', 'ok');
+        this.push('payment.confirmed', 'Pagamento confirmado · líquido R$ 247,02', 'ok');
       } else if (outcome === 'failed') {
         this.push('payment.failed', 'Recusa forçada · reason: insufficient_funds', 'bad');
       } else {

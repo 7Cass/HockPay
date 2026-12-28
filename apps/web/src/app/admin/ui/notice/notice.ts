@@ -14,8 +14,8 @@ const ICON: Partial<Record<Tone, string>> = {
  * O aviso que fica na tela — não o que passa.
  *
  *   <adm-notice tone="warn">
- *     <strong>Encurtar o prazo antecipa a liberação.</strong> O prazo é promessa
- *     da loja, não do pagamento.
+ *     <strong>Segredo de webhook não é visível para operador.</strong> A mesa
+ *     investiga entrega e log, não credencial.
  *   </adm-notice>
  *
  * Faixa com filete colorido à esquerda: é o filete que deixa o aviso

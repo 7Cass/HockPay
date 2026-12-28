@@ -41,6 +41,10 @@ export { createIdempotencyKey } from '../../core/http/idempotency-key';
    em `core/` desde `2026-09-11`, e as duas superfícies usam o mesmo. */
 export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
 
+/* ── Data ─────────────────────────────────────────────────────────────────────
+   A data prevista da Liberação é dia de Brasília, e a mesa a escreve igual. */
+export { brasiliaDate, brasiliaDayMonth, isBrasiliaTodayOrPast } from '../../core/date/brasilia';
+
 /* ── Sessão (temporário; ver o cabeçalho) ─────────────────────────────────── */
 export { AuthService } from '../../core/services/auth.service';
 export { StoreService, type Store, type StoreLiveStatus } from '../../core/services/store.service';
@@ -65,6 +69,8 @@ export {
   type CardBrand,
   type PaymentMethod,
 } from '../../core/models/payment-method';
+// As linhas da Condição comercial, na mesma ordem em que a mesa as muda.
+export { COMMERCIAL_TERMS_METHODS, type MethodTerms } from '../../core/models/commercial-terms';
 export type { TransactionObject, TransactionType } from '../../core/models/transaction';
 // O status e o motivo da Disputa com as mesmas palavras da mesa.
 export {
@@ -79,5 +85,5 @@ export {
 } from '../../core/models/dispute';
 export type { Withdrawal, WithdrawalPolicy, WithdrawalStatus } from '../../core/models/withdrawal';
 export type { PixKeyType } from '../../core/models/bank-account';
-export type { Account } from '../../core/models/account';
+export type { Account, NextRelease } from '../../core/models/account';
 export type { WebhookCircuit, WebhookDeliveryStatus, WebhookLog } from '../../core/models/webhook';

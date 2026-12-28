@@ -21,6 +21,7 @@ describe('ListCustomerHistoryPaymentsUseCase', () => {
       amount: 1000,
       fee: 10,
       netAmount: 990,
+      releaseDays: 30,
       environment: Environment.TEST,
       paymentMethod: PaymentMethod.PIX,
       expiresAt: new Date(Date.now() + 60_000),

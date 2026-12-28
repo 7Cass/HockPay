@@ -10,6 +10,7 @@ import { Refund, RefundStatus } from '../../domain/entities/refund.entity';
 import { TransactionType } from '../../domain/entities/transaction.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environment-not-allowed.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 describe('CreateRefundUseCase', () => {
   function createConfirmedPayment(): Payment {
@@ -18,6 +19,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
     payment.confirm();
@@ -61,9 +63,7 @@ describe('CreateRefundUseCase', () => {
       slug: 'store',
       isActive: true,
       liveStatus,
-      settlementDays: 1,
-      feePercent: 1.5,
-      feeFixed: 15,
+      commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 1 }),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -252,6 +252,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.LIVE,
     });
@@ -279,6 +280,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
       environment: Environment.LIVE,
     });
@@ -334,6 +336,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
     payment.confirm();
@@ -343,6 +346,7 @@ describe('CreateRefundUseCase', () => {
       amount: 10_000,
       fee: 1_000,
       netAmount: 9_000,
+      releaseDays: 30,
       expiresAt: new Date(Date.now() + 60_000),
     });
     const { useCase, repos } = createUseCase(payment);
@@ -369,6 +373,7 @@ describe('CreateRefundUseCase', () => {
         amount,
         fee,
         netAmount: amount - fee,
+        releaseDays: 30,
         expiresAt: new Date(Date.now() + 60_000),
       });
       created.confirm();

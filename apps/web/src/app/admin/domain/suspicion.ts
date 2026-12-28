@@ -18,7 +18,8 @@ import { formatCents } from './money';
  * Os tipos de Suspeita, um conjunto fechado como no core: cada um é uma regra
  * do motor, e o tipo diz a unidade da evidência (docs/adr/0012).
  */
-export type SuspicionType = 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' | 'DECLINE_RATE';
+export type SuspicionType =
+  'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' | 'DECLINE_RATE' | 'DISPUTE_RATE';
 
 export type SuspicionReference = 'STORE_AVERAGE' | 'FLOOR';
 
@@ -46,8 +47,9 @@ export interface SuspicionEvidence {
   /** A tela só conta; ver os pagamentos é investigar a loja. */
   paymentIds: string[];
   /**
-   * De quantas tentativas a medida saiu. Só a Taxa de Recusa tem: uma taxa
-   * sem a amostra não diz nada (docs/adr/0014). Nulo nos outros tipos.
+   * Sobre quantos cartões a taxa foi medida: as tentativas na Taxa de Recusa
+   * (docs/adr/0014), os aprovados no Índice de Disputa (docs/adr/0017), que
+   * podem ser 0. Nulo nos outros tipos, cuja medida não é uma taxa.
    */
   sampleSize: number | null;
 }
@@ -113,9 +115,10 @@ function formatPayments(hundredths: number): string {
 }
 
 /**
- * Pontos-base, a unidade da Taxa de Recusa (docs/adr/0014), em porcentagem
- * com até duas casas: `7000` são "70%", `6667` são "66,67%". O Limiar pode
- * passar de "100%" numa loja que vive recusando.
+ * Pontos-base, a unidade da Taxa de Recusa (docs/adr/0014) e do Índice de
+ * Disputa (docs/adr/0017), em porcentagem com até duas casas: `7000` são
+ * "70%", `6667` são "66,67%". Na Taxa de Recusa o Limiar pode passar de
+ * "100%", numa loja que vive recusando.
  */
 function formatPercent(basisPoints: number): string {
   return `${UP_TO_TWO_PLACES.format(basisPoints / 100)}%`;
@@ -126,6 +129,38 @@ function readDeclineRate(evidence: SuspicionEvidence): string {
   const rate = formatPercent(evidence.measure);
   if (evidence.sampleSize === null) return rate;
   return `${rate} (${evidence.paymentIds.length} de ${evidence.sampleSize} tentativas)`;
+}
+
+/**
+ * A medida em porcentagem e, ao lado, as Disputas da janela e os cartões
+ * aprovados. O "30 dias" é o dos aprovados: eles são sempre os do período
+ * inteiro, mesmo quando uma Suspeita anterior encurta a janela das Disputas
+ * (docs/adr/0017).
+ */
+function readDisputeRate(evidence: SuspicionEvidence): string {
+  const rate = formatPercent(evidence.measure);
+  if (evidence.sampleSize === null) return rate;
+  const disputes = countOf(evidence.paymentIds.length, 'Disputa', 'Disputas');
+  const sales = countOf(evidence.sampleSize, 'cartão aprovado', 'cartões aprovados');
+  return `${rate} (${disputes} para ${sales} em 30 dias)`;
+}
+
+function countOf(count: number, one: string, many: string): string {
+  return `${UP_TO_TWO_PLACES.format(count)} ${count === 1 ? one : many}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * O formato da coluna Janela, para o `DatePipe`: horas na janela de até um
+ * dia, datas na que passa disso, onde duas horas soltas não diriam nada.
+ */
+export function suspicionWindowFormat({
+  windowStart,
+  windowEnd,
+}: SuspicionEvidence): 'HH:mm' | 'dd/MM/yy' {
+  const length = new Date(windowEnd).getTime() - new Date(windowStart).getTime();
+  return length > DAY_MS ? 'dd/MM/yy' : 'HH:mm';
 }
 
 /**
@@ -152,6 +187,12 @@ export const SUSPICION_TYPE_VIEW: Readonly<Record<SuspicionType, SuspicionTypeVi
     label: 'Taxa de Recusa',
     measure: formatPercent,
     reading: readDeclineRate,
+    average: (basisPoints) => `${formatPercent(basisPoints)} em 30 dias`,
+  },
+  DISPUTE_RATE: {
+    label: 'Índice de Disputa',
+    measure: formatPercent,
+    reading: readDisputeRate,
     average: (basisPoints) => `${formatPercent(basisPoints)} em 30 dias`,
   },
 };

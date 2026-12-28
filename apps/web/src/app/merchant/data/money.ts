@@ -3,6 +3,7 @@ import { Signal, inject } from '@angular/core';
 
 import type {
   Account as AccountDto,
+  NextRelease,
   PixKeyType,
   TransactionType,
   Withdrawal as WithdrawalDto,
@@ -32,13 +33,19 @@ const EMPTY_ACCOUNT: Account = {
   updatedAt: '',
 };
 
+/** O saldo, e a próxima Liberação ao lado dele: nula sem nada a receber. */
+export interface AccountBalance {
+  readonly account: Account;
+  readonly nextRelease: Readonly<NextRelease> | null;
+}
+
 /** O ledger do ambiente da sessão. Trocar de ambiente recarrega o console. */
 export function accountResource() {
   const api = inject(MerchantApi);
 
   return readable(
-    httpResource<{ account: Account }>(() => api.request('/accounts/me'), {
-      defaultValue: { account: EMPTY_ACCOUNT },
+    httpResource<AccountBalance>(() => api.request('/accounts/me'), {
+      defaultValue: { account: EMPTY_ACCOUNT, nextRelease: null },
     }),
   );
 }

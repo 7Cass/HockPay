@@ -86,9 +86,22 @@ describe('OperatorAuditLogPage', () => {
     expect(row.querySelector('.trail-reason')?.textContent).toContain('Documentos conferem.');
   });
 
-  it('never shows raw JSON, even for a condition change with three fields', async () => {
+  it('never shows raw JSON for a condition change, with methods or from before them', async () => {
     await open('/operator/audit-logs', [
       log({
+        id: 'by-method',
+        action: 'store.commercial_terms_changed',
+        before: {
+          PIX: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+          CREDIT_CARD: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+        },
+        after: {
+          PIX: { feePercent: 1.19, feeFixed: 15, releaseDays: 2 },
+          CREDIT_CARD: { feePercent: 3.99, feeFixed: 15, releaseDays: 30 },
+        },
+      }),
+      log({
+        id: 'loose-fields',
         action: 'store.commercial_terms_changed',
         before: { feePercent: 1.5, feeFixed: 15, settlementDays: 30 },
         after: { feePercent: 2.9, feeFixed: 39, settlementDays: 2 },
@@ -102,9 +115,12 @@ describe('OperatorAuditLogPage', () => {
     );
 
     expect(changes).toEqual([
+      ['Pix · Taxa variável', '1.5%', '1.19%'],
+      ['Pix · Prazo de liberação', '30 dias', '2 dias'],
+      ['Cartão de crédito · Taxa variável', '1.5%', '3.99%'],
       ['Taxa variável', '1.5%', '2.9%'],
       ['Taxa fixa', 'R$ 0,15', 'R$ 0,39'],
-      ['Prazo de liquidação', '30 dias', '2 dias'],
+      ['Prazo de liberação', '30 dias', '2 dias'],
     ]);
     expect(el.textContent).not.toContain('{');
   });

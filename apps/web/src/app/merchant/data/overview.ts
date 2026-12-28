@@ -1,7 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Signal, inject } from '@angular/core';
 
-import type { ApiEnvironment } from '../domain/api-contracts';
+import type { ApiEnvironment, NextRelease } from '../domain/api-contracts';
 import type { ListParams } from '../domain/list-params';
 import { type PeriodPreset, endOfDayIso, rangeFor, startOfDayIso } from '../domain/period';
 import { MerchantApi } from './api';
@@ -43,6 +43,8 @@ export interface Overview {
     readonly currency: string;
     readonly availableDelta: number | null;
     readonly pendingDelta: number | null;
+    /** A mesma do Saldo, e não segue o período. */
+    readonly nextRelease: Readonly<NextRelease> | null;
   };
   readonly performance: {
     readonly grossVolume: number;
@@ -118,6 +120,7 @@ export const EMPTY_OVERVIEW: Overview = {
     currency: 'BRL',
     availableDelta: null,
     pendingDelta: null,
+    nextRelease: null,
   },
   performance: {
     grossVolume: 0,

@@ -69,78 +69,89 @@
   <adm-panel heading="Condição comercial" note="vale daqui para frente">
     <div class="terms">
       <p class="terms-lead">
-        Os três campos mudam juntos: não existe mudança parcial, porque a trilha guarda a condição
-        inteira dos dois lados. Cobranças já gravadas não mudam — a taxa delas é um retrato tirado
-        no momento da cobrança.
+        A condição muda inteira, com todos os métodos e um motivo só: a trilha guarda as linhas dos
+        dois lados, inclusive a que não mudou. A mudança vale só para pagamentos novos: os que já
+        existem mantêm a taxa e o prazo com que nasceram, inclusive os pendentes.
       </p>
 
-      <div class="terms-grid">
-        <adm-field
-          label="Taxa variável (%)"
-          for="fee-percent"
-          [changed]="fieldChanged('feePercent')"
-          [error]="outOfRange().includes('feePercent') ? 'fora da faixa aceita' : ''"
-        >
-          <input
-            id="fee-percent"
-            type="number"
-            step="0.01"
-            [min]="range.feePercent.min"
-            [max]="range.feePercent.max"
-            [value]="draft().feePercent"
-            (input)="setField('feePercent', $event)"
-            [attr.aria-invalid]="outOfRange().includes('feePercent')"
-          />
-          <span fieldHint>
-            atual <strong>{{ store.feePercent | number: '1.0-2' }}%</strong> · faixa
-            {{ range.feePercent.min }}–{{ range.feePercent.max }}%
-          </span>
-        </adm-field>
+      @for (method of methods; track method) {
+        <fieldset class="terms-method" [attr.data-method]="method">
+          <legend>{{ methodLabel(method) }}</legend>
 
-        <adm-field
-          label="Taxa fixa (centavos)"
-          for="fee-fixed"
-          [changed]="fieldChanged('feeFixed')"
-          [error]="outOfRange().includes('feeFixed') ? 'inteiro, dentro da faixa' : ''"
-        >
-          <input
-            id="fee-fixed"
-            type="number"
-            step="1"
-            [min]="range.feeFixed.min"
-            [max]="range.feeFixed.max"
-            [value]="draft().feeFixed"
-            (input)="setField('feeFixed', $event)"
-            [attr.aria-invalid]="outOfRange().includes('feeFixed')"
-          />
-          <span fieldHint>
-            atual <strong>{{ store.feeFixed / 100 | currency: 'BRL' }}</strong> · faixa
-            {{ range.feeFixed.min }}–{{ range.feeFixed.max }} centavos
-          </span>
-        </adm-field>
+          <div class="terms-grid">
+            <adm-field
+              label="Taxa variável (%)"
+              [for]="'fee-percent-' + method"
+              [changed]="fieldChanged(method, 'feePercent')"
+              [error]="outOfRange(method, 'feePercent') ? 'fora da faixa aceita' : ''"
+            >
+              <input
+                [id]="'fee-percent-' + method"
+                type="number"
+                step="0.01"
+                [min]="range.feePercent.min"
+                [max]="range.feePercent.max"
+                [value]="draft()[method].feePercent"
+                (input)="setField(method, 'feePercent', $event)"
+                [attr.aria-invalid]="outOfRange(method, 'feePercent')"
+              />
+              <span fieldHint>
+                atual
+                <strong>{{ store.commercialTerms[method].feePercent | number: '1.0-2' }}%</strong> ·
+                faixa {{ range.feePercent.min }}–{{ range.feePercent.max }}%
+              </span>
+            </adm-field>
 
-        <adm-field
-          label="Prazo de liquidação (dias)"
-          for="settlement-days"
-          [changed]="fieldChanged('settlementDays')"
-          [error]="outOfRange().includes('settlementDays') ? 'inteiro, dentro da faixa' : ''"
-        >
-          <input
-            id="settlement-days"
-            type="number"
-            step="1"
-            [min]="range.settlementDays.min"
-            [max]="range.settlementDays.max"
-            [value]="draft().settlementDays"
-            (input)="setField('settlementDays', $event)"
-            [attr.aria-invalid]="outOfRange().includes('settlementDays')"
-          />
-          <span fieldHint>
-            atual <strong>{{ store.settlementDays }} dias</strong> · faixa
-            {{ range.settlementDays.min }}–{{ range.settlementDays.max }}
-          </span>
-        </adm-field>
-      </div>
+            <adm-field
+              label="Taxa fixa (centavos)"
+              [for]="'fee-fixed-' + method"
+              [changed]="fieldChanged(method, 'feeFixed')"
+              [error]="outOfRange(method, 'feeFixed') ? 'inteiro, dentro da faixa' : ''"
+            >
+              <input
+                [id]="'fee-fixed-' + method"
+                type="number"
+                step="1"
+                [min]="range.feeFixed.min"
+                [max]="range.feeFixed.max"
+                [value]="draft()[method].feeFixed"
+                (input)="setField(method, 'feeFixed', $event)"
+                [attr.aria-invalid]="outOfRange(method, 'feeFixed')"
+              />
+              <span fieldHint>
+                atual
+                <strong>{{
+                  store.commercialTerms[method].feeFixed / 100 | currency: 'BRL'
+                }}</strong>
+                · faixa {{ range.feeFixed.min }}–{{ range.feeFixed.max }} centavos
+              </span>
+            </adm-field>
+
+            <adm-field
+              label="Prazo de liberação (dias)"
+              [for]="'release-days-' + method"
+              [changed]="fieldChanged(method, 'releaseDays')"
+              [error]="outOfRange(method, 'releaseDays') ? 'inteiro, dentro da faixa' : ''"
+            >
+              <input
+                [id]="'release-days-' + method"
+                type="number"
+                step="1"
+                [min]="range.releaseDays.min"
+                [max]="range.releaseDays.max"
+                [value]="draft()[method].releaseDays"
+                (input)="setField(method, 'releaseDays', $event)"
+                [attr.aria-invalid]="outOfRange(method, 'releaseDays')"
+              />
+              <span fieldHint>
+                atual
+                <strong>{{ days(store.commercialTerms[method].releaseDays) }}</strong> · faixa
+                {{ range.releaseDays.min }}–{{ range.releaseDays.max }}
+              </span>
+            </adm-field>
+          </div>
+        </fieldset>
+      }
 
       <!-- ── Antes e depois ────────────────────────────────────────────── -->
       @if (parsed(); as next) {
@@ -157,34 +168,36 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr [class.is-changed]="fieldChanged('feePercent')">
-                    <td>Taxa variável</td>
-                    <td class="adm-col-num">{{ store.feePercent | number: '1.0-2' }}%</td>
-                    <td class="adm-col-num">{{ next.feePercent | number: '1.0-2' }}%</td>
-                  </tr>
-                  <tr [class.is-changed]="fieldChanged('feeFixed')">
-                    <td>Taxa fixa</td>
-                    <td class="adm-col-num">{{ store.feeFixed / 100 | currency: 'BRL' }}</td>
-                    <td class="adm-col-num">{{ next.feeFixed / 100 | currency: 'BRL' }}</td>
-                  </tr>
-                  <tr [class.is-changed]="fieldChanged('settlementDays')">
-                    <td>Prazo</td>
-                    <td class="adm-col-num">{{ store.settlementDays }} dias</td>
-                    <td class="adm-col-num">{{ next.settlementDays }} dias</td>
-                  </tr>
+                  @for (method of methods; track method) {
+                    <tr [class.is-changed]="fieldChanged(method, 'feePercent')">
+                      <td>{{ methodLabel(method) }} · Taxa variável</td>
+                      <td class="adm-col-num">
+                        {{ store.commercialTerms[method].feePercent | number: '1.0-2' }}%
+                      </td>
+                      <td class="adm-col-num">{{ next[method].feePercent | number: '1.0-2' }}%</td>
+                    </tr>
+                    <tr [class.is-changed]="fieldChanged(method, 'feeFixed')">
+                      <td>{{ methodLabel(method) }} · Taxa fixa</td>
+                      <td class="adm-col-num">
+                        {{ store.commercialTerms[method].feeFixed / 100 | currency: 'BRL' }}
+                      </td>
+                      <td class="adm-col-num">
+                        {{ next[method].feeFixed / 100 | currency: 'BRL' }}
+                      </td>
+                    </tr>
+                    <tr [class.is-changed]="fieldChanged(method, 'releaseDays')">
+                      <td>{{ methodLabel(method) }} · Prazo de liberação</td>
+                      <td class="adm-col-num">
+                        {{ days(store.commercialTerms[method].releaseDays) }}
+                      </td>
+                      <td class="adm-col-num">{{ days(next[method].releaseDays) }}</td>
+                    </tr>
+                  }
                 </tbody>
               </table>
             </adm-table>
           </div>
         }
-      }
-
-      @if (shortensSettlement()) {
-        <adm-notice tone="warn" data-testid="settlement-warning">
-          Encurtar o prazo antecipa a liberação de pagamentos que já estão pendentes. O prazo é
-          promessa da loja, não do pagamento — e é a única parte desta condição que alcança o que já
-          foi cobrado.
-        </adm-notice>
       }
 
       <adm-field

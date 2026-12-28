@@ -1,6 +1,14 @@
 import { StoreLiveStatus } from '../value-objects/store-live-status.vo';
 import { InvalidStoreLiveStatusTransitionError } from '../errors/invalid-store-live-status-transition.error';
 import { InvalidCommercialTermsError } from '../errors/invalid-commercial-terms.error';
+import {
+  COMMERCIAL_TERMS_METHODS,
+  CommercialTerms,
+  CommercialTermsMethod,
+  copyCommercialTerms,
+  DEFAULT_COMMERCIAL_TERMS,
+  MethodTerms,
+} from '../value-objects/commercial-terms.vo';
 
 /**
  * Domain Entity: Store
@@ -17,9 +25,7 @@ export class Store {
   private _liveStatus: StoreLiveStatus;
   private _liveStatusReason?: string;
   private _liveStatusChangedAt?: Date;
-  private _settlementDays: number;
-  private _feePercent: number;
-  private _feeFixed: number;
+  private _commercialTerms: CommercialTerms;
   private _city?: string;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
@@ -33,9 +39,7 @@ export class Store {
     this._liveStatus = props.liveStatus ?? StoreLiveStatus.NOT_REQUESTED;
     this._liveStatusReason = props.liveStatusReason;
     this._liveStatusChangedAt = props.liveStatusChangedAt;
-    this._settlementDays = props.settlementDays ?? 30;
-    this._feePercent = props.feePercent ?? 1.5;
-    this._feeFixed = props.feeFixed ?? 15;
+    this._commercialTerms = copyCommercialTerms(props.commercialTerms);
     this._city = props.city;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
@@ -52,9 +56,7 @@ export class Store {
       slug: props.slug,
       isActive: true,
       liveStatus: StoreLiveStatus.NOT_REQUESTED,
-      settlementDays: props.settlementDays ?? 30,
-      feePercent: props.feePercent ?? 1.5,
-      feeFixed: props.feeFixed ?? 15,
+      commercialTerms: DEFAULT_COMMERCIAL_TERMS,
       city: props.city,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -100,18 +102,6 @@ export class Store {
 
   get liveStatusChangedAt(): Date | undefined {
     return this._liveStatusChangedAt;
-  }
-
-  get settlementDays(): number {
-    return this._settlementDays;
-  }
-
-  get feePercent(): number {
-    return this._feePercent;
-  }
-
-  get feeFixed(): number {
-    return this._feeFixed;
   }
 
   get city(): string | undefined {
@@ -200,28 +190,26 @@ export class Store {
   /**
    * The desk sets this store's commercial condition.
    *
-   * The three fields move together, and there is no partial update. The reason
-   * is the audit trail: a before/after that only carries the changed field
-   * makes whoever reads it reconstruct the whole condition from older lines.
-   * Commercial terms are one object, and the desk decides the object.
+   * The whole condition moves together, one line per payment method, and there
+   * is no partial update. The reason is the audit trail: a before/after that
+   * only carries the changed line makes whoever reads it reconstruct the rest
+   * from older lines. Commercial terms are one object, and the desk decides the
+   * object.
    *
    * Validation happens before any state changes, so a rejected call leaves the
    * store exactly as it was.
    *
-   * This does not reach the past. `Payment.fee` and `Payment.netAmount` are
-   * snapshots taken by `FeePolicy` at charge time and nothing recomputes them.
-   * `settlementDays` is the exception worth saying out loud: the settlement job
-   * reads it when releasing, not when charging, so shortening it brings
-   * forward the release of payments already sitting in `pending`.
+   * This does not reach the past (ADR 0016). `Payment.fee`, `Payment.netAmount`
+   * and `Payment.releaseDays` are snapshots taken at charge time and nothing
+   * recomputes them, so a change here never moves money that is already in
+   * `pending`.
    */
   updateCommercialTerms(input: CommercialTerms): void {
-    assertInRange('feePercent', input.feePercent, FEE_PERCENT_RANGE);
-    assertInRange('feeFixed', input.feeFixed, FEE_FIXED_RANGE);
-    assertInRange('settlementDays', input.settlementDays, SETTLEMENT_DAYS_RANGE);
+    for (const method of COMMERCIAL_TERMS_METHODS) {
+      assertMethodTermsInRange(method, input[method]);
+    }
 
-    this._feePercent = input.feePercent;
-    this._feeFixed = input.feeFixed;
-    this._settlementDays = input.settlementDays;
+    this._commercialTerms = copyCommercialTerms(input);
     this._updatedAt = new Date();
   }
 
@@ -229,11 +217,12 @@ export class Store {
    * The commercial condition as one object, for the audit trail's before/after.
    */
   commercialTerms(): CommercialTerms {
-    return {
-      feePercent: this._feePercent,
-      feeFixed: this._feeFixed,
-      settlementDays: this._settlementDays,
-    };
+    return copyCommercialTerms(this._commercialTerms);
+  }
+
+  /** The line a payment of this method is charged and released by. */
+  termsFor(method: CommercialTermsMethod): MethodTerms {
+    return { ...this._commercialTerms[method] };
   }
 
   private transitionLive(from: StoreLiveStatus[], to: StoreLiveStatus, reason?: string): void {
@@ -268,9 +257,7 @@ export class Store {
       liveStatus: this._liveStatus,
       liveStatusReason: this._liveStatusReason,
       liveStatusChangedAt: this._liveStatusChangedAt,
-      settlementDays: this._settlementDays,
-      feePercent: this._feePercent,
-      feeFixed: this._feeFixed,
+      commercialTerms: this.commercialTerms(),
       city: this._city,
       createdAt: this._createdAt,
       updatedAt: this._updatedAt,
@@ -285,9 +272,6 @@ export interface CreateStoreProps {
   merchantId: string;
   name: string;
   slug: string;
-  settlementDays?: number;
-  feePercent?: number;
-  feeFixed?: number;
   city?: string;
 }
 
@@ -303,9 +287,7 @@ export interface StoreProps {
   liveStatus: StoreLiveStatus;
   liveStatusReason?: string;
   liveStatusChangedAt?: Date;
-  settlementDays: number;
-  feePercent: number;
-  feeFixed: number;
+  commercialTerms: CommercialTerms;
   city?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -323,27 +305,11 @@ export interface StoreObject {
   liveStatus: StoreLiveStatus;
   liveStatusReason?: string;
   liveStatusChangedAt?: Date;
-  settlementDays: number;
-  feePercent: number;
-  feeFixed: number;
+  commercialTerms: CommercialTerms;
   city?: string;
   createdAt: Date;
   updatedAt: Date;
 }
-
-/**
- * A store's commercial condition, as the desk sets it and as the trail records
- * it.
- *
- * A `type` and not an `interface` on purpose: only a type alias gets the
- * implicit index signature that makes it assignable to `OperatorAuditState`,
- * which is what lets the whole condition go into a trail line's before/after.
- */
-export type CommercialTerms = {
-  feePercent: number;
-  feeFixed: number;
-  settlementDays: number;
-};
 
 interface CommercialTermRange {
   min: number;
@@ -360,8 +326,22 @@ const FEE_PERCENT_RANGE: CommercialTermRange = { min: 0, max: 10, integer: false
 /** Cents. R$ 10.00 ceiling, for the same reason. */
 const FEE_FIXED_RANGE: CommercialTermRange = { min: 0, max: 1000, integer: true };
 
-/** Zero is same-day settlement; 90 is the horizon the settlement job explains. */
-const SETTLEMENT_DAYS_RANGE: CommercialTermRange = { min: 0, max: 90, integer: true };
+/** Zero releases on the same day; 90 is the horizon the condition accepts. */
+const RELEASE_DAYS_RANGE: CommercialTermRange = { min: 0, max: 90, integer: true };
+
+/** The range is the same for every method: it catches a typo, not a bad deal. */
+function assertMethodTermsInRange(
+  method: CommercialTermsMethod,
+  terms: MethodTerms | undefined,
+): void {
+  if (!terms) {
+    throw new InvalidCommercialTermsError(method, 'is required');
+  }
+
+  assertInRange(`${method}.feePercent`, terms.feePercent, FEE_PERCENT_RANGE);
+  assertInRange(`${method}.feeFixed`, terms.feeFixed, FEE_FIXED_RANGE);
+  assertInRange(`${method}.releaseDays`, terms.releaseDays, RELEASE_DAYS_RANGE);
+}
 
 function assertInRange(field: string, value: number, range: CommercialTermRange): void {
   if (typeof value !== 'number' || !Number.isFinite(value)) {

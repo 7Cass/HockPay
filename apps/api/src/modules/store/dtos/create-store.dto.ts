@@ -1,4 +1,4 @@
-import { StoreLiveStatus } from '@hockpay/core';
+import { type CommercialTerms, StoreLiveStatus } from '@hockpay/core';
 import {
   IsString,
   IsNotEmpty,
@@ -42,9 +42,7 @@ export class CreateStoreResponseDto {
     liveStatus: StoreLiveStatus;
     liveStatusReason?: string;
     liveStatusChangedAt?: Date;
-    settlementDays: number;
-    feePercent: number;
-    feeFixed: number;
+    commercialTerms: CommercialTerms;
     createdAt: Date;
     updatedAt: Date;
   };

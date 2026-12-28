@@ -99,15 +99,28 @@
   <div class="set-column">
     <!-- ─── Condições comerciais ───────────────────────────────────────── -->
     <mer-panel heading="Condições comerciais" note="Definidas pela HockPay">
-      <div class="set-terms">
-        <mer-stat label="Taxa por Pix" [value]="fee()" note="Sobre cada pagamento confirmado" />
-        <mer-stat
-          label="Liquidação"
-          [value]="settlement()"
-          note="Até o líquido virar saldo disponível"
-        />
-      </div>
+      <ul class="set-terms">
+        @for (line of terms(); track line.method) {
+          <li>
+            <h3>{{ line.label }}</h3>
+            <dl class="set-facts">
+              <div>
+                <dt>Taxa</dt>
+                <dd class="mer-num">{{ line.fee }}</dd>
+              </div>
+              <div>
+                <dt>Prazo de liberação</dt>
+                <dd>{{ line.release }}</dd>
+              </div>
+            </dl>
+          </li>
+        }
+      </ul>
 
+      <p class="set-note">
+        A taxa sai de cada pagamento confirmado, e o prazo é o tempo até o líquido virar saldo
+        disponível.
+      </p>
       <p class="set-note">
         Valem para pagamentos novos. A edição fica com o time da HockPay — se a sua operação mudou
         de tamanho, é com ele que se conversa.

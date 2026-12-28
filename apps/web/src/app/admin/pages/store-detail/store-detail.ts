@@ -17,23 +17,32 @@ import {
   AdmFact,
   AdmFacts,
   AdmField,
-  AdmNotice,
   AdmPageHeader,
   AdmPageState,
   AdmPanel,
   AdmTable,
   AdmToastService,
 } from '../../ui';
-import { apiErrorMessage } from '../../domain/api-contracts';
+import {
+  COMMERCIAL_TERMS_METHODS,
+  apiErrorMessage,
+  paymentMethodLabel,
+  type CommercialTerms,
+  type CommercialTermsMethod,
+  type MethodTerms,
+} from '../../domain/api-contracts';
 import { OperatorInvestigation } from './investigation/investigation';
 import { OperatorStoreSuspicions } from './suspicions/store-suspicions';
 import { LIVE_STATUS_LABEL, LIVE_STATUS_TONE } from '../../domain/live-status';
 
-interface TermsDraft {
-  feePercent: string;
-  feeFixed: string;
-  settlementDays: string;
-}
+type TermsField = keyof MethodTerms;
+
+/** O formulário é texto: um campo vazio não vale zero. */
+type TermsDraft = Record<CommercialTermsMethod, Record<TermsField, string>>;
+
+const TERMS_FIELDS = ['feePercent', 'feeFixed', 'releaseDays'] as const satisfies TermsField[];
+
+const EMPTY_DRAFT: Record<TermsField, string> = { feePercent: '', feeFixed: '', releaseDays: '' };
 
 /**
  * A loja aberta pela mesa.
@@ -57,7 +66,6 @@ interface TermsDraft {
     AdmFact,
     AdmFacts,
     AdmField,
-    AdmNotice,
     AdmPageHeader,
     AdmPageState,
     AdmPanel,
@@ -78,17 +86,14 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
   protected readonly statusLabel = LIVE_STATUS_LABEL;
   protected readonly statusTone = LIVE_STATUS_TONE;
   protected readonly range = COMMERCIAL_TERMS_RANGE;
+  protected readonly methods = COMMERCIAL_TERMS_METHODS;
+  protected readonly methodLabel = paymentMethodLabel;
 
   protected readonly storeId = signal('');
   protected readonly reason = signal('');
   protected readonly isSaving = signal(false);
 
-  /** O formulário é texto: um campo vazio não vale zero. */
-  protected readonly draft = signal<TermsDraft>({
-    feePercent: '',
-    feeFixed: '',
-    settlementDays: '',
-  });
+  protected readonly draft = signal<TermsDraft>(perMethod(() => EMPTY_DRAFT));
 
   constructor() {
     // A loja chega depois da tela; o rascunho começa na condição de hoje.
@@ -96,11 +101,7 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
       const store = this.desk.store();
       if (!store) return;
 
-      this.draft.set({
-        feePercent: String(store.feePercent),
-        feeFixed: String(store.feeFixed),
-        settlementDays: String(store.settlementDays),
-      });
+      this.draft.set(draftOf(store.commercialTerms));
     });
   }
 
@@ -121,89 +122,79 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
     if (this.storeId()) this.desk.loadStore(this.storeId());
   }
 
-  protected setField(field: keyof TermsDraft, event: Event): void {
+  protected setField(method: CommercialTermsMethod, field: TermsField, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    this.draft.update((draft) => ({ ...draft, [field]: value }));
+    this.draft.update((draft) => ({ ...draft, [method]: { ...draft[method], [field]: value } }));
   }
 
   protected setReason(event: Event): void {
     this.reason.set((event.target as HTMLTextAreaElement).value);
   }
 
-  /** Os três valores do rascunho, ou `null` enquanto algum não for um número. */
-  protected readonly parsed = computed(() => {
-    const draft = this.draft();
-    const feePercent = toNumber(draft.feePercent);
-    const feeFixed = toNumber(draft.feeFixed);
-    const settlementDays = toNumber(draft.settlementDays);
-
-    if (feePercent === null || feeFixed === null || settlementDays === null) return null;
-
-    return { feePercent, feeFixed, settlementDays };
-  });
-
-  protected readonly outOfRange = computed(() => {
-    const terms = this.parsed();
-    if (!terms) return [] as Array<keyof TermsDraft>;
-
-    const bad: Array<keyof TermsDraft> = [];
-    if (!inRange(terms.feePercent, this.range.feePercent)) bad.push('feePercent');
-    if (!inRange(terms.feeFixed, this.range.feeFixed) || !Number.isInteger(terms.feeFixed)) {
-      bad.push('feeFixed');
-    }
-    if (
-      !inRange(terms.settlementDays, this.range.settlementDays) ||
-      !Number.isInteger(terms.settlementDays)
-    ) {
-      bad.push('settlementDays');
-    }
-    return bad;
-  });
-
-  protected readonly changed = computed(() => {
-    const store = this.desk.store();
-    const terms = this.parsed();
-    if (!store || !terms) return false;
-
-    return (
-      terms.feePercent !== store.feePercent ||
-      terms.feeFixed !== store.feeFixed ||
-      terms.settlementDays !== store.settlementDays
+  /** A condição inteira do rascunho, ou `null` enquanto algum campo não for um número. */
+  protected readonly parsed = computed<CommercialTerms | null>(() => {
+    const complete = this.methods.every((method) =>
+      TERMS_FIELDS.every((field) => this.typed(method, field) !== null),
     );
+    if (!complete) return null;
+
+    return perMethod((method) => ({
+      feePercent: Number(this.typed(method, 'feePercent')),
+      feeFixed: Number(this.typed(method, 'feeFixed')),
+      releaseDays: Number(this.typed(method, 'releaseDays')),
+    }));
   });
 
-  /** Encurtar o prazo antecipa a liberação do que já está pendente (D3). */
-  protected readonly shortensSettlement = computed(() => {
-    const store = this.desk.store();
-    const terms = this.parsed();
-    return !!store && !!terms && terms.settlementDays < store.settlementDays;
-  });
+  protected readonly changed = computed(() => this.someField((m, f) => this.fieldChanged(m, f)));
+
+  private readonly hasOutOfRange = computed(() =>
+    this.someField((method, field) => this.outOfRange(method, field)),
+  );
 
   protected readonly canSave = computed(
     () =>
       !!this.parsed() &&
-      this.outOfRange().length === 0 &&
+      !this.hasOutOfRange() &&
       this.changed() &&
       this.reason().trim().length > 0 &&
       !this.isSaving(),
   );
 
-  protected fieldChanged(field: keyof TermsDraft): boolean {
+  /*
+   * Cada campo responde por si, e não pelo formulário inteiro: um campo vazio na
+   * linha do Pix não pode apagar o aviso de fora da faixa na do cartão.
+   */
+  protected fieldChanged(method: CommercialTermsMethod, field: TermsField): boolean {
     const store = this.desk.store();
-    const terms = this.parsed();
-    if (!store || !terms) return false;
-    return terms[field] !== store[field];
+    const value = this.typed(method, field);
+    return !!store && value !== null && value !== store.commercialTerms[method][field];
+  }
+
+  protected outOfRange(method: CommercialTermsMethod, field: TermsField): boolean {
+    const value = this.typed(method, field);
+    if (value === null) return false;
+    return (
+      !inRange(value, this.range[field]) || (field !== 'feePercent' && !Number.isInteger(value))
+    );
+  }
+
+  protected days(value: number): string {
+    return value === 1 ? '1 dia' : `${value} dias`;
+  }
+
+  private typed(method: CommercialTermsMethod, field: TermsField): number | null {
+    return toNumber(this.draft()[method][field]);
+  }
+
+  private someField(test: (method: CommercialTermsMethod, field: TermsField) => boolean): boolean {
+    return this.methods.some((method) => TERMS_FIELDS.some((field) => test(method, field)));
   }
 
   protected discard(): void {
     const store = this.desk.store();
     if (!store) return;
 
-    this.draft.set({
-      feePercent: String(store.feePercent),
-      feeFixed: String(store.feeFixed),
-      settlementDays: String(store.settlementDays),
-    });
+    this.draft.set(draftOf(store.commercialTerms));
     this.reason.set('');
   }
 
@@ -218,7 +209,9 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
 
     this.isSaving.set(true);
 
-    this.desk.updateCommercialTerms(storeId, { ...terms, reason: this.reason().trim() }).subscribe({
+    const input = { commercialTerms: terms, reason: this.reason().trim() };
+
+    this.desk.updateCommercialTerms(storeId, input).subscribe({
       next: () => {
         this.isSaving.set(false);
         this.reason.set('');
@@ -233,6 +226,23 @@ export class OperatorStoreDetail implements OnInit, OnDestroy {
       },
     });
   }
+}
+
+/** Um valor por método da condição, qualquer que seja a lista de métodos. */
+function perMethod<T>(
+  valueOf: (method: CommercialTermsMethod) => T,
+): Record<CommercialTermsMethod, T> {
+  return Object.fromEntries(
+    COMMERCIAL_TERMS_METHODS.map((method) => [method, valueOf(method)]),
+  ) as Record<CommercialTermsMethod, T>;
+}
+
+function draftOf(terms: CommercialTerms): TermsDraft {
+  return perMethod((method) => ({
+    feePercent: String(terms[method].feePercent),
+    feeFixed: String(terms[method].feeFixed),
+    releaseDays: String(terms[method].releaseDays),
+  }));
 }
 
 function toNumber(value: string): number | null {

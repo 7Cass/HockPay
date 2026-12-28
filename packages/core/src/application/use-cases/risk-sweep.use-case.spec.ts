@@ -5,6 +5,7 @@ import { Suspicion } from '../../domain/entities/suspicion.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { SuspicionAlreadyOpenError } from '../../domain/errors/suspicion-already-open.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 const NOW = new Date('2026-12-06T15:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -26,9 +27,7 @@ function storeAt(
     slug: id,
     isActive,
     liveStatus,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
@@ -47,6 +46,15 @@ interface PaidPayment {
   paymentMethod?: 'PIX' | 'CREDIT_CARD';
   /** Only the card reads look at it: `FAILED` on a card is a Recusa. */
   status?: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'FAILED';
+}
+
+interface OpenedDispute {
+  paymentId: string;
+  storeId: string;
+  environment: Environment;
+  openedAt: Date;
+  /** The port promises any status; the double keeps it to show it is ignored. */
+  status: 'OPEN' | 'UNDER_REVIEW' | 'WON' | 'LOST';
 }
 
 /** Five Pix of R$ 1.000 paid in the last hour: the documented recipe. */
@@ -68,12 +76,14 @@ function recipe(storeId: string, environment = Environment.LIVE): PaidPayment[] 
 function makeHarness({
   stores,
   payments = [],
+  disputes = [],
   suspicions = [],
   failCreateFor,
   openedConcurrentlyFor,
 }: {
   stores: Store[];
   payments?: PaidPayment[];
+  disputes?: OpenedDispute[];
   suspicions?: Suspicion[];
   /** A store and type whose write fails for a reason the sweep does not know. */
   failCreateFor?: { storeId: string; type: string };
@@ -105,6 +115,14 @@ function makeHarness({
     });
   const liveCards = (storeId: string, range: { from: Date; to: Date }) =>
     liveCreated(storeId, range).filter((payment) => payment.paymentMethod === 'CREDIT_CARD');
+  const liveOpened = (storeId: string, range: { from: Date; to: Date }) =>
+    disputes.filter(
+      (dispute) =>
+        dispute.storeId === storeId &&
+        dispute.environment === Environment.LIVE &&
+        dispute.openedAt >= range.from &&
+        dispute.openedAt < range.to,
+    );
   const isDeclined = (payment: PaidPayment) => payment.status === 'FAILED';
   const matches = (suspicion: Suspicion, target?: { storeId: string; type: string }) =>
     !!target && suspicion.storeId === target.storeId && suspicion.type === target.type;
@@ -153,6 +171,15 @@ function makeHarness({
         const attempts = liveCards(storeId, range);
         return { attempts: attempts.length, declined: attempts.filter(isDeclined).length };
       },
+      liveCardSalesCountBetween: async (storeId: string, range: { from: Date; to: Date }) =>
+        livePaid(storeId, range).filter((payment) => payment.paymentMethod === 'CREDIT_CARD')
+          .length,
+    },
+    disputeRepository: {
+      liveDisputedPaymentIdsBetween: async (storeId: string, range: { from: Date; to: Date }) =>
+        liveOpened(storeId, range).map((dispute) => dispute.paymentId),
+      liveOpenedCountBetween: async (storeId: string, range: { from: Date; to: Date }) =>
+        liveOpened(storeId, range).length,
     },
     suspicionRepository: {
       create: async (suspicion: Suspicion) => {
@@ -356,7 +383,8 @@ describe('RiskSweepUseCase', () => {
   function previous(
     status: 'OPEN' | 'CONFIRMED' | 'DISMISSED',
     windowEnd: Date,
-    type: 'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' | 'DECLINE_RATE' = 'VOLUME',
+    type:
+      'VOLUME' | 'ATYPICAL_AMOUNT' | 'RAPID_PAYMENTS' | 'DECLINE_RATE' | 'DISPUTE_RATE' = 'VOLUME',
   ): Suspicion {
     return Suspicion.reconstitute({
       id: `previous-${type}-${status}`,
@@ -1477,6 +1505,260 @@ describe('RiskSweepUseCase', () => {
 
       expect(raised().map((suspicion) => suspicion.type)).toEqual(['DECLINE_RATE']);
       expect(raised()[0].evidence.windowStart).toEqual(new Date(NOW.getTime() - HOUR));
+    });
+  });
+
+  describe('Indice de Disputa (DISPUTE_RATE)', () => {
+    const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+
+    /** `count` LIVE cards of R$ 100 approved `days` ago, out of every hourly window. */
+    function sales(
+      count: number,
+      { days = 10, ...overrides }: { days?: number } & Partial<PaidPayment> = {},
+    ): PaidPayment[] {
+      return Array.from({ length: count }, (_, index) => ({
+        id: `sale-${days}-${index + 1}`,
+        storeId: 'store-1',
+        environment: Environment.LIVE,
+        amount: 10_000,
+        paidAt: daysAgo(days),
+        paymentMethod: 'CREDIT_CARD',
+        status: 'CONFIRMED',
+        ...overrides,
+      }));
+    }
+
+    /** `count` LIVE Disputas opened `days` ago. */
+    function disputes(
+      count: number,
+      { days = 2, ...overrides }: { days?: number } & Partial<OpenedDispute> = {},
+    ): OpenedDispute[] {
+      return Array.from({ length: count }, (_, index) => ({
+        paymentId: `disputed-${days}-${index + 1}`,
+        storeId: 'store-1',
+        environment: Environment.LIVE,
+        openedAt: daysAgo(days),
+        status: 'OPEN',
+        ...overrides,
+      }));
+    }
+
+    async function sweep(movement: {
+      payments?: PaidPayment[];
+      disputes?: OpenedDispute[];
+      suspicions?: Suspicion[];
+    }) {
+      const harness = makeHarness({
+        stores: [storeAt('store-1', StoreLiveStatus.APPROVED)],
+        ...movement,
+      });
+      await new RiskSweepUseCase(harness.unitOfWork).execute({ now: NOW });
+      return harness;
+    }
+
+    it('raises with 3 Disputas over 10 cards approved in 30 days', async () => {
+      const { raised, trail } = await sweep({ payments: sales(10), disputes: disputes(3) });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].toObject()).toMatchObject({
+        storeId: 'store-1',
+        type: 'DISPUTE_RATE',
+        status: 'OPEN',
+        evidence: {
+          // Basis points: 3000 is 30%, 150 is 1,5%.
+          measure: 3000,
+          storeAverage: 0,
+          floor: 150,
+          threshold: 150,
+          reference: 'FLOOR',
+          sampleSize: 10,
+          windowStart: daysAgo(30),
+          windowEnd: NOW,
+          paymentIds: ['disputed-2-1', 'disputed-2-2', 'disputed-2-3'],
+        },
+      });
+      expect(trail).toHaveLength(0);
+    });
+
+    it('raises nothing with 2 Disputas, whatever the rate', async () => {
+      const { raised } = await sweep({ payments: sales(2), disputes: disputes(2) });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises with 3 Disputas over 200 sales, exactly the floor', async () => {
+      const { raised } = await sweep({ payments: sales(200), disputes: disputes(3) });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].evidence).toMatchObject({ measure: 150, sampleSize: 200 });
+    });
+
+    it('raises nothing with 3 Disputas over 201 sales', async () => {
+      const { raised } = await sweep({ payments: sales(201), disputes: disputes(3) });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('reads 100% when the store sold nothing in the 30 days', async () => {
+      // The store that sold, withdrew and vanished: its sales are older.
+      const { raised } = await sweep({
+        payments: sales(20, { days: 40 }),
+        disputes: disputes(3),
+      });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].evidence).toMatchObject({ measure: 10_000, sampleSize: 0 });
+    });
+
+    it('never reads more than 100%, with more Disputas than sales', async () => {
+      const { raised } = await sweep({ payments: sales(2), disputes: disputes(5) });
+
+      expect(raised()[0].evidence).toMatchObject({ measure: 10_000, sampleSize: 2 });
+    });
+
+    it('counts a Disputa in any status, won included', async () => {
+      const { raised } = await sweep({
+        payments: sales(10),
+        disputes: [
+          ...disputes(1, { days: 3, status: 'WON' }),
+          ...disputes(1, { days: 2, status: 'LOST' }),
+          ...disputes(1, { days: 1, status: 'UNDER_REVIEW' }),
+        ],
+      });
+
+      expect(raised()[0].evidence.measure).toBe(3000);
+    });
+
+    it('counts neither TEST Disputas nor TEST sales', async () => {
+      const onlyTwoLive = await sweep({
+        payments: sales(10),
+        disputes: [...disputes(2), ...disputes(5, { days: 1, environment: Environment.TEST })],
+      });
+      const testSales = await sweep({
+        payments: [...sales(10), ...sales(500, { days: 5, environment: Environment.TEST })],
+        disputes: disputes(3),
+      });
+
+      expect(onlyTwoLive.raised()).toHaveLength(0);
+      expect(testSales.raised()[0].evidence).toMatchObject({ measure: 3000, sampleSize: 10 });
+    });
+
+    it('does not count Pix nor declined cards as sales', async () => {
+      const { raised } = await sweep({
+        payments: [
+          ...sales(10),
+          ...sales(500, { days: 5, paymentMethod: 'PIX' }),
+          ...sales(5, { days: 6, paidAt: undefined, createdAt: daysAgo(6), status: 'FAILED' }),
+        ],
+        disputes: disputes(3),
+      });
+
+      expect(raised()[0].evidence).toMatchObject({ measure: 3000, sampleSize: 10 });
+    });
+
+    it('counts a Disputa by its opening, and not one opened before the window', async () => {
+      const { raised } = await sweep({
+        payments: sales(10),
+        disputes: [...disputes(2), ...disputes(1, { days: 31 })],
+      });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('keeps the high average of the store in the evidence without raising the threshold', async () => {
+      const { raised } = await sweep({
+        // 60 to 31 days ago: 8 Disputas over 100 sales, 8%. In the window, 2%.
+        payments: [...sales(100, { days: 45 }), ...sales(150)],
+        disputes: [...disputes(8, { days: 40 }), ...disputes(3)],
+      });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].evidence).toMatchObject({
+        measure: 200,
+        storeAverage: 800,
+        floor: 150,
+        threshold: 150,
+        reference: 'FLOOR',
+      });
+    });
+
+    it('takes the average with no minimum sample, 100% when the history has no sales', async () => {
+      const { raised } = await sweep({
+        payments: sales(10),
+        disputes: [...disputes(1, { days: 40 }), ...disputes(3)],
+      });
+
+      expect(raised()[0].evidence.storeAverage).toBe(10_000);
+    });
+
+    it('does not count again the Disputas its last Suspicion already covered', async () => {
+      const { raised } = await sweep({
+        payments: sales(10),
+        disputes: [...disputes(3, { days: 5 }), ...disputes(2, { days: 1 })],
+        suspicions: [previous('DISMISSED', daysAgo(3), 'DISPUTE_RATE')],
+      });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('after a Suspicion, divides the new Disputas by the sales of the 30 whole days', async () => {
+      // 180 sales before the cut and 20 after it: 3 in 200 is 1,5%, not 15%.
+      const { raised } = await sweep({
+        payments: [...sales(180, { days: 20 }), ...sales(20, { days: 1 })],
+        disputes: [...disputes(4, { days: 5 }), ...disputes(3, { days: 1 })],
+        suspicions: [previous('CONFIRMED', daysAgo(3), 'DISPUTE_RATE')],
+      });
+
+      expect(raised()).toHaveLength(1);
+      expect(raised()[0].evidence).toMatchObject({
+        measure: 150,
+        sampleSize: 200,
+        windowStart: daysAgo(3),
+        paymentIds: ['disputed-1-1', 'disputed-1-2', 'disputed-1-3'],
+      });
+    });
+
+    it('after a Suspicion, 3 new Disputas over 1.000 sales a month raise nothing', async () => {
+      const { raised } = await sweep({
+        payments: [...sales(900, { days: 20 }), ...sales(100, { days: 1 })],
+        disputes: disputes(3, { days: 1 }),
+        suspicions: [previous('DISMISSED', daysAgo(3), 'DISPUTE_RATE')],
+      });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('raises no second one while one is open for the store', async () => {
+      const { raised } = await sweep({
+        payments: sales(10),
+        disputes: disputes(3),
+        suspicions: [previous('OPEN', daysAgo(10), 'DISPUTE_RATE')],
+      });
+
+      expect(raised()).toHaveLength(0);
+    });
+
+    it('neither silences the other types nor is silenced by them', async () => {
+      const movement = { payments: [...recipe('store-1'), ...sales(10)], disputes: disputes(3) };
+      const both = await sweep(movement);
+      const openVolume = await sweep({
+        ...movement,
+        suspicions: [previous('OPEN', minutesAgo(1), 'VOLUME')],
+      });
+      const openDispute = await sweep({
+        ...movement,
+        suspicions: [previous('OPEN', minutesAgo(1), 'DISPUTE_RATE')],
+      });
+
+      const types = (harness: typeof both) =>
+        harness
+          .raised()
+          .map((suspicion) => suspicion.type)
+          .sort();
+      expect(types(both)).toEqual(['DISPUTE_RATE', 'VOLUME']);
+      expect(types(openVolume)).toEqual(['DISPUTE_RATE']);
+      expect(openVolume.raised()[0].evidence.windowStart).toEqual(daysAgo(30));
+      expect(types(openDispute)).toEqual(['VOLUME']);
     });
   });
 

@@ -101,7 +101,8 @@ export interface ICreatePaymentOutput {
  * - externalId must be unique per store (if provided)
  * - Customer is created on-the-fly if document is provided and not exists
  * - Guest payments without document are allowed internally
- * - Fees are calculated based on store's fee configuration
+ * - Fee and Prazo de liberacao come from the store's line of the payment's
+ *   method, as it is at this moment, and stay with the payment (ADR 0016)
  * - Pix QR Code is generated following EMV standard
  * - Expiration job is scheduled via BullMQ
  * - A credit card is authorized on the spot by the Test Card catalog (ADR
@@ -258,11 +259,12 @@ export class CreatePaymentUseCase {
     const payerEmail = input.customer.email ?? customer?.email;
     const payerDocument = document?.value ?? customer?.document.value;
 
-    // 4. Calculate fees using FeePolicy
+    // 4. Calculate fees using FeePolicy, by the store's line of this method
+    const terms = store.termsFor(paymentMethod);
     const feeResult = this.feePolicy.calculate({
       amountInCents: input.amount,
-      feePercent: store.feePercent,
-      feeFixed: store.feeFixed,
+      paymentMethod,
+      terms,
     });
 
     const draft: PaymentDraft = {
@@ -272,6 +274,7 @@ export class CreatePaymentUseCase {
       amount: input.amount,
       fee: feeResult.feeInCents,
       netAmount: feeResult.netAmountInCents,
+      releaseDays: terms.releaseDays,
       description: input.description,
       payerName,
       payerEmail,
@@ -440,6 +443,7 @@ interface PaymentDraft {
   amount: number;
   fee: number;
   netAmount: number;
+  releaseDays: number;
   description?: string;
   payerName?: string;
   payerEmail?: string;

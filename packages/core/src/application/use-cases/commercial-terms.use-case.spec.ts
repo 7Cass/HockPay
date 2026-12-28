@@ -9,6 +9,18 @@ import { OPERATOR_AUDIT_ACTION } from '../../domain/entities/operator-audit-log.
 import { OperatorDecisionReasonRequiredError } from '../../domain/errors/operator-decision-reason-required.error';
 import { InvalidCommercialTermsError } from '../../domain/errors/invalid-commercial-terms.error';
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
+import { PaymentMethod } from '../../domain/entities/payment.entity';
+import { CommercialTerms } from '../../domain/value-objects/commercial-terms.vo';
+
+const STANDARD: CommercialTerms = {
+  PIX: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+  CREDIT_CARD: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+};
+
+const NEGOTIATED: CommercialTerms = {
+  PIX: { feePercent: 0.99, feeFixed: 5, releaseDays: 1 },
+  CREDIT_CARD: { feePercent: 2.9, feeFixed: 39, releaseDays: 14 },
+};
 
 function storeWithDefaults(): Store {
   return Store.reconstitute({
@@ -18,9 +30,7 @@ function storeWithDefaults(): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus: StoreLiveStatus.APPROVED,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: STANDARD,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
@@ -54,28 +64,24 @@ describe('UpdateCommercialTermsUseCase', () => {
     const result = await new UpdateCommercialTermsUseCase(unitOfWork).execute({
       operatorId: 'operator-1',
       storeId: 'store-1',
-      feePercent: 2.9,
-      feeFixed: 39,
-      settlementDays: 2,
+      commercialTerms: NEGOTIATED,
       reason: 'condicao negociada no plano anual',
       requestId: 'req-1',
     });
 
-    expect(result.store.feePercent).toBe(2.9);
-    expect(result.store.feeFixed).toBe(39);
-    expect(result.store.settlementDays).toBe(2);
+    expect(result.store.commercialTerms).toEqual(NEGOTIATED);
     expect(repos.storeRepository.update).toHaveBeenCalledTimes(1);
 
-    // The line carries the whole condition, not just the fields that moved:
+    // The line carries the whole condition, not just the lines that moved:
     // reading it should not require reconstructing the rest from older lines.
     expect(appended).toHaveLength(1);
+    expect(appended[0].toObject().before).toEqual(STANDARD);
+    expect(appended[0].toObject().after).toEqual(NEGOTIATED);
     expect(appended[0].toObject()).toMatchObject({
       operatorId: 'operator-1',
       action: OPERATOR_AUDIT_ACTION.STORE_COMMERCIAL_TERMS_CHANGED,
       targetType: 'store',
       targetId: 'store-1',
-      before: { feePercent: 1.5, feeFixed: 15, settlementDays: 30 },
-      after: { feePercent: 2.9, feeFixed: 39, settlementDays: 2 },
       reason: 'condicao negociada no plano anual',
       requestId: 'req-1',
     });
@@ -89,9 +95,7 @@ describe('UpdateCommercialTermsUseCase', () => {
       new UpdateCommercialTermsUseCase(unitOfWork).execute({
         operatorId: 'operator-1',
         storeId: 'store-1',
-        feePercent: 2.9,
-        feeFixed: 39,
-        settlementDays: 2,
+        commercialTerms: NEGOTIATED,
         reason: '   ',
       }),
     ).rejects.toThrow(OperatorDecisionReasonRequiredError);
@@ -99,11 +103,7 @@ describe('UpdateCommercialTermsUseCase', () => {
     // A direct HTTP client does not go through the DTO's screen, so the rule
     // has to hold here -- and nothing may have been written on the way out.
     expect(repos.storeRepository.update).not.toHaveBeenCalled();
-    expect(store.commercialTerms()).toEqual({
-      feePercent: 1.5,
-      feeFixed: 15,
-      settlementDays: 30,
-    });
+    expect(store.commercialTerms()).toEqual(STANDARD);
   });
 
   it('refuses an out-of-range value and writes no trail line', async () => {
@@ -114,9 +114,11 @@ describe('UpdateCommercialTermsUseCase', () => {
       new UpdateCommercialTermsUseCase(unitOfWork).execute({
         operatorId: 'operator-1',
         storeId: 'store-1',
-        feePercent: 150,
-        feeFixed: 15,
-        settlementDays: 30,
+        // A linha do Pix e valida: so a do cartao esta fora.
+        commercialTerms: {
+          ...NEGOTIATED,
+          CREDIT_CARD: { ...STANDARD.CREDIT_CARD, feePercent: 150 },
+        },
         reason: 'erro de digitacao',
       }),
     ).rejects.toThrow(InvalidCommercialTermsError);
@@ -132,9 +134,7 @@ describe('UpdateCommercialTermsUseCase', () => {
       new UpdateCommercialTermsUseCase(unitOfWork).execute({
         operatorId: 'operator-1',
         storeId: 'nope',
-        feePercent: 2.9,
-        feeFixed: 39,
-        settlementDays: 2,
+        commercialTerms: NEGOTIATED,
         reason: 'qualquer',
       }),
     ).rejects.toThrow(StoreNotFoundError);
@@ -148,17 +148,13 @@ describe('UpdateCommercialTermsUseCase', () => {
     await useCase.execute({
       operatorId: 'operator-1',
       storeId: 'store-1',
-      feePercent: 2.9,
-      feeFixed: 39,
-      settlementDays: 2,
+      commercialTerms: NEGOTIATED,
       reason: 'primeira',
     });
     await useCase.execute({
       operatorId: 'operator-1',
       storeId: 'store-1',
-      feePercent: 3.5,
-      feeFixed: 49,
-      settlementDays: 7,
+      commercialTerms: STANDARD,
       reason: 'segunda',
     });
 
@@ -212,48 +208,63 @@ describe('commercial terms are not retroactive', () => {
     return { useCase, saved };
   }
 
-  it('leaves an already charged payment untouched, and applies the new terms forward', async () => {
-    const store = storeWithDefaults();
-    const { useCase, saved } = makeCharger(store);
+  const DECLINED_CARD = {
+    number: '4000000000009995',
+    expMonth: 12,
+    expYear: new Date().getUTCFullYear() + 3,
+    cvc: '123',
+    holderName: 'VISITANTE',
+  };
 
-    const before = await useCase.execute({
-      storeId: 'store-1',
-      amount: 10_000,
-      description: 'Antes da mudanca',
-      customer: { name: 'Visitante', email: 'guest@example.com' },
-      environment: Environment.TEST,
-    });
+  /** Pix fica PENDING; o cartao recusado nao mexe em saldo nem em recibo. */
+  const CHARGES = [
+    { method: PaymentMethod.PIX, input: { paymentMethod: PaymentMethod.PIX } },
+    {
+      method: PaymentMethod.CREDIT_CARD,
+      input: {
+        paymentMethod: PaymentMethod.CREDIT_CARD,
+        card: DECLINED_CARD,
+      },
+    },
+  ] as const;
 
-    // 1.5% of 100.00 plus 15 cents.
-    expect(before.payment.fee).toBe(165);
-    expect(before.payment.netAmount).toBe(9835);
+  it.each(CHARGES)(
+    'leaves a $method payment already charged untouched, and applies its new line forward',
+    async ({ method, input }) => {
+      const store = storeWithDefaults();
+      const { useCase, saved } = makeCharger(store);
+      const charge = async () => {
+        await useCase.execute({
+          storeId: 'store-1',
+          amount: 10_000,
+          customer: { name: 'Visitante', email: 'guest@example.com' },
+          environment: Environment.TEST,
+          ...input,
+        });
+        return saved.at(-1);
+      };
+      const lineOf = (payment: any) => [payment.fee, payment.netAmount, payment.releaseDays];
 
-    const { unitOfWork } = makeHarness(store);
-    await new UpdateCommercialTermsUseCase(unitOfWork).execute({
-      operatorId: 'operator-1',
-      storeId: 'store-1',
-      feePercent: 5,
-      feeFixed: 100,
-      settlementDays: 2,
-      reason: 'condicao renegociada',
-    });
+      const before = await charge();
+      // 1.5% of 100.00 plus 15 cents.
+      expect(lineOf(before)).toEqual([165, 9835, 30]);
 
-    // The stored payment is a snapshot. Nothing recomputes it.
-    const stored = saved[0].toObject();
-    expect(stored.fee).toBe(165);
-    expect(stored.netAmount).toBe(9835);
+      const { unitOfWork } = makeHarness(store);
+      await new UpdateCommercialTermsUseCase(unitOfWork).execute({
+        operatorId: 'operator-1',
+        storeId: 'store-1',
+        commercialTerms: NEGOTIATED,
+        reason: 'condicao renegociada',
+      });
 
-    const after = await useCase.execute({
-      storeId: 'store-1',
-      amount: 10_000,
-      description: 'Depois da mudanca',
-      customer: { name: 'Visitante', email: 'guest@example.com' },
-      environment: Environment.TEST,
-    });
-
-    // 5% of 100.00 plus 100 cents. The change is real, it just starts here.
-    expect(after.payment.fee).toBe(600);
-    expect(after.payment.netAmount).toBe(9400);
-    expect(saved[0].toObject().fee).toBe(165);
-  });
+      // 0.99% + 5 cents on Pix, 2.9% + 39 cents on the card. The change is
+      // real, it just starts here, and each method pays its own line.
+      const after = await charge();
+      expect(lineOf(after)).toEqual(
+        method === PaymentMethod.PIX ? [104, 9896, 1] : [329, 9671, 14],
+      );
+      // The stored payment is a snapshot. Nothing recomputes it.
+      expect(lineOf(before)).toEqual([165, 9835, 30]);
+    },
+  );
 });

@@ -35,7 +35,7 @@ export function deltaLabel(delta: number | null | undefined): string | null {
  *
  * Subir é bom e descer é ruim **para volume e venda**, que é tudo que a visão
  * geral compara hoje. No dia em que entrar uma métrica onde subir é ruim — taxa
- * de falha, tempo de liquidação —, ela passa `invert` em vez de nascer uma
+ * de falha, prazo de liberação —, ela passa `invert` em vez de nascer uma
  * segunda função que faz quase o mesmo.
  */
 export function deltaTone(delta: number | null | undefined, invert = false): Tone | null {

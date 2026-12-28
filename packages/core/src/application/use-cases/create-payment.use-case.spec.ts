@@ -12,8 +12,7 @@ describe('CreatePaymentUseCase', () => {
     name: 'Hockpay Store',
     isActive: true,
     isLiveEnabled: () => true,
-    feePercent: 1.5,
-    feeFixed: 15,
+    termsFor: () => ({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
   };
 
   const pixQrCodeGenerator = {

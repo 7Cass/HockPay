@@ -81,7 +81,7 @@ API e worker aceitam `REDIS_URL` somente, `REDIS_HOST`/`REDIS_PORT` somente, ou 
 | `REDIS_URL` ou `REDIS_HOST` / `REDIS_PORT` | BullMQ, locks distribuídos, jobs e health readiness                                                  | `redis://localhost:6379` ou `localhost` / `6379` |
 | `WORKER_CRON_OUTBOX_DISPATCHER`            | Dispatcher de outbox                                                                                 | `*/10 * * * * *`                                 |
 | `WORKER_CRON_PAYMENT_EXPIRATION`           | Expiração de pagamentos pendentes                                                                    | `* * * * *`                                      |
-| `WORKER_CRON_SETTLEMENT`                   | Settlement simulado                                                                                  | `0 0 * * *`                                      |
+| `WORKER_CRON_SETTLEMENT`                   | Liberacao simulada, pela data prevista de cada pagamento; em dev, `*/30 * * * * *`                   | `*/15 * * * *`                                   |
 | `WORKER_CRON_WITHDRAWAL_PROCESSING`        | Processamento de saques simulados                                                                    | `*/15 * * * * *`                                 |
 | `WORKER_CRON_CLEANUP_LOGS`                 | Limpeza de logs                                                                                      | `0 3 * * *`                                      |
 | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS`     | Limpeza de chaves idempotentes                                                                       | `0 4 * * *`                                      |
@@ -206,8 +206,8 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 | `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                                                                                      |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                                                                                           |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker.                                                                   |
-| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda, estorno apos cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, a decisao da mesa e a recusa de decidir `OPEN`, o isolamento TEST/LIVE e o `DisputeJob` (cartao `4000000000000259`, o prazo). Precisa de worker. |
-| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                                                                                       |
+| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda, estorno apos cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, a decisao da mesa e a recusa de decidir `OPEN`, o isolamento TEST/LIVE, o `DisputeJob` (cartao `4000000000000259`, o prazo) e a Suspeita de Indice de Disputa. Precisa de worker. |
+| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, Liberacao automatica pela data prevista, leituras de investigacao, saque e estorno pela loja, trilha e as receitas de Suspeita, menos a de Indice de Disputa (`smoke:dispute`). Precisa de worker. |
 | `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                                                                                   |
 | `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                                                                                            |
 | `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                                                                                                                                                                             |
@@ -330,7 +330,7 @@ curl -X POST http://localhost:3000/api/v1/payments \
   }'
 ```
 
-O liquido entra no saldo a liberar com a taxa da condicao comercial da loja e e liberado no prazo dela, como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
+O liquido entra no saldo a liberar com a taxa da linha do cartao na condicao comercial da loja e e liberado na data prevista (`expectedReleaseAt`, que a resposta ja traz), como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
 
 ```bash
 for NUMBER in 4000000000009995 4000000000009979 4000000000000127 4000000000000069 4000000000000002; do
@@ -349,7 +349,7 @@ Os dois `422`: `"number": "4242424242424241"` (falha no Luhn) ou um `"cvv": "123
 
 A mesma `Idempotency-Key` devolve o mesmo pagamento, com `x-idempotency-replayed: true`, sem autorizar de novo.
 
-O resultado do cartao foi decidido na autorizacao, entao `confirm`, `fail` e `expire` em `/dev/simulate/:id/...` voltam `409` `CARD_PAYMENT_ALREADY_DECIDED`. `release` vale, para antecipar o settlement como no Pix:
+O resultado do cartao foi decidido na autorizacao, entao `confirm`, `fail` e `expire` em `/dev/simulate/:id/...` voltam `409` `CARD_PAYMENT_ALREADY_DECIDED`. `release` vale, para liberar na hora sem esperar a data prevista, como no Pix:
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/dev/simulate/PAYMENT_ID/release \
@@ -471,6 +471,8 @@ curl -X POST http://localhost:3000/api/v1/checkout-sessions/TOKEN/fulfill \
 
 Volta `200` com `sessionStatus: "OPEN"` e o pagamento da tentativa: `FAILED`, `card` resumido e o codigo da Recusa em `declineReason`, que a tela traduz ("Saldo insuficiente"). A sessao continua aberta e sem `paymentId`; a tentativa fica gravada como pagamento `FAILED` com `checkoutSessionId` apontando a sessao, e o integrador recebe `payment.failed` dela. Repita com `4242424242424242`: volta `sessionStatus: "COMPLETED"` e o pagamento `CONFIRMED`, sem QR nem `expiresAt`, e o `paymentId` da sessao passa a apontar esse pagamento. Trocar para Pix depois da Recusa e o mesmo fulfill com `"paymentMethod":"PIX"` e sem `card`: o Pix gerado tambem fecha a sessao.
 
+Cada metodo da sessao precisa cobrir a propria taxa. Na condicao default, uma sessao de R$ 0,30 com Pix e cartao e `400` `INVALID_PAYMENT_AMOUNT`, com `CREDIT_CARD` na mensagem, porque o cartao custaria R$ 0,40; so com Pix ela passa, e o pagamento sai com taxa zero. O cartao cabe a partir de R$ 0,42.
+
 Cartao numa sessao que nao aceita cartao (ou Pix numa sessao so de cartao) e `422` `PAYMENT_METHOD_NOT_ACCEPTED`. Formato invalido e numero fora do catalogo sao os mesmos `422` do `POST /payments` e nao gravam tentativa. Um segundo envio numa sessao ja fechada devolve o pagamento que a fechou, sem autorizar de novo. Nao ha limite total de tentativas por sessao, mas o fulfill tem teto de 10 chamadas por minuto por token: a 11a na janela volta `429` `RATE_LIMIT_EXCEEDED`, e nada e gravado. `pnpm smoke:card` executa esta receita na CI.
 
 ### Abrir sessao de dashboard
@@ -569,7 +571,7 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                                                                        |
 | `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                                                                       |
 | `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                                                                                 |
-| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                                                                        |
+| `POST /operator/stores/:id/commercial-terms`                     | `{"commercialTerms","reason"}`, com as linhas `PIX` e `CREDIT_CARD` juntas (exemplo abaixo). Vale so para pagamento novo.                     |
 | `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                                                                    |
 | `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                                                                              |
 | `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                                                                    |
@@ -584,6 +586,27 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `GET /operator/disputes?status=&environment=&storeId=`           | Disputas de todas as lojas, mais recente primeiro, com `total`. Filtros opcionais; `status` aceita varios. Leitura pura.                      |
 | `GET /operator/disputes/:id`                                     | A Disputa com loja, pagamento, motivo cru, prazo e Evidencia. Leitura pura.                                                                   |
 | `POST /operator/disputes/:id/decision`                           | `{"outcome":"WON"\|"LOST","environment","reason"}`, so em `UNDER_REVIEW`; grava a linha na trilha.                                            |
+
+Loja nova nasce com a tabela publica da Stripe no Brasil, [precos](https://stripe.com/br/payments/pricing) e [prazos](https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability), em dezembro de 2026:
+
+| Metodo | Taxa            | Prazo de liberacao | R$ 100,00 deixam                  |
+| ------ | --------------- | ------------------ | --------------------------------- |
+| Pix    | 1,19%, sem fixa | 2 dias             | taxa de R$ 1,19, liquido R$ 98,81 |
+| Cartao | 3,99% + R$ 0,39 | 30 dias            | taxa de R$ 4,38, liquido R$ 95,62 |
+
+A loja que ja existia fica com a condicao dela ate a mesa mudar. A condicao comercial vai inteira, com os dois metodos e os tres campos de cada um:
+
+```json
+{
+  "commercialTerms": {
+    "PIX": { "feePercent": 2.5, "feeFixed": 50, "releaseDays": 7 },
+    "CREDIT_CARD": { "feePercent": 4, "feeFixed": 100, "releaseDays": 14 }
+  },
+  "reason": "condicao negociada"
+}
+```
+
+Falta de um metodo ou de um campo e metodo desconhecido sao `400`. Fora da faixa (0-10%, 0-1000 centavos, 0-90 dias) em qualquer linha e `422` `INVALID_COMMERCIAL_TERMS`.
 
 Toda rota de escrita grava sua linha na trilha na mesma transacao da mudanca, com o motivo.
 
@@ -682,7 +705,7 @@ A Suspeita traz `type` `RAPID_PAYMENTS` e a evidencia em centesimos de pagamento
 
 O motor tambem levanta uma Suspeita de **Taxa de Recusa** (`DECLINE_RATE`), o teste de cartao: muitas Recusas numa janela curta, poucos aprovados. A medida e a parte das tentativas de cartao LIVE da ultima hora que foi recusada, contra `max(2 x taxa de Recusa da loja nos 30 dias anteriores, 50%)`. Tentativa e todo cartao LIVE criado na janela, aprovado ou recusado, pela API ou pelo checkout; Recusa e o cartao em `FAILED`, de qualquer motivo. Pix falho ou expirado nao conta. Com menos de 10 tentativas na janela nada e levantado, qualquer que seja a taxa; com menos de 10 na historia, a taxa da loja vale zero e o piso de 50% vence (`docs/adr/0014`). Uma loja que vive acima de 50% de Recusa tem limiar acima de 100% e nunca levanta este tipo.
 
-> **A evidencia vem em pontos-base** (`docs/adr/0014`). A linha inteira esta nessa unidade: medida `7000` sao 70%, piso `5000` sao 50%. O `sampleSize` diz de quantas tentativas a medida saiu, e so este tipo o preenche (nos outros vem `null`). A mesa ja mostra "70% (7 de 10 tentativas)".
+> **A evidencia vem em pontos-base** (`docs/adr/0014`). A linha inteira esta nessa unidade: medida `7000` sao 70%, piso `5000` sao 50%. O `sampleSize` diz de quantas tentativas a medida saiu; alem deste tipo, so o Indice de Disputa o preenche (nos outros vem `null`). A mesa ja mostra "70% (7 de 10 tentativas)".
 
 1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem cartoes LIVE, para o numero sair exato.
 2. Com uma key `hk_live_` da loja, faca 10 cartoes de R$ 100 com os [Cartoes de teste](#cobrar-com-cartao-de-credito): 7 que recusam e 3 que aprovam (10 chamadas). O cartao e decidido na hora, nao ha nada para confirmar:
@@ -705,11 +728,70 @@ A Suspeita traz `type` `DECLINE_RATE` e a evidencia em pontos-base: medida `7000
 
 4. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `DECLINE_RATE`. `pnpm smoke:operator` executa esta receita na CI.
 
+### Provocar uma Suspeita de Indice de Disputa
+
+O motor tambem levanta uma Suspeita de **Indice de Disputa** (`DISPUTE_RATE`), a loja contestada demais: as Disputas LIVE abertas nos ultimos 30 dias, em qualquer status, divididas pelos cartoes LIVE aprovados nos mesmos 30 dias. Dispara em 1,5%, com ao menos 3 Disputas, qualquer que seja a media da loja (`docs/adr/0017`).
+
+> **A evidencia vem em pontos-base**, como na Taxa de Recusa: medida `10000` sao 100%, piso e limiar `150` sao 1,5%. O `sampleSize` sao os cartoes aprovados. A mesa ja mostra "100% (3 Disputas para 3 cartões aprovados em 30 dias)".
+
+1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem cartoes LIVE, para o numero sair exato.
+2. Com uma key `hk_live_` da loja, faca 3 cartoes de R$ 100 com o Cartao de teste `4000000000000259`, que aprova e e contestado 2 minutos depois:
+
+```bash
+for i in 1 2 3; do
+  curl -s -X POST http://localhost:3000/api/v1/payments \
+    -H "Authorization: Bearer hk_live_xxx" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: suspeita-disputa-$i-$(date +%s)" \
+    -d '{"amount":10000,"paymentMethod":"CREDIT_CARD","card":{"number":"4000000000000259","expMonth":12,"expYear":2030,"cvc":"123","holderName":"ANA RIBEIRO"},"customer":{"name":"Ana Ribeiro"}}' \
+    | node -pe 'const p = JSON.parse(require("fs").readFileSync(0)).payment; `${p.id} ${p.status}`'
+done
+```
+
+3. Espere uns 2 minutos, ate o `DisputeJob` abrir as 3 Disputas, ou volte o marcador no banco como em [Disputa pelo Cartao de teste e pelo prazo](#disputa-pelo-cartao-de-teste-e-pelo-prazo). A simulacao `simulate/dispute` nao serve aqui: ela so vale em TEST.
+4. Espere uma varredura e abra **Suspeitas** na mesa (coluna **Tipo**: "Índice de Disputa"), ou leia `GET /operator/suspicions` como acima.
+
+A Suspeita traz `type` `DISPUTE_RATE`: medida `10000`, media da loja `0`, piso e limiar `150`, referencia `FLOOR`, `sampleSize` `3`, a janela de 30 dias e os ids dos 3 pagamentos disputados. Os 3 cartoes somam R$ 300, entao esta receita nao levanta os outros tipos. Com 2 cartoes contestados nada e levantado, e em TEST tambem nao.
+
+5. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `DISPUTE_RATE`. Depois da decisao as mesmas 3 Disputas nao levantam outra: so contam as abertas desde entao, sobre os cartoes aprovados nos 30 dias inteiros. `pnpm smoke:dispute` executa esta receita na CI.
+
 ## CI
 
 O que o workflow `.github/workflows/ci.yml` roda, job por job, esta em [CURRENT_STATE.md, secao "CI e Smokes"](CURRENT_STATE.md#ci-e-smokes). Uma fonte so: a copia que morava aqui envelheceu sem ninguem notar.
 
-Settlement do worker libera, por store, os payments confirmados com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados. Ler um pagamento `PENDING` vencido (`GET /payments/:id` ou o pagamento do historico do cliente) tambem o expira, pelo mesmo caminho do job, com a linha travada, e emite `payment.expired`; as listas nao expiram nada (ver [CURRENT_STATE.md, "Expiracao"](CURRENT_STATE.md#expiracao)).
+### Liberacao e data prevista
+
+Cada pagamento grava ao nascer o Prazo de liberacao que a loja tem naquele momento para o metodo dele (`payments.release_days`, interno) e, na confirmacao, a data prevista da Liberacao, `expectedReleaseAt` (`docs/adr/0016`). A conta e em dias corridos no calendario de Brasilia, qualquer que seja o fuso do servidor: a virada do dia, tantos dias depois da confirmacao quanto o prazo mandar; com 0 dias, a propria confirmacao.
+
+| Confirmado em (Brasilia) | Prazo   | `expectedReleaseAt` (Brasilia)         | Em UTC, como a API devolve |
+| ------------------------ | ------- | -------------------------------------- | -------------------------- |
+| seg 28/12 10:00          | 0 dias  | seg 28/12 10:00, a propria confirmacao | `2026-12-28T13:00:00.000Z` |
+| seg 28/12 10:00          | 1 dia   | ter 29/12 00:00                        | `2026-12-29T03:00:00.000Z` |
+| seg 28/12 23:30          | 1 dia   | ter 29/12 00:00                        | `2026-12-29T03:00:00.000Z` |
+| seg 28/12 10:00          | 2 dias  | qua 30/12 00:00                        | `2026-12-30T03:00:00.000Z` |
+| seg 28/12 10:00          | 30 dias | qua 27/01 00:00                        | `2027-01-27T03:00:00.000Z` |
+
+O campo aparece onde `releasedAt` aparece para a loja e para a mesa, e nos eventos `payment.*`; fica ausente ate a confirmacao, e nos pagamentos que ja tinham sido liberados antes de ele existir. A data nao muda com a condicao da loja, com estorno parcial nem com Disputa. `releasedAt` continua dizendo quando o dinheiro liberou de fato.
+
+A proxima Liberacao sai junto do saldo, em `nextRelease`: `GET /accounts/me` (sessao ou API key) a devolve ao lado de `account`, e a Visao geral (`GET /dashboard/overview`), dentro de `balance`, a mesma qualquer que seja o periodo.
+
+```json
+{ "account": { "pending": 19762 }, "nextRelease": { "at": "2026-12-30T03:00:00.000Z", "amount": 9881 } }
+```
+
+- `at` e a data prevista mais proxima entre os pagamentos `CONFIRMED` da loja no ambiente de quem chama. Pode ja ter vencido, enquanto espera a proxima execucao do job.
+- `amount`, em centavos, soma o liquido dos que caem no mesmo dia de Brasilia, o mesmo que o job vai liberar: sem o que ja foi estornado, com a taxa devolvida em cada estorno. Uma data vencida conta como hoje, entao as vencidas somam com as de hoje.
+- Sem nada a receber, `nextRelease` e `null`.
+
+"A receber", em Saldo e na Visao geral, mostra "R$ 98,81 em 30/12", ou "R$ 98,81 hoje" quando a data e de hoje ou ja venceu, no fuso de Brasilia.
+
+O `SettlementJob` do worker libera, por store ativa, os payments `CONFIRMED` com `expectedReleaseAt` vencido em ordem `(expectedReleaseAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Ele roda a cada 15 minutos por padrao, entao um pagamento cai em ate 15 minutos depois da data. **Um `.env` antigo, com `WORKER_CRON_SETTLEMENT="0 0 * * *"`, continua com uma execucao por dia, na meia-noite do servidor, ate ser trocado a mao** por `"*/15 * * * *"`.
+
+Para ver a Liberacao automatica sem esperar dias: com a sessao de operador, ponha `releaseDays` em `0` na linha `PIX` da condicao da loja (a chamada leva as duas linhas), crie e confirme um Pix novo e espere a proxima execucao do job. Um pagamento que ja existia, mesmo `PENDING`, mantem o prazo com que nasceu, e um cartao segue o prazo da linha dele. Para liberar na hora em TEST, sem olhar a data, use `/dev/simulate/PAYMENT_ID/release`. `pnpm smoke:operator` executa esta receita na CI.
+
+### Expiracao
+
+Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados. Ler um pagamento `PENDING` vencido (`GET /payments/:id` ou o pagamento do historico do cliente) tambem o expira, pelo mesmo caminho do job, com a linha travada, e emite `payment.expired`; as listas nao expiram nada (ver [CURRENT_STATE.md, "Expiracao"](CURRENT_STATE.md#expiracao)).
 
 ## Troubleshooting
 

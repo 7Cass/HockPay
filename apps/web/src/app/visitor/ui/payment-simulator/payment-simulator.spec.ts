@@ -40,6 +40,20 @@ describe('PaymentSimulator', () => {
     ]);
   });
 
+  it('confirms with the net of a new store Pix, in the words of the glossary', () => {
+    const simulator = createComponent();
+
+    simulator.settle('confirmed');
+    vi.advanceTimersByTime(420 + 700 + 760);
+
+    // R$ 250,00 a 1,19%: taxa de R$ 2,98.
+    const shown = [simulator.face().caption, simulator.events().at(-1)?.note];
+    expect(shown).toEqual([
+      'Confirmado · líquido R$ 247,02',
+      'Pagamento confirmado · líquido R$ 247,02',
+    ]);
+  });
+
   it('counts the charge down only while it is pending', () => {
     const simulator = createComponent();
 
