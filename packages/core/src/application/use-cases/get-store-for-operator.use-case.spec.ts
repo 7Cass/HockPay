@@ -7,6 +7,7 @@ import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { OPERATOR_AUDIT_ACTION } from '../../domain/entities/operator-audit-log.entity';
 import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 function storeAt(liveStatus: StoreLiveStatus): Store {
   return Store.reconstitute({
@@ -16,9 +17,7 @@ function storeAt(liveStatus: StoreLiveStatus): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });

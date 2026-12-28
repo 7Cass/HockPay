@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Store } from '../../domain/entities/store.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { ListStoresUseCase } from './list-stores.use-case';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 describe('ListStoresUseCase', () => {
   it('includes commercial and timestamp fields needed by store settings', async () => {
@@ -14,9 +15,7 @@ describe('ListStoresUseCase', () => {
       slug: 'smoke-store',
       isActive: true,
       liveStatus: StoreLiveStatus.NOT_REQUESTED,
-      settlementDays: 14,
-      feePercent: 1.75,
-      feeFixed: 25,
+      commercialTerms: sameTerms({ feePercent: 1.75, feeFixed: 25, releaseDays: 14 }),
       createdAt,
       updatedAt,
     });
@@ -37,9 +36,7 @@ describe('ListStoresUseCase', () => {
         liveStatus: StoreLiveStatus.NOT_REQUESTED,
         liveStatusReason: undefined,
         liveStatusChangedAt: undefined,
-        settlementDays: 14,
-        feePercent: 1.75,
-        feeFixed: 25,
+        commercialTerms: sameTerms({ feePercent: 1.75, feeFixed: 25, releaseDays: 14 }),
         createdAt,
         updatedAt,
       },

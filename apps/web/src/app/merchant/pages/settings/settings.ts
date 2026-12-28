@@ -2,13 +2,14 @@ import { Component, computed, inject, linkedSignal, signal } from '@angular/core
 
 import { MerchantSession } from '../../data/session';
 import { storeSettingsCommands } from '../../data/store-settings';
+import { COMMERCIAL_TERMS_METHODS, paymentMethodLabel } from '../../domain/api-contracts';
 import {
   canRequestLive,
   feeLine,
   liveLabel,
   liveNote,
   liveTone,
-  settlementLine,
+  releaseLine,
 } from '../../domain/live-status';
 import {
   MerButton,
@@ -18,7 +19,6 @@ import {
   MerNotice,
   MerPageHeader,
   MerPanel,
-  MerStat,
   MerToastService,
 } from '../../ui';
 
@@ -37,7 +37,7 @@ import {
 @Component({
   selector: 'app-console-settings',
   standalone: true,
-  imports: [MerButton, MerChip, MerCopy, MerField, MerNotice, MerPageHeader, MerPanel, MerStat],
+  imports: [MerButton, MerChip, MerCopy, MerField, MerNotice, MerPageHeader, MerPanel],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
 })
@@ -56,14 +56,15 @@ export class ConsoleSettings {
   protected readonly statusTone = computed(() => liveTone(this.liveStatus()));
   protected readonly canAskLive = computed(() => canRequestLive(this.liveStatus()));
 
-  protected readonly fee = computed(() => {
-    const store = this.store();
-    return store ? feeLine(store.feePercent, store.feeFixed) : '—';
-  });
-
-  protected readonly settlement = computed(() => {
-    const store = this.store();
-    return store ? settlementLine(store.settlementDays) : '—';
+  /** Uma linha por método. Antes de a loja chegar, as linhas já estão lá. */
+  protected readonly terms = computed(() => {
+    const terms = this.store()?.commercialTerms;
+    return COMMERCIAL_TERMS_METHODS.map((method) => ({
+      method,
+      label: paymentMethodLabel(method),
+      fee: terms ? feeLine(terms[method]) : '—',
+      release: terms ? releaseLine(terms[method].releaseDays) : '—',
+    }));
   });
 
   /* ── Perfil da loja ─────────────────────────────────────────────────── */

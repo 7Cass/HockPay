@@ -83,8 +83,9 @@ export class OperatorStoreController {
   /**
    * POST /operator/stores/:id/commercial-terms
    *
-   * Changes what the store pays and how long it waits, from here forward. It
-   * does not reach the past: `Payment.fee` is a snapshot taken at charge time.
+   * Changes what the store pays and how long it waits, per payment method, from
+   * here forward. It does not reach the past: `Payment.fee` and
+   * `Payment.releaseDays` are snapshots taken at charge time.
    */
   @Post(':id/commercial-terms')
   @HttpCode(HttpStatus.OK)
@@ -97,9 +98,7 @@ export class OperatorStoreController {
     const result = await this.updateCommercialTermsUseCase.execute({
       operatorId: operator.operatorId,
       storeId: id,
-      feePercent: dto.feePercent,
-      feeFixed: dto.feeFixed,
-      settlementDays: dto.settlementDays,
+      commercialTerms: dto.commercialTerms,
       reason: dto.reason,
       requestId: getRequestId(req),
     });

@@ -52,6 +52,7 @@ export * from './domain/value-objects/email.vo';
 export * from './domain/value-objects/document.vo';
 export * from './domain/value-objects/environment.vo';
 export * from './domain/value-objects/store-live-status.vo';
+export * from './domain/value-objects/commercial-terms.vo';
 export * from './domain/value-objects/time-range.vo';
 
 // Domain - Constants

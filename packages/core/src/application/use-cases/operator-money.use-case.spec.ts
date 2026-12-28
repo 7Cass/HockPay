@@ -14,6 +14,7 @@ import { StoreNotFoundError } from '../../domain/errors/store-not-found.error';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { requireStore } from '../services/require-store';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 /**
  * A mesa movendo dinheiro pela loja.
@@ -32,9 +33,7 @@ function suspendedStore(): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus: StoreLiveStatus.SUSPENDED,
-    settlementDays: 1,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 1 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });

@@ -1,3 +1,5 @@
+import type { CommercialTerms } from './api-contracts';
+
 /**
  * A loja, como o admin a recebe.
  *
@@ -32,9 +34,7 @@ export interface AdminStore {
   liveStatus: StoreLiveStatus;
   liveStatusReason?: string;
   liveStatusChangedAt?: string;
-  settlementDays: number;
-  feePercent: number;
-  feeFixed: number;
+  commercialTerms: CommercialTerms;
   city?: string;
   createdAt: string;
   updatedAt: string;

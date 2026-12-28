@@ -5,6 +5,7 @@ import { Suspicion } from '../../domain/entities/suspicion.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { SuspicionAlreadyOpenError } from '../../domain/errors/suspicion-already-open.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 const NOW = new Date('2026-12-06T15:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -26,9 +27,7 @@ function storeAt(
     slug: id,
     isActive,
     liveStatus,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });

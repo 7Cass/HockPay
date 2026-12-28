@@ -6,7 +6,7 @@ import { Component, ViewEncapsulation, booleanAttribute, input } from '@angular/
  *   <adm-field label="Taxa variável (%)" for="fee-percent"
  *              hint="atual 2,5% · faixa 0–10%"
  *              [error]="outOfRange() ? 'fora da faixa aceita' : ''"
- *              [changed]="fieldChanged('feePercent')">
+ *              [changed]="fieldChanged(method, 'feePercent')">
  *     <input id="fee-percent" type="number" … />
  *   </adm-field>
  *

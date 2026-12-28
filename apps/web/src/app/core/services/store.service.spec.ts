@@ -12,9 +12,10 @@ describe('StoreService', () => {
     slug: 'store-a',
     isActive: true,
     liveStatus: 'NOT_REQUESTED',
-    settlementDays: 2,
-    feePercent: 2.99,
-    feeFixed: 49,
+    commercialTerms: {
+      PIX: { feePercent: 2.99, feeFixed: 49, releaseDays: 2 },
+      CREDIT_CARD: { feePercent: 3.99, feeFixed: 39, releaseDays: 30 },
+    },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   };

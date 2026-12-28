@@ -1,9 +1,11 @@
 import { InvalidPaymentAmountError } from '../../domain/errors/invalid-payment-amount.error';
+import { CommercialTermsMethod, MethodTerms } from '../../domain/value-objects/commercial-terms.vo';
 
 export interface FeeCalculationInput {
   amountInCents: number;
-  feePercent: number;
-  feeFixed: number;
+  /** Whose line of the Condicao comercial this is; the refusal names it. */
+  paymentMethod: CommercialTermsMethod;
+  terms: Pick<MethodTerms, 'feePercent' | 'feeFixed'>;
 }
 
 export interface FeeCalculationResult {
@@ -15,7 +17,8 @@ export interface FeeCalculationResult {
 
 export class FeePolicy {
   calculate(input: FeeCalculationInput): FeeCalculationResult {
-    const { amountInCents, feePercent, feeFixed } = input;
+    const { amountInCents, paymentMethod } = input;
+    const { feePercent, feeFixed } = input.terms;
 
     if (!Number.isInteger(amountInCents) || amountInCents <= 0) {
       throw new InvalidPaymentAmountError(
@@ -35,7 +38,7 @@ export class FeePolicy {
 
     if (feeInCents >= amountInCents) {
       throw new InvalidPaymentAmountError(
-        'Fee must be less than the payment amount',
+        `The ${paymentMethod} fee must be less than the payment amount`,
         amountInCents,
       );
     }
