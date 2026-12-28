@@ -119,7 +119,11 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    Pix e outra para o cartao -- taxa percentual, taxa fixa e **Prazo de
    liberacao** -- **como um objeto so**, com o antes e o depois visiveis. A
    mudanca vale so para pagamento novo: o que ja existe guarda a taxa e o prazo
-   com que nasceu.
+   com que nasceu. Loja nova nasce com a tabela publica da Stripe no Brasil,
+   [precos](https://stripe.com/br/payments/pricing)
+   e [prazos](https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability),
+   em dezembro de 2026: Pix a 1,19%, sem taxa fixa, em 2 dias, e cartao a
+   3,99% + R$ 0,39 em 30 dias.
 4. Para investigar um chamado, a mesa le pagamento, timeline, saldo, extrato e
    entrega de webhook daquela loja, escolhendo o ambiente explicitamente. Abrir
    a loja ja deixa `store.investigated` na trilha.

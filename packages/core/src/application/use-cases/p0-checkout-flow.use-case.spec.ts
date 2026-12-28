@@ -215,7 +215,7 @@ describe('P0 checkout happy path', () => {
     const receipt = await receipts.findByPaymentId(fulfilled.paymentId);
 
     expect(confirmed.payment.status).toBe('CONFIRMED');
-    expect(account?.pending).toBe(7_855);
+    expect(account?.pending).toBe(7_895);
     expect(receipt).not.toBeNull();
     expect(outbox.events.map((event) => event.eventType)).toContain('payment.confirmed');
   });
