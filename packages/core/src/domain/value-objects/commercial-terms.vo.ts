@@ -29,10 +29,19 @@ export type MethodTerms = {
  */
 export type CommercialTerms = Record<CommercialTermsMethod, MethodTerms>;
 
-/** What a new store is born with. */
+/**
+ * What a new store is born with: Stripe's public table for Brazil, as of
+ * December 2026.
+ *
+ * Fees: https://stripe.com/br/payments/pricing
+ * Release: https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability
+ *
+ * Only a new store reads it. An existing one keeps its own lines until the desk
+ * changes them (ADR 0016).
+ */
 export const DEFAULT_COMMERCIAL_TERMS: CommercialTerms = {
-  [PaymentMethod.PIX]: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
-  [PaymentMethod.CREDIT_CARD]: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+  [PaymentMethod.PIX]: { feePercent: 1.19, feeFixed: 0, releaseDays: 2 },
+  [PaymentMethod.CREDIT_CARD]: { feePercent: 3.99, feeFixed: 39, releaseDays: 30 },
 };
 
 /**

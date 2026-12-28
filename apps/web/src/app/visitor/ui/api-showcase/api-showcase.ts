@@ -88,8 +88,8 @@ Content-Type: application/json
     "id": "${CHARGE_ID}",
     "status": "CONFIRMED",
     "amount": 25000,
-    "fee": 150,
-    "net": 24850
+    "fee": 298,
+    "net": 24702
   }
 }
 

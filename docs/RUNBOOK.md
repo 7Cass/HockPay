@@ -471,6 +471,8 @@ curl -X POST http://localhost:3000/api/v1/checkout-sessions/TOKEN/fulfill \
 
 Volta `200` com `sessionStatus: "OPEN"` e o pagamento da tentativa: `FAILED`, `card` resumido e o codigo da Recusa em `declineReason`, que a tela traduz ("Saldo insuficiente"). A sessao continua aberta e sem `paymentId`; a tentativa fica gravada como pagamento `FAILED` com `checkoutSessionId` apontando a sessao, e o integrador recebe `payment.failed` dela. Repita com `4242424242424242`: volta `sessionStatus: "COMPLETED"` e o pagamento `CONFIRMED`, sem QR nem `expiresAt`, e o `paymentId` da sessao passa a apontar esse pagamento. Trocar para Pix depois da Recusa e o mesmo fulfill com `"paymentMethod":"PIX"` e sem `card`: o Pix gerado tambem fecha a sessao.
 
+Cada metodo da sessao precisa cobrir a propria taxa. Na condicao default, uma sessao de R$ 0,30 com Pix e cartao e `400` `INVALID_PAYMENT_AMOUNT`, com `CREDIT_CARD` na mensagem, porque o cartao custaria R$ 0,40; so com Pix ela passa, e o pagamento sai com taxa zero. O cartao cabe a partir de R$ 0,42.
+
 Cartao numa sessao que nao aceita cartao (ou Pix numa sessao so de cartao) e `422` `PAYMENT_METHOD_NOT_ACCEPTED`. Formato invalido e numero fora do catalogo sao os mesmos `422` do `POST /payments` e nao gravam tentativa. Um segundo envio numa sessao ja fechada devolve o pagamento que a fechou, sem autorizar de novo. Nao ha limite total de tentativas por sessao, mas o fulfill tem teto de 10 chamadas por minuto por token: a 11a na janela volta `429` `RATE_LIMIT_EXCEEDED`, e nada e gravado. `pnpm smoke:card` executa esta receita na CI.
 
 ### Abrir sessao de dashboard
@@ -585,7 +587,14 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `GET /operator/disputes/:id`                                     | A Disputa com loja, pagamento, motivo cru, prazo e Evidencia. Leitura pura.                                                                   |
 | `POST /operator/disputes/:id/decision`                           | `{"outcome":"WON"\|"LOST","environment","reason"}`, so em `UNDER_REVIEW`; grava a linha na trilha.                                            |
 
-A condicao comercial vai inteira, com os dois metodos e os tres campos de cada um:
+Loja nova nasce com a tabela publica da Stripe no Brasil, [precos](https://stripe.com/br/payments/pricing) e [prazos](https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability), em dezembro de 2026:
+
+| Metodo | Taxa            | Prazo de liberacao | R$ 100,00 deixam                  |
+| ------ | --------------- | ------------------ | --------------------------------- |
+| Pix    | 1,19%, sem fixa | 2 dias             | taxa de R$ 1,19, liquido R$ 98,81 |
+| Cartao | 3,99% + R$ 0,39 | 30 dias            | taxa de R$ 4,38, liquido R$ 95,62 |
+
+A loja que ja existia fica com a condicao dela ate a mesa mudar. A condicao comercial vai inteira, com os dois metodos e os tres campos de cada um:
 
 ```json
 {

@@ -19,8 +19,8 @@ import { fileURLToPath } from 'node:url';
  * publico.
  *
  * Os valores esperados sao literais tirados dos dados que o proprio smoke cria:
- * a condicao default da loja e 1,5% + 15 centavos, entao 20.000 pagam 315 de
- * taxa, e nao "o que a FeePolicy disser".
+ * a linha do Pix na condicao default da loja e 1,19%, sem taxa fixa, entao
+ * 20.000 pagam 238 de taxa, e nao "o que a FeePolicy disser".
  */
 
 const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
@@ -591,11 +591,11 @@ async function scenarioReads(ctx) {
   ctx.testKey = await createApiKey(merchant, 'TEST');
   ctx.liveKey = await createApiKey(merchant, 'LIVE');
   const { testKey, liveKey } = ctx;
-  // Condicao default da loja, 1,5% + 15 centavos:
-  //   TEST  T1 20.000 -> taxa 315, liquido 19.685, confirmado e liberado
-  //         T2  5.000 -> taxa  90, liquido  4.910, so confirmado
-  //   LIVE  L1 10.000 -> taxa 165, liquido  9.835, confirmado e liberado
-  //         L2  3.000 -> taxa  60, liquido  2.940, so confirmado
+  // Linha do Pix na condicao default da loja, 1,19% sem taxa fixa:
+  //   TEST  T1 20.000 -> taxa 238, liquido 19.762, confirmado e liberado
+  //         T2  5.000 -> taxa  60, liquido  4.940, so confirmado
+  //   LIVE  L1 10.000 -> taxa 119, liquido  9.881, confirmado e liberado
+  //         L2  3.000 -> taxa  36, liquido  2.964, so confirmado
   //         L3  8.000 -> fica PENDING, nao toca o ledger
   const pay = {
     T1: await charge(testKey, 't1', 20000),
@@ -623,7 +623,7 @@ async function scenarioReads(ctx) {
 
   ctx.expected = {
     TEST: {
-      balance: { available: 19685, pending: 4910, blocked: 0 },
+      balance: { available: 19762, pending: 4940, blocked: 0 },
       statement: [
         `PAYMENT_RECEIVED:${pay.T1}`,
         `PAYMENT_RELEASED:${pay.T1}`,
@@ -632,13 +632,13 @@ async function scenarioReads(ctx) {
       payments: [pay.T1, pay.T2],
       approvedPayments: 2,
       pendingPayments: 0,
-      // 20.000 + 5.000 brutos; 315 + 90 de taxa; 19.685 + 4.910 liquidos.
-      performance: { grossVolume: 25000, netVolume: 24595, feeVolume: 405, salesCount: 2 },
+      // 20.000 + 5.000 brutos; 238 + 60 de taxa; 19.762 + 4.940 liquidos.
+      performance: { grossVolume: 25000, netVolume: 24702, feeVolume: 298, salesCount: 2 },
       webhook: webhook.TEST,
       alert: alert.TEST,
     },
     LIVE: {
-      balance: { available: 9835, pending: 2940, blocked: 0 },
+      balance: { available: 9881, pending: 2964, blocked: 0 },
       statement: [
         `PAYMENT_RECEIVED:${pay.L1}`,
         `PAYMENT_RELEASED:${pay.L1}`,
@@ -647,8 +647,8 @@ async function scenarioReads(ctx) {
       payments: [pay.L1, pay.L2, pay.L3],
       approvedPayments: 2,
       pendingPayments: 1,
-      // 10.000 + 3.000 brutos; 165 + 60 de taxa; 9.835 + 2.940 liquidos.
-      performance: { grossVolume: 13000, netVolume: 12775, feeVolume: 225, salesCount: 2 },
+      // 10.000 + 3.000 brutos; 119 + 36 de taxa; 9.881 + 2.964 liquidos.
+      performance: { grossVolume: 13000, netVolume: 12845, feeVolume: 155, salesCount: 2 },
       webhook: webhook.LIVE,
       alert: alert.LIVE,
     },
@@ -764,29 +764,29 @@ async function scenarioWrites(ctx) {
     `LIVE withdrawal answered ${describe(liveWithdrawal)}; expected 201 LIVE 5000 net 4801.`,
   );
   ctx.liveWithdrawalId = liveWithdrawal.body.withdrawal.id;
-  // LIVE: 9.835 disponiveis - 5.000 = 4.835, 5.000 bloqueados.
+  // LIVE: 9.881 disponiveis - 5.000 = 4.881, 5.000 bloqueados.
   await checkSessionBalance(
     session,
     'LIVE',
-    { available: 4835, pending: 2940, blocked: 5000 },
+    { available: 4881, pending: 2964, blocked: 5000 },
     'After the LIVE withdrawal',
   );
   await checkDeskBalance(ctx, 'TEST', ctx.expected.TEST.balance, 'After the LIVE withdrawal');
 
   step('3. Writes: a LIVE refund takes from LIVE pending and leaves TEST alone');
   const liveRefund = await refund(session, pay.L2, 3000, `env-rf-l2-${runId}`);
-  // Estorno total de L2: a taxa de 60 volta inteira, saem 2.940 do pendente.
+  // Estorno total de L2: a taxa de 36 volta inteira, saem 2.964 do pendente.
   check(
     liveRefund.status === 201 &&
-      liveRefund.body?.refund?.feeRefunded === 60 &&
+      liveRefund.body?.refund?.feeRefunded === 36 &&
       liveRefund.body?.payment?.status === 'REFUNDED',
-    `LIVE refund of L2 answered ${describe(liveRefund)}; expected 201, fee 60 refunded, REFUNDED.`,
+    `LIVE refund of L2 answered ${describe(liveRefund)}; expected 201, fee 36 refunded, REFUNDED.`,
   );
   ctx.liveRefundId = liveRefund.body.refund.id;
   await checkSessionBalance(
     session,
     'LIVE',
-    { available: 4835, pending: 0, blocked: 5000 },
+    { available: 4881, pending: 0, blocked: 5000 },
     'After the LIVE refund',
   );
   await checkDeskBalance(ctx, 'TEST', ctx.expected.TEST.balance, 'After the LIVE refund');
@@ -838,24 +838,24 @@ async function scenarioWrites(ctx) {
     { hasWithdrawals: true, withdrawalCount: 2, activeWithdrawalCount: 2 },
     'The desk, which counts the whole store',
   );
-  // TEST: 19.685 - 5.000 = 14.685 disponiveis.
+  // TEST: 19.762 - 5.000 = 14.762 disponiveis.
   await checkSessionBalance(
     session,
     'TEST',
-    { available: 14685, pending: 4910, blocked: 5000 },
+    { available: 14762, pending: 4940, blocked: 5000 },
     'After the TEST withdrawal',
   );
 
   step('3. Writes: a TEST refund takes from TEST pending');
   const testRefund = await refund(session, pay.T2, 5000, `env-rf-t2-${runId}`);
   check(
-    testRefund.status === 201 && testRefund.body?.refund?.feeRefunded === 90,
-    `TEST refund of T2 answered ${describe(testRefund)}; expected 201, fee 90 refunded.`,
+    testRefund.status === 201 && testRefund.body?.refund?.feeRefunded === 60,
+    `TEST refund of T2 answered ${describe(testRefund)}; expected 201, fee 60 refunded.`,
   );
   ctx.testRefundId = testRefund.body.refund.id;
   ctx.balance = {
-    TEST: { available: 14685, pending: 0, blocked: 5000 },
-    LIVE: { available: 4835, pending: 0, blocked: 5000 },
+    TEST: { available: 14762, pending: 0, blocked: 5000 },
+    LIVE: { available: 4881, pending: 0, blocked: 5000 },
   };
   await checkSessionBalance(session, 'TEST', ctx.balance.TEST, 'After the TEST refund');
   await checkDeskBalance(ctx, 'LIVE', ctx.balance.LIVE, 'After the TEST withdrawal and refund');
@@ -1045,15 +1045,15 @@ async function scenarioBoundary(ctx) {
 
   step('4. Suspension: TEST keeps moving money');
   const testRefund = await refund(session, pay.T1, 4000, `env-rf-t1-${runId}`);
-  // 4.000 de 20.000 sao 20% da taxa de 315 = 63; saem 3.937 do disponivel.
+  // 4.000 de 20.000 sao 20% da taxa de 238 = 48; saem 3.952 do disponivel.
   check(
-    testRefund.status === 201 && testRefund.body?.refund?.feeRefunded === 63,
-    `TEST refund on a suspended store answered ${describe(testRefund)}; expected 201, fee 63 refunded.`,
+    testRefund.status === 201 && testRefund.body?.refund?.feeRefunded === 48,
+    `TEST refund on a suspended store answered ${describe(testRefund)}; expected 201, fee 48 refunded.`,
   );
   await checkSessionBalance(
     session,
     'TEST',
-    { available: 10748, pending: 0, blocked: 5000 },
+    { available: 10810, pending: 0, blocked: 5000 },
     'After the TEST refund on a suspended store',
   );
   await checkDeskBalance(
