@@ -472,7 +472,8 @@ async function main() {
   // Suspeitas (Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa)
   // que o smoke dela espera ver na lista. O cartao precisa dos dois: os webhooks de
   // payment.confirmed e payment.failed e a Suspeita de Valor atipico. A
-  // Disputa espera a entrega dos webhooks dispute.* e payment.*.
+  // Disputa espera a entrega dos webhooks dispute.* e payment.*, o DisputeJob e
+  // a Suspeita de Indice de Disputa.
   const workerSuites = new Set(['webhook-isolation', 'operator', 'card', 'dispute']);
   const apiOnly = suites.every((suite) => apiOnlySuites.has(suite));
   const withoutCheckout =

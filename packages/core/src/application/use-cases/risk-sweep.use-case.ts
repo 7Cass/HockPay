@@ -78,7 +78,11 @@ export class RiskSweepUseCase {
       const latest = await repos.suspicionRepository.findLatest(storeId, type);
       const window = riskWindow(now, rule.windowMs, latest?.evidence.windowEnd);
 
-      const finding = await rule.evaluate(repos.paymentRepository, storeId, window);
+      const finding = await rule.evaluate(
+        { payments: repos.paymentRepository, disputes: repos.disputeRepository },
+        storeId,
+        window,
+      );
       if (!finding) return null;
 
       const { evaluation } = finding;

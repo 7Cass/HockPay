@@ -1,5 +1,6 @@
 import { Dispute, DisputeStatus } from '../entities/dispute.entity';
 import { Environment } from '../value-objects/environment.vo';
+import { TimeRange } from '../value-objects/time-range.vo';
 
 /**
  * Repository contract for Disputas.
@@ -47,6 +48,16 @@ export interface IDisputeRepository {
   ): Promise<Dispute[]>;
 
   countAcrossStores(filter: DeskDisputeFilter): Promise<number>;
+
+  /**
+   * The payments of the store's LIVE Disputas opened in `[from, to)`, in any
+   * status, won ones too, ordered by the opening. One Disputa per payment, so
+   * there is one id per Disputa.
+   */
+  liveDisputedPaymentIdsBetween(storeId: string, range: TimeRange): Promise<string[]>;
+
+  /** Same filter as `liveDisputedPaymentIdsBetween`: how many, without the ids. */
+  liveOpenedCountBetween(storeId: string, range: TimeRange): Promise<number>;
 }
 
 /**

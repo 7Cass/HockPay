@@ -18,7 +18,8 @@ import {
  * recusado antes, a decisao da mesa com o motivo na Trilha e a recusa de
  * decidir uma Disputa OPEN, o isolamento entre TEST e LIVE, e o relogio do
  * DisputeJob: o Cartao de teste 4000000000000259 abrindo a Disputa sozinho e a
- * perda no prazo, em TEST e LIVE.
+ * perda no prazo, em TEST e LIVE. Por fim, a Suspeita de Indice de Disputa que
+ * essas Disputas levantam em LIVE (spec #69, ticket #74, docs/adr/0017).
  *
  * O spec do core prova as regras com o banco em memoria. Este smoke e o
  * unico lugar que passa pela rota, pelo DTO, pelo mapa de erros, pela
@@ -34,13 +35,15 @@ import {
  * do cartao e da mesa; e o relogio da Disputa, que volta o
  * `dispute_scheduled_at` (2 minutos) e o `respond_by` (7 dias) para agora,
  * para o DisputeJob agir em segundos. O worker roda com
- * `WORKER_CRON_DISPUTES` a cada segundo no smoke:docker.
+ * `WORKER_CRON_DISPUTES` e `WORKER_CRON_RISK_SWEEP` a cada segundo no
+ * smoke:docker.
  */
 
 const API_URL = process.env.HOCKPAY_API_URL ?? 'http://localhost:3000/api/v1';
 const WEBHOOK_PORT = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_PORT ?? 3999);
 const WEBHOOK_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_WEBHOOK_WAIT_MS ?? 30000);
 const JOB_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_DISPUTE_JOB_WAIT_MS ?? 20000);
+const RISK_SWEEP_WAIT_MS = Number(process.env.HOCKPAY_SMOKE_RISK_SWEEP_WAIT_MS ?? 30000);
 /** O Cartao de teste que aprova e e contestado 2 minutos depois. */
 const CONTESTED_CARD = '4000000000000259';
 /** O motivo que o sistema grava ao perder uma Disputa no prazo. */
@@ -1030,9 +1033,13 @@ async function makeDeadlineDue(disputeId) {
   });
 }
 
-/** Espera o DisputeJob agir: o `probe` devolve o resultado, ou nada enquanto nao. */
-async function waitForJob(label, probe) {
-  const deadline = Date.now() + JOB_WAIT_MS;
+/** Espera um job agir: o `probe` devolve o resultado, ou nada enquanto nao. */
+async function waitForJob(
+  label,
+  probe,
+  { job = 'DisputeJob', cron = 'WORKER_CRON_DISPUTES', waitMs = JOB_WAIT_MS } = {},
+) {
+  const deadline = Date.now() + waitMs;
   let result = await probe();
   while (!result && Date.now() < deadline) {
     await sleep(500);
@@ -1040,7 +1047,7 @@ async function waitForJob(label, probe) {
   }
   check(
     Boolean(result),
-    `After ${JOB_WAIT_MS}ms the DisputeJob did not ${label}. Is the worker up with WORKER_CRON_DISPUTES?`,
+    `After ${waitMs}ms the ${job} did not ${label}. Is the worker up with ${cron}?`,
   );
   return result;
 }
@@ -1304,6 +1311,112 @@ async function scenarioDeadline(ctx) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// 11. Suspeita de Indice de Disputa (docs/adr/0017)
+// ---------------------------------------------------------------------------
+
+/** Uma loja LIVE com `count` cartoes contestados, ja com as Disputas abertas. */
+async function contestedStore(desk, label, count) {
+  const merchant = await createMerchant(label);
+  const storeId = await createStore(merchant, label);
+  await merchant.client.ok(`/stores/${storeId}/live-request`, { method: 'POST' });
+  await desk.ok(`/operator/stores/${storeId}/live-status`, {
+    method: 'POST',
+    body: { decision: 'approve', reason: `smoke dispute ${label} ${runId}` },
+  });
+  const liveKey = await createApiKey(merchant, 'LIVE');
+
+  const paymentIds = [];
+  for (let index = 1; index <= count; index += 1) {
+    const payment = await charge(liveKey, `${label}-${index}`, { number: CONTESTED_CARD });
+    check(
+      payment.status === 'CONFIRMED' && payment.environment === 'LIVE',
+      `The contested card ${label}-${index} is ${payment.status} in ${payment.environment}; expected CONFIRMED in LIVE.`,
+    );
+    paymentIds.push(payment.id);
+  }
+  for (const paymentId of paymentIds) {
+    await makeScheduleDue(paymentId);
+  }
+  await waitForJob(`open the ${count} Disputes of ${label}`, async () => {
+    const list = await new Client(`${label} disputes`).ok('/disputes', {
+      headers: withKey(liveKey),
+    });
+    return list.total === count;
+  });
+  return { storeId, paymentIds };
+}
+
+async function scenarioDisputeRate() {
+  step('11. Risk: the desk approves two stores in LIVE, with 2 and with 3 contested cards');
+  const operator = await createOperator('risk');
+  const desk = operator.client;
+  const { operator: me } = await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  // A de 2 vem antes: quando a de 3 levanta, a varredura ja viu as duas Disputas dela.
+  const two = await contestedStore(desk, 'risk-two', 2);
+  const three = await contestedStore(desk, 'risk-three', 3);
+  const suspicionsOf = async (storeId) =>
+    (await desk.ok(`/operator/stores/${storeId}/suspicions`)).data;
+
+  step('11. Risk: 3 Disputas over 3 approved cards raise a DISPUTE_RATE Suspicion');
+  const suspicion = await waitForJob(
+    'raise the DISPUTE_RATE Suspicion',
+    async () => (await suspicionsOf(three.storeId))[0],
+    { job: 'RiskSweepJob', cron: 'WORKER_CRON_RISK_SWEEP', waitMs: RISK_SWEEP_WAIT_MS },
+  );
+  const { evidence } = suspicion;
+  check(
+    suspicion.type === 'DISPUTE_RATE' &&
+      suspicion.status === 'OPEN' &&
+      evidence.measure === 10000 &&
+      evidence.storeAverage === 0 &&
+      evidence.floor === 150 &&
+      evidence.threshold === 150 &&
+      evidence.reference === 'FLOOR' &&
+      evidence.sampleSize === 3 &&
+      Date.parse(evidence.windowEnd) - Date.parse(evidence.windowStart) === 30 * DAY_MS &&
+      JSON.stringify([...evidence.paymentIds].sort()) ===
+        JSON.stringify([...three.paymentIds].sort()),
+    `The Suspicion is ${JSON.stringify(suspicion)}; expected OPEN DISPUTE_RATE, 10000 of 3 cards against the floor 150, in 30 days, with ${JSON.stringify(three.paymentIds)}.`,
+  );
+
+  step('11. Risk: the desk dismisses it, and the trail says the type');
+  const reason = `smoke dispute rate dismissed ${runId}`;
+  const dismissed = await desk.ok(`/operator/suspicions/${suspicion.id}/decision`, {
+    method: 'POST',
+    body: { verdict: 'dismissed', reason },
+  });
+  check(
+    dismissed.suspicion?.status === 'DISMISSED' && dismissed.suspicion.reason === reason,
+    `The decision answered ${JSON.stringify(dismissed)}; expected DISMISSED with the reason.`,
+  );
+  const trail = await desk.ok(`/operator/audit-logs?operatorId=${me.id}&limit=100`);
+  const line = trail.data.find((item) => item.action === 'store.suspicion_dismissed');
+  check(
+    line?.after?.suspicionId === suspicion.id &&
+      line.after.type === 'DISPUTE_RATE' &&
+      line.targetId === three.storeId &&
+      line.reason === reason,
+    `The trail has ${JSON.stringify(line)}; expected store.suspicion_dismissed of DISPUTE_RATE.`,
+  );
+
+  step('11. Risk: the same Disputas do not raise it again, and 2 Disputas raise nothing');
+  await sleep(3000);
+  const after = await suspicionsOf(three.storeId);
+  check(
+    after.length === 1 && after[0].id === suspicion.id && after[0].status === 'DISMISSED',
+    `After more sweeps the store has ${JSON.stringify(after.map((item) => [item.type, item.id, item.status]))}; expected only ${suspicion.id}, DISMISSED.`,
+  );
+  const ofTwo = await suspicionsOf(two.storeId);
+  check(
+    ofTwo.length === 0,
+    `The store with 2 Disputas has ${JSON.stringify(ofTwo.map((item) => [item.type, item.evidence]))}; expected no Suspicion.`,
+  );
+}
+
 async function run() {
   const startedAt = Date.now();
   step(`Using API ${API_URL}`);
@@ -1335,6 +1448,7 @@ async function run() {
     await scenarioIsolation(ctx);
     await scenarioScheduled(ctx);
     await scenarioDeadline(ctx);
+    await scenarioDisputeRate();
   } finally {
     await receiver.close();
     await prisma?.$disconnect();
