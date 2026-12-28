@@ -8,6 +8,7 @@ import {
   SUSPICION_REFERENCE_LABEL,
   SUSPICION_STATUS_LABEL,
   suspicionTypeView,
+  suspicionWindowFormat,
   SUSPICION_STATUS_TONE,
 } from '../../../domain/suspicion';
 import { AdmButton, AdmChip, AdmPageState, AdmPagination, AdmPanel, AdmTable } from '../../../ui';
@@ -39,6 +40,7 @@ export class OperatorStoreSuspicions {
   protected readonly reads = inject(OperatorInvestigationService);
 
   protected readonly typeView = suspicionTypeView;
+  protected readonly windowFormatOf = suspicionWindowFormat;
   protected readonly referenceLabel = SUSPICION_REFERENCE_LABEL;
   protected readonly statusLabel = SUSPICION_STATUS_LABEL;
   protected readonly statusTone = SUSPICION_STATUS_TONE;

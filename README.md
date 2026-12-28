@@ -15,7 +15,7 @@ HockPay is a developer-first **simulated Pix payments platform**: a full-stack T
 - **Ledger-based financials.** Each store has separate TEST and LIVE accounts with `pending`, `available` and `blocked` balances, plus refunds, receipts, bank accounts and simulated withdrawals that reserve balance through the ledger.
 - **TEST/LIVE environments.** Stores start in TEST. LIVE requires operator approval, and the dashboard session carries the active environment.
 - **Operator console.** A separate principal with its own authentication approves stores for LIVE, changes commercial terms, investigates stores and moves money on a store's behalf. Every decision is written to an append-only audit trail in the same transaction.
-- **Risk engine.** A worker sweep over LIVE stores raises Suspeitas of four independent types (Volume, Valor atipico, Transacoes rapidas and Taxa de Recusa) for the operator to confirm or dismiss. It only raises them: it never refuses a payment or suspends a store.
+- **Risk engine.** A worker sweep over LIVE stores raises Suspeitas of five independent types (Volume, Valor atipico, Transacoes rapidas, Taxa de Recusa and Indice de Disputa) for the operator to confirm or dismiss. It only raises them: it never refuses a payment or suspends a store.
 - **Clean architecture.** Domain rules, ports and use cases live in `packages/core`. Prisma repositories, a `UnitOfWork` and the other adapters live in `packages/infrastructure`.
 
 ## Architecture
@@ -129,6 +129,7 @@ Implemented and covered by tests:
 
 - simulated Pix payments and payment links;
 - simulated credit card payments, decided on the spot by a public catalog of test cards;
+- simulated card disputes (chargebacks), with evidence, a response deadline and the operator's decision;
 - checkout sessions and a product catalog;
 - webhooks, alerts, receipts and refunds;
 - financials and withdrawals;

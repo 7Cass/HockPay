@@ -18,7 +18,6 @@ So o que esta em aberto, e por que esta parado. As decisoes que valem estao em
 
 A spec #58 esta toda entregue (`docs/adr/0015`). Fora dela, para depois:
 
-- Suspeita por taxa de Disputa no Motor de risco.
 - Upload de arquivo como Evidencia.
 - Disputa em Pix (MED).
 - Tarifa de Disputa por loja ou por metodo.

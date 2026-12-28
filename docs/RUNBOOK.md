@@ -206,8 +206,8 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 | `pnpm run smoke:payment-link`                  | Criacao de Payment Link, abertura, tentativa falha, tentativa paga e estado da `PixCharge`.                                                                                                                                                                                                                                                                      |
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                                                                                           |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker.                                                                   |
-| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda, estorno apos cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, a decisao da mesa e a recusa de decidir `OPEN`, o isolamento TEST/LIVE e o `DisputeJob` (cartao `4000000000000259`, o prazo). Precisa de worker. |
-| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas dos quatro tipos de Suspeita. Precisa de worker.                                                                                                                       |
+| `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda, estorno apos cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, a decisao da mesa e a recusa de decidir `OPEN`, o isolamento TEST/LIVE, o `DisputeJob` (cartao `4000000000000259`, o prazo) e a Suspeita de Indice de Disputa. Precisa de worker. |
+| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas de Suspeita, menos a de Indice de Disputa (`smoke:dispute`). Precisa de worker.                                                                                                                         |
 | `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                                                                                   |
 | `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                                                                                            |
 | `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                                                                                                                                                                             |
@@ -682,7 +682,7 @@ A Suspeita traz `type` `RAPID_PAYMENTS` e a evidencia em centesimos de pagamento
 
 O motor tambem levanta uma Suspeita de **Taxa de Recusa** (`DECLINE_RATE`), o teste de cartao: muitas Recusas numa janela curta, poucos aprovados. A medida e a parte das tentativas de cartao LIVE da ultima hora que foi recusada, contra `max(2 x taxa de Recusa da loja nos 30 dias anteriores, 50%)`. Tentativa e todo cartao LIVE criado na janela, aprovado ou recusado, pela API ou pelo checkout; Recusa e o cartao em `FAILED`, de qualquer motivo. Pix falho ou expirado nao conta. Com menos de 10 tentativas na janela nada e levantado, qualquer que seja a taxa; com menos de 10 na historia, a taxa da loja vale zero e o piso de 50% vence (`docs/adr/0014`). Uma loja que vive acima de 50% de Recusa tem limiar acima de 100% e nunca levanta este tipo.
 
-> **A evidencia vem em pontos-base** (`docs/adr/0014`). A linha inteira esta nessa unidade: medida `7000` sao 70%, piso `5000` sao 50%. O `sampleSize` diz de quantas tentativas a medida saiu, e so este tipo o preenche (nos outros vem `null`). A mesa ja mostra "70% (7 de 10 tentativas)".
+> **A evidencia vem em pontos-base** (`docs/adr/0014`). A linha inteira esta nessa unidade: medida `7000` sao 70%, piso `5000` sao 50%. O `sampleSize` diz de quantas tentativas a medida saiu; alem deste tipo, so o Indice de Disputa o preenche (nos outros vem `null`). A mesa ja mostra "70% (7 de 10 tentativas)".
 
 1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem cartoes LIVE, para o numero sair exato.
 2. Com uma key `hk_live_` da loja, faca 10 cartoes de R$ 100 com os [Cartoes de teste](#cobrar-com-cartao-de-credito): 7 que recusam e 3 que aprovam (10 chamadas). O cartao e decidido na hora, nao ha nada para confirmar:
@@ -704,6 +704,33 @@ done
 A Suspeita traz `type` `DECLINE_RATE` e a evidencia em pontos-base: medida `7000`, media da loja `0`, piso e limiar `5000`, referencia `FLOOR`, `sampleSize` `10`, a janela de uma hora e os ids das 7 Recusas. Cada uma aparece nos pagamentos LIVE da loja no detalhe, com o metodo, o final do cartao e o codigo do motivo. Os 3 aprovados somam R$ 300 e os 10 cartoes ficam abaixo do piso de 20 das Transacoes rapidas, entao esta receita nao levanta Volume, Valor atipico nem Transacoes rapidas. Os mesmos 10 cartoes em TEST nao levantam nada, e 9 cartoes LIVE todos recusados tambem nao: falta uma tentativa para a amostra, e um Pix falho ao lado nao a completa.
 
 4. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `DECLINE_RATE`. `pnpm smoke:operator` executa esta receita na CI.
+
+### Provocar uma Suspeita de Indice de Disputa
+
+O motor tambem levanta uma Suspeita de **Indice de Disputa** (`DISPUTE_RATE`), a loja contestada demais: as Disputas LIVE abertas nos ultimos 30 dias, em qualquer status, divididas pelos cartoes LIVE aprovados nos mesmos 30 dias. Dispara em 1,5%, com ao menos 3 Disputas, qualquer que seja a media da loja (`docs/adr/0017`).
+
+> **A evidencia vem em pontos-base**, como na Taxa de Recusa: medida `10000` sao 100%, piso e limiar `150` sao 1,5%. O `sampleSize` sao os cartoes aprovados. A mesa ja mostra "100% (3 Disputas para 3 cartões aprovados em 30 dias)".
+
+1. Aprove a loja para LIVE como na receita de volume. Use uma loja sem cartoes LIVE, para o numero sair exato.
+2. Com uma key `hk_live_` da loja, faca 3 cartoes de R$ 100 com o Cartao de teste `4000000000000259`, que aprova e e contestado 2 minutos depois:
+
+```bash
+for i in 1 2 3; do
+  curl -s -X POST http://localhost:3000/api/v1/payments \
+    -H "Authorization: Bearer hk_live_xxx" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: suspeita-disputa-$i-$(date +%s)" \
+    -d '{"amount":10000,"paymentMethod":"CREDIT_CARD","card":{"number":"4000000000000259","expMonth":12,"expYear":2030,"cvc":"123","holderName":"ANA RIBEIRO"},"customer":{"name":"Ana Ribeiro"}}' \
+    | node -pe 'const p = JSON.parse(require("fs").readFileSync(0)).payment; `${p.id} ${p.status}`'
+done
+```
+
+3. Espere uns 2 minutos, ate o `DisputeJob` abrir as 3 Disputas, ou volte o marcador no banco como em [Disputa pelo Cartao de teste e pelo prazo](#disputa-pelo-cartao-de-teste-e-pelo-prazo). A simulacao `simulate/dispute` nao serve aqui: ela so vale em TEST.
+4. Espere uma varredura e abra **Suspeitas** na mesa (coluna **Tipo**: "Índice de Disputa"), ou leia `GET /operator/suspicions` como acima.
+
+A Suspeita traz `type` `DISPUTE_RATE`: medida `10000`, media da loja `0`, piso e limiar `150`, referencia `FLOOR`, `sampleSize` `3`, a janela de 30 dias e os ids dos 3 pagamentos disputados. Os 3 cartoes somam R$ 300, entao esta receita nao levanta os outros tipos. Com 2 cartoes contestados nada e levantado, e em TEST tambem nao.
+
+5. Decida pela mesma rota da receita de volume, com motivo; a trilha grava `after.type` `DISPUTE_RATE`. Depois da decisao as mesmas 3 Disputas nao levantam outra: so contam as abertas desde entao, sobre os cartoes aprovados nos 30 dias inteiros. `pnpm smoke:dispute` executa esta receita na CI.
 
 ## CI
 

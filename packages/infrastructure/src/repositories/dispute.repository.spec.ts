@@ -279,6 +279,46 @@ describe('DisputeRepository.summarizeHeld', () => {
   });
 });
 
+describe('DisputeRepository, the reads of the risk engine', () => {
+  const range = {
+    from: new Date('2026-11-06T15:00:00.000Z'),
+    to: new Date('2026-12-06T15:00:00.000Z'),
+  };
+  // LIVE by the opening, in any status: a won Disputa was a contestation too.
+  const where = {
+    storeId: 'store-1',
+    environment: 'LIVE',
+    createdAt: { gte: range.from, lt: range.to },
+  };
+
+  it('lists the disputed payments by opening', async () => {
+    const prisma = {
+      dispute: {
+        findMany: vi.fn().mockResolvedValue([{ paymentId: 'pay-1' }, { paymentId: 'pay-2' }]),
+      },
+    };
+    const repository = new DisputeRepository(prisma as never);
+
+    await expect(repository.liveDisputedPaymentIdsBetween('store-1', range)).resolves.toEqual([
+      'pay-1',
+      'pay-2',
+    ]);
+    expect(prisma.dispute.findMany).toHaveBeenCalledWith({
+      where,
+      select: { paymentId: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  });
+
+  it('counts them with the same filter', async () => {
+    const prisma = { dispute: { count: vi.fn().mockResolvedValue(2) } };
+    const repository = new DisputeRepository(prisma as never);
+
+    await expect(repository.liveOpenedCountBetween('store-1', range)).resolves.toBe(2);
+    expect(prisma.dispute.count).toHaveBeenCalledWith({ where });
+  });
+});
+
 describe('DisputeRepository.findOverdueOpen', () => {
   it('asks for OPEN ones whose deadline is due, oldest deadline first, capped', async () => {
     const now = new Date('2026-12-08T12:00:00.000Z');
