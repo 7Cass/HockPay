@@ -219,6 +219,21 @@ describe('PaymentRepository', () => {
         where: { ...cardWhere, status: PaymentStatus.FAILED },
       });
     });
+
+    it('counts the sales by paidAt, in any status and without the Pix', async () => {
+      const prisma = { payment: { count: vi.fn().mockResolvedValue(12) } };
+      const repository = new PaymentRepository(prisma as never);
+
+      await expect(repository.liveCardSalesCountBetween('store-1', range)).resolves.toBe(12);
+      expect(prisma.payment.count).toHaveBeenCalledWith({
+        where: {
+          storeId: 'store-1',
+          environment: Environment.LIVE,
+          paidAt: { gte: range.from, lt: range.to },
+          paymentMethod: PaymentMethod.CREDIT_CARD,
+        },
+      });
+    });
   });
 });
 

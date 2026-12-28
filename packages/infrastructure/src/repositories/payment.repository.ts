@@ -470,6 +470,12 @@ export class PaymentRepository implements IPaymentRepository {
     return { attempts, declined };
   }
 
+  async liveCardSalesCountBetween(storeId: string, range: TimeRange): Promise<number> {
+    return this.prisma.payment.count({
+      where: { ...this.livePaidWhere(storeId, range), paymentMethod: PaymentMethod.CREDIT_CARD },
+    });
+  }
+
   /** LIVE, por `paidAt` em `[from, to)`, qualquer status. */
   private livePaidWhere(storeId: string, range: TimeRange): Prisma.PaymentWhereInput {
     return {

@@ -52,6 +52,7 @@
           <tbody>
             @for (suspicion of result.data; track suspicion.id) {
               @let view = typeView(suspicion.type);
+              @let windowFormat = windowFormatOf(suspicion.evidence);
               <tr>
                 <td data-col="status">
                   <adm-chip [tone]="statusTone[suspicion.status]">{{
@@ -74,8 +75,8 @@
 
                 <td data-col="window">
                   <span class="adm-num"
-                    >{{ suspicion.evidence.windowStart | date: 'HH:mm' }} –
-                    {{ suspicion.evidence.windowEnd | date: 'HH:mm' }}</span
+                    >{{ suspicion.evidence.windowStart | date: windowFormat }} –
+                    {{ suspicion.evidence.windowEnd | date: windowFormat }}</span
                   >
                 </td>
 

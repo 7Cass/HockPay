@@ -10,6 +10,11 @@ import {
   evaluateDeclineRate,
 } from '../../domain/policies/decline-rate-rule.policy';
 import {
+  DISPUTE_RATE_HISTORY_DAYS,
+  DISPUTE_RATE_WINDOW_MS,
+  evaluateDisputeRate,
+} from '../../domain/policies/dispute-rate-rule.policy';
+import {
   RAPID_PAYMENTS_HISTORY_DAYS,
   RAPID_PAYMENTS_WINDOW_MS,
   evaluateRapidPayments,
@@ -20,6 +25,7 @@ import {
   VOLUME_WINDOW_MS,
   evaluateVolume,
 } from '../../domain/policies/volume-rule.policy';
+import { IDisputeRepository } from '../../domain/repositories/dispute.repository.interface';
 import { IPaymentRepository } from '../../domain/repositories/payment.repository.interface';
 import { TimeRange } from '../../domain/value-objects/time-range.vo';
 
@@ -30,30 +36,35 @@ import { TimeRange } from '../../domain/value-objects/time-range.vo';
 export interface RiskFinding {
   evaluation: RiskEvaluation;
   paymentIds: string[];
-  /** How many attempts a rate came from (docs/adr/0014). `null` but in DECLINE_RATE. */
+  /**
+   * What a rate was divided by (docs/adr/0014): the attempts in DECLINE_RATE,
+   * the sales in DISPUTE_RATE. `null` in the other types.
+   */
   sampleSize: number | null;
+}
+
+/** The ports a rule reads, both in the transaction of the sweep. */
+export interface RiskReads {
+  payments: IPaymentRepository;
+  disputes: IDisputeRepository;
 }
 
 /**
  * One type of Suspicion, as the sweep runs it: how far back its window looks,
- * and how it reads the window and its history through the payments port
- * before applying its pure policy. `null` when the rule does not fire.
+ * and how it reads the window and its history through the ports before applying
+ * its pure policy. `null` when the rule does not fire.
  *
- * Every read is LIVE only and per store (the port promises it). A rule never
+ * Every read is LIVE only and per store (the ports promise it). A rule never
  * reads another type's Suspicions (docs/adr/0012).
  */
 export interface RiskRule {
   windowMs: number;
-  evaluate(
-    payments: IPaymentRepository,
-    storeId: string,
-    window: TimeRange,
-  ): Promise<RiskFinding | null>;
+  evaluate(reads: RiskReads, storeId: string, window: TimeRange): Promise<RiskFinding | null>;
 }
 
 const volume: RiskRule = {
   windowMs: VOLUME_WINDOW_MS,
-  async evaluate(payments, storeId, window) {
+  async evaluate({ payments }, storeId, window) {
     const paid = await payments.liveVolumeBetween(storeId, window);
     const history = await payments.livePaidSummaryBetween(
       storeId,
@@ -67,7 +78,7 @@ const volume: RiskRule = {
 
 const atypicalAmount: RiskRule = {
   windowMs: ATYPICAL_AMOUNT_WINDOW_MS,
-  async evaluate(payments, storeId, window) {
+  async evaluate({ payments }, storeId, window) {
     const largest = await payments.liveLargestPaidBetween(storeId, window);
     const history = await payments.livePaidSummaryBetween(
       storeId,
@@ -90,7 +101,7 @@ const atypicalAmount: RiskRule = {
 
 const rapidPayments: RiskRule = {
   windowMs: RAPID_PAYMENTS_WINDOW_MS,
-  async evaluate(payments, storeId, window) {
+  async evaluate({ payments }, storeId, window) {
     const created = await payments.liveCreatedIdsBetween(storeId, window);
     const historyCount = await payments.liveCreatedCountBetween(
       storeId,
@@ -104,7 +115,7 @@ const rapidPayments: RiskRule = {
 
 const declineRate: RiskRule = {
   windowMs: DECLINE_RATE_WINDOW_MS,
-  async evaluate(payments, storeId, window) {
+  async evaluate({ payments }, storeId, window) {
     const sample = await payments.liveCardAttemptsBetween(storeId, window);
     const history = await payments.liveCardAttemptSummaryBetween(
       storeId,
@@ -122,6 +133,31 @@ const declineRate: RiskRule = {
   },
 };
 
+const disputeRate: RiskRule = {
+  windowMs: DISPUTE_RATE_WINDOW_MS,
+  async evaluate({ payments, disputes }, storeId, window) {
+    const disputedIds = await disputes.liveDisputedPaymentIdsBetween(storeId, window);
+    // The cut of the last Suspicion moves `window.from`, and only the Disputas
+    // follow it: the sales are the 30 whole days (docs/adr/0017).
+    const sales = await payments.liveCardSalesCountBetween(storeId, {
+      from: new Date(window.to.getTime() - DISPUTE_RATE_WINDOW_MS),
+      to: window.to,
+    });
+    const historyRange = riskHistoryRange(window, DISPUTE_RATE_HISTORY_DAYS);
+    const history = {
+      disputes: await disputes.liveOpenedCountBetween(storeId, historyRange),
+      sales: await payments.liveCardSalesCountBetween(storeId, historyRange),
+    };
+
+    const evaluation = evaluateDisputeRate({
+      window: { disputes: disputedIds.length, sales },
+      history,
+    });
+    if (!evaluation?.fires) return null;
+    return { evaluation, paymentIds: disputedIds, sampleSize: sales };
+  },
+};
+
 /**
  * Every type the engine sweeps, one entry each. Keyed by the closed set, so a
  * new type does not compile until it has its rule.
@@ -131,4 +167,5 @@ export const RISK_RULES: Readonly<Record<SuspicionType, RiskRule>> = {
   ATYPICAL_AMOUNT: atypicalAmount,
   RAPID_PAYMENTS: rapidPayments,
   DECLINE_RATE: declineRate,
+  DISPUTE_RATE: disputeRate,
 };

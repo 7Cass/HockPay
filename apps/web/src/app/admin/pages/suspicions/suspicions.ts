@@ -13,6 +13,7 @@ import {
   SUSPICION_REFERENCE_LABEL,
   SUSPICION_STATUS_LABEL,
   suspicionTypeView,
+  suspicionWindowFormat,
   type SuspicionVerdict,
   VERDICT_STATUS,
 } from '../../domain/suspicion';
@@ -102,6 +103,7 @@ export class OperatorSuspicionsPage implements OnInit, OnDestroy {
   private routeSub?: Subscription;
 
   protected readonly typeView = suspicionTypeView;
+  protected readonly windowFormatOf = suspicionWindowFormat;
   protected readonly referenceLabel = SUSPICION_REFERENCE_LABEL;
   protected readonly verdicts = VERDICTS;
 

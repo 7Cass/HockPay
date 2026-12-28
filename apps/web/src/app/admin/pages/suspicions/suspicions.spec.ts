@@ -257,6 +257,69 @@ describe('OperatorSuspicionsPage', () => {
     expect(el.querySelector('adm-page-state')?.textContent).toContain('Nenhuma Suspeita aberta');
   });
 
+  /** 3 Disputas over 10 approved cards, in a window of 30 days. */
+  function disputeRate(evidence: Partial<OperatorSuspicion['evidence']> = {}): OperatorSuspicion {
+    return suspicion({
+      type: 'DISPUTE_RATE',
+      evidence: {
+        ...suspicion().evidence,
+        // Basis points: 3000 is 30%, 150 is 1,5%.
+        measure: 3000,
+        storeAverage: 325,
+        floor: 150,
+        threshold: 150,
+        reference: 'FLOOR',
+        windowStart: '2026-11-06T15:00:00.000Z',
+        windowEnd: '2026-12-06T15:00:00.000Z',
+        sampleSize: 10,
+        paymentIds: ['pay-p1', 'pay-p2', 'pay-p3'],
+        ...evidence,
+      },
+    });
+  }
+
+  it('shows a dispute rate in percent, with its numbers, and its window in dates', async () => {
+    await open('/operator/suspicions', [disputeRate(), suspicion({ id: 'suspicion-volume' })]);
+
+    const [dispute, volume] = Array.from(el.querySelectorAll('tbody tr'));
+    expect(cell(dispute, 'type')).toBe('Índice de Disputa');
+    expect(cell(dispute, 'measure')).toBe('30% (3 Disputas para 10 cartões aprovados em 30 dias)');
+    expect(cell(dispute, 'average')).toBe('3,25% em 30 dias');
+    expect(cell(dispute, 'floor')).toBe('1,5%');
+    expect(cell(dispute, 'threshold')).toBe('1,5%');
+    expect(cell(dispute, 'reference')).toBe('Piso');
+    expect(cell(dispute, 'payments')).toBe('3');
+    expect(cell(dispute, 'window')).toBe('06/11/26 – 06/12/26');
+    // The other types keep the hours.
+    expect(cell(volume, 'window')).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
+  });
+
+  it('reads a dispute rate with no approved card, and with a single one', async () => {
+    await open('/operator/suspicions', [
+      disputeRate({ measure: 10000, sampleSize: 0 }),
+      { ...disputeRate({ measure: 10000, sampleSize: 1 }), id: 'suspicion-single' },
+    ]);
+
+    const [none, single] = Array.from(el.querySelectorAll('tbody tr'));
+    expect(cell(none, 'measure')).toBe('100% (3 Disputas para 0 cartões aprovados em 30 dias)');
+    expect(cell(single, 'measure')).toBe('100% (3 Disputas para 1 cartão aprovado em 30 dias)');
+  });
+
+  it('keeps the hours in a window of exactly one day, and goes to dates past it', async () => {
+    const day = { windowStart: '2026-12-05T15:00:00.000Z', windowEnd: '2026-12-06T15:00:00.000Z' };
+    await open('/operator/suspicions', [
+      disputeRate(day),
+      {
+        ...disputeRate({ ...day, windowStart: '2026-12-05T14:59:59.999Z' }),
+        id: 'suspicion-longer',
+      },
+    ]);
+
+    const [oneDay, longer] = Array.from(el.querySelectorAll('tbody tr'));
+    expect(cell(oneDay, 'window')).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
+    expect(cell(longer, 'window')).toBe('05/12/26 – 06/12/26');
+  });
+
   it('shows a type it does not know by its code, with the bare numbers, and keeps the list', async () => {
     await open('/operator/suspicions', [
       suspicion({

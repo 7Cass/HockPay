@@ -183,6 +183,13 @@ export interface IPaymentRepository {
 
   /** Same filter as `liveCardAttemptsBetween`: how many and how many declined. */
   liveCardAttemptSummaryBetween(storeId: string, range: TimeRange): Promise<CardAttemptCount>;
+
+  /**
+   * How many of the store's LIVE credit cards were approved in `[from, to)`:
+   * the filter of `liveVolumeBetween`, by `paidAt` and in any later status,
+   * without the Pix.
+   */
+  liveCardSalesCountBetween(storeId: string, range: TimeRange): Promise<number>;
 }
 
 export interface LiveCardAttempts {

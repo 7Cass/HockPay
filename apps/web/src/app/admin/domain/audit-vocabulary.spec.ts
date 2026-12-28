@@ -42,6 +42,13 @@ describe('audit vocabulary', () => {
         verdict: 'DISMISSED',
       }),
     ).toContainEqual({ field: 'Tipo', before: '—', after: 'Taxa de Recusa' });
+    expect(
+      readableChanges(null, {
+        suspicionId: 'suspicion-5',
+        type: 'DISPUTE_RATE',
+        verdict: 'CONFIRMED',
+      }),
+    ).toContainEqual({ field: 'Tipo', before: '—', after: 'Índice de Disputa' });
   });
 
   it('names the decisions on a Disputa, and reads the outcome, the amount and the ledger', () => {

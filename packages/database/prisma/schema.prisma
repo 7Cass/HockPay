@@ -90,12 +90,13 @@ enum StoreLiveStatus {
 // Antifraude (docs/adr/0011). Conjuntos fechados, espelhados no dominio. O
 // tipo diz a unidade da evidencia (docs/adr/0012): centavos no VOLUME e no
 // ATYPICAL_AMOUNT, centesimos de pagamento no RAPID_PAYMENTS, pontos-base no
-// DECLINE_RATE (docs/adr/0014).
+// DECLINE_RATE (docs/adr/0014) e no DISPUTE_RATE (docs/adr/0017).
 enum SuspicionType {
   VOLUME
   ATYPICAL_AMOUNT
   RAPID_PAYMENTS
   DECLINE_RATE
+  DISPUTE_RATE
 }
 
 enum SuspicionStatus {

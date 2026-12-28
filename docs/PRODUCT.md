@@ -91,6 +91,8 @@ Suspeita, numa loja aprovada e sem historico (passo a passo em
 - **Transacoes rapidas**: 20 Pix criados em LIVE, mesmo sem pagar.
 - **Taxa de Recusa**: 10 cartoes LIVE, 7 com Cartoes de teste que recusam e 3
   com os que aprovam.
+- **Indice de Disputa**: 3 cartoes LIVE com o Cartao de teste que aprova e e
+  contestado 2 minutos depois.
 
 Nada disso aparece para o lojista, e nenhum pagamento e recusado.
 
@@ -123,8 +125,8 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
 5. A trilha e legivel na propria mesa. Toda decisao esta la, com quem decidiu, o
    motivo, o antes e o depois.
 6. A pagina **Suspeitas** lista o que o motor de risco levantou sobre o LIVE
-   das lojas aprovadas, em quatro tipos independentes. Cada um compara a janela
-   recente com a historia da loja nos 30 dias anteriores e dispara quando chega
+   das lojas aprovadas, em cinco tipos independentes. Quatro comparam a janela
+   recente com a historia da loja nos 30 dias anteriores e disparam ao chegar
    ao maior entre um multiplo da media e um piso, que vale para quem nao tem
    historico: **Volume** (valor pago na ultima hora; 5 vezes a media por hora
    ou R$ 5.000), **Valor atipico** (maior pagamento pago na ultima hora; 10
@@ -132,8 +134,10 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    criados nos ultimos 10 minutos, em qualquer status; 5 vezes a media por 10
    minutos ou 20) e **Taxa de Recusa** (parte recusada das tentativas de cartao
    da ultima hora, so com ao menos 10 tentativas; 2 vezes a taxa da loja ou
-   50%). Cada Suspeita traz o tipo e a evidencia como estava quando foi
-   levantada. O motor so sinaliza: quem age e o operador, pelos poderes que ja
+   50%). O quinto, **Indice de Disputa**, divide as Disputas abertas em 30 dias
+   pelos cartoes aprovados nos mesmos 30 dias e dispara em 1,5%, com ao menos 3
+   Disputas, qualquer que seja a media da loja. Cada Suspeita traz o tipo e a
+   evidencia como estava quando foi levantada. O motor so sinaliza: quem age e o operador, pelos poderes que ja
    existem. O operador confirma ou descarta cada Suspeita, com
    motivo, e o veredito entra na trilha; confirmar nao suspende a loja. Cada item
    leva a investigar a loja, e o detalhe da loja mostra todas as Suspeitas dela,
@@ -176,7 +180,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Alerts                          | Pronto para configuracao operacional basica.                                                                                                                                                                                                |
 | Products/catalog                | Pronto como catalogo opcional para checkout sessions.                                                                                                                                                                                       |
 | Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista.                                                                                                                                      |
-| Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa (com o historico no detalhe da loja) e trilha. Sem papeis. |
+| Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas, Taxa de Recusa e Indice de Disputa (com o historico no detalhe da loja) e trilha. Sem papeis. |
 | Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao.                                                                                                                                                       |
 | Marketplace/split/multi-seller  | Fora do produto atual.                                                                                                                                                                                                                      |
 
@@ -184,7 +188,7 @@ se uma rota futura devolver qualquer um dos dois.
 
 - Hockpay nao movimenta dinheiro real.
 - Nao ha Pix real, adquirencia real, payout bancario real ou liquidacao externa.
-- Cartao de credito e so a vista e decidido pelo Cartao de teste: nenhum cartao de verdade entra, e nao ha parcelamento, pre-autorizacao, 3DS nem chargeback. Boleto e debito aparecem no modelo, mas a API os recusa.
+- Cartao de credito e so a vista e decidido pelo Cartao de teste: nenhum cartao de verdade entra, e nao ha parcelamento, pre-autorizacao nem 3DS. O chargeback e a Disputa, tambem simulada: nao ha emissor de verdade. Boleto e debito aparecem no modelo, mas a API os recusa.
 - Qualquer promessa publica deve deixar claro que o produto atual e simulador/dev tooling.
 
 ## Indicadores de Sucesso

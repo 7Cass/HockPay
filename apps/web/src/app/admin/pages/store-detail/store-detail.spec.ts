@@ -348,6 +348,41 @@ describe('OperatorStoreDetail', () => {
       expect(cell(decline, 'payments')).toBe('9');
     });
 
+    it('shows a dispute rate in percent, with its numbers, and its window in dates', async () => {
+      await open({}, [
+        suspicion({
+          id: 's-dispute',
+          type: 'DISPUTE_RATE',
+          evidence: {
+            ...suspicion().evidence,
+            // The store average is above the floor, and the floor still rules.
+            measure: 3000,
+            storeAverage: 325,
+            floor: 150,
+            threshold: 150,
+            reference: 'FLOOR',
+            windowStart: '2026-11-06T15:00:00.000Z',
+            windowEnd: '2026-12-06T15:00:00.000Z',
+            sampleSize: 10,
+            paymentIds: ['pay-p1', 'pay-p2', 'pay-p3'],
+          },
+        }),
+        suspicion({ id: 's-volume' }),
+      ]);
+
+      const [dispute, volume] = suspicionRows();
+      expect(cell(dispute, 'type')).toBe('Índice de Disputa');
+      expect(cell(dispute, 'measure')).toBe(
+        '30% (3 Disputas para 10 cartões aprovados em 30 dias)',
+      );
+      expect(cell(dispute, 'average')).toBe('3,25% em 30 dias');
+      expect(cell(dispute, 'floor')).toBe('1,5%');
+      expect(cell(dispute, 'threshold')).toBe('1,5%');
+      expect(cell(dispute, 'reference')).toBe('Piso');
+      expect(cell(dispute, 'window')).toBe('06/11/26 – 06/12/26');
+      expect(cell(volume, 'window')).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
+    });
+
     it('shows a type it does not know by its code, with the bare numbers, and keeps the table', async () => {
       await open({}, [
         suspicion({
