@@ -521,6 +521,34 @@ describe('OperatorInvestigation', () => {
     expect(sheet.textContent).toContain('stolen_card');
   });
 
+  describe('expected release', () => {
+    const zone = process.env['TZ'];
+
+    afterEach(() => {
+      if (zone === undefined) delete process.env['TZ'];
+      else process.env['TZ'] = zone;
+    });
+
+    it('shows on the timeline the day in Brasilia, in a browser of another zone', async () => {
+      // A virada de 30/12 em Brasília: em Manaus ainda é 29/12, 23h.
+      const expectedReleaseAt = '2026-12-30T03:00:00.000Z';
+      process.env['TZ'] = 'America/Manaus';
+      expect(new Date(expectedReleaseAt).getDate()).toBe(29);
+
+      await openTimelineOf({ status: 'CONFIRMED', expectedReleaseAt });
+
+      const fact = el.querySelector('adm-sheet [data-testid="expected-release"]')!;
+      expect(fact.textContent).toContain('Liberação prevista');
+      expect(fact.textContent).toContain('30/12/26');
+    });
+
+    it('leaves it out of a payment that has no date', async () => {
+      await openTimelineOf({ status: 'PENDING' });
+
+      expect(el.querySelector('[data-testid="expected-release"]')).toBeNull();
+    });
+  });
+
   it('refunds an approved card payment from its timeline, as it refunds a Pix', async () => {
     await openTimelineOf({
       status: 'CONFIRMED',

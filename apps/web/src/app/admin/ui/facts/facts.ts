@@ -10,7 +10,7 @@ import { Component, booleanAttribute, input } from '@angular/core';
  *   </adm-facts>
  *
  * A grade se ajusta sozinha à largura: `auto-fit` com mínimo de 11rem, que é o
- * ponto em que "Prazo de liquidação" ainda cabe numa linha só.
+ * ponto em que "Prazo de liberação" ainda cabe numa linha só.
  */
 @Component({
   selector: 'adm-facts',

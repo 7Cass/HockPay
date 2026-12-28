@@ -27,7 +27,8 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 1. Merchant cria conta, store e API key TEST.
 2. Integrador chama `POST /api/v1/payments` com `Idempotency-Key`.
 3. Em TEST, confirma ou falha o pagamento por endpoint de simulacao.
-4. Dashboard mostra payment, timeline, receipt quando aplicavel, saldo e transaction.
+4. Dashboard mostra payment, timeline, receipt quando aplicavel, saldo e transaction,
+   e no pagamento confirmado a data prevista da **Liberacao**, que nao muda mais.
 5. Worker entrega webhook assinado ao integrador.
 
 ### Cartao de credito por API
@@ -38,7 +39,8 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
    `FAILED` com o motivo da **Recusa** (`insufficient_funds`, `incorrect_cvc`...).
    Cartao mal formado ou fora do catalogo e `422`, erro de quem integra.
 3. O aprovado entra no saldo a liberar com a taxa e o prazo da loja, como o Pix,
-   e sai `payment.confirmed`; o recusado sai `payment.failed`.
+   com a data prevista da **Liberacao** em `expectedReleaseAt`, e sai
+   `payment.confirmed`; o recusado sai `payment.failed`.
 4. Funciona igual em LIVE numa loja aprovada: LIVE tambem e simulado, e o
    catalogo e o mesmo. Do cartao o Hockpay guarda so a **Bandeira**, o final e a
    validade.
@@ -116,9 +118,9 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
 2. A fila de habilitacao mostra as lojas que pediram LIVE. A mesa aprova,
    rejeita ou suspende, sempre com motivo escrito.
 3. No detalhe da loja, a mesa ajusta a condicao comercial -- taxa percentual,
-   taxa fixa e prazo de liquidacao -- **como um objeto so**, com o antes e o
-   depois visiveis. A mudanca vale para cobranca futura: o que ja foi cobrado
-   guarda a taxa do dia em que foi cobrado.
+   taxa fixa e **Prazo de liberacao** -- **como um objeto so**, com o antes e o
+   depois visiveis. A mudanca vale so para pagamento novo: o que ja existe
+   guarda a taxa e o prazo com que nasceu.
 4. Para investigar um chamado, a mesa le pagamento, timeline, saldo, extrato e
    entrega de webhook daquela loja, escolhendo o ambiente explicitamente. Abrir
    a loja ja deixa `store.investigated` na trilha.
@@ -179,7 +181,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Withdrawals simulados           | Pronto para API e dashboard, em TEST ou LIVE.                                                                                                                                                                                               |
 | Alerts                          | Pronto para configuracao operacional basica.                                                                                                                                                                                                |
 | Products/catalog                | Pronto como catalogo opcional para checkout sessions.                                                                                                                                                                                       |
-| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; fee/settlement read-only para o lojista.                                                                                                                                      |
+| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; taxa e prazo so de leitura para ele.                                                                                                                                          |
 | Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas, Taxa de Recusa e Indice de Disputa (com o historico no detalhe da loja) e trilha. Sem papeis. |
 | Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao.                                                                                                                                                       |
 | Marketplace/split/multi-seller  | Fora do produto atual.                                                                                                                                                                                                                      |

@@ -84,6 +84,8 @@ export class ListPaymentsResponseDto {
     checkoutUrl?: string;
     expiresAt?: Date;
     paidAt?: Date;
+    /** Quando a Liberacao esta prevista; ausente ate a confirmacao. */
+    expectedReleaseAt?: Date;
     releasedAt?: Date;
     failedReason?: string;
     failedAt?: Date;

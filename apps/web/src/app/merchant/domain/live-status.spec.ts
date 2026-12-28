@@ -64,7 +64,7 @@ describe('condições comerciais em uma linha', () => {
     expect(feeLine(2, 0)).toContain('2,00%');
   });
 
-  it('diz a liquidação em palavras', () => {
+  it('diz o Prazo de liberação em palavras', () => {
     expect(settlementLine(0)).toBe('No mesmo dia');
     expect(settlementLine(1)).toBe('Em 1 dia');
     expect(settlementLine(30)).toBe('Em 30 dias');

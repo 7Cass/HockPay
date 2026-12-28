@@ -21,7 +21,7 @@ const STATUS = [
   { value: '', label: 'Todos os status' },
   { value: 'PENDING', label: 'Pendente' },
   { value: 'CONFIRMED', label: 'Confirmado' },
-  { value: 'RELEASED', label: 'Liquidado' },
+  { value: 'RELEASED', label: 'Liberado' },
   { value: 'FAILED', label: 'Falhou' },
   { value: 'EXPIRED', label: 'Expirado' },
   { value: 'REFUNDED', label: 'Estornado' },

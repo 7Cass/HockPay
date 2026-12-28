@@ -502,6 +502,7 @@ export class PaymentLinkRepository implements IPaymentLinkRepository {
       items: this.toLineItems(payment.items ?? []),
       expiresAt: payment.expiresAt ?? undefined,
       paidAt: payment.paidAt ?? undefined,
+      expectedReleaseAt: payment.expectedReleaseAt ?? undefined,
       releasedAt: payment.releasedAt ?? undefined,
       failedReason: payment.failedReason ?? undefined,
       failedAt: payment.failedAt ?? undefined,

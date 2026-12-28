@@ -43,6 +43,7 @@ import {
   CustomerCollectionMode,
   DomainError,
   Environment,
+  expectedReleaseDate,
   ExpirePaymentUseCase,
   FailPaymentLinkUseCase,
   FailPaymentUseCase,
@@ -78,8 +79,8 @@ const DAY = 24 * HOUR;
 const BRT_OFFSET = 3 * HOUR;
 /** TTL padrao da cobranca Pix na CreatePaymentUseCase. */
 const PIX_TTL = 30 * MINUTE;
-/** `Store.settlementDays` padrao: confirmado vira disponivel em D+30. */
-const SETTLEMENT_DAYS = 30;
+/** Prazo de liberacao padrao da loja: cada pagamento nasce com ele e cai 30 dias corridos depois. */
+const RELEASE_DAYS = 30;
 /**
  * Folga da janela de deslocamento: o que foi gravado ate 3 s antes da operacao
  * ainda conta como dela. Cobre o relogio do Postgres (VM do Docker) um pouco
@@ -998,11 +999,13 @@ async function seed(prisma, args, password) {
   const updateProduct = new UpdateProductUseCase(productRepository);
 
   // ── Viagem no tempo ───────────────────────────────────────────────────────
-  // Duas colunas ficam de fora de proposito, porque o worker age sobre elas
+  // Tres colunas ficam de fora de proposito. O worker age sobre duas delas
   // enquanto o replay ainda esta no passado: `expires_at` (a varredura
-  // expiraria um pagamento entre a criacao e a confirmacao) e `payments.paid_at`
-  // (o settlement, que em dev roda a cada 30 s, liberaria todo confirmado com
-  // mais de D+30 no instante em que ele nasce). As duas recebem o valor
+  // expiraria um pagamento entre a criacao e a confirmacao) e
+  // `payments.expected_release_at` (o SettlementJob liberaria todo confirmado
+  // com a data ja vencida no instante em que ele nasce; ate o acabamento ela
+  // fica 30 dias a frente de hoje). A terceira, `payments.paid_at`, espera
+  // junto, porque a data prevista e contada dela. Todas recebem o valor
   // planejado no acabamento, em `settlePaidAt` e `settleExpirations`.
   const byStore = Prisma.sql`store_id = ${storeId}`;
   const byPayment = Prisma.sql`payment_id IN (SELECT id FROM payments WHERE store_id = ${storeId})`;
@@ -1349,9 +1352,10 @@ async function seed(prisma, args, password) {
     plannedPaidAt.set(payment.id, paidAt);
     bump('confirmados');
 
-    // Libera no primeiro 00:00 depois de D+30, como o settlement de producao
-    // (o padrao do cron e meia-noite; em dev ele roda a cada 30 s).
-    const releaseAt = localDayStart(paidAt + SETTLEMENT_DAYS * DAY) + DAY + int(1, 40) * MINUTE;
+    // Libera logo depois da data prevista, a virada do dia em Brasilia: o
+    // SettlementJob roda a cada 15 minutos por padrao.
+    const expectedAt = expectedReleaseDate(new Date(paidAt), RELEASE_DAYS).getTime();
+    const releaseAt = expectedAt + int(1, 15) * MINUTE;
     timeline.at(releaseAt, 'payment.release', async () => {
       if (payments.get(payment.id)?.status !== 'CONFIRMED') return;
       await travel(releaseAt, (rid) =>
@@ -1835,7 +1839,7 @@ async function seed(prisma, args, password) {
     });
   }
 
-  for (let at = dayAt(SETTLEMENT_DAYS + int(2, 5)); at < horizon; at += between(5, 9) * DAY) {
+  for (let at = dayAt(RELEASE_DAYS + int(2, 5)); at < horizon; at += between(5, 9) * DAY) {
     let when = localDayStart(at);
     while ([0, 6].includes(localParts(when + 12 * HOUR).weekday)) when += DAY;
     const morning = when + 10 * HOUR + int(0, 80) * MINUTE;
@@ -1963,8 +1967,10 @@ async function seed(prisma, args, password) {
 
   // ── Acabamento ────────────────────────────────────────────────────────────
   await settlePaidAt();
-  // O settlement do worker (a cada 30 s em dev) libera agora o que passou de
-  // D+30 sem a liberacao ter caido no replay: essa volta entra no retrato.
+  // Sobra vencido so o que o replay nao chegou a liberar, como a data de hoje
+  // numa execucao logo depois da meia-noite. Com o SettlementJob a cada 30 s,
+  // como o README do worker sugere em dev, ele libera agora e entra no retrato;
+  // no padrao de 15 minutos, pode liberar depois, com entrega de verdade.
   await new Promise((resolve) => setTimeout(resolve, 35 * SECOND));
   await settleExpirations();
   await renumberReceipts();
@@ -1980,24 +1986,43 @@ async function seed(prisma, args, password) {
   // ── Funcoes de acabamento ─────────────────────────────────────────────────
 
   /**
-   * O `paid_at` de cada confirmado, que ficou no agora durante o replay. Daqui
-   * em diante o settlement do worker volta a enxergar esses pagamentos: o que
-   * passou de D+30 sem ter a liberacao caido no replay, ele libera agora.
+   * O `paid_at` de cada confirmado, que ficou no agora durante o replay, e a
+   * data prevista da Liberacao contada dele. As duas mudam no mesmo UPDATE:
+   * daqui em diante o SettlementJob volta a enxergar o que ja venceu, e nao
+   * pode ver uma sem a outra.
    */
   async function settlePaidAt() {
-    const entries = [...plannedPaidAt];
-    // GREATEST: link pago nasce e confirma na mesma operacao, e o `created_at`
-    // deslocado fica milissegundos depois do instante planejado.
-    for (let i = 0; i < entries.length; i += 200) {
-      await prisma.$transaction(
-        entries
-          .slice(i, i + 200)
-          .map(
-            ([id, at]) =>
-              prisma.$executeRaw`UPDATE payments SET paid_at = GREATEST(${utcTimestamp(new Date(at))}, created_at) WHERE id = ${id}`,
-          ),
-      );
+    const confirmed = await prisma.payment.findMany({
+      where: { storeId, paidAt: { not: null } },
+      select: { id: true, createdAt: true, releaseDays: true },
+    });
+    // Sem data planejada, o passo falhou depois de confirmar: fica como nasceu.
+    const planned = confirmed.filter(({ id }) => plannedPaidAt.has(id));
+    const updates = planned.map(({ id, createdAt, releaseDays }) => {
+      // Link pago nasce e confirma na mesma operacao, e o `created_at`
+      // deslocado fica milissegundos depois do instante planejado.
+      const paidAt = new Date(Math.max(plannedPaidAt.get(id), createdAt.getTime()));
+      const expectedReleaseAt = expectedReleaseDate(paidAt, releaseDays);
+      return prisma.$executeRaw`
+        UPDATE payments
+        SET paid_at = ${utcTimestamp(paidAt)}, expected_release_at = ${utcTimestamp(expectedReleaseAt)}
+        WHERE id = ${id}`;
+    });
+    for (let i = 0; i < updates.length; i += 200) {
+      await prisma.$transaction(updates.slice(i, i + 200));
     }
+
+    // Os eventos do pagamento retratam as duas datas, e as entregas de webhook
+    // do passado saem deles.
+    await prisma.$executeRaw`
+      UPDATE outbox_events AS e
+      SET payload = e.payload || jsonb_build_object(
+        'paidAt', to_char(p.paid_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'expectedReleaseAt', to_char(p.expected_release_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+      FROM payments AS p
+      WHERE p.store_id = ${storeId}
+        AND e.aggregate_type = 'Payment' AND e.aggregate_id = p.id
+        AND e.payload->>'expectedReleaseAt' IS NOT NULL`;
   }
 
   /** O vencimento de cada coisa, agora que nada mais depende dele estar no futuro. */
@@ -2091,7 +2116,7 @@ async function seed(prisma, args, password) {
    *
    * O retrato dos eventos sai antes de a inbox existir, e so com o que ja foi
    * processado: evento processado nunca e redespachado. O que nasce depois --
-   * a liberacao que o settlement faz agora, por exemplo -- o worker entrega de
+   * a liberacao que o SettlementJob faz agora, por exemplo -- o worker entrega de
    * verdade, e uma entrega sintetica por cima colidiria com a real.
    */
   async function seedWebhooksAndAlerts() {

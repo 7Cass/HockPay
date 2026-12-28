@@ -6,6 +6,7 @@ import {
   describeResponse as describe,
   errorCode,
   formatError,
+  pollUntil,
   sleep,
 } from './smoke/lib/smoke-utils.mjs';
 
@@ -347,6 +348,115 @@ async function scenarioCommercialTerms(ctx) {
   check(
     old?.payment?.fee === 165,
     `The payment charged before the change now has fee ${old?.payment?.fee}; expected the 165 snapshot.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Liberacao automatica: a data prevista e fixada na confirmacao
+// ---------------------------------------------------------------------------
+
+/**
+ * A virada do dia em Brasilia, 30 dias corridos depois de `paidAt`. A conta e
+ * refeita aqui de proposito, com o -03:00 escrito a mao, para nao afirmar "o
+ * que o core disser".
+ */
+function thirtyDaysAhead(paidAt) {
+  const brasilia = new Date(Date.parse(paidAt) - 3 * 60 * 60 * 1000);
+  return new Date(
+    Date.UTC(
+      brasilia.getUTCFullYear(),
+      brasilia.getUTCMonth(),
+      brasilia.getUTCDate() + 30,
+      3, // 00:00 em Brasilia
+    ),
+  ).toISOString();
+}
+
+async function scenarioAutomaticRelease() {
+  step('3b. Release: a store and a desk of its own, with the default 30 days');
+  // Loja e operador proprios: o saldo da loja principal e a trilha do operador
+  // A sao contados linha a linha nas secoes seguintes.
+  const operator = await createOperator('release');
+  const desk = operator.client;
+  await desk.ok('/operator/auth/login', {
+    method: 'POST',
+    body: { email: operator.email, password: operator.password },
+  });
+  const merchant = await createMerchant('release');
+  const storeId = await createStore(merchant, 'release');
+  const apiKey = await createApiKey(merchant, 'TEST');
+  const read = async (paymentId) => {
+    const { payment } = await new Client('read payment').ok(`/payments/${paymentId}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    return payment;
+  };
+  const checkThirtyDays = (payment, label) =>
+    check(
+      payment.status === 'CONFIRMED' &&
+        payment.expectedReleaseAt === thirtyDaysAhead(payment.paidAt) &&
+        payment.releasedAt === undefined,
+      `${label} is ${JSON.stringify(payment)}; expected CONFIRMED with expectedReleaseAt ${thirtyDaysAhead(payment.paidAt)}.`,
+    );
+
+  step('3b. Release: a confirmed Pix gets its date, a pending one has none yet');
+  const oldId = await confirmedPix(apiKey, 'release-old', 10000);
+  const before = await read(oldId);
+  checkThirtyDays(before, 'The Pix confirmed under 30 days');
+  const pending = await charge(apiKey, 'release-pending', 10000);
+  check(
+    pending.status === 201 &&
+      pending.body.payment.status === 'PENDING' &&
+      pending.body.payment.expectedReleaseAt === undefined,
+    `The pending charge answered ${describe(pending)}; expected 201 PENDING without expectedReleaseAt.`,
+  );
+
+  step('3b. Release: the desk shortens the term to 0 days');
+  const updated = await desk.ok(`/operator/stores/${storeId}/commercial-terms`, {
+    method: 'POST',
+    body: { feePercent: 1.5, feeFixed: 15, settlementDays: 0, reason: `smoke release ${runId}` },
+  });
+  check(
+    updated?.store?.settlementDays === 0,
+    `Commercial terms update returned ${JSON.stringify(updated?.store)}; expected settlementDays 0.`,
+  );
+
+  // Confirmado antes do Pix de 0 dias: a execucao do job que liberar aquele ja
+  // tera encontrado este confirmado.
+  step('3b. Release: the Pix born before the change keeps 30 days when confirmed after it');
+  const pendingId = pending.body.payment.id;
+  await new Client('confirm release-pending').ok(`/dev/simulate/${pendingId}/confirm`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  checkThirtyDays(await read(pendingId), 'The Pix born under 30 days');
+
+  step('3b. Release: the worker alone releases a new Pix, without the release simulation');
+  const newId = await confirmedPix(apiKey, 'release-new', 10000);
+  const released = await pollUntil(
+    'The automatic release of a 0-day Pix (is the worker up with WORKER_CRON_SETTLEMENT?)',
+    () => read(newId),
+    (payment) => payment.status === 'RELEASED',
+  );
+  check(
+    released.expectedReleaseAt === released.paidAt &&
+      Date.parse(released.releasedAt) >= Date.parse(released.expectedReleaseAt),
+    `The 0-day Pix is ${JSON.stringify(released)}; expected expectedReleaseAt equal to paidAt, and releasedAt not before it.`,
+  );
+
+  step('3b. Release: the payments from before the change stay pending, with the same date');
+  const after = await read(oldId);
+  checkThirtyDays(after, 'The Pix confirmed before the change');
+  check(
+    after.expectedReleaseAt === before.expectedReleaseAt,
+    `The change of terms moved expectedReleaseAt from ${before.expectedReleaseAt} to ${after.expectedReleaseAt}.`,
+  );
+  checkThirtyDays(await read(pendingId), 'The Pix born before the change');
+  // 10.000 a 1,5% + 15 -> liquido 9.835: um liberado, dois ainda pendentes.
+  const balance = await merchantBalance(merchant);
+  check(
+    balance.available === 9835 && balance.pending === 19670 && balance.blocked === 0,
+    `The balance is ${JSON.stringify(balance)}; expected available 9835, pending 19670, blocked 0.`,
   );
 }
 
@@ -1769,6 +1879,7 @@ async function run() {
   await scenarioAuthBoundary(ctx);
   await scenarioLiveEnablement(ctx);
   await scenarioCommercialTerms(ctx);
+  await scenarioAutomaticRelease();
   await scenarioInvestigation(ctx);
   await scenarioMoney(ctx);
   await scenarioTrail(ctx);

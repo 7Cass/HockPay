@@ -81,7 +81,7 @@ API e worker aceitam `REDIS_URL` somente, `REDIS_HOST`/`REDIS_PORT` somente, ou 
 | `REDIS_URL` ou `REDIS_HOST` / `REDIS_PORT` | BullMQ, locks distribuídos, jobs e health readiness                                                  | `redis://localhost:6379` ou `localhost` / `6379` |
 | `WORKER_CRON_OUTBOX_DISPATCHER`            | Dispatcher de outbox                                                                                 | `*/10 * * * * *`                                 |
 | `WORKER_CRON_PAYMENT_EXPIRATION`           | Expiração de pagamentos pendentes                                                                    | `* * * * *`                                      |
-| `WORKER_CRON_SETTLEMENT`                   | Settlement simulado                                                                                  | `0 0 * * *`                                      |
+| `WORKER_CRON_SETTLEMENT`                   | Liberacao simulada, pela data prevista de cada pagamento; em dev, `*/30 * * * * *`                   | `*/15 * * * *`                                   |
 | `WORKER_CRON_WITHDRAWAL_PROCESSING`        | Processamento de saques simulados                                                                    | `*/15 * * * * *`                                 |
 | `WORKER_CRON_CLEANUP_LOGS`                 | Limpeza de logs                                                                                      | `0 3 * * *`                                      |
 | `WORKER_CRON_CLEANUP_IDEMPOTENCY_KEYS`     | Limpeza de chaves idempotentes                                                                       | `0 4 * * *`                                      |
@@ -207,7 +207,7 @@ Suites suportadas por `HOCKPAY_SMOKE_SUITE`: `p0`, `payment-link`, `p3`, `studyc
 | `pnpm run smoke:webhook-isolation`             | Um destino pendurado com 50 eventos na fila nao atrasa a entrega de outra loja; o circuito do destino travado abre. Precisa de worker.                                                                                                                                                                                                                           |
 | `pnpm run smoke:card`                          | Cartao pela API: cada Cartao de teste, o vencido, os 422, o replay, as 409 e o `release`, o saldo, o estorno, o checkout pela API (Recusa que deixa a sessao aberta, aprovado que a fecha), os webhooks sem numero nem CVV, LIVE aprovado e nao aprovado e o Valor atipico. Precisa de worker.                                                                   |
 | `pnpm run smoke:dispute`                       | Disputa: abertura simulada (valor, tarifa, negativo, bloqueado), as 409, a Evidencia com replay, ganho e perda, estorno apos cada desfecho, o saque recusado e `NEGATIVE_COMPENSATED`, os webhooks `dispute.*`, a decisao da mesa e a recusa de decidir `OPEN`, o isolamento TEST/LIVE, o `DisputeJob` (cartao `4000000000000259`, o prazo) e a Suspeita de Indice de Disputa. Precisa de worker. |
-| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, leituras de investigacao, saque e estorno pela loja, trilha e as receitas de Suspeita, menos a de Indice de Disputa (`smoke:dispute`). Precisa de worker.                                                                                                                         |
+| `pnpm run smoke:operator`                      | Mesa do operador contra a API e o banco reais: fronteira de autenticacao, habilitacao LIVE, condicao comercial, Liberacao automatica pela data prevista, leituras de investigacao, saque e estorno pela loja, trilha e as receitas de Suspeita, menos a de Indice de Disputa (`smoke:dispute`). Precisa de worker. |
 | `pnpm run smoke:environment`                   | Seletor TEST/LIVE: troca, persistencia, leituras e escritas no ledger da sessao e a fronteira entre ambientes.                                                                                                                                                                                                                                                   |
 | `pnpm run smoke:p3:visual`                     | Dados para dashboard: payments em estados principais, receipt, timeline e financials.                                                                                                                                                                                                                                                                            |
 | `pnpm run smoke:studycase:mediakit`            | Demo integrada com checkout hospedado, webhook assinado e estado final renderizavel.                                                                                                                                                                                                                                                                             |
@@ -330,7 +330,7 @@ curl -X POST http://localhost:3000/api/v1/payments \
   }'
 ```
 
-O liquido entra no saldo a liberar com a taxa da condicao comercial da loja e e liberado no prazo dela, como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
+O liquido entra no saldo a liberar com a taxa da condicao comercial da loja e e liberado na data prevista (`expectedReleaseAt`, que a resposta ja traz), como o Pix; o recibo e emitido. Cada Recusa, uma por chamada:
 
 ```bash
 for NUMBER in 4000000000009995 4000000000009979 4000000000000127 4000000000000069 4000000000000002; do
@@ -349,7 +349,7 @@ Os dois `422`: `"number": "4242424242424241"` (falha no Luhn) ou um `"cvv": "123
 
 A mesma `Idempotency-Key` devolve o mesmo pagamento, com `x-idempotency-replayed: true`, sem autorizar de novo.
 
-O resultado do cartao foi decidido na autorizacao, entao `confirm`, `fail` e `expire` em `/dev/simulate/:id/...` voltam `409` `CARD_PAYMENT_ALREADY_DECIDED`. `release` vale, para antecipar o settlement como no Pix:
+O resultado do cartao foi decidido na autorizacao, entao `confirm`, `fail` e `expire` em `/dev/simulate/:id/...` voltam `409` `CARD_PAYMENT_ALREADY_DECIDED`. `release` vale, para liberar na hora sem esperar a data prevista, como no Pix:
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/dev/simulate/PAYMENT_ID/release \
@@ -569,7 +569,7 @@ curl -X POST http://localhost:3000/api/v1/operator/auth/login \
 | `POST /operator/auth/refresh` / `POST /operator/auth/logout`     | Renova e encerra a sessao (o logout revoga pelo operador autenticado).                                                                        |
 | `GET /operator/stores?liveStatus=PENDING&limit=&offset=`         | Fila de lojas; sem `liveStatus`, todas.                                                                                                       |
 | `POST /operator/stores/:id/live-status`                          | `{"decision":"approve"\|"reject"\|"suspend","reason":"..."}`.                                                                                 |
-| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos.                                                                        |
+| `POST /operator/stores/:id/commercial-terms`                     | `{"feePercent","feeFixed","settlementDays","reason"}`, os tres juntos. Vale so para pagamento novo.                                           |
 | `GET /operator/stores/:id`                                       | Abre a investigacao; grava `store.investigated` na trilha.                                                                                    |
 | `GET /operator/stores/:id/payments`, `/account`, `/transactions` | Leituras da loja; exigem `?environment=TEST\|LIVE`, sem default.                                                                              |
 | `GET /operator/stores/:id/payments/:paymentId/timeline`          | Linha do tempo de um pagamento (tambem com `environment`).                                                                                    |
@@ -736,7 +736,27 @@ A Suspeita traz `type` `DISPUTE_RATE`: medida `10000`, media da loja `0`, piso e
 
 O que o workflow `.github/workflows/ci.yml` roda, job por job, esta em [CURRENT_STATE.md, secao "CI e Smokes"](CURRENT_STATE.md#ci-e-smokes). Uma fonte so: a copia que morava aqui envelheceu sem ninguem notar.
 
-Settlement do worker libera, por store, os payments confirmados com `paidAt` vencido em ordem `(paidAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados. Ler um pagamento `PENDING` vencido (`GET /payments/:id` ou o pagamento do historico do cliente) tambem o expira, pelo mesmo caminho do job, com a linha travada, e emite `payment.expired`; as listas nao expiram nada (ver [CURRENT_STATE.md, "Expiracao"](CURRENT_STATE.md#expiracao)).
+### Liberacao e data prevista
+
+Cada pagamento grava ao nascer o Prazo de liberacao que a loja tem naquele momento (`payments.release_days`, interno) e, na confirmacao, a data prevista da Liberacao, `expectedReleaseAt` (`docs/adr/0016`). A conta e em dias corridos no calendario de Brasilia, qualquer que seja o fuso do servidor: a virada do dia, tantos dias depois da confirmacao quanto o prazo mandar; com 0 dias, a propria confirmacao.
+
+| Confirmado em (Brasilia) | Prazo   | `expectedReleaseAt` (Brasilia)         | Em UTC, como a API devolve |
+| ------------------------ | ------- | -------------------------------------- | -------------------------- |
+| seg 28/12 10:00          | 0 dias  | seg 28/12 10:00, a propria confirmacao | `2026-12-28T13:00:00.000Z` |
+| seg 28/12 10:00          | 1 dia   | ter 29/12 00:00                        | `2026-12-29T03:00:00.000Z` |
+| seg 28/12 23:30          | 1 dia   | ter 29/12 00:00                        | `2026-12-29T03:00:00.000Z` |
+| seg 28/12 10:00          | 2 dias  | qua 30/12 00:00                        | `2026-12-30T03:00:00.000Z` |
+| seg 28/12 10:00          | 30 dias | qua 27/01 00:00                        | `2027-01-27T03:00:00.000Z` |
+
+O campo aparece onde `releasedAt` aparece para a loja e para a mesa, e nos eventos `payment.*`; fica ausente ate a confirmacao, e nos pagamentos que ja tinham sido liberados antes de ele existir. A data nao muda com a condicao da loja, com estorno parcial nem com Disputa. `releasedAt` continua dizendo quando o dinheiro liberou de fato.
+
+O `SettlementJob` do worker libera, por store ativa, os payments `CONFIRMED` com `expectedReleaseAt` vencido em ordem `(expectedReleaseAt, id)`, em lotes de 100 com cursor, ate esvaziar o backlog elegivel. Payments cuja liberacao falha nao travam os seguintes e voltam na execucao seguinte. Teto de 50 lotes por store por execucao, com aviso no log quando atingido. Ele roda a cada 15 minutos por padrao, entao um pagamento cai em ate 15 minutos depois da data. **Um `.env` antigo, com `WORKER_CRON_SETTLEMENT="0 0 * * *"`, continua com uma execucao por dia, na meia-noite do servidor, ate ser trocado a mao** por `"*/15 * * * *"`.
+
+Para ver a Liberacao automatica sem esperar dias: com a sessao de operador, ponha `settlementDays` em `0` na condicao da loja, crie e confirme um pagamento novo e espere a proxima execucao do job. Um pagamento que ja existia, mesmo `PENDING`, mantem o prazo com que nasceu. Para liberar na hora em TEST, sem olhar a data, use `/dev/simulate/PAYMENT_ID/release`. `pnpm smoke:operator` executa esta receita na CI.
+
+### Expiracao
+
+Expiracao tem fallback dual: fila BullMQ apos create e cron que varre pendentes expirados. Ler um pagamento `PENDING` vencido (`GET /payments/:id` ou o pagamento do historico do cliente) tambem o expira, pelo mesmo caminho do job, com a linha travada, e emite `payment.expired`; as listas nao expiram nada (ver [CURRENT_STATE.md, "Expiracao"](CURRENT_STATE.md#expiracao)).
 
 ## Troubleshooting
 

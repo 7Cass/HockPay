@@ -208,11 +208,10 @@ export class Store {
    * Validation happens before any state changes, so a rejected call leaves the
    * store exactly as it was.
    *
-   * This does not reach the past. `Payment.fee` and `Payment.netAmount` are
-   * snapshots taken by `FeePolicy` at charge time and nothing recomputes them.
-   * `settlementDays` is the exception worth saying out loud: the settlement job
-   * reads it when releasing, not when charging, so shortening it brings
-   * forward the release of payments already sitting in `pending`.
+   * This does not reach the past (ADR 0016). `Payment.fee`, `Payment.netAmount`
+   * and `Payment.releaseDays` are snapshots taken at charge time and nothing
+   * recomputes them, so a change here never moves money that is already in
+   * `pending`.
    */
   updateCommercialTerms(input: CommercialTerms): void {
     assertInRange('feePercent', input.feePercent, FEE_PERCENT_RANGE);
@@ -360,7 +359,7 @@ const FEE_PERCENT_RANGE: CommercialTermRange = { min: 0, max: 10, integer: false
 /** Cents. R$ 10.00 ceiling, for the same reason. */
 const FEE_FIXED_RANGE: CommercialTermRange = { min: 0, max: 1000, integer: true };
 
-/** Zero is same-day settlement; 90 is the horizon the settlement job explains. */
+/** Zero releases on the same day; 90 is the horizon the condition accepts. */
 const SETTLEMENT_DAYS_RANGE: CommercialTermRange = { min: 0, max: 90, integer: true };
 
 function assertInRange(field: string, value: number, range: CommercialTermRange): void {

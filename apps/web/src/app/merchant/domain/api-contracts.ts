@@ -41,6 +41,10 @@ export { createIdempotencyKey } from '../../core/http/idempotency-key';
    em `core/` desde `2026-09-11`, e as duas superfícies usam o mesmo. */
 export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
 
+/* ── Data ─────────────────────────────────────────────────────────────────────
+   A data prevista da Liberação é dia de Brasília, e a mesa a escreve igual. */
+export { brasiliaDate } from '../../core/date/brasilia';
+
 /* ── Sessão (temporário; ver o cabeçalho) ─────────────────────────────────── */
 export { AuthService } from '../../core/services/auth.service';
 export { StoreService, type Store, type StoreLiveStatus } from '../../core/services/store.service';

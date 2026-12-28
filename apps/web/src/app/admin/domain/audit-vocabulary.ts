@@ -55,7 +55,7 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   liveStatus: 'Habilitação LIVE',
   feePercent: 'Taxa variável',
   feeFixed: 'Taxa fixa',
-  settlementDays: 'Prazo de liquidação',
+  settlementDays: 'Prazo de liberação',
   suspicionId: 'Suspeita',
   type: 'Tipo',
   verdict: 'Veredito',

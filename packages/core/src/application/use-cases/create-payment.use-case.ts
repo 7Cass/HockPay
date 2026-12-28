@@ -102,6 +102,7 @@ export interface ICreatePaymentOutput {
  * - Customer is created on-the-fly if document is provided and not exists
  * - Guest payments without document are allowed internally
  * - Fees are calculated based on store's fee configuration
+ * - The payment keeps the store's Prazo de liberacao of this moment (ADR 0016)
  * - Pix QR Code is generated following EMV standard
  * - Expiration job is scheduled via BullMQ
  * - A credit card is authorized on the spot by the Test Card catalog (ADR
@@ -272,6 +273,7 @@ export class CreatePaymentUseCase {
       amount: input.amount,
       fee: feeResult.feeInCents,
       netAmount: feeResult.netAmountInCents,
+      releaseDays: store.settlementDays,
       description: input.description,
       payerName,
       payerEmail,
@@ -440,6 +442,7 @@ interface PaymentDraft {
   amount: number;
   fee: number;
   netAmount: number;
+  releaseDays: number;
   description?: string;
   payerName?: string;
   payerEmail?: string;

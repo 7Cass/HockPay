@@ -68,7 +68,7 @@ const LABELS: Readonly<Record<string, string>> = {
   PROCESSING: 'Processando',
   REFUNDED: 'Estornado',
   REJECTED: 'Recusada',
-  RELEASED: 'Liquidado',
+  RELEASED: 'Liberado',
   RETRYING: 'Tentando de novo',
   REVOKED: 'Revogada',
   SUSPENDED: 'Suspensa',
