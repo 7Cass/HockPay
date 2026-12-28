@@ -5,6 +5,9 @@ import {
   IDashboardOverviewRepository,
 } from './get-dashboard-overview.use-case';
 import { Environment } from '../../domain/value-objects/environment.vo';
+import { inMemoryReleases, releasingPayment } from '../services/next-release.test-support';
+import { GetAccountUseCase } from './get-account.use-case';
+import { Account } from '../../domain/entities/account.entity';
 
 describe('GetDashboardOverviewUseCase', () => {
   it('builds the overview contract with equivalent previous period and deltas', async () => {
@@ -100,7 +103,7 @@ describe('GetDashboardOverviewUseCase', () => {
       ]),
     };
 
-    const useCase = new GetDashboardOverviewUseCase(repository);
+    const useCase = new GetDashboardOverviewUseCase(repository, inMemoryReleases([]) as never);
     const result = await useCase.execute({
       storeId: 'store-1',
       startDate: new Date('2026-05-10T00:00:00.000Z'),
@@ -145,7 +148,7 @@ describe('GetDashboardOverviewUseCase', () => {
     // escopado (pelo accountId): a sessao LIVE via conversao, status e
     // recentes do TEST na mesma tela.
     const repository = emptyRepository();
-    const useCase = new GetDashboardOverviewUseCase(repository);
+    const useCase = new GetDashboardOverviewUseCase(repository, inMemoryReleases([]) as never);
 
     await useCase.execute({
       storeId: 'store-1',
@@ -159,6 +162,64 @@ describe('GetDashboardOverviewUseCase', () => {
     expect(repository.getPaymentStatusBreakdown).toHaveBeenCalledWith(scoped);
     expect(repository.getAttention).toHaveBeenCalledWith(scoped);
     expect(repository.getRecentPayments).toHaveBeenCalledWith('store-1', Environment.LIVE, 10);
+  });
+
+  it('answers the same next release as the balance, whatever the period', async () => {
+    const payments = inMemoryReleases([
+      releasingPayment({ id: 'test', expectedReleaseAt: '2099-12-30T00:00:00.000-03:00' }),
+      releasingPayment({
+        id: 'live-1',
+        environment: Environment.LIVE,
+        expectedReleaseAt: '2099-12-31T00:00:00.000-03:00',
+      }),
+      releasingPayment({
+        id: 'live-2',
+        environment: Environment.LIVE,
+        expectedReleaseAt: '2099-12-31T00:00:00.000-03:00',
+      }),
+    ]) as never;
+    const accountRepository = {
+      findByStoreIdAndEnvironment: async (storeId: string, environment: Environment) =>
+        Account.create({ storeId, environment }),
+    } as never;
+    const balance = await new GetAccountUseCase(accountRepository, payments).execute({
+      storeId: 'store-1',
+      environment: Environment.LIVE,
+    });
+    expect(balance.nextRelease).toEqual({
+      at: new Date('2099-12-31T00:00:00.000-03:00'),
+      amount: 2 * 9_881,
+    });
+
+    const useCase = new GetDashboardOverviewUseCase(emptyRepository(), payments);
+    for (const [startDate, endDate] of [
+      ['2026-05-14T00:00:00.000Z', '2026-05-14T23:59:59.999Z'],
+      ['2020-01-01T00:00:00.000Z', '2099-12-31T23:59:59.999Z'],
+    ]) {
+      const overview = await useCase.execute({
+        storeId: 'store-1',
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
+        environment: Environment.LIVE,
+      });
+      expect(overview.balance.nextRelease).toEqual(balance.nextRelease);
+    }
+  });
+
+  it('has no next release with nothing to release', async () => {
+    const useCase = new GetDashboardOverviewUseCase(
+      emptyRepository(),
+      inMemoryReleases([]) as never,
+    );
+
+    const overview = await useCase.execute({
+      storeId: 'store-1',
+      startDate: new Date('2026-05-10T00:00:00.000Z'),
+      endDate: new Date('2026-05-14T23:59:59.999Z'),
+      environment: Environment.LIVE,
+    });
+
+    expect(overview.balance.nextRelease).toBeNull();
   });
 
   it('uses the required zero-base delta semantics', () => {

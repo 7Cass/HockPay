@@ -43,7 +43,7 @@ export { centsToReaisText, parseReaisToCents } from '../../core/money/reais';
 
 /* ── Data ─────────────────────────────────────────────────────────────────────
    A data prevista da Liberação é dia de Brasília, e a mesa a escreve igual. */
-export { brasiliaDate } from '../../core/date/brasilia';
+export { brasiliaDate, brasiliaDayMonth, isBrasiliaTodayOrPast } from '../../core/date/brasilia';
 
 /* ── Sessão (temporário; ver o cabeçalho) ─────────────────────────────────── */
 export { AuthService } from '../../core/services/auth.service';
@@ -83,5 +83,5 @@ export {
 } from '../../core/models/dispute';
 export type { Withdrawal, WithdrawalPolicy, WithdrawalStatus } from '../../core/models/withdrawal';
 export type { PixKeyType } from '../../core/models/bank-account';
-export type { Account } from '../../core/models/account';
+export type { Account, NextRelease } from '../../core/models/account';
 export type { WebhookCircuit, WebhookDeliveryStatus, WebhookLog } from '../../core/models/webhook';

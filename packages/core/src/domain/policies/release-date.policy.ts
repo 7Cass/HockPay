@@ -38,6 +38,14 @@ export function expectedReleaseDate(confirmedAt: Date, releaseDays: number): Dat
   return new Date(midnight - zoneOffsetMs(new Date(midnight)));
 }
 
+/**
+ * The end, exclusive, of the Brasilia day a release falls on. A date already
+ * overdue only waits for the next run of the job, so it counts as today.
+ */
+export function releaseDayEnd(at: Date, now: Date): Date {
+  return expectedReleaseDate(at > now ? at : now, 1);
+}
+
 /** How far the zone is from UTC at an instant: -3h in Brasilia. */
 function zoneOffsetMs(instant: Date): number {
   const { year, month, day, hour, minute, second } = zonedParts(instant);

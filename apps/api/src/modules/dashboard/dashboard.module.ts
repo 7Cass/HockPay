@@ -21,6 +21,7 @@ import { CombinedAuthGuard } from '../auth/guards/combined-auth.guard';
 
     provideUseCase(GetDashboardOverviewUseCase, [
       'IDashboardOverviewRepository',
+      'IPaymentRepository',
     ]),
   ],
 })

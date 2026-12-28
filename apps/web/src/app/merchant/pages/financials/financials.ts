@@ -16,6 +16,7 @@ import {
 } from '../../data/money';
 import { MerchantSession } from '../../data/session';
 import { toApiFailure } from '../../domain/api-error';
+import { nextReleaseNote } from '../../domain/next-release';
 import {
   MerButton,
   MerField,
@@ -79,6 +80,12 @@ export class ConsoleFinancials {
     this.negative()
       ? 'Negativo por Disputa: as próximas liberações cobrem primeiro esse valor, e o saque espera.'
       : 'Pronto para sacar',
+  );
+
+  protected readonly pendingNote = computed(
+    () =>
+      nextReleaseNote(this.account.value().nextRelease, (cents) => this.money(cents)) ??
+      'Confirmado, esperando liberação',
   );
 
   /** O bloqueado tem dois donos: a Disputa em aberto e o saque em voo. */
