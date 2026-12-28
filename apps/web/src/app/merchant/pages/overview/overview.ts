@@ -7,6 +7,7 @@ import { MerchantSession } from '../../data/session';
 import { toApiFailure } from '../../domain/api-error';
 import { conversionPercent } from '../../domain/conversion';
 import { deltaLabel, deltaTone, ratePercent } from '../../domain/deltas';
+import { nextReleaseNote } from '../../domain/next-release';
 import {
   attentionItems,
   linkFunnel,
@@ -143,7 +144,7 @@ export class ConsoleOverview {
       {
         label: 'A receber',
         value: this.money(balance.pending),
-        note: 'Ainda a liberar',
+        note: nextReleaseNote(balance.nextRelease, this.money) ?? 'Ainda a liberar',
         delta: balance.pendingDelta,
       },
       {

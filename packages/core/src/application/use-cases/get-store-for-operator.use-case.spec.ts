@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GetStoreForOperatorUseCase } from './get-store-for-operator.use-case';
 import { ListPaymentsUseCase } from './list-payments.use-case';
 import { GetAccountUseCase } from './get-account.use-case';
+import { inMemoryReleases } from '../services/next-release.test-support';
 import { Store } from '../../domain/entities/store.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
 import { Environment } from '../../domain/value-objects/environment.vo';
@@ -140,7 +141,10 @@ describe('the sub-reads of an investigation stay pure', () => {
       })),
     } as any;
 
-    const result = await new GetAccountUseCase(accountRepository).execute({
+    const result = await new GetAccountUseCase(
+      accountRepository,
+      inMemoryReleases([]) as never,
+    ).execute({
       storeId: 'store-1',
       environment: Environment.LIVE,
     });

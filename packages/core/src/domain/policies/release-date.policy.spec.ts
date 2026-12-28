@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { expectedReleaseDate } from './release-date.policy';
+import { expectedReleaseDate, releaseDayEnd } from './release-date.policy';
 
 /**
  * The date table of spec #69, written in Brasilia time with the -03:00 spelled
@@ -55,5 +55,21 @@ describe('expectedReleaseDate', () => {
         expect(expectedReleaseDate(confirmedAt, days).getTime()).toBeLessThanOrEqual(oldRule);
       }
     }
+  });
+});
+
+describe('releaseDayEnd', () => {
+  const now = new Date('2026-12-28T22:00:00.000-03:00');
+
+  it.each([
+    ['a later day', '2026-12-30T00:00:00.000-03:00', '2026-12-31T00:00:00.000-03:00'],
+    ['today', '2026-12-28T23:59:59.999-03:00', '2026-12-29T00:00:00.000-03:00'],
+    [
+      'overdue, which counts as today',
+      '2026-12-20T00:00:00.000-03:00',
+      '2026-12-29T00:00:00.000-03:00',
+    ],
+  ])('%s', (_label, at, expected) => {
+    expect(releaseDayEnd(new Date(at), now)).toEqual(new Date(expected));
   });
 });

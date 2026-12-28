@@ -22,7 +22,7 @@ export class AccountController {
    * GET /api/v1/accounts/me
    *
    * Gets the account balance for the currently authenticated store.
-   * Returns balances in raw cents.
+   * Returns balances in raw cents, and the next Liberacao beside them.
    */
   @Get('me')
   @HttpCode(HttpStatus.OK)
@@ -37,6 +37,7 @@ export class AccountController {
 
     return {
       account: result.account,
+      nextRelease: result.nextRelease,
     };
   }
 }

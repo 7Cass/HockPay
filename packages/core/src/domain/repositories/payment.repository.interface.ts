@@ -2,6 +2,7 @@ import { Payment } from '../entities/payment.entity';
 import { LineItemObject } from '../entities/line-item.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { CardAttemptCount } from '../policies/decline-rate-rule.policy';
+import { RefundableAmounts } from '../policies/release-amount.policy';
 import { Environment } from '../value-objects/environment.vo';
 import { TimeRange } from '../value-objects/time-range.vo';
 
@@ -133,6 +134,23 @@ export interface IPaymentRepository {
     after?: SettlementCursor,
   ): Promise<SettlementCursor[]>;
 
+  /**
+   * The earliest expected release date among the store's CONFIRMED payments in
+   * that environment, overdue ones included. Null when there is none.
+   */
+  findEarliestExpectedRelease(storeId: string, environment: Environment): Promise<Date | null>;
+
+  /**
+   * The store's CONFIRMED payments in that environment expected to be released
+   * before `before`: the earliest date, and the sums of what they are worth and
+   * of what their processed refunds gave back. Null when there is none.
+   */
+  sumConfirmedReleasingBefore(
+    storeId: string,
+    environment: Environment,
+    before: Date,
+  ): Promise<ReleasingSum | null>;
+
   findPendingExpired(now: Date, take: number): Promise<Array<{ id: string; storeId: string }>>;
 
   /**
@@ -190,6 +208,10 @@ export interface IPaymentRepository {
    * without the Pix.
    */
   liveCardSalesCountBetween(storeId: string, range: TimeRange): Promise<number>;
+}
+
+export interface ReleasingSum extends RefundableAmounts {
+  earliest: Date;
 }
 
 export interface LiveCardAttempts {

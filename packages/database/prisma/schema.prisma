@@ -507,6 +507,9 @@ model Payment {
   @@index([checkoutSessionId])
   // O SettlementJob anda pelos CONFIRMED vencidos de cada loja nesta ordem.
   @@index([storeId, status, expectedReleaseAt, id])
+  // A proxima Liberacao do saldo: a data mais proxima dos CONFIRMED de um
+  // ambiente, e os que caem naquele dia.
+  @@index([storeId, environment, status, expectedReleaseAt])
   // O DisputeJob procura os marcadores vencidos a cada minuto.
   @@index([disputeScheduledAt])
   // Prisma cannot express the partial unique index created in

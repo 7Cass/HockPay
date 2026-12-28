@@ -13,6 +13,11 @@ import { ApiKeyModule } from '../api-key/api-key.module';
 @Module({
   imports: [AuthModule, ApiKeyModule],
   controllers: [AccountController],
-  providers: [provideUseCase(GetAccountUseCase, ['IAccountRepository'])],
+  providers: [
+    provideUseCase(GetAccountUseCase, [
+      'IAccountRepository',
+      'IPaymentRepository',
+    ]),
+  ],
 })
 export class AccountModule {}

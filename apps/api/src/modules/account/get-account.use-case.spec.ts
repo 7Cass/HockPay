@@ -5,16 +5,20 @@ import {
   AccountObject,
   Environment,
 } from '@hockpay/core';
-import { AccountRepository } from '@hockpay/infrastructure';
+import { AccountRepository, PaymentRepository } from '@hockpay/infrastructure';
 
 describe('GetAccountUseCase', () => {
   let useCase: GetAccountUseCase;
   let mockAccountRepository: Partial<AccountRepository>;
+  let mockPaymentRepository: Partial<PaymentRepository>;
 
   beforeEach(async () => {
     // Create mock repository
     mockAccountRepository = {
       findByStoreIdAndEnvironment: jest.fn(),
+    };
+    mockPaymentRepository = {
+      findEarliestExpectedRelease: jest.fn().mockResolvedValue(null),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -24,6 +28,7 @@ describe('GetAccountUseCase', () => {
           useFactory: () => {
             return new GetAccountUseCase(
               mockAccountRepository as AccountRepository,
+              mockPaymentRepository as PaymentRepository,
             );
           },
         },
@@ -90,5 +95,6 @@ describe('GetAccountUseCase', () => {
     expect(result.account.pending).toBe(500);
     expect(result.account.blocked).toBe(0);
     expect(result.account.currency).toBe('BRL');
+    expect(result.nextRelease).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   Payment as DomainPayment,
   PaymentProps,
   PaymentStatus,
+  RefundStatus,
   Environment,
   LineItemObject,
   CardAttemptCount,
@@ -15,6 +16,7 @@ import {
   LiveVolume,
   TimeRange,
   SettlementCursor,
+  ReleasingSum,
 } from '@hockpay/core';
 import { PrismaClient, Prisma } from '@hockpay/database';
 import {
@@ -28,9 +30,19 @@ import {
   toDomainPixChargeStatus,
   toOptionalPrismaJson,
 } from './prisma-mapping';
+import { utcTimestamp } from '../sql/utc-timestamp';
 
 type PaymentLockRow = {
   id: string;
+};
+
+/** As somas de int4 chegam como `bigint`, e nulas sem linha nenhuma. */
+type ReleasingSumRow = {
+  earliest: Date | null;
+  amount: bigint | null;
+  fee: bigint | null;
+  refundedAmount: bigint | null;
+  refundedFee: bigint | null;
 };
 
 const paymentInclude = {
@@ -355,6 +367,67 @@ export class PaymentRepository implements IPaymentRepository {
     return rows.flatMap(({ id, expectedReleaseAt }) =>
       expectedReleaseAt ? [{ id, expectedReleaseAt }] : [],
     );
+  }
+
+  async findEarliestExpectedRelease(
+    storeId: string,
+    environment: Environment,
+  ): Promise<Date | null> {
+    const row = await this.prisma.payment.findFirst({
+      where: {
+        storeId,
+        environment,
+        status: PaymentStatus.CONFIRMED,
+        expectedReleaseAt: { not: null },
+      },
+      select: { expectedReleaseAt: true },
+      orderBy: { expectedReleaseAt: 'asc' },
+    });
+
+    return row?.expectedReleaseAt ?? null;
+  }
+
+  async sumConfirmedReleasingBefore(
+    storeId: string,
+    environment: Environment,
+    before: Date,
+  ): Promise<ReleasingSum | null> {
+    // Uma consulta so, para os pagamentos e os estornos deles serem do mesmo
+    // instante: um estorno entre duas leituras sairia descontado pela metade.
+    const [row] = await this.prisma.$queryRaw<ReleasingSumRow[]>`
+      WITH releasing AS (
+        SELECT id, amount, fee, expected_release_at
+        FROM payments
+        WHERE store_id = ${storeId}
+          AND environment = ${environment}::"Environment"
+          AND status = ${PaymentStatus.CONFIRMED}::"PaymentStatus"
+          AND expected_release_at < ${utcTimestamp(before)}
+      ),
+      refunded AS (
+        SELECT SUM(r.amount) AS amount, SUM(r.fee_refunded) AS fee
+        FROM refunds r
+        JOIN releasing p ON p.id = r.payment_id
+        WHERE r.status = ${RefundStatus.PROCESSED}::"RefundStatus"
+      )
+      SELECT
+        MIN(expected_release_at) AS "earliest",
+        SUM(amount) AS "amount",
+        SUM(fee) AS "fee",
+        (SELECT amount FROM refunded) AS "refundedAmount",
+        (SELECT fee FROM refunded) AS "refundedFee"
+      FROM releasing
+    `;
+
+    // Agregacao sem linha nenhuma ainda devolve uma, toda nula.
+    if (!row?.earliest) return null;
+
+    return {
+      earliest: row.earliest,
+      amount: Number(row.amount),
+      fee: Number(row.fee),
+      refundedAmount: Number(row.refundedAmount ?? 0),
+      refundedFee: Number(row.refundedFee ?? 0),
+    };
   }
 
   async findPendingExpired(
