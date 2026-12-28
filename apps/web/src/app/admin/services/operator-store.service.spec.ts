@@ -17,9 +17,10 @@ describe('OperatorStoreService', () => {
       slug: id,
       isActive: true,
       liveStatus: 'APPROVED',
-      settlementDays: 1,
-      feePercent,
-      feeFixed: 0,
+      commercialTerms: {
+        PIX: { feePercent, feeFixed: 0, releaseDays: 1 },
+        CREDIT_CARD: { feePercent: 3.99, feeFixed: 39, releaseDays: 30 },
+      },
     }) as AdminStore;
 
   beforeEach(() => {
@@ -63,9 +64,7 @@ describe('OperatorStoreService', () => {
 
     const saving = firstValueFrom(
       service.updateCommercialTerms('store-a', {
-        feePercent: 3,
-        feeFixed: 0,
-        settlementDays: 1,
+        commercialTerms: store('store-a', 3).commercialTerms,
         reason: 'renegociado',
       }),
     );
@@ -78,6 +77,6 @@ describe('OperatorStoreService', () => {
     await saving;
 
     expect(service.store()?.id).toBe('store-b');
-    expect(service.store()?.feePercent).toBe(2.5);
+    expect(service.store()?.commercialTerms.PIX.feePercent).toBe(2.5);
   });
 });

@@ -23,6 +23,7 @@ import { CreateWithdrawalUseCase } from './create-withdrawal.use-case';
 import { FailWithdrawalUseCase } from './fail-withdrawal.use-case';
 import { GetWithdrawalUseCase } from './get-withdrawal.use-case';
 import { ListWithdrawalsUseCase } from './list-withdrawals.use-case';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 describe('withdrawal use cases', () => {
   it('creates a valid withdrawal and reserves available balance', async () => {
@@ -391,9 +392,7 @@ function makeFixture(
     slug: 'store',
     isActive: true,
     liveStatus: options.liveStatus ?? StoreLiveStatus.NOT_REQUESTED,
-    settlementDays: 1,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 1 }),
     createdAt: new Date(),
     updatedAt: new Date(),
   });

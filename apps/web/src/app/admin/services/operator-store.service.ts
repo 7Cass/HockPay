@@ -1,7 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize, map, Observable, tap, type Subscription } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { ApiClientService, apiErrorMessage, toHttpParams } from '../domain/api-contracts';
+import {
+  ApiClientService,
+  apiErrorMessage,
+  toHttpParams,
+  type CommercialTerms,
+} from '../domain/api-contracts';
 import type { AdminStore, AdminStoreListItem, StoreLiveStatus } from '../domain/store';
 import type { OffsetPage } from '../domain/pagination';
 import type { LiveEnablementDecision } from '../domain/live-status';
@@ -15,18 +20,14 @@ import type { LiveEnablementDecision } from '../domain/live-status';
  */
 export type { AdminStore, AdminStoreListItem, LiveEnablementDecision, StoreLiveStatus };
 
-/** A condição comercial, como a mesa a decide: os três campos juntos. */
-export interface CommercialTerms {
-  feePercent: number;
-  feeFixed: number;
-  settlementDays: number;
-}
-
-/** As faixas que a entidade `Store` aceita. A tela avisa antes; ela decide. */
+/**
+ * As faixas que a entidade `Store` aceita, as mesmas para todo método. A tela
+ * avisa antes; ela decide.
+ */
 export const COMMERCIAL_TERMS_RANGE = {
   feePercent: { min: 0, max: 10 },
   feeFixed: { min: 0, max: 1000 },
-  settlementDays: { min: 0, max: 90 },
+  releaseDays: { min: 0, max: 90 },
 } as const;
 
 export interface ListOperatorStoresQuery {
@@ -139,13 +140,14 @@ export class OperatorStoreService {
   /**
    * Muda o que a loja paga e quanto ela espera, daqui para frente.
    *
-   * Os três campos vão juntos porque não existe mudança parcial: a trilha
-   * guarda a condição inteira nos dois lados, e um before/after que só carrega
-   * o campo alterado obriga quem lê a reconstruir o resto de linhas antigas.
+   * As linhas de todos os métodos vão juntas porque não existe mudança parcial:
+   * a trilha guarda a condição inteira nos dois lados, e um before/after que só
+   * carrega o campo alterado obriga quem lê a reconstruir o resto de linhas
+   * antigas.
    */
   updateCommercialTerms(
     storeId: string,
-    input: CommercialTerms & { reason: string },
+    input: { commercialTerms: CommercialTerms; reason: string },
   ): Observable<AdminStore> {
     return this.api
       .post<{ store: AdminStore }>(`/operator/stores/${storeId}/commercial-terms`, input)

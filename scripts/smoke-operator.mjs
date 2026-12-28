@@ -293,46 +293,115 @@ async function scenarioLiveEnablement(ctx) {
 // 3. Condicao comercial
 // ---------------------------------------------------------------------------
 
+const DEFAULT_LINE = { feePercent: 1.5, feeFixed: 15, releaseDays: 30 };
+const DEFAULT_TERMS = { PIX: DEFAULT_LINE, CREDIT_CARD: DEFAULT_LINE };
+// Uma linha diferente da outra em todos os campos: linha trocada aparece.
+const NEW_TERMS = {
+  PIX: { feePercent: 2.5, feeFixed: 50, releaseDays: 7 },
+  CREDIT_CARD: { feePercent: 4, feeFixed: 100, releaseDays: 14 },
+};
+
+/**
+ * A condicao inteira, metodo a metodo e campo a campo: JSONB nao guarda a
+ * ordem das chaves, e um metodo ou campo a mais tambem e erro.
+ */
+function sameTerms(actual, expected) {
+  const sameKeys = (left, right) =>
+    JSON.stringify(Object.keys(left ?? {}).sort()) === JSON.stringify(Object.keys(right).sort());
+  return (
+    sameKeys(actual, expected) &&
+    Object.entries(expected).every(
+      ([method, line]) =>
+        sameKeys(actual[method], line) &&
+        Object.entries(line).every(([field, value]) => actual[method][field] === value),
+    )
+  );
+}
+
 async function scenarioCommercialTerms(ctx) {
   const { operatorA, storeId, testKey } = ctx;
   const desk = operatorA.client;
   const path = `/operator/stores/${storeId}/commercial-terms`;
 
-  step('3. Terms: fee, fixed fee and settlement days change together');
+  step('3. Terms: the Pix line and the card line change together, with one reason');
   const updated = await desk.ok(path, {
     method: 'POST',
-    body: { feePercent: 2.5, feeFixed: 50, settlementDays: 7, reason: `smoke terms ${runId}` },
+    body: { commercialTerms: NEW_TERMS, reason: `smoke terms ${runId}` },
   });
   check(
-    updated?.store?.feePercent === 2.5 &&
-      updated?.store?.feeFixed === 50 &&
-      updated?.store?.settlementDays === 7,
+    sameTerms(updated?.store?.commercialTerms, NEW_TERMS),
     `Commercial terms update returned ${JSON.stringify(updated?.store)}.`,
   );
 
-  step('3. Terms: out of range is INVALID_COMMERCIAL_TERMS, partial is a 400');
+  step('3. Terms: out of range in either line is INVALID_COMMERCIAL_TERMS');
+  for (const method of ['PIX', 'CREDIT_CARD']) {
+    for (const [field, value] of [
+      ['feePercent', 10.5],
+      ['feePercent', -1],
+      ['feeFixed', 1001],
+      ['releaseDays', 91],
+    ]) {
+      const label = `${method} ${field} ${value}`;
+      const refused = await desk.request(path, {
+        method: 'POST',
+        body: {
+          commercialTerms: { ...NEW_TERMS, [method]: { ...NEW_TERMS[method], [field]: value } },
+          reason: `smoke out of range ${label}`,
+        },
+      });
+      check(
+        refused.status === 422 && errorCode(refused) === 'INVALID_COMMERCIAL_TERMS',
+        `Terms with ${label} answered ${describe(refused)}; expected 422 INVALID_COMMERCIAL_TERMS.`,
+      );
+    }
+  }
+
+  step('3. Terms: without a method, without a field or with an unknown method is a 400');
+  const { PIX, CREDIT_CARD } = NEW_TERMS;
+  const withoutDays = { feePercent: 3, feeFixed: 60 };
   for (const [label, body] of [
-    ['feePercent 10.5', { feePercent: 10.5, feeFixed: 50, settlementDays: 7 }],
-    ['feeFixed 1001', { feePercent: 2.5, feeFixed: 1001, settlementDays: 7 }],
-    ['settlementDays 91', { feePercent: 2.5, feeFixed: 50, settlementDays: 91 }],
-    ['feePercent -1', { feePercent: -1, feeFixed: 50, settlementDays: 7 }],
+    ['no CREDIT_CARD', { commercialTerms: { PIX } }],
+    ['no PIX', { commercialTerms: { CREDIT_CARD } }],
+    ['no releaseDays in PIX', { commercialTerms: { PIX: withoutDays, CREDIT_CARD } }],
+    ['no releaseDays in CREDIT_CARD', { commercialTerms: { PIX, CREDIT_CARD: withoutDays } }],
+    ['an unknown method', { commercialTerms: { ...NEW_TERMS, BOLETO: PIX } }],
+    ['no commercialTerms', {}],
   ]) {
     const refused = await desk.request(path, {
       method: 'POST',
-      body: { ...body, reason: `smoke out of range ${label}` },
+      body: { ...body, reason: `smoke ${label}` },
     });
     check(
-      refused.status === 422 && errorCode(refused) === 'INVALID_COMMERCIAL_TERMS',
-      `Terms with ${label} answered ${describe(refused)}; expected 422 INVALID_COMMERCIAL_TERMS.`,
+      refused.status === 400,
+      `Terms with ${label} answered ${describe(refused)}; expected 400.`,
     );
   }
-  const partial = await desk.request(path, {
-    method: 'POST',
-    body: { feePercent: 3, reason: 'smoke partial' },
-  });
-  check(partial.status === 400, `Partial terms answered ${describe(partial)}; expected 400.`);
 
-  step('3. Terms: the next charge pays the new condition, the old one keeps its snapshot');
+  step('3. Terms: a session that accepts the card needs an amount above the card fee');
+  // R$ 1,00: o Pix custa 3 + 50 = 53 e cabe; o cartao custa 4 + 100 = 104.
+  const session = (label, paymentMethods) =>
+    new Client(`session ${label}`).request('/checkout-sessions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${testKey}`,
+        'Idempotency-Key': `op-session-${label}-${runId}`,
+      },
+      body: { amount: 100, customerCollectionMode: 'GUEST', paymentMethods },
+    });
+  const withCard = await session('with-card', ['PIX', 'CREDIT_CARD']);
+  check(
+    withCard.status === 400 &&
+      errorCode(withCard) === 'INVALID_PAYMENT_AMOUNT' &&
+      withCard.body.error.message.includes('CREDIT_CARD'),
+    `The R$ 1.00 session with card answered ${describe(withCard)}; expected 400 INVALID_PAYMENT_AMOUNT naming CREDIT_CARD.`,
+  );
+  const pixOnly = await session('pix-only', ['PIX']);
+  check(
+    pixOnly.status === 201,
+    `The R$ 1.00 session with only Pix answered ${describe(pixOnly)}; expected 201.`,
+  );
+
+  step('3. Terms: the next Pix pays the Pix line, the old one keeps its snapshot');
   const next = await charge(testKey, 'test-new-terms', 10000);
   // 2,5% de 10.000 = 250, + 50 fixos = 300. Os recusados acima nao valeram.
   check(
@@ -373,7 +442,7 @@ function thirtyDaysAhead(paidAt) {
 }
 
 async function scenarioAutomaticRelease() {
-  step('3b. Release: a store and a desk of its own, with the default 30 days');
+  step('3b. Release: a store and a desk of its own, with the default 30 days in both lines');
   // Loja e operador proprios: o saldo da loja principal e a trilha do operador
   // A sao contados linha a linha nas secoes seguintes.
   const operator = await createOperator('release');
@@ -391,18 +460,19 @@ async function scenarioAutomaticRelease() {
     });
     return payment;
   };
-  const checkThirtyDays = (payment, label) =>
+  const checkThirtyDays = (payment, label, fee) =>
     check(
       payment.status === 'CONFIRMED' &&
+        payment.fee === fee &&
         payment.expectedReleaseAt === thirtyDaysAhead(payment.paidAt) &&
         payment.releasedAt === undefined,
-      `${label} is ${JSON.stringify(payment)}; expected CONFIRMED with expectedReleaseAt ${thirtyDaysAhead(payment.paidAt)}.`,
+      `${label} is ${JSON.stringify(payment)}; expected CONFIRMED with fee ${fee} and expectedReleaseAt ${thirtyDaysAhead(payment.paidAt)}.`,
     );
 
   step('3b. Release: a confirmed Pix gets its date, a pending one has none yet');
   const oldId = await confirmedPix(apiKey, 'release-old', 10000);
   const before = await read(oldId);
-  checkThirtyDays(before, 'The Pix confirmed under 30 days');
+  checkThirtyDays(before, 'The Pix confirmed under 30 days', 165);
   const pending = await charge(apiKey, 'release-pending', 10000);
   check(
     pending.status === 201 &&
@@ -411,14 +481,18 @@ async function scenarioAutomaticRelease() {
     `The pending charge answered ${describe(pending)}; expected 201 PENDING without expectedReleaseAt.`,
   );
 
-  step('3b. Release: the desk shortens the term to 0 days');
+  step('3b. Release: the desk sets Pix to 0 days and keeps the card at 30');
+  const terms = {
+    PIX: { feePercent: 2, feeFixed: 20, releaseDays: 0 },
+    CREDIT_CARD: { feePercent: 3.5, feeFixed: 45, releaseDays: 30 },
+  };
   const updated = await desk.ok(`/operator/stores/${storeId}/commercial-terms`, {
     method: 'POST',
-    body: { feePercent: 1.5, feeFixed: 15, settlementDays: 0, reason: `smoke release ${runId}` },
+    body: { commercialTerms: terms, reason: `smoke release ${runId}` },
   });
   check(
-    updated?.store?.settlementDays === 0,
-    `Commercial terms update returned ${JSON.stringify(updated?.store)}; expected settlementDays 0.`,
+    sameTerms(updated?.store?.commercialTerms, terms),
+    `Commercial terms update returned ${JSON.stringify(updated?.store)}; expected ${JSON.stringify(terms)}.`,
   );
 
   // Confirmado antes do Pix de 0 dias: a execucao do job que liberar aquele ja
@@ -429,7 +503,15 @@ async function scenarioAutomaticRelease() {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  checkThirtyDays(await read(pendingId), 'The Pix born under 30 days');
+  checkThirtyDays(await read(pendingId), 'The Pix born under 30 days', 165);
+
+  // Tambem antes do Pix de 0 dias, pelo mesmo motivo. 3,5% de 10.000 = 350,
+  // + 45 fixos = 395.
+  step('3b. Release: a new card pays the card line and waits 30 days');
+  const card = await chargeCard(apiKey, 'release-card', APPROVING_CARDS[0]);
+  check(card.status === 201, `The release card answered ${describe(card)}; expected 201.`);
+  const cardId = card.body.payment.id;
+  checkThirtyDays(await read(cardId), 'The new card', 395);
 
   step('3b. Release: the worker alone releases a new Pix, without the release simulation');
   const newId = await confirmedPix(apiKey, 'release-new', 10000);
@@ -439,24 +521,29 @@ async function scenarioAutomaticRelease() {
     (payment) => payment.status === 'RELEASED',
   );
   check(
-    released.expectedReleaseAt === released.paidAt &&
+    // 2% de 10.000 = 200, + 20 fixos = 220.
+    released.fee === 220 &&
+      released.netAmount === 9780 &&
+      released.expectedReleaseAt === released.paidAt &&
       Date.parse(released.releasedAt) >= Date.parse(released.expectedReleaseAt),
-    `The 0-day Pix is ${JSON.stringify(released)}; expected expectedReleaseAt equal to paidAt, and releasedAt not before it.`,
+    `The 0-day Pix is ${JSON.stringify(released)}; expected fee 220, net 9780, expectedReleaseAt equal to paidAt, and releasedAt not before it.`,
   );
 
-  step('3b. Release: the payments from before the change stay pending, with the same date');
+  step('3b. Release: the card and the payments from before the change stay pending');
+  checkThirtyDays(await read(cardId), 'The card after the Pix was released', 395);
   const after = await read(oldId);
-  checkThirtyDays(after, 'The Pix confirmed before the change');
+  checkThirtyDays(after, 'The Pix confirmed before the change', 165);
   check(
     after.expectedReleaseAt === before.expectedReleaseAt,
     `The change of terms moved expectedReleaseAt from ${before.expectedReleaseAt} to ${after.expectedReleaseAt}.`,
   );
-  checkThirtyDays(await read(pendingId), 'The Pix born before the change');
-  // 10.000 a 1,5% + 15 -> liquido 9.835: um liberado, dois ainda pendentes.
+  checkThirtyDays(await read(pendingId), 'The Pix born before the change', 165);
+  // Liberado: o Pix novo, 9.780. Pendentes: os dois Pix de antes, a 1,5% + 15
+  // (9.835 cada), e o cartao, 9.605. 9.835 + 9.835 + 9.605 = 29.275.
   const balance = await merchantBalance(merchant);
   check(
-    balance.available === 9835 && balance.pending === 19670 && balance.blocked === 0,
-    `The balance is ${JSON.stringify(balance)}; expected available 9835, pending 19670, blocked 0.`,
+    balance.available === 9780 && balance.pending === 29275 && balance.blocked === 0,
+    `The balance is ${JSON.stringify(balance)}; expected available 9780, pending 29275, blocked 0.`,
   );
 }
 
@@ -596,9 +683,7 @@ async function scenarioInvestigation(ctx) {
   check(
     opened?.store?.id === storeId &&
       opened.store.liveStatus === 'SUSPENDED' &&
-      opened.store.feePercent === 2.5 &&
-      opened.store.feeFixed === 50 &&
-      opened.store.settlementDays === 7,
+      sameTerms(opened.store.commercialTerms, NEW_TERMS),
     `Opening the store returned ${JSON.stringify(opened?.store)}.`,
   );
   leaks('GET store', opened);
@@ -879,13 +964,8 @@ async function scenarioTrail(ctx) {
     'The LIVE decisions do not carry the expected before/after on the trail.',
   );
   const terms = byAction['store.commercial_terms_changed'];
-  // JSONB nao guarda a ordem das chaves: compara campo a campo.
-  const sameTerms = (state, [feePercent, feeFixed, settlementDays]) =>
-    state?.feePercent === feePercent &&
-    state?.feeFixed === feeFixed &&
-    state?.settlementDays === settlementDays;
   check(
-    sameTerms(terms.before, [1.5, 15, 30]) && sameTerms(terms.after, [2.5, 50, 7]),
+    sameTerms(terms.before, DEFAULT_TERMS) && sameTerms(terms.after, NEW_TERMS),
     `Commercial terms trail line is ${JSON.stringify(terms)}.`,
   );
 }

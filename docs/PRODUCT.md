@@ -38,7 +38,7 @@ Hockpay e uma plataforma dev-first de pagamentos simulados para desenvolvedores 
 2. A resposta ja traz a autorizacao: aprovado volta `CONFIRMED`, recusado volta
    `FAILED` com o motivo da **Recusa** (`insufficient_funds`, `incorrect_cvc`...).
    Cartao mal formado ou fora do catalogo e `422`, erro de quem integra.
-3. O aprovado entra no saldo a liberar com a taxa e o prazo da loja, como o Pix,
+3. O aprovado entra no saldo a liberar com a taxa e o prazo da loja para cartao,
    com a data prevista da **Liberacao** em `expectedReleaseAt`, e sai
    `payment.confirmed`; o recusado sai `payment.failed`.
 4. Funciona igual em LIVE numa loja aprovada: LIVE tambem e simulado, e o
@@ -115,10 +115,11 @@ gateway de verdade seria a mentira mais cara que um simulador consegue contar.
    dois principais, e as duas sessoes convivem no mesmo browser sem se ver.
 2. A fila de habilitacao mostra as lojas que pediram LIVE. A mesa aprova,
    rejeita ou suspende, sempre com motivo escrito.
-3. No detalhe da loja, a mesa ajusta a condicao comercial -- taxa percentual,
-   taxa fixa e **Prazo de liberacao** -- **como um objeto so**, com o antes e o
-   depois visiveis. A mudanca vale so para pagamento novo: o que ja existe
-   guarda a taxa e o prazo com que nasceu.
+3. No detalhe da loja, a mesa ajusta a condicao comercial, uma linha para o
+   Pix e outra para o cartao -- taxa percentual, taxa fixa e **Prazo de
+   liberacao** -- **como um objeto so**, com o antes e o depois visiveis. A
+   mudanca vale so para pagamento novo: o que ja existe guarda a taxa e o prazo
+   com que nasceu.
 4. Para investigar um chamado, a mesa le pagamento, timeline, saldo, extrato e
    entrega de webhook daquela loja, escolhendo o ambiente explicitamente. Abrir
    a loja ja deixa `store.investigated` na trilha.
@@ -177,7 +178,7 @@ se uma rota futura devolver qualquer um dos dois.
 | Withdrawals simulados           | Pronto para API e dashboard, em TEST ou LIVE.                                                                                                                                                                                               |
 | Alerts                          | Pronto para configuracao operacional basica.                                                                                                                                                                                                |
 | Products/catalog                | Pronto como catalogo opcional para checkout sessions.                                                                                                                                                                                       |
-| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; taxa e prazo so de leitura para ele.                                                                                                                                          |
+| Settings                        | Perfil (`name`, `city`) mutavel e pedido de habilitacao LIVE; taxa e prazo de cada metodo so de leitura para ele.                                                                                                                           |
 | Mesa de operador                | Pronta como tela: fila, decisao com motivo, condicao comercial, investigacao, saque e estorno pela loja, Suspeitas de Volume, Valor atipico, Transacoes rapidas e Taxa de Recusa (com o historico no detalhe da loja) e trilha. Sem papeis. |
 | Ambiente TEST/LIVE no dashboard | Pronto: seletor na topbar, com LIVE rotulado como simulado e barrado sem habilitacao.                                                                                                                                                       |
 | Marketplace/split/multi-seller  | Fora do produto atual.                                                                                                                                                                                                                      |

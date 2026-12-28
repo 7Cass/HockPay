@@ -1,7 +1,8 @@
 /* A trilha.
 
    Não é tabela, e a razão é que as linhas não têm o mesmo tamanho: uma entrada
-   de login é uma frase, uma mudança de condição comercial carrega três diffs e
+   de login é uma frase, uma mudança de condição comercial carrega até um
+   diff por campo de cada método e
    um motivo de duas linhas. Numa tabela isso vira ou uma coluna de altura
    variável — que destrói o alinhamento que justifica a tabela — ou um truncamento
    que esconde justamente o que a trilha existe para mostrar.
@@ -83,11 +84,14 @@
    O que a linha mudou, campo a campo. É o conteúdo mais denso da tela, então
    ele é o único que ganha um fundo próprio — para o olho achar o diff sem ler
    a linha inteira. */
+/* As colunas são da lista, e não de cada linha: "Cartão de crédito · Taxa
+   variável" é bem mais largo que "Pix · Taxa fixa", e o antes e o depois só se
+   leem de cima a baixo se começarem no mesmo lugar. */
 .trail-changes {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  /* Não acompanha a largura da tela: um diff de três campos esticado por 1400px
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) fit-content(14rem) max-content minmax(0, 1fr);
+  gap: 0.2rem 0.4rem;
+  /* Não acompanha a largura da tela: um diff esticado por 1400px
      separa o "antes" do "depois" por meio monitor, e é a proximidade dos dois
      que faz a comparação ser instantânea. */
   max-width: 46rem;
@@ -99,18 +103,23 @@
 }
 
 .trail-changes li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  gap: 0.4rem;
   font-size: 12px;
   line-height: 1.5;
 }
 
 .trail-field {
-  min-width: 8rem;
   font-weight: 500;
   color: var(--adm-text-2);
+}
+
+.trail-before,
+.trail-after {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .trail-before {
@@ -159,5 +168,15 @@
     gap: 0.4rem;
     width: auto;
     padding-top: 0;
+  }
+
+  /* O rótulo com o método não deixa espaço para o antes e o depois na mesma
+     linha: ele sobe, e os dois continuam lado a lado. */
+  .trail-changes {
+    grid-template-columns: fit-content(50%) max-content minmax(0, 1fr);
+  }
+
+  .trail-field {
+    grid-column: 1 / -1;
   }
 }

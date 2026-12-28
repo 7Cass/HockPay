@@ -1,11 +1,4 @@
-import {
-  canRequestLive,
-  feeLine,
-  liveLabel,
-  liveNote,
-  liveTone,
-  settlementLine,
-} from './live-status';
+import { canRequestLive, feeLine, liveLabel, liveNote, liveTone, releaseLine } from './live-status';
 
 describe('estado da habilitação LIVE', () => {
   it('todo estado tem rótulo, frase e tom', () => {
@@ -56,17 +49,24 @@ describe('quem pode pedir habilitação', () => {
 
 describe('condições comerciais em uma linha', () => {
   it('junta percentual e fixo', () => {
-    expect(feeLine(1.99, 49)).toContain('1,99%');
-    expect(feeLine(1.99, 49)).toContain('0,49');
+    expect(feeLine({ feePercent: 1.99, feeFixed: 49 })).toMatch(/^1,99% \+ R\$\s0,49$/);
   });
 
   it('mantém as duas casas do percentual', () => {
-    expect(feeLine(2, 0)).toContain('2,00%');
+    expect(feeLine({ feePercent: 2, feeFixed: 39 })).toContain('2,00%');
+  });
+
+  it('não escreve a taxa fixa que é zero', () => {
+    expect(feeLine({ feePercent: 1.19, feeFixed: 0 })).toBe('1,19%');
+  });
+
+  it('diz que não há taxa quando as duas são zero', () => {
+    expect(feeLine({ feePercent: 0, feeFixed: 0 })).toBe('Sem taxa');
   });
 
   it('diz o Prazo de liberação em palavras', () => {
-    expect(settlementLine(0)).toBe('No mesmo dia');
-    expect(settlementLine(1)).toBe('Em 1 dia');
-    expect(settlementLine(30)).toBe('Em 30 dias');
+    expect(releaseLine(0)).toBe('No mesmo dia');
+    expect(releaseLine(1)).toBe('Em 1 dia');
+    expect(releaseLine(30)).toBe('Em 30 dias');
   });
 });

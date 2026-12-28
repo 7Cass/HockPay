@@ -41,7 +41,28 @@
   color: var(--adm-text-2);
 }
 
+/* Uma linha por método. O `fieldset` dá o método ao leitor de tela em cada
+   campo, já que os rótulos se repetem de uma linha para a outra. */
+.terms-method {
+  min-width: 0;
+  margin: 0;
+  padding: 0.875rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--adm-line);
+}
+
+.terms-method legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.625rem;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--adm-text);
+}
+
 .terms-grid {
+  clear: both;
   display: grid;
   gap: 0.875rem;
   grid-template-columns: minmax(0, 1fr);
@@ -54,8 +75,9 @@
 }
 
 /* ── O antes e o depois ─────────────────────────────────────────────────────
-   Não é confirmação de segurança, é revisão: três números mudam juntos, e ler
-   os três lado a lado é mais rápido do que reconferir três campos. */
+   Não é confirmação de segurança, é revisão: as linhas de todos os métodos
+   mudam juntas, e ler o antes e o depois lado a lado é mais rápido do que
+   reconferir campo a campo. */
 .diff {
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius-sm);
@@ -77,6 +99,11 @@
   background: transparent;
 }
 
+/* O título acompanha os números da coluna, que ficam à direita. */
+.diff-table thead th.adm-col-num {
+  text-align: right;
+}
+
 .diff-table tbody td {
   height: 1.875rem;
   padding-inline: 0.75rem;
@@ -88,7 +115,7 @@
 }
 
 /* A linha que mudou é a única que ganha peso — as outras estão ali para dar
-   contexto, e escurecer as três esconde qual delas é a mudança. */
+   contexto, e escurecer todas esconde qual delas é a mudança. */
 .diff-table tbody tr.is-changed td {
   color: var(--adm-text);
   font-weight: 550;

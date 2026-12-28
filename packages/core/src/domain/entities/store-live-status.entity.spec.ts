@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Store } from './store.entity';
 import { StoreLiveStatus } from '../value-objects/store-live-status.vo';
 import { InvalidStoreLiveStatusTransitionError } from '../errors/invalid-store-live-status-transition.error';
+import { sameTerms } from '../value-objects/commercial-terms.test-support';
 
 function newStore(): Store {
   return Store.create({ merchantId: 'merchant-1', name: 'Ateliê Corvo', slug: 'atelie-corvo' });
@@ -15,9 +16,7 @@ function storeAt(liveStatus: StoreLiveStatus): Store {
     slug: 'atelie-corvo',
     isActive: true,
     liveStatus,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });

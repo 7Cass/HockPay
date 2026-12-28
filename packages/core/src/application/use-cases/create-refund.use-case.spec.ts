@@ -10,6 +10,7 @@ import { Refund, RefundStatus } from '../../domain/entities/refund.entity';
 import { TransactionType } from '../../domain/entities/transaction.entity';
 import { Environment } from '../../domain/value-objects/environment.vo';
 import { LiveEnvironmentNotAllowedError } from '../../domain/errors/live-environment-not-allowed.error';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 describe('CreateRefundUseCase', () => {
   function createConfirmedPayment(): Payment {
@@ -62,9 +63,7 @@ describe('CreateRefundUseCase', () => {
       slug: 'store',
       isActive: true,
       liveStatus,
-      settlementDays: 1,
-      feePercent: 1.5,
-      feeFixed: 15,
+      commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 1 }),
       createdAt: new Date(),
       updatedAt: new Date(),
     });

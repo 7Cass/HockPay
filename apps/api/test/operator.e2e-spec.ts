@@ -10,6 +10,11 @@ import {
 } from '@hockpay/core';
 import { createApiE2eTestApp, ApiE2eMocks } from './test-app';
 
+const TERMS = {
+  PIX: { feePercent: 0.99, feeFixed: 5, releaseDays: 1 },
+  CREDIT_CARD: { feePercent: 2.9, feeFixed: 39, releaseDays: 14 },
+};
+
 const OPERATOR_COOKIE = 'hockpay_op_at=valid-operator-token';
 const MERCHANT_COOKIE = 'hockpay_at=valid-access-token';
 
@@ -88,9 +93,7 @@ describe('Operator surface boundary (e2e)', () => {
         .post('/api/v1/operator/stores/store-1/commercial-terms')
         .set('Cookie', MERCHANT_COOKIE)
         .send({
-          feePercent: 0,
-          feeFixed: 0,
-          settlementDays: 0,
+          commercialTerms: TERMS,
           reason: 'nao deveria passar',
         })
         .expect(401);
@@ -827,48 +830,69 @@ describe('Operator surface boundary (e2e)', () => {
   });
 
   describe('the desk sets a commercial condition', () => {
-    it('carries operator, the three fields and the reason into the use case', async () => {
-      mocks.updateCommercialTermsUseCase.execute.mockResolvedValue({
-        store: {
-          id: 'store-1',
-          feePercent: 2.9,
-          feeFixed: 39,
-          settlementDays: 2,
-        },
-      });
-
-      const response = await request(app.getHttpServer())
+    const post = (body: object) =>
+      request(app.getHttpServer())
         .post('/api/v1/operator/stores/store-1/commercial-terms')
         .set('Cookie', OPERATOR_COOKIE)
-        .send({
-          feePercent: 2.9,
-          feeFixed: 39,
-          settlementDays: 2,
-          reason: 'plano anual',
-        })
-        .expect(200);
+        .send(body);
 
-      expect(response.body.store.feePercent).toBe(2.9);
+    it('carries operator, the line of each method and the reason into the use case', async () => {
+      mocks.updateCommercialTermsUseCase.execute.mockResolvedValue({
+        store: { id: 'store-1', commercialTerms: TERMS },
+      });
+
+      const response = await post({
+        commercialTerms: TERMS,
+        reason: 'plano anual',
+      }).expect(200);
+
+      expect(response.body.store.commercialTerms).toEqual(TERMS);
       expect(mocks.updateCommercialTermsUseCase.execute).toHaveBeenCalledWith(
         expect.objectContaining({
           operatorId: 'operator-1',
           storeId: 'store-1',
-          feePercent: 2.9,
-          feeFixed: 39,
-          settlementDays: 2,
+          commercialTerms: TERMS,
           reason: 'plano anual',
         }),
       );
     });
 
-    it('refuses a partial condition at the door', async () => {
-      // The three fields move together. A partial body leaves the trail's
-      // before/after describing something nobody decided.
-      await request(app.getHttpServer())
-        .post('/api/v1/operator/stores/store-1/commercial-terms')
-        .set('Cookie', OPERATOR_COOKIE)
-        .send({ feePercent: 2.9, reason: 'so a taxa' })
-        .expect(400);
+    // The whole condition moves together. A partial body leaves the trail's
+    // before/after describing something nobody decided.
+    const { PIX, CREDIT_CARD } = TERMS;
+    const withoutReleaseDays = { feePercent: 2.9, feeFixed: 39 };
+    it.each<[string, unknown]>([
+      ['no commercialTerms', undefined],
+      ['commercialTerms as a list', []],
+      ['no line for the card', { PIX }],
+      ['no line for Pix', { CREDIT_CARD }],
+      ['a null line', { PIX, CREDIT_CARD: null }],
+      ['a line as a list', { PIX, CREDIT_CARD: [] }],
+      ['a line without a field', { PIX, CREDIT_CARD: withoutReleaseDays }],
+      [
+        'a field that is not a number',
+        { PIX, CREDIT_CARD: { ...CREDIT_CARD, feeFixed: '39' } },
+      ],
+      ['an unknown method', { ...TERMS, BOLETO: PIX }],
+      [
+        'an unknown field',
+        { PIX, CREDIT_CARD: { ...CREDIT_CARD, settlementDays: 2 } },
+      ],
+    ])('refuses %s at the door', async (_label, commercialTerms) => {
+      await post({ commercialTerms, reason: 'condicao incompleta' }).expect(
+        400,
+      );
+
+      expect(mocks.updateCommercialTermsUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('refuses the loose fields of the old contract', async () => {
+      await post({
+        feePercent: 2.9,
+        feeFixed: 39,
+        settlementDays: 2,
+        reason: 'antigo',
+      }).expect(400);
 
       expect(mocks.updateCommercialTermsUseCase.execute).not.toHaveBeenCalled();
     });

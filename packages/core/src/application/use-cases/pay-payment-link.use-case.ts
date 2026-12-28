@@ -164,13 +164,15 @@ export class PayPaymentLinkUseCase {
     input: IPayPaymentLinkInput,
     item: PaymentLinkListItem,
     pixCharge: PixChargeObject,
-    store: Pick<Store, 'feePercent' | 'feeFixed' | 'settlementDays'>,
+    store: Pick<Store, 'termsFor'>,
     customer: Customer,
   ): Payment {
+    // O link so aceita Pix, entao e sempre a linha do Pix.
+    const terms = store.termsFor(PaymentMethod.PIX);
     const feeResult = this.feePolicy.calculate({
       amountInCents: item.amount,
-      feePercent: store.feePercent,
-      feeFixed: store.feeFixed,
+      paymentMethod: PaymentMethod.PIX,
+      terms,
     });
     const paymentExpiresAt = pixCharge.expiresAt ?? new Date(Date.now() + 30 * 60 * 1000);
 
@@ -184,7 +186,7 @@ export class PayPaymentLinkUseCase {
       amount: item.amount,
       fee: feeResult.feeInCents,
       netAmount: feeResult.netAmountInCents,
-      releaseDays: store.settlementDays,
+      releaseDays: terms.releaseDays,
       currency: item.currency,
       description: item.description ?? item.title ?? undefined,
       environment: item.environment ?? input.environment,

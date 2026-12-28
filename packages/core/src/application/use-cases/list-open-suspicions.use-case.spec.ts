@@ -3,6 +3,7 @@ import { ListOpenSuspicionsUseCase } from './list-open-suspicions.use-case';
 import { Store } from '../../domain/entities/store.entity';
 import { Suspicion } from '../../domain/entities/suspicion.entity';
 import { StoreLiveStatus } from '../../domain/value-objects/store-live-status.vo';
+import { sameTerms } from '../../domain/value-objects/commercial-terms.test-support';
 
 function store(id: string, name: string): Store {
   return Store.reconstitute({
@@ -12,9 +13,7 @@ function store(id: string, name: string): Store {
     slug: id,
     isActive: true,
     liveStatus: StoreLiveStatus.APPROVED,
-    settlementDays: 30,
-    feePercent: 1.5,
-    feeFixed: 15,
+    commercialTerms: sameTerms({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 }),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });

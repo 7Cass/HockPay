@@ -74,7 +74,48 @@ describe('audit vocabulary', () => {
     expect(actionTone('store.something_new')).toBe('neutral');
   });
 
-  it('reads a commercial condition change in words, not in cents and floats', () => {
+  it('reads a condition change by method, and only what moved', () => {
+    expect(
+      readableChanges(
+        {
+          PIX: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+          CREDIT_CARD: { feePercent: 1.5, feeFixed: 15, releaseDays: 30 },
+        },
+        {
+          PIX: { feePercent: 1.19, feeFixed: 0, releaseDays: 1 },
+          CREDIT_CARD: { feePercent: 1.5, feeFixed: 39, releaseDays: 30 },
+        },
+      ),
+    ).toEqual([
+      { field: 'Pix · Taxa variável', before: '1.5%', after: '1.19%' },
+      { field: 'Pix · Taxa fixa', before: 'R$ 0,15', after: 'R$ 0,00' },
+      { field: 'Pix · Prazo de liberação', before: '30 dias', after: '1 dia' },
+      { field: 'Cartão de crédito · Taxa fixa', before: 'R$ 0,15', after: 'R$ 0,39' },
+    ]);
+  });
+
+  it('says nothing about a method whose line did not move', () => {
+    const line = () => ({ feePercent: 1.5, feeFixed: 15, releaseDays: 30 });
+    expect(
+      readableChanges(
+        { PIX: line(), CREDIT_CARD: line() },
+        { PIX: line(), CREDIT_CARD: { ...line(), releaseDays: 2 } },
+      ),
+    ).toEqual([
+      { field: 'Cartão de crédito · Prazo de liberação', before: '30 dias', after: '2 dias' },
+    ]);
+  });
+
+  it('opens a method that only exists on one side, and shows a malformed one as it came', () => {
+    expect(readableChanges({}, { PIX: { feePercent: 1.5 } })).toEqual([
+      { field: 'Pix · Taxa variável', before: '—', after: '1.5%' },
+    ]);
+    expect(readableChanges({ PIX: { feePercent: 1.5 } }, { PIX: 'x' })).toEqual([
+      { field: 'PIX', before: '{"feePercent":1.5}', after: 'x' },
+    ]);
+  });
+
+  it('keeps reading the lines from before the condition had methods', () => {
     expect(
       readableChanges(
         { feePercent: 1.5, feeFixed: 15, settlementDays: 30 },
@@ -87,7 +128,7 @@ describe('audit vocabulary', () => {
     ]);
   });
 
-  it('leaves out what did not move, so what moved stays visible', () => {
+  it('leaves out what did not move in those lines too, so what moved stays visible', () => {
     expect(
       readableChanges(
         { feePercent: 1.5, feeFixed: 15, settlementDays: 30 },
