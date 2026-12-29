@@ -9,6 +9,33 @@ import { buildWebhookEventPayload } from './webhook-payload-builder.service';
 const GENERATED_AT_ID = 'evt_1f6b0d92';
 const GENERATED_AT = new Date('2026-05-15T12:00:00.000Z');
 
+/**
+ * A conferencia da assinatura, pronta para copiar. `hmac-signer.service.spec.ts`,
+ * na infrastructure, roda este trecho contra o servico que assina, e a landing
+ * mostra o mesmo.
+ */
+const SIGNATURE_RECIPE = [
+  'import { createHmac, timingSafeEqual } from "node:crypto";',
+  '',
+  '// body: o corpo cru, antes do JSON.parse',
+  'export function isFromHockpay(headers, body) {',
+  '  const secret = process.env.HOCKPAY_WEBHOOK_SECRET;',
+  '  const sentAt = headers["x-hockpay-timestamp"];',
+  '  const hash = createHmac("sha256", secret)',
+  '    .update(secret + sentAt + body)',
+  '    .digest("hex");',
+  '',
+  '  const mine = Buffer.from(`sha256=${hash}`);',
+  '  const theirs = Buffer.from(headers["x-hockpay-signature"] ?? "");',
+  '  const fresh = Math.abs(Date.now() / 1000 - sentAt) < 300;',
+  '  return (',
+  '    fresh &&',
+  '    mine.length === theirs.length &&',
+  '    timingSafeEqual(mine, theirs)',
+  '  );',
+  '}',
+];
+
 function renderExample(eventType: PublicEventType, definition: EventDefinition): string {
   const data = EVENT_EXAMPLES[eventType];
 
@@ -68,9 +95,9 @@ export function renderEventCatalogMarkdown(): string {
   const lines: string[] = [
     '# Catalogo de eventos',
     '',
-    '> Arquivo gerado. Nao edite a mao: mude `EVENT_CATALOG` em',
-    '> `packages/core/src/domain/constants/event-catalog.ts` (ou os exemplos em',
-    '> `event-catalog-examples.ts`) e rode `pnpm docs:events`.',
+    '<!-- Arquivo gerado. Nao edite a mao: mude `EVENT_CATALOG` em',
+    '`packages/core/src/domain/constants/event-catalog.ts` (ou os exemplos em',
+    '`event-catalog-examples.ts`) e rode `pnpm docs:events`. -->',
     '',
     'Este e o contrato externo dos webhooks do Hockpay. Todo evento assinavel nasce',
     'no outbox, e entregue pelo worker e chega no endpoint do lojista dentro do',
@@ -131,10 +158,21 @@ export function renderEventCatalogMarkdown(): string {
     '',
     '| Cabecalho | Conteudo |',
     '| --- | --- |',
-    '| `X-Hockpay-Signature` | HMAC do corpo com o secret do webhook. |',
+    '| `X-Hockpay-Signature` | `sha256=` e o HMAC-SHA256 da entrega, em hexadecimal: veja [Conferir a assinatura](#conferir-a-assinatura). |',
     '| `X-Hockpay-Timestamp` | Momento do envio em segundos unix (ex.: `1778846400`), o mesmo valor que entra na assinatura. Vale para entrega, reentrega manual e teste; rejeite valores longe do seu relogio (ex.: mais de 300 s) para barrar replay. |',
     '| `X-Hockpay-Webhook-Id` | Id da tentativa de entrega. |',
     '| `X-Request-ID` | Request que originou o evento, quando houver. |',
+    '',
+    '## Conferir a assinatura',
+    '',
+    'O HMAC-SHA256 e calculado sobre tres coisas juntas, sem separador: o secret do',
+    'webhook, o `X-Hockpay-Timestamp` e o corpo cru, como chegou. O mesmo secret e a',
+    'chave. Um corpo que passou por `JSON.parse` e voltou a ser texto pode ter mudado,',
+    'e a conta deixa de bater.',
+    '',
+    '```js',
+    ...SIGNATURE_RECIPE,
+    '```',
     '',
     '## Todos os eventos',
     '',

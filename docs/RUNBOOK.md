@@ -6,7 +6,7 @@ Runbook operacional para rodar o projeto localmente e validar os fluxos atuais. 
 
 ```bash
 pnpm install
-docker compose -f infrastructure/docker/docker-compose.yml up -d
+docker compose -f infrastructure/docker/docker-compose.yml up -d --wait
 pnpm run db:generate
 pnpm run db:migrate
 pnpm run dev

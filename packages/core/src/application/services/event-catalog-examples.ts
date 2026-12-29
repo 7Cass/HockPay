@@ -8,6 +8,12 @@ import { PublicEventType } from '../../domain/constants/event-catalog';
 import { PaymentAttemptView } from '../../domain/read-models/payment-attempt';
 import { PaymentLinkEventData } from './payment-link-event.service';
 import { DisputeView } from './dispute-view';
+import { FeePolicy } from './fee-policy.service';
+import {
+  CommercialTermsMethod,
+  DEFAULT_COMMERCIAL_TERMS,
+} from '../../domain/value-objects/commercial-terms.vo';
+import { expectedReleaseDate } from '../../domain/policies/release-date.policy';
 
 /**
  * Exemplos de `data` por tipo de evento, usados para gerar `docs/EVENTS.md`.
@@ -18,7 +24,8 @@ import { DisputeView } from './dispute-view';
  * junto. Um exemplo escrito a mao em Markdown apodreceria em silencio, que e
  * exatamente o problema que este catalogo existe para resolver.
  *
- * Ids e datas sao fixos para o doc gerado ser estavel entre execucoes.
+ * Ids e datas sao fixos para o doc gerado ser estavel entre execucoes. Taxa e
+ * prazo nao: saem da tabela de uma loja nova, com as contas do produto.
  */
 
 const EXAMPLE_STORE_ID = 'sto_2f8a91c4';
@@ -30,8 +37,20 @@ const EXAMPLE_WITHDRAWAL_ID = 'wdl_1a5c8e93';
 const createdAt = new Date('2026-05-15T12:00:00.000Z');
 const expiresAt = new Date('2026-05-15T12:30:00.000Z');
 const paidAt = new Date('2026-05-15T12:04:12.000Z');
-/** 30 dias corridos depois, na virada do dia em Brasilia. */
-const expectedReleaseAt = new Date('2026-06-14T03:00:00.000Z');
+const expectedReleaseAt = expectedReleaseDate(
+  paidAt,
+  DEFAULT_COMMERCIAL_TERMS[PaymentMethod.PIX].releaseDays,
+);
+
+/** O valor cobrado e o que a loja nova paga por ele, no metodo. */
+function charged(amount: number, paymentMethod: CommercialTermsMethod) {
+  const { feeInCents, netAmountInCents } = new FeePolicy().calculate({
+    amountInCents: amount,
+    paymentMethod,
+    terms: DEFAULT_COMMERCIAL_TERMS[paymentMethod],
+  });
+  return { amount, fee: feeInCents, netAmount: netAmountInCents, paymentMethod };
+}
 
 const pixCharge: PixChargeObject = {
   id: EXAMPLE_CHARGE_ID,
@@ -52,9 +71,7 @@ const basePayment: PaymentAttemptView = {
   storeId: EXAMPLE_STORE_ID,
   customerId: 'cus_6e40b2df',
   pixChargeId: EXAMPLE_CHARGE_ID,
-  amount: 12990,
-  fee: 379,
-  netAmount: 12611,
+  ...charged(12990, PaymentMethod.PIX),
   currency: 'BRL',
   description: 'Camiseta Hockpay P',
   payerName: 'Ana Ribeiro',
@@ -62,7 +79,6 @@ const basePayment: PaymentAttemptView = {
   payerEmail: 'ana@example.com',
   status: PaymentStatus.PENDING,
   environment: Environment.TEST,
-  paymentMethod: PaymentMethod.PIX,
   totalRefunded: 0,
   pixCharge,
   expiresAt,
@@ -92,9 +108,7 @@ const declinedCardPayment: PaymentAttemptView = {
   id: 'pay_5a7c02de',
   storeId: EXAMPLE_STORE_ID,
   customerId: 'cus_6e40b2df',
-  amount: 12990,
-  fee: 379,
-  netAmount: 12611,
+  ...charged(12990, PaymentMethod.CREDIT_CARD),
   currency: 'BRL',
   description: 'Camiseta Hockpay P',
   payerName: 'Ana Ribeiro',
@@ -102,7 +116,6 @@ const declinedCardPayment: PaymentAttemptView = {
   payerEmail: 'ana@example.com',
   status: PaymentStatus.FAILED,
   environment: Environment.TEST,
-  paymentMethod: PaymentMethod.CREDIT_CARD,
   card: { brand: CardBrand.VISA, last4: '9995', expMonth: 12, expYear: 2030 },
   totalRefunded: 0,
   failedReason: 'insufficient_funds',
@@ -248,7 +261,7 @@ export const EVENT_EXAMPLES: Record<PublicEventType, Record<string, unknown>> = 
   'payment.released': withStoreId({
     ...confirmedPayment,
     status: PaymentStatus.RELEASED,
-    releasedAt: new Date('2026-06-14T03:00:07.000Z'),
+    releasedAt: new Date(expectedReleaseAt.getTime() + 7_000),
   }),
   'payment.refunded': withStoreId({
     ...confirmedPayment,

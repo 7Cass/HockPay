@@ -74,7 +74,7 @@ Requirements: Node.js, pnpm 9 and Docker.
 
 ```bash
 pnpm install
-docker compose -f infrastructure/docker/docker-compose.yml up -d   # PostgreSQL + Redis
+docker compose -f infrastructure/docker/docker-compose.yml up -d --wait   # PostgreSQL + Redis
 pnpm run db:generate
 pnpm run db:migrate
 pnpm run dev

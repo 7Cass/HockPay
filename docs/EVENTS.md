@@ -1,8 +1,8 @@
 # Catalogo de eventos
 
-> Arquivo gerado. Nao edite a mao: mude `EVENT_CATALOG` em
-> `packages/core/src/domain/constants/event-catalog.ts` (ou os exemplos em
-> `event-catalog-examples.ts`) e rode `pnpm docs:events`.
+<!-- Arquivo gerado. Nao edite a mao: mude `EVENT_CATALOG` em
+`packages/core/src/domain/constants/event-catalog.ts` (ou os exemplos em
+`event-catalog-examples.ts`) e rode `pnpm docs:events`. -->
 
 Este e o contrato externo dos webhooks do Hockpay. Todo evento assinavel nasce
 no outbox, e entregue pelo worker e chega no endpoint do lojista dentro do
@@ -70,10 +70,39 @@ que a sessao aponta em `paymentId`.
 
 | Cabecalho | Conteudo |
 | --- | --- |
-| `X-Hockpay-Signature` | HMAC do corpo com o secret do webhook. |
+| `X-Hockpay-Signature` | `sha256=` e o HMAC-SHA256 da entrega, em hexadecimal: veja [Conferir a assinatura](#conferir-a-assinatura). |
 | `X-Hockpay-Timestamp` | Momento do envio em segundos unix (ex.: `1778846400`), o mesmo valor que entra na assinatura. Vale para entrega, reentrega manual e teste; rejeite valores longe do seu relogio (ex.: mais de 300 s) para barrar replay. |
 | `X-Hockpay-Webhook-Id` | Id da tentativa de entrega. |
 | `X-Request-ID` | Request que originou o evento, quando houver. |
+
+## Conferir a assinatura
+
+O HMAC-SHA256 e calculado sobre tres coisas juntas, sem separador: o secret do
+webhook, o `X-Hockpay-Timestamp` e o corpo cru, como chegou. O mesmo secret e a
+chave. Um corpo que passou por `JSON.parse` e voltou a ser texto pode ter mudado,
+e a conta deixa de bater.
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// body: o corpo cru, antes do JSON.parse
+export function isFromHockpay(headers, body) {
+  const secret = process.env.HOCKPAY_WEBHOOK_SECRET;
+  const sentAt = headers["x-hockpay-timestamp"];
+  const hash = createHmac("sha256", secret)
+    .update(secret + sentAt + body)
+    .digest("hex");
+
+  const mine = Buffer.from(`sha256=${hash}`);
+  const theirs = Buffer.from(headers["x-hockpay-signature"] ?? "");
+  const fresh = Math.abs(Date.now() / 1000 - sentAt) < 300;
+  return (
+    fresh &&
+    mine.length === theirs.length &&
+    timingSafeEqual(mine, theirs)
+  );
+}
+```
 
 ## Todos os eventos
 
@@ -120,8 +149,9 @@ _Quando:_ Na criacao do pagamento Pix, seja por API, checkout session ou Payment
     "customerId": "cus_6e40b2df",
     "pixChargeId": "pch_4b1d77e0",
     "amount": 12990,
-    "fee": 379,
-    "netAmount": 12611,
+    "fee": 155,
+    "netAmount": 12835,
+    "paymentMethod": "PIX",
     "currency": "BRL",
     "description": "Camiseta Hockpay P",
     "payerName": "Ana Ribeiro",
@@ -129,7 +159,6 @@ _Quando:_ Na criacao do pagamento Pix, seja por API, checkout session ou Payment
     "payerEmail": "ana@example.com",
     "status": "PENDING",
     "environment": "TEST",
-    "paymentMethod": "PIX",
     "totalRefunded": 0,
     "pixCharge": {
       "id": "pch_4b1d77e0",
@@ -175,8 +204,9 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
     "customerId": "cus_6e40b2df",
     "pixChargeId": "pch_4b1d77e0",
     "amount": 12990,
-    "fee": 379,
-    "netAmount": 12611,
+    "fee": 155,
+    "netAmount": 12835,
+    "paymentMethod": "PIX",
     "currency": "BRL",
     "description": "Camiseta Hockpay P",
     "payerName": "Ana Ribeiro",
@@ -184,7 +214,6 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
     "payerEmail": "ana@example.com",
     "status": "CONFIRMED",
     "environment": "TEST",
-    "paymentMethod": "PIX",
     "totalRefunded": 0,
     "pixCharge": {
       "id": "pch_4b1d77e0",
@@ -207,7 +236,7 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
     "attemptCount": 1,
     "isLatestAttempt": true,
     "paidAt": "2026-05-15T12:04:12.000Z",
-    "expectedReleaseAt": "2026-06-14T03:00:00.000Z"
+    "expectedReleaseAt": "2026-05-17T03:00:00.000Z"
   }
 }
 ```
@@ -231,8 +260,9 @@ _Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou 
     "storeId": "sto_2f8a91c4",
     "customerId": "cus_6e40b2df",
     "amount": 12990,
-    "fee": 379,
-    "netAmount": 12611,
+    "fee": 557,
+    "netAmount": 12433,
+    "paymentMethod": "CREDIT_CARD",
     "currency": "BRL",
     "description": "Camiseta Hockpay P",
     "payerName": "Ana Ribeiro",
@@ -240,7 +270,6 @@ _Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou 
     "payerEmail": "ana@example.com",
     "status": "FAILED",
     "environment": "TEST",
-    "paymentMethod": "CREDIT_CARD",
     "card": {
       "brand": "VISA",
       "last4": "9995",
@@ -277,8 +306,9 @@ _Quando:_ Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou p
     "customerId": "cus_6e40b2df",
     "pixChargeId": "pch_4b1d77e0",
     "amount": 12990,
-    "fee": 379,
-    "netAmount": 12611,
+    "fee": 155,
+    "netAmount": 12835,
+    "paymentMethod": "PIX",
     "currency": "BRL",
     "description": "Camiseta Hockpay P",
     "payerName": "Ana Ribeiro",
@@ -286,7 +316,6 @@ _Quando:_ Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou p
     "payerEmail": "ana@example.com",
     "status": "EXPIRED",
     "environment": "TEST",
-    "paymentMethod": "PIX",
     "totalRefunded": 0,
     "pixCharge": {
       "id": "pch_4b1d77e0",
@@ -332,8 +361,9 @@ _Quando:_ Na liberacao do repasse, apos o periodo de retencao.
     "customerId": "cus_6e40b2df",
     "pixChargeId": "pch_4b1d77e0",
     "amount": 12990,
-    "fee": 379,
-    "netAmount": 12611,
+    "fee": 155,
+    "netAmount": 12835,
+    "paymentMethod": "PIX",
     "currency": "BRL",
     "description": "Camiseta Hockpay P",
     "payerName": "Ana Ribeiro",
@@ -341,7 +371,6 @@ _Quando:_ Na liberacao do repasse, apos o periodo de retencao.
     "payerEmail": "ana@example.com",
     "status": "RELEASED",
     "environment": "TEST",
-    "paymentMethod": "PIX",
     "totalRefunded": 0,
     "pixCharge": {
       "id": "pch_4b1d77e0",
@@ -364,8 +393,8 @@ _Quando:_ Na liberacao do repasse, apos o periodo de retencao.
     "attemptCount": 1,
     "isLatestAttempt": true,
     "paidAt": "2026-05-15T12:04:12.000Z",
-    "expectedReleaseAt": "2026-06-14T03:00:00.000Z",
-    "releasedAt": "2026-06-14T03:00:07.000Z"
+    "expectedReleaseAt": "2026-05-17T03:00:00.000Z",
+    "releasedAt": "2026-05-17T03:00:07.000Z"
   }
 }
 ```
@@ -390,8 +419,9 @@ _Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
     "customerId": "cus_6e40b2df",
     "pixChargeId": "pch_4b1d77e0",
     "amount": 12990,
-    "fee": 379,
-    "netAmount": 12611,
+    "fee": 155,
+    "netAmount": 12835,
+    "paymentMethod": "PIX",
     "currency": "BRL",
     "description": "Camiseta Hockpay P",
     "payerName": "Ana Ribeiro",
@@ -399,7 +429,6 @@ _Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
     "payerEmail": "ana@example.com",
     "status": "REFUNDED",
     "environment": "TEST",
-    "paymentMethod": "PIX",
     "totalRefunded": 12990,
     "pixCharge": {
       "id": "pch_4b1d77e0",
@@ -422,7 +451,7 @@ _Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
     "attemptCount": 1,
     "isLatestAttempt": true,
     "paidAt": "2026-05-15T12:04:12.000Z",
-    "expectedReleaseAt": "2026-06-14T03:00:00.000Z"
+    "expectedReleaseAt": "2026-05-17T03:00:00.000Z"
   }
 }
 ```
