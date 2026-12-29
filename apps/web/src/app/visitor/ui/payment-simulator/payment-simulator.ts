@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { CHARGE_ID } from '../../domain/api-examples';
 import { Magnetic } from '../../motion/magnetic';
 import { EventReceipt, ReceiptLine } from '../event-receipt/event-receipt';
 import { OrganicBlob } from '../organic-blob/organic-blob';
@@ -22,7 +23,6 @@ interface StatusFace {
   readonly caption: string;
 }
 
-const CHARGE_ID = 'pay_3f8Ka92LmQ';
 const COUNTDOWN_SECONDS = 300;
 
 /** Until someone takes over, the stage keeps showing every ending, in turn. */
@@ -32,8 +32,9 @@ const DEMO_CYCLE: readonly Outcome[] = ['confirmed', 'failed', 'expired'];
  * The landing's centerpiece: a Pix charge whose ending the visitor picks.
  *
  * While nobody has touched it and it is on screen, it cycles through the
- * endings on its own; it pauses when scrolled away. The first click hands the
- * controls over for good.
+ * endings on its own; it pauses when scrolled away, and waits while a pointer or
+ * the keyboard is on the choices. The first click hands the controls over for
+ * good.
  */
 @Component({
   selector: 'app-payment-simulator',
@@ -47,6 +48,7 @@ export class PaymentSimulator {
   private sequence = 0;
   private readonly touched = signal(false);
   private visible = false;
+  private held = false;
   private demoStep = 0;
 
   readonly chargeId = CHARGE_ID;
@@ -158,7 +160,7 @@ export class PaymentSimulator {
       if (outcome === 'confirmed') {
         this.push('payment.confirmed', 'Pagamento confirmado · líquido R$ 247,02', 'ok');
       } else if (outcome === 'failed') {
-        this.push('payment.failed', 'Recusa forçada · reason: insufficient_funds', 'bad');
+        this.push('payment.failed', 'Recusa forçada · insufficient_funds', 'bad');
       } else {
         this.push('payment.expired', 'QR vencido · nenhuma cobrança gerada', 'warn');
       }
@@ -180,6 +182,19 @@ export class PaymentSimulator {
     this.secondsLeft.set(COUNTDOWN_SECONDS);
   }
 
+  /** Someone is about to choose: the demo finishes its step and decides nothing else. */
+  protected hold(): void {
+    this.held = true;
+  }
+
+  /** They left without choosing: the demo picks up with a fresh charge. */
+  protected release(): void {
+    this.held = false;
+    if (this.touched() || !this.visible) return;
+    this.pause();
+    this.later(() => this.demo(), 1400);
+  }
+
   /** The first touch stops the demo wherever it is, so that click is never swallowed. */
   private takeOver(): void {
     if (this.touched()) return;
@@ -190,11 +205,12 @@ export class PaymentSimulator {
   }
 
   private demo(): void {
-    if (this.touched() || !this.visible) return;
+    if (this.touched() || this.held || !this.visible) return;
     const outcome = DEMO_CYCLE[this.demoStep++ % DEMO_CYCLE.length];
 
     this.charge(false);
     this.later(() => {
+      if (this.held) return;
       this.settle(outcome, false);
       this.later(() => this.demo(), 3800);
     }, 1400);

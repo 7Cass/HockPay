@@ -14,7 +14,13 @@
     </app-organic-blob>
   </div>
 
-  <div class="deck">
+  <div
+    class="deck"
+    (pointerenter)="hold()"
+    (pointerleave)="release()"
+    (focusin)="hold()"
+    (focusout)="release()"
+  >
     <div class="deck-head">
       <p class="deck-label">Escolha o final</p>
       <p class="deck-hint">{{ face().caption }}</p>

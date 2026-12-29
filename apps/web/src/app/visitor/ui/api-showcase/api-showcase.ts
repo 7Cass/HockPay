@@ -1,7 +1,14 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { CURL_SAMPLE, NODE_SAMPLE, WEBHOOK_SAMPLE } from '../../domain/api-examples';
 import { Reveal } from '../reveal';
-
-const CHARGE_ID = 'pay_3f8Ka92LmQ';
 
 interface Token {
   readonly text: string;
@@ -29,6 +36,7 @@ function tokenize(line: string): readonly Token[] {
 })
 export class ApiShowcase {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly code = viewChild.required<ElementRef<HTMLElement>>('code');
 
   protected readonly checks = [
     'Idempotency-Key nativo em toda escrita',
@@ -37,64 +45,9 @@ export class ApiShowcase {
   ];
 
   protected readonly tabs = [
-    {
-      id: 'curl',
-      label: 'cURL',
-      code: `curl -X POST https://api.hockpay.dev/api/v1/payments \\
-  -H "Authorization: Bearer hk_test_9f2c…" \\
-  -H "Content-Type: application/json" \\
-  -H "Idempotency-Key: order_1042" \\
-  -d '{
-    "amount": 25000,
-    "paymentMethod": "PIX",
-    "customer": { "document": "12345678909" }
-  }'
-
-# você decide o final:
-curl -X POST .../payments/${CHARGE_ID}/simulate/confirm`,
-    },
-    {
-      id: 'node',
-      label: 'Node',
-      code: `const res = await fetch(\`\${base}/payments\`, {
-  method: "POST",
-  headers: {
-    Authorization: \`Bearer \${process.env.HOCKPAY_TEST_KEY}\`,
-    "Content-Type": "application/json",
-    "Idempotency-Key": "order_1042",
-  },
-  body: JSON.stringify({
-    amount: 25_000,
-    paymentMethod: "PIX",
-    customer: { document: "12345678909" },
-  }),
-});
-
-// confirm | fail | expire — o desfecho é seu
-await fetch(\`\${base}/payments/\${payment.id}/simulate/fail\`, {
-  method: "POST",
-});`,
-    },
-    {
-      id: 'webhook',
-      label: 'Webhook',
-      code: `POST /webhooks/hockpay
-X-Hockpay-Signature: t=1771027200,v1=8b41c…
-Content-Type: application/json
-
-{
-  "event": "payment.confirmed",
-  "data": {
-    "id": "${CHARGE_ID}",
-    "status": "CONFIRMED",
-    "amount": 25000,
-    "fee": 298,
-    "net": 24702
-  }
-}
-
-// assinado com HMAC, com retry e backoff — igual produção`,
-    },
+    { id: 'curl', label: 'cURL', code: CURL_SAMPLE },
+    { id: 'node', label: 'Node', code: NODE_SAMPLE },
+    { id: 'webhook', label: 'Webhook', code: WEBHOOK_SAMPLE },
   ];
 
   protected readonly activeTab = signal(this.tabs[0].id);
@@ -115,6 +68,7 @@ Content-Type: application/json
   protected selectTab(id: string): void {
     this.activeTab.set(id);
     this.copied.set(false);
+    this.code().nativeElement.scrollLeft = 0;
   }
 
   protected async copyCode(): Promise<void> {

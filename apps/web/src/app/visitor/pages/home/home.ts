@@ -11,10 +11,9 @@ import { Scenario, ScenarioList } from '../../ui/scenario-list/scenario-list';
 import { ScrollWords } from '../../ui/scroll-words/scroll-words';
 import { SiteFooter } from '../../ui/site-footer/site-footer';
 import { VelocityMarquee } from '../../ui/velocity-marquee/velocity-marquee';
+import { EVENT_EXAMPLES, REPLAY_SAMPLE, excerpt } from '../../domain/api-examples';
 import { MOODS, blobPath } from '../../motion/blob';
 import { Magnetic } from '../../motion/magnetic';
-
-const CHARGE_ID = 'pay_3f8Ka92LmQ';
 
 /** A página toma a cor do desfecho escolhido no simulador. */
 const ACCENTS: Record<SimStatus, string> = {
@@ -73,6 +72,10 @@ export class Home {
       .split(' ')
       .map((word) => Array.from(word)),
   );
+  /** Cada final possível, em palavras: a medida do espaço que a linha reserva. */
+  protected readonly endingRooms = [...new Set(Object.values(ENDINGS))].map((text) =>
+    text.split(' '),
+  );
 
   // ── Navegação ─────────────────────────────────────────────────────────────
   protected readonly scrolled = signal(false);
@@ -112,46 +115,25 @@ export class Home {
       action: 'confirm',
       state: 'Confirmado',
       tone: 'ok',
-      event: 'payment.confirmed',
+      event: EVENT_EXAMPLES.confirmed.type,
       validates: 'Liberação de acesso, recibo, saldo e fechamento do pedido.',
-      payload: `{
-  "event": "payment.confirmed",
-  "data": {
-    "id": "${CHARGE_ID}",
-    "status": "CONFIRMED",
-    "net": 24702
-  }
-}`,
+      payload: excerpt(EVENT_EXAMPLES.confirmed),
     },
     {
       action: 'fail',
       state: 'Recusado',
       tone: 'bad',
-      event: 'payment.failed',
+      event: EVENT_EXAMPLES.failed.type,
       validates: 'Mensagem de erro, nova tentativa e carrinho intacto.',
-      payload: `{
-  "event": "payment.failed",
-  "data": {
-    "id": "${CHARGE_ID}",
-    "status": "FAILED",
-    "reason": "insufficient_funds"
-  }
-}`,
+      payload: excerpt(EVENT_EXAMPLES.failed),
     },
     {
       action: 'expire',
       state: 'Expirado',
       tone: 'warn',
-      event: 'payment.expired',
+      event: EVENT_EXAMPLES.expired.type,
       validates: 'Timer, tela de expiração e geração de uma nova cobrança.',
-      payload: `{
-  "event": "payment.expired",
-  "data": {
-    "id": "${CHARGE_ID}",
-    "status": "EXPIRED",
-    "charged": 0
-  }
-}`,
+      payload: excerpt(EVENT_EXAMPLES.expired),
     },
     {
       action: 'replay',
@@ -159,10 +141,7 @@ export class Home {
       tone: 'neutral',
       event: 'nenhum evento novo',
       validates: 'Mesma Idempotency-Key devolve o mesmo Payment, nunca dois.',
-      payload: `HTTP/1.1 200 OK
-Idempotency-Replayed: true
-
-{ "id": "${CHARGE_ID}" }`,
+      payload: REPLAY_SAMPLE,
     },
   ];
 

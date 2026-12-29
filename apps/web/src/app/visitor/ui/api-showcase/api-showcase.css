@@ -11,7 +11,7 @@
 @media (min-width: 1024px) {
   .split {
     grid-template-columns: 0.85fr 1.15fr;
-    align-items: center;
+    align-items: start;
     gap: 5rem;
   }
 }
@@ -45,6 +45,7 @@
   margin-top: 1.4rem;
   font-size: 17px;
   line-height: 1.6;
+  text-wrap: pretty;
   color: var(--color-bone-soft);
 }
 
@@ -151,13 +152,28 @@
   line-height: 1.75;
   color: var(--color-bone);
   scrollbar-width: thin;
+  /* A borda direita esmaece enquanto houver código para rolar. Sem nada para
+     rolar, a linha do tempo não corre e a máscara fica fora da caixa. */
+  mask: linear-gradient(to right, #000 calc(100% - 3rem), transparent) no-repeat 0 0 /
+    calc(100% + 3rem) 100%;
+  animation: code-edge linear;
+  animation-timeline: scroll(self inline);
+}
+
+@keyframes code-edge {
+  from,
+  90% {
+    mask-size: 100% 100%;
+  }
 }
 
 .line {
   display: block;
   min-height: 1.75em;
   white-space: pre;
-  animation: type-in 0.45s var(--ease) both;
+  /* `backwards`, nunca `both`: o recorte do fim ficaria na linha para sempre, e
+     o que passa da largura do painel sumiria mesmo rolando. */
+  animation: type-in 0.45s var(--ease) backwards;
   animation-delay: calc(var(--i) * 22ms);
 }
 

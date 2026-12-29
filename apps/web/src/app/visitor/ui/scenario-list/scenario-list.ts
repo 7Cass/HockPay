@@ -54,7 +54,13 @@ export class ScenarioList {
   protected follow(event: PointerEvent): void {
     if (!this.enabled) return;
     const box = this.host.getBoundingClientRect();
-    this.target.x = event.clientX - box.left;
+    const card = this.peek().nativeElement;
+    // The card opens to the right of the pointer: near the edge it stops, instead of leaving the page.
+    this.target.x = clamp(
+      event.clientX - box.left,
+      0,
+      box.width - card.offsetWidth - card.offsetLeft,
+    );
     this.target.y = event.clientY - box.top;
     if (!this.shown) {
       this.pos.x = this.target.x;

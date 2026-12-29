@@ -11,6 +11,8 @@
  *   porque é para a sessão dele que a porta leva; a mesa tem a própria entrada,
  *   em `admin/pages/login`.
  * - `apiErrorMessage`: o envelope de erro da API, em português.
+ * - `environment`: onde a API responde, para os exemplos da landing apontarem
+ *   para o endereço de verdade.
  *
  * O que deliberadamente NÃO passa: peça de tela do console ou da mesa. A landing
  * e a entrada têm o carvão e osso da marca, em `visitor/ui`.
@@ -18,3 +20,4 @@
 export { apiErrorMessage } from '../../core/http/api-error-message';
 export { AuthService } from '../../core/services/auth.service';
 export { MerchantService } from '../../core/services/merchant.service';
+export { environment } from '../../../environments/environment';

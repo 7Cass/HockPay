@@ -93,4 +93,68 @@ describe('PaymentSimulator', () => {
 
     expect(simulator.status()).toBe('failed');
   });
+
+  describe('while the demo runs', () => {
+    let comeIntoView = () => {};
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+            comeIntoView = () => notify([{ isIntersecting: true }]);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** On screen, with the first charge already waiting for its ending. */
+    function startDemo() {
+      TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+      const fixture = TestBed.createComponent(PaymentSimulator);
+      fixture.detectChanges();
+      comeIntoView();
+      vi.advanceTimersByTime(600 + 420);
+
+      const deck = (fixture.nativeElement as HTMLElement).querySelector('.deck')!;
+      return { simulator: fixture.componentInstance, deck };
+    }
+
+    it('settles on its own when nobody is there', () => {
+      const { simulator } = startDemo();
+
+      vi.advanceTimersByTime(1400 + 760);
+
+      expect(simulator.settled()).toBe(true);
+    });
+
+    it.each([
+      ['a pointer', 'pointerenter', 'pointerleave'],
+      ['the keyboard', 'focusin', 'focusout'],
+    ])('decides nothing while %s is on the choices, and goes on after it', (_, enter, leave) => {
+      const { simulator, deck } = startDemo();
+
+      deck.dispatchEvent(new Event(enter));
+      vi.advanceTimersByTime(60_000);
+      expect(simulator.status()).toBe('pending');
+
+      deck.dispatchEvent(new Event(leave));
+      vi.advanceTimersByTime(1400 + 420 + 1400 + 760);
+      expect(simulator.settled()).toBe(true);
+    });
+
+    it('keeps the chosen ending after they leave', () => {
+      const { simulator, deck } = startDemo();
+
+      deck.dispatchEvent(new Event('pointerenter'));
+      simulator.settle('expired');
+      deck.dispatchEvent(new Event('pointerleave'));
+      vi.advanceTimersByTime(60_000);
+
+      expect(simulator.status()).toBe('expired');
+    });
+  });
 });

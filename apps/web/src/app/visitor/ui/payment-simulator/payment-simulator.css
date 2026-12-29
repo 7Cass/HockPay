@@ -220,6 +220,22 @@
   rotate: 0deg;
 }
 
+/* Tela estreita: a legenda ganha linha própria e o nome da ação sai. Sem isso,
+   um desfecho de nome comprido quebra a linha e empurra as opções. */
+@media (max-width: 400px) {
+  .deck-head {
+    flex-direction: column;
+  }
+
+  .choice {
+    grid-template-columns: 2.2rem minmax(0, 1fr) 1.5rem;
+  }
+
+  .choice-code {
+    display: none;
+  }
+}
+
 .reset {
   display: inline-flex;
   align-items: center;

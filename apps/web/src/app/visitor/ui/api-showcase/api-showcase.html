@@ -5,8 +5,8 @@
       Uma chave, um POST, <span class="soft">o final que você quiser.</span>
     </h2>
     <p [appReveal]="120" class="lede">
-      REST, JSON e cabeçalhos que você já conhece. Se sua integração funciona aqui, ela funciona no
-      gateway real — porque o contrato é o mesmo.
+      REST, JSON e cabeçalhos que você já conhece. Aqui você treina a lógica: assinatura, reentrega
+      e idempotência. No gateway que contratar, mudam os nomes dos campos.
     </p>
 
     <ul [appReveal]="180" class="checks">
@@ -44,6 +44,7 @@
     </div>
 
     <pre
+      #code
       class="code"
     ><code>@for (line of activeLines(); track activeTab() + $index) {<span class="line" [style.--i]="$index">@for (token of line; track $index) {<span [class]="'t-' + token.kind">{{ token.text }}</span>}</span>}</code></pre>
   </div>

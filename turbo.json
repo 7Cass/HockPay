@@ -64,6 +64,18 @@
         "coverage/**"
       ]
     },
+    "@hockpay/web#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/EVENTS.md"
+      ],
+      "outputs": [
+        "coverage/**"
+      ]
+    },
     "test:cov": {
       "dependsOn": [
         "^build"

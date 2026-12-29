@@ -309,11 +309,22 @@
 
 /* A linha que muda com o desfecho: fina, larga, na cor da página. */
 .ending {
-  display: block;
+  display: grid;
   font-weight: 300;
   font-variation-settings: 'wdth' 100;
   color: var(--accent);
   transition: --accent 0.9s var(--ease);
+}
+
+.ending > * {
+  grid-area: 1 / 1;
+}
+
+/* As letras da linha visível são caixas soltas, sem kerning entre elas: sem ele
+   aqui também, as duas quebram no mesmo ponto. */
+.ending-room {
+  visibility: hidden;
+  font-kerning: none;
 }
 
 .word {
@@ -410,6 +421,7 @@
   max-width: 30rem;
   font-size: 17px;
   line-height: 1.6;
+  text-wrap: pretty;
   color: var(--color-bone-soft);
 }
 

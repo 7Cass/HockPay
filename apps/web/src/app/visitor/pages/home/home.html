@@ -67,14 +67,25 @@
               >
             }
           </span>
+          <!-- Todos os finais ocupam a mesma célula, invisíveis: a linha já nasce com a
+               altura do maior, e o que vem depois do título não anda na troca. -->
           <span class="ending" aria-hidden="true">
-            @for (word of endingWords(); track ending() + $index; let w = $index) {
-              <span class="word">
-                @for (ch of word; track $index) {
-                  <span class="ch" [style.--i]="w * 4 + $index">{{ ch }}</span>
+            @for (words of endingRooms; track $index) {
+              <span class="ending-room">
+                @for (word of words; track $index) {
+                  <span class="word">{{ word }}</span>
                 }
               </span>
             }
+            <span>
+              @for (word of endingWords(); track ending() + $index; let w = $index) {
+                <span class="word">
+                  @for (ch of word; track $index) {
+                    <span class="ch" [style.--i]="w * 4 + $index">{{ ch }}</span>
+                  }
+                </span>
+              }
+            </span>
           </span>
         </h1>
 
@@ -109,8 +120,8 @@
           Os finais que quebram checkout, <span class="soft">sob demanda.</span>
         </h2>
         <p [appReveal]="120" class="section-lede">
-          Cada ação TEST dispara exatamente o mesmo evento que a sua aplicação vai receber quando o
-          gateway for de verdade.
+          Cada final manda um webhook assinado para a sua aplicação. Você vê como ela reage antes
+          que um cliente veja.
         </p>
       </div>
       <app-scenario-list [scenarios]="scenarios" />
