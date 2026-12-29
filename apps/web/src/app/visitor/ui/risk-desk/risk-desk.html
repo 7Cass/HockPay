@@ -1,0 +1,85 @@
+<div class="desk">
+  <div class="hold">
+    <div class="head">
+      <h2 class="lp-h2">Agora troque de lado: <span class="lp-soft">o gateway é você.</span></h2>
+      <p class="lp-lede">
+        Na mesa do operador você aprova loja, muda taxa e decide disputa. O motor de risco aponta o
+        que parece errado; quem julga é gente.
+      </p>
+    </div>
+
+    <div class="row" [class.is-raised]="raised()" [class.is-decided]="ruling()">
+      <ol class="cards" aria-label="Tentativas de cartão na última hora">
+        @for (card of places(); track $index) {
+          <li
+            class="card"
+            [class.is-declined]="card.declined && card.played"
+            [class.is-empty]="!card.played"
+            [style.--place]="card.place"
+          >
+            @if (card.played) {
+              <span class="outcome">{{ card.declined ? 'recusou' : 'passou' }}</span>
+              <span class="tail">{{ card.tail }}</span>
+            }
+          </li>
+        }
+      </ol>
+      <p class="limit" aria-hidden="true">limiar {{ threshold }}%</p>
+      @if (ruling(); as decided) {
+        <p class="stamp" [attr.data-verdict]="verdict()" aria-hidden="true">{{ decided.stamp }}</p>
+      }
+    </div>
+
+    <div #controls class="case" aria-live="polite">
+      @if (!raised()) {
+        <p class="say">
+          Nove cartões em uma hora, seis recusados. O motor ainda não diz nada: ele só julga a
+          partir de dez.
+        </p>
+        <div class="acts">
+          <button type="button" class="lp-pill lp-pill-ink" (click)="playTenth()">
+            Passar o décimo cartão
+          </button>
+        </div>
+      } @else {
+        <p class="rate">{{ rate() }}%</p>
+        <div class="finding">
+          <p class="kind">Suspeita: Taxa de Recusa</p>
+          <p>
+            {{ declined() }} de {{ total }} tentativas recusadas na última hora. O limiar é
+            {{ threshold }}%.
+          </p>
+        </div>
+        @if (ruling(); as decided) {
+          <div class="ruling">
+            <p class="trail">
+              <span class="trail-type">store.suspicion_{{ verdict() }}</span>
+              {{ decided.trail }}
+            </p>
+            <p class="after">{{ decided.after }}</p>
+          </div>
+          <div class="acts">
+            <button type="button" class="lp-pill lp-pill-line" (click)="restart()">
+              Recomeçar
+            </button>
+          </div>
+        } @else {
+          <div class="acts">
+            <button type="button" class="lp-pill lp-pill-ink" (click)="decide('confirmed')">
+              Confirmar suspeita
+            </button>
+            <button type="button" class="lp-pill lp-pill-line" (click)="decide('dismissed')">
+              Descartar
+            </button>
+          </div>
+        }
+      }
+    </div>
+
+    <p class="foot">
+      A mesa não tem cadastro: quem roda o projeto cria o próprio operador com
+      <code>pnpm operator:create</code>.
+      <a [href]="links.desk" class="lp-link" target="_blank" rel="noopener">Como abrir a mesa</a>
+    </p>
+  </div>
+</div>

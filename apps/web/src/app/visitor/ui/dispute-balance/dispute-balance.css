@@ -1,0 +1,243 @@
+/* A linha do zero corta a página. O saldo fica de pé nela e, quando a Disputa
+   abre, afunda: a parte que passa da linha troca de cor. */
+
+:host {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: block;
+}
+
+[data-tone='ok'] {
+  --tone: var(--color-ok-bright);
+}
+[data-tone='bad'] {
+  --tone: var(--color-bad-bright);
+}
+[data-tone='warn'] {
+  --tone: var(--color-warn-bright);
+}
+
+.hold {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.head {
+  display: grid;
+  gap: 1.4rem;
+}
+
+@media (min-width: 1024px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) 30rem;
+    align-items: end;
+    gap: 4rem;
+  }
+}
+
+/* ── O mar ────────────────────────────────────────────────────────────── */
+.sea {
+  position: relative;
+  --size: clamp(4.1rem, 11.2vw, 10.4rem);
+  --half: calc(var(--size) * 1.5);
+  margin-top: 3.5rem;
+  background: linear-gradient(transparent var(--half), var(--color-night-3) var(--half));
+}
+
+.water {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--half) minmax(var(--half), auto);
+}
+
+.water > * {
+  grid-column: 1;
+}
+
+/* A linha, de borda a borda da janela. */
+.sea::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--half) - 1px) 0 auto;
+  height: 2px;
+  background: var(--color-bone);
+}
+
+.name {
+  position: absolute;
+  top: 0;
+  font-size: 15px;
+  color: var(--color-bone-soft);
+}
+
+.half {
+  position: relative;
+  overflow: hidden;
+}
+
+.above {
+  grid-row: 1;
+}
+
+/* Vermelho só o que afundou: de pé na linha, a perna da vírgula é osso como o
+   resto do número. */
+.below {
+  grid-row: 2;
+  color: color-mix(
+    in oklab,
+    var(--color-bad-bright) calc(min(1, (1 - var(--float)) * 12) * 100%),
+    var(--color-bone)
+  );
+}
+
+/* A caixa tem a altura do algarismo, então o pé dele toca a linha. As duas
+   cópias andam juntas, uma recortada acima e a outra abaixo. */
+.figure,
+.held {
+  position: absolute;
+  height: 0.72em;
+  font-size: var(--size);
+  font-weight: 700;
+  font-variation-settings: 'wdth' 76;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 0.72;
+  white-space: nowrap;
+}
+
+.above .figure {
+  bottom: 0;
+  transform: translateY(calc((1 - var(--float)) * 118%));
+}
+
+.below .figure {
+  top: 0;
+  transform: translateY(calc(var(--float) * -100% + (1 - var(--float)) * 18%));
+}
+
+/* Dinheiro que existe e não se usa: oco, e suspenso, sem pisar na linha. */
+.held {
+  right: 3px;
+  bottom: 0.2em;
+  color: var(--color-night);
+  -webkit-text-stroke: max(2px, 0.019em) var(--color-bone);
+  paint-order: stroke fill;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+/* Onde os dois números não se cruzam, dá para ver o bloqueado se esvaziar. */
+@media (min-width: 480px) {
+  .held:not(.is-on) {
+    transition: opacity 1.3s ease-in;
+  }
+}
+
+.held.is-on,
+.name-held.is-on {
+  opacity: 1;
+}
+
+.name-held {
+  right: clamp(1.25rem, 3vw, 2.5rem);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.ask {
+  grid-row: 2;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.4rem;
+  width: 30rem;
+  padding-block: 1.6rem;
+}
+
+.tale {
+  max-width: 26rem;
+  font-size: 19px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.endings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+@media (max-width: 1023px) {
+  .water {
+    grid-template-rows: var(--half) var(--half) auto;
+  }
+
+  .ask {
+    grid-row: 3;
+    justify-self: stretch;
+    width: auto;
+  }
+
+  /* No celular, três linhas de texto e as três saídas numa fileira só: a seção
+     não muda de altura quando a disputa termina. */
+  .tale {
+    min-height: 3lh;
+  }
+
+  .endings {
+    gap: 0.5rem;
+  }
+
+  .endings .lp-pill {
+    padding-inline: 0.8rem;
+    font-size: 15px;
+  }
+}
+
+/* ── O extrato ────────────────────────────────────────────────────────── */
+.statement {
+  display: grid;
+  gap: 1.6rem;
+  margin-block: 2.2rem 1.8rem;
+}
+
+@media (min-width: 760px) {
+  .statement {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+  }
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem 1rem;
+  opacity: 0;
+  transition: opacity 0.6s 0.5s;
+}
+
+.entry.is-posted {
+  opacity: 1;
+}
+
+.entry-type,
+.entry-amount {
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+
+.entry-note {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  color: var(--color-bone-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .held,
+  .name-held,
+  .entry {
+    transition: none;
+  }
+}

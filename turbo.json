@@ -70,7 +70,15 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/docs/EVENTS.md"
+        "$TURBO_ROOT$/docs/EVENTS.md",
+        "$TURBO_ROOT$/docs/RUNBOOK.md",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/core/src/domain/constants/test-cards.ts",
+        "$TURBO_ROOT$/packages/core/src/domain/entities/dispute.entity.ts",
+        "$TURBO_ROOT$/packages/core/src/domain/entities/operator-audit-log.entity.ts",
+        "$TURBO_ROOT$/packages/core/src/domain/entities/transaction.entity.ts",
+        "$TURBO_ROOT$/packages/core/src/domain/policies/decline-rate-rule.policy.ts",
+        "$TURBO_ROOT$/packages/core/src/domain/value-objects/commercial-terms.vo.ts"
       ],
       "outputs": [
         "coverage/**"

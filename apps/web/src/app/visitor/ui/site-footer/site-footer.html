@@ -1,29 +1,25 @@
 <footer class="footer">
-  <div class="footer-top">
-    <p class="footer-note">
-      HockPay não processa dinheiro real. Pix, Payment Links, checkout e saques existem como
-      simulação local para desenvolvimento, demonstração e estudo.
-    </p>
-    <nav class="footer-links" aria-label="Rodapé">
-      @for (link of links(); track link.href) {
-        <a [href]="link.href" class="lp-roll" [attr.data-text]="link.label">
-          <span>{{ link.label }}</span>
-        </a>
-      }
-      <a routerLink="/register" class="lp-roll" data-text="Criar conta"><span>Criar conta</span></a>
-      <a routerLink="/login" class="lp-roll" data-text="Entrar"><span>Entrar</span></a>
-    </nav>
-  </div>
-
-  <p appReveal class="wordmark" aria-hidden="true">
-    @for (ch of wordmark; track $index) {
-      <span class="wm-ch" [style.--i]="$index">{{ ch }}</span>
-    }
+  <p class="note">
+    HockPay não processa dinheiro real. Cobranças, saldos e saques são uma simulação para
+    desenvolvimento, demonstração e estudo.
   </p>
 
-  <div class="footer-base">
-    <span>© 2026 hockpay · MIT</span>
-    <span>São Paulo · {{ clock() }}</span>
-    <a href="#top" class="lp-roll" data-text="Voltar ao topo ↑"><span>Voltar ao topo ↑</span></a>
-  </div>
+  <nav class="links page-links" aria-label="Nesta página">
+    @for (link of links(); track link.href) {
+      <a [href]="link.href">{{ link.label }}</a>
+    }
+  </nav>
+
+  <nav class="links" aria-label="Projeto">
+    @for (link of project; track link.href) {
+      <a [href]="link.href" target="_blank" rel="noopener">{{ link.label }}</a>
+    }
+  </nav>
+
+  <nav class="links" aria-label="Conta">
+    <a routerLink="/register">Criar conta</a>
+    <a routerLink="/login">Entrar</a>
+  </nav>
+
+  <p class="legal">© 2026 HockPay, licença MIT</p>
 </footer>

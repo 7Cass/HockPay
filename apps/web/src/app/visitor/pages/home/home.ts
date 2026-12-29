@@ -1,17 +1,16 @@
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Reveal } from '../../ui/reveal';
 import { applyNightChrome } from '../../ui/night-chrome';
 import { ApiShowcase } from '../../ui/api-showcase/api-showcase';
-import { CustomCursor } from '../../ui/custom-cursor/custom-cursor';
-import { FeatureTiles } from '../../ui/feature-tiles/feature-tiles';
+import { CardPile } from '../../ui/card-pile/card-pile';
+import { DisputeBalance } from '../../ui/dispute-balance/dispute-balance';
 import { PaymentSimulator, SimStatus } from '../../ui/payment-simulator/payment-simulator';
-import { PinnedSteps, Step } from '../../ui/pinned-steps/pinned-steps';
+import { RiskDesk } from '../../ui/risk-desk/risk-desk';
 import { Scenario, ScenarioList } from '../../ui/scenario-list/scenario-list';
 import { ScrollWords } from '../../ui/scroll-words/scroll-words';
 import { SiteFooter } from '../../ui/site-footer/site-footer';
-import { VelocityMarquee } from '../../ui/velocity-marquee/velocity-marquee';
 import { EVENT_EXAMPLES, REPLAY_SAMPLE, excerpt } from '../../domain/api-examples';
+import { LINKS } from '../../domain/links';
 import { MOODS, blobPath } from '../../motion/blob';
 import { Magnetic } from '../../motion/magnetic';
 
@@ -47,17 +46,15 @@ const SHARDS: readonly (readonly [number, number, number])[] = [
   selector: 'app-home',
   imports: [
     RouterLink,
-    Reveal,
     Magnetic,
     ApiShowcase,
-    CustomCursor,
-    FeatureTiles,
+    CardPile,
+    DisputeBalance,
     PaymentSimulator,
-    PinnedSteps,
+    RiskDesk,
     ScenarioList,
     ScrollWords,
     SiteFooter,
-    VelocityMarquee,
   ],
   templateUrl: './home.html',
   styleUrl: './home.css',
@@ -81,14 +78,16 @@ export class Home {
   protected readonly scrolled = signal(false);
   protected readonly navHidden = signal(false);
   protected readonly menuOpen = signal(false);
-  protected readonly clock = signal('');
 
   protected readonly navLinks = [
     { href: '#simulador', label: 'Simulador' },
     { href: '#cenarios', label: 'Cenários' },
+    { href: '#cartao', label: 'Cartão' },
+    { href: '#disputa', label: 'Disputa' },
+    { href: '#mesa', label: 'Mesa' },
     { href: '#api', label: 'API' },
-    { href: '#recursos', label: 'Recursos' },
   ] as const;
+  protected readonly links = LINKS;
 
   /** A marca: um organismo pequeno, parado, na cor da página. */
   protected readonly mark = blobPath(MOODS.confirmed, 0.8, 11);
@@ -96,19 +95,17 @@ export class Home {
   // ── Conteúdo ──────────────────────────────────────────────────────────────
   protected readonly lead = ['Todo', 'pagamento', 'termina'];
 
-  protected readonly marquee = [
-    'confirmado',
-    'recusado',
-    'expirado',
-    'idempotente',
-    'assinado',
-    'reentregue',
-  ];
-
   protected readonly manifesto =
-    'HockPay é um gateway Pix *simulado.* Você cria a cobrança e escolhe o desfecho — ' +
-    '*confirmada,* *recusada* ou *expirada.* Webhook, idempotência, taxa e ledger se ' +
-    'comportam como em produção. O dinheiro é que *não* *existe.*';
+    'HockPay é um gateway de pagamento *simulado.* Você cria a cobrança, no Pix ou no cartão, e ' +
+    'escolhe o final: *confirmada,* *recusada* ou *expirada.* Webhook, taxa e saldo reagem. ' +
+    'O dinheiro é que *não* *existe.*';
+
+  /** No manifesto, cada final tem a cor que ele dá à página. */
+  protected readonly manifestoTones = {
+    confirmada: 'ok',
+    recusada: 'bad',
+    expirada: 'warn',
+  } as const;
 
   protected readonly scenarios: readonly Scenario[] = [
     {
@@ -145,57 +142,6 @@ export class Home {
     },
   ];
 
-  protected readonly steps: readonly Step[] = [
-    {
-      n: '01',
-      title: 'Gere uma chave TEST',
-      body: 'Crie a conta, abra uma loja e saia com um par de chaves. TEST e LIVE ficam isolados desde o primeiro request.',
-    },
-    {
-      n: '02',
-      title: 'Crie a cobrança',
-      body: 'Um POST /payments devolve QR, copia-e-cola, expiração e recibo. Nenhum banco é acionado no caminho.',
-    },
-    {
-      n: '03',
-      title: 'Escolha o final',
-      body: 'confirm, fail ou expire. O evento sai pela outbox, o webhook é assinado e sua aplicação reage de verdade.',
-    },
-  ];
-
-  protected readonly features = [
-    {
-      icon: 'lucideReceipt',
-      title: 'Pix simulado',
-      body: 'Cobranças com QR, expiração, taxa e recibo — sem um centavo circulando.',
-    },
-    {
-      icon: 'lucideLink2',
-      title: 'Payment Links',
-      body: 'Uma URL pública em /pay/:token, pronta para mandar no chat do cliente.',
-    },
-    {
-      icon: 'lucideBoxes',
-      title: 'Checkout hospedado',
-      body: 'Sessões de checkout com catálogo de produtos ou valor avulso.',
-    },
-    {
-      icon: 'lucideWebhook',
-      title: 'Webhooks assinados',
-      body: 'HMAC, retry com backoff e fila observável no dashboard.',
-    },
-    {
-      icon: 'lucideRepeat2',
-      title: 'Idempotência nativa',
-      body: 'Repita o request à vontade: a chave manda, não a sorte da rede.',
-    },
-    {
-      icon: 'lucideWallet',
-      title: 'Saques e ledger',
-      body: 'Conta bancária, reserva de saldo e saque simulado de ponta a ponta.',
-    },
-  ];
-
   protected readonly shards = Array.from('Quebre', (ch, i) => ({
     ch,
     x: `${SHARDS[i][0]}px`,
@@ -206,7 +152,6 @@ export class Home {
   constructor() {
     const destroyRef = inject(DestroyRef);
     let lastY = 0;
-    let ticker: ReturnType<typeof setInterval> | undefined;
 
     const onScroll = () => {
       const y = window.scrollY;
@@ -219,22 +164,12 @@ export class Home {
 
     applyNightChrome();
 
-    const tell = () =>
-      this.clock.set(
-        new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour12: false }),
-      );
-
     afterNextRender(() => {
       onScroll();
       window.addEventListener('scroll', onScroll, { passive: true });
-      tell();
-      ticker = setInterval(tell, 1000);
     });
 
-    destroyRef.onDestroy(() => {
-      window.removeEventListener('scroll', onScroll);
-      clearInterval(ticker);
-    });
+    destroyRef.onDestroy(() => window.removeEventListener('scroll', onScroll));
   }
 
   protected toggleMenu(): void {

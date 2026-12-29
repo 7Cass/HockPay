@@ -12,8 +12,9 @@ import { CardBrand } from '../enums/card-brand.enum';
  * O catalogo e publico, mas o checkout hospedado e o dashboard nao dependem de
  * `@hockpay/core`: o checkout tem a sua copia do catalogo
  * (`apps/checkout/src/lib/cards.ts`), o dashboard a dos rotulos de Recusa
- * (`apps/web/.../merchant/domain/charge-outcomes.ts`), e o RUNBOOK a tabela.
- * Mudou aqui, muda la.
+ * (`apps/web/.../merchant/domain/charge-outcomes.ts`), a landing a dela
+ * (`apps/web/.../visitor/domain/test-cards.ts`), e o RUNBOOK a tabela. Mudou
+ * aqui, muda la.
  */
 
 /**

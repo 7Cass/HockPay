@@ -1,27 +1,25 @@
 <div class="split">
   <div>
-    <p appReveal class="kicker">(03) Integração</p>
-    <h2 [appReveal]="60" class="h2">
-      Uma chave, um POST, <span class="soft">o final que você quiser.</span>
+    <h2 class="lp-h2">
+      Uma chave, um POST, <span class="lp-soft">o&nbsp;final que você quiser.</span>
     </h2>
-    <p [appReveal]="120" class="lede">
+    <p class="lp-lede">
       REST, JSON e cabeçalhos que você já conhece. Aqui você treina a lógica: assinatura, reentrega
       e idempotência. No gateway que contratar, mudam os nomes dos campos.
     </p>
 
-    <ul [appReveal]="180" class="checks">
-      @for (item of checks; track item; let i = $index) {
-        <li class="check" [style.--i]="i">
-          <svg class="tick" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M4 10.5l4 4 8-9" pathLength="1" />
-          </svg>
-          {{ item }}
+    <ol class="steps">
+      @for (step of steps; track step.title; let i = $index) {
+        <li class="step">
+          <span class="step-n" aria-hidden="true">{{ i + 1 }}</span>
+          <h3 class="step-title">{{ step.title }}</h3>
+          <p class="step-body">{{ step.body }}</p>
         </li>
       }
-    </ul>
+    </ol>
   </div>
 
-  <div [appReveal]="100" class="code-card">
+  <div class="code-card">
     <div class="bar">
       <div class="tabs" role="tablist" [style.--at]="tabIndex()">
         @for (tab of tabs; track tab.id) {
@@ -38,8 +36,8 @@
         }
         <span class="tab-ink" aria-hidden="true"></span>
       </div>
-      <button type="button" class="copy" data-cursor="copiar" (click)="copyCode()">
-        {{ copied() ? 'copiado ✓' : 'copiar' }}
+      <button type="button" class="copy" (click)="clipboard.copy(activeCode())">
+        {{ clipboard.copied() ? 'copiado' : 'copiar' }}
       </button>
     </div>
 

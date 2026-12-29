@@ -37,7 +37,115 @@
   translate: 0 0;
 }
 
-/* ── Revelação ao rolar: a classe que o `appReveal` põe e tira ─────────── */
+/* ── Título, a parte leve dele e o texto de apoio ─────────────────────── */
+.lp-h2 {
+  font-size: clamp(2.3rem, 5.2vw, 4.8rem);
+  font-weight: 700;
+  font-variation-settings: 'wdth' 80;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.lp-soft {
+  font-weight: 300;
+  font-variation-settings: 'wdth' 100;
+  color: var(--lp-soft, var(--color-bone-soft));
+}
+
+.lp-lede {
+  max-width: 30rem;
+  font-size: 17px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  color: var(--lp-lede, var(--color-bone-soft));
+}
+
+/* ── Link no meio do texto, e botão que se comporta como um ───────────── */
+.lp-link {
+  display: inline-block;
+  padding-block: 0.6rem;
+  font-size: 15px;
+  color: var(--lp-link, var(--color-bone));
+  text-decoration: underline 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 0.3em;
+  transition: text-decoration-color 0.2s;
+}
+
+.lp-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ── Pílula: a cor sobe por dentro no hover ───────────────────────────── */
+.lp-pill {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.75rem;
+  padding: 0 1.3rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-bone);
+  color: var(--color-night);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    translate 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 0.3s;
+}
+
+.lp-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--lp-pill-fill, var(--tone, var(--accent)));
+  transform: translateY(101%);
+  transition: transform 0.5s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.lp-pill:hover:not(:disabled) {
+  color: var(--lp-pill-on, var(--color-night));
+}
+
+.lp-pill:hover:not(:disabled)::before {
+  transform: none;
+}
+
+.lp-pill:disabled {
+  opacity: 0.45;
+}
+
+.lp-pill:focus-visible,
+.lp-link:focus-visible {
+  outline: 2px solid var(--lp-focus, var(--color-bone));
+  outline-offset: 3px;
+}
+
+/* Só o contorno, na cor do texto em volta. */
+.lp-pill-line {
+  border: 1.5px solid currentColor;
+  background: none;
+  color: inherit;
+}
+
+/* Sobre o papel claro da mesa. */
+.lp-pill-ink {
+  --lp-pill-fill: #3a362e;
+  background: var(--color-night);
+  color: var(--color-bone);
+}
+
+.lp-pill-lg {
+  height: 3.6rem;
+  padding: 0 1.8rem;
+  font-size: 16px;
+}
+
+/* ── Revelação das telas de entrada: a classe que o `appReveal` põe e tira ─ */
 .lp-reveal {
   opacity: 0;
   transform: translateY(var(--lp-reveal-rise, 18px));

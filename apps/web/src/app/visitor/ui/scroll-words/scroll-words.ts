@@ -13,7 +13,8 @@ import { clamp, prefersReducedMotion } from '../../motion/motion';
  * A paragraph that lights up word by word as it scrolls through the viewport.
  *
  * Only `--p` (0..1) is written per frame; each word works out its own opacity
- * in CSS from its index. Words wrapped in *asterisks* take the accent color.
+ * in CSS from its index. Words wrapped in *asterisks* take the accent color, or
+ * their own when `tones` names them.
  */
 @Component({
   selector: 'app-scroll-words',
@@ -21,9 +22,14 @@ import { clamp, prefersReducedMotion } from '../../motion/motion';
     <p class="text">
       <span class="sr-only">{{ plain() }}</span>
       @for (word of words(); track $index) {
-        <span class="w" [class.hl]="word.accent" [style.--i]="$index" aria-hidden="true">{{
-          word.text + ' '
-        }}</span>
+        <span
+          class="w"
+          [class.hl]="word.accent"
+          [attr.data-tone]="word.tone"
+          [style.--i]="$index"
+          aria-hidden="true"
+          >{{ word.text + ' ' }}</span
+        >
       }
     </p>
   `,
@@ -32,11 +38,16 @@ import { clamp, prefersReducedMotion } from '../../motion/motion';
 })
 export class ScrollWords {
   readonly text = input.required<string>();
+  readonly tones = input<Readonly<Record<string, 'ok' | 'bad' | 'warn'>>>({});
 
   protected readonly words = computed(() =>
     this.text()
       .split(/\s+/)
-      .map((raw) => ({ text: raw.replace(/\*/g, ''), accent: raw.startsWith('*') })),
+      .map((raw) => ({
+        text: raw.replace(/\*/g, ''),
+        accent: raw.startsWith('*'),
+        tone: this.tones()[raw.replace(/[^\p{L}]/gu, '')],
+      })),
   );
 
   protected readonly plain = computed(() => this.text().replace(/\*/g, ''));

@@ -44,10 +44,3 @@
   inherits: true;
   initial-value: #ece6da;
 }
-
-/* Com o cursor próprio da landing ativo, o do sistema some — inclusive dentro
-   dos componentes filhos, que o estilo encapsulado da home não alcança. */
-html.lp-cursor,
-html.lp-cursor * {
-  cursor: none !important;
-}

@@ -24,3 +24,13 @@
     opacity 0.15s linear,
     --accent 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+.w[data-tone='ok'] {
+  color: var(--color-ok-bright);
+}
+.w[data-tone='bad'] {
+  color: var(--color-bad-bright);
+}
+.w[data-tone='warn'] {
+  color: var(--color-warn-bright);
+}

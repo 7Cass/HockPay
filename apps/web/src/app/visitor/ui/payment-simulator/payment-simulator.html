@@ -2,7 +2,7 @@
   <div class="copy"><ng-content /></div>
 
   <div class="organism">
-    <app-organic-blob [mood]="status()" data-cursor="escolha um final">
+    <app-organic-blob [mood]="status()">
       <div class="core" [attr.data-status]="status()">
         <p class="core-label">Cobrança Pix</p>
         <p class="core-amount">R$ 250,00</p>
@@ -34,7 +34,6 @@
             class="choice"
             appMagnetic="0.08"
             [attr.data-tone]="outcome.tone"
-            [attr.data-cursor]="outcome.action + '()'"
             [class.is-active]="status() === outcome.id"
             [disabled]="locked()"
             (click)="settle(outcome.id)"

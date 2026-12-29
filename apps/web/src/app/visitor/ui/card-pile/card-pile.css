@@ -1,0 +1,246 @@
+/* A carteira: oito cartões empilhados, cada um mostrando a borda. O escolhido
+   sai inteiro e os da frente afundam no bolso, que os corta embaixo. */
+
+:host {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: block;
+}
+
+[data-tone='ok'] {
+  --tone: var(--color-ok-bright);
+}
+[data-tone='bad'] {
+  --tone: var(--color-bad-bright);
+}
+[data-tone='warn'] {
+  --tone: var(--color-warn-bright);
+}
+
+.bench {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.head {
+  display: grid;
+  align-content: start;
+  gap: 1.4rem;
+}
+
+@media (min-width: 760px) {
+  .bench {
+    grid-template: 'pocket head' auto 'pocket answer' 1fr / minmax(0, 5fr) minmax(0, 6fr);
+    gap: 2.2rem clamp(2.5rem, 6vw, 4rem);
+  }
+
+  .head {
+    grid-area: head;
+  }
+
+  .pocket {
+    grid-area: pocket;
+  }
+
+  .answer {
+    grid-area: answer;
+  }
+}
+
+@media (min-width: 1024px) {
+  .bench {
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+    gap: 3rem clamp(3.5rem, 8vw, 8rem);
+  }
+}
+
+.pocket {
+  container-type: inline-size;
+}
+
+/* A altura não muda com a escolha: sete bordas e um cartão inteiro. */
+.pile {
+  --edge: 3.25rem;
+  --face: calc(100cqi / 1.586);
+  position: relative;
+  height: calc(7 * var(--edge) + var(--face));
+  border-bottom: 1px solid var(--color-bone-faint);
+  clip-path: inset(-1rem -1rem 0);
+}
+
+.slot {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--face);
+  transform: translateY(calc(var(--i) * var(--edge)));
+  transition: transform 0.75s var(--ease);
+}
+
+.slot.is-sunk {
+  transform: translateY(calc((var(--i) - 1) * var(--edge) + var(--face)));
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgb(236 230 218 / 0.16);
+  border-radius: 4.6cqi;
+  background: var(--color-night-3);
+  box-shadow: 0 -14px 24px -14px rgb(0 0 0 / 0.6);
+  text-align: left;
+  color: var(--color-bone);
+  transition:
+    translate 0.4s var(--ease),
+    color 0.35s,
+    background-color 0.45s,
+    border-color 0.45s;
+}
+
+.slot:not(.is-open) .card:hover {
+  translate: 0 -0.4rem;
+}
+
+.slot.is-open .card {
+  border-color: transparent;
+  background: var(--tone);
+  color: var(--color-night);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-bone);
+  outline-offset: -5px;
+}
+
+.slot.is-open .card:focus-visible {
+  outline-color: var(--color-night);
+}
+
+/* No topo à força: botão centraliza na altura o que tem dentro. */
+.edge {
+  position: absolute;
+  inset: 0 5.4cqi auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--edge);
+}
+
+.label {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.tail {
+  font-size: 1.55rem;
+  font-weight: 700;
+  font-variation-settings: 'wdth' 78;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+  transition: opacity 0.25s;
+}
+
+/* Aberto, o cartão mostra o número inteiro: a borda não precisa repetir. */
+.slot.is-open .tail {
+  opacity: 0;
+}
+
+.number {
+  position: absolute;
+  inset: auto 5.4cqi 17cqi;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11cqi;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.group {
+  font-weight: 300;
+  font-variation-settings: 'wdth' 75;
+}
+
+/* O final, que decide. */
+.group:last-child {
+  font-weight: 800;
+}
+
+.base {
+  position: absolute;
+  inset: auto 5.4cqi 5cqi;
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+@media (min-width: 1024px) {
+  .pile {
+    --edge: 3.75rem;
+  }
+}
+
+/* ── A resposta ───────────────────────────────────────────────────────── */
+.answer {
+  min-width: 0;
+}
+
+.check {
+  max-width: 24ch;
+  min-height: 3lh;
+  font-size: clamp(1.45rem, 2.1vw, 1.9rem);
+  font-weight: 500;
+  font-variation-settings: 'wdth' 88;
+  letter-spacing: -0.015em;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.reply {
+  margin-top: 1.8rem;
+  border-top: 1px solid var(--color-night-line);
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+
+.reply-head {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 0.9rem;
+  color: var(--color-bone-faint);
+}
+
+.reply-head strong {
+  font-weight: 500;
+  color: var(--color-bone);
+}
+
+.json {
+  overflow-x: auto;
+  line-height: 1.75;
+  color: var(--color-bone-soft);
+  scrollbar-width: thin;
+}
+
+.line {
+  display: block;
+  white-space: pre;
+}
+
+.line.is-hot {
+  color: var(--tone);
+  transition: color 0.45s;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.8rem;
+  margin-top: 1.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .card,
+  .tail {
+    transition: none;
+  }
+}

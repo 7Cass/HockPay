@@ -2,7 +2,6 @@
   @for (row of scenarios(); track row.action; let i = $index) {
     <li
       class="row"
-      data-cursor="ver payload"
       [attr.data-tone]="row.tone"
       [class.is-active]="active() === i"
       (pointerenter)="active.set(i)"

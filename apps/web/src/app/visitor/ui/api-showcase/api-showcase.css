@@ -16,72 +16,42 @@
   }
 }
 
-.kicker {
-  font-family: var(--font-code);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-bone-faint);
-}
-
-.h2 {
-  margin-top: 1.2rem;
-  font-size: clamp(2.3rem, 4.8vw, 4.4rem);
-  font-weight: 700;
-  font-variation-settings: 'wdth' 80;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
-  text-wrap: balance;
-}
-
-.soft {
-  font-weight: 300;
-  font-variation-settings: 'wdth' 100;
-  color: var(--color-bone-soft);
-}
-
-.lede {
-  max-width: 28rem;
+.lp-lede {
   margin-top: 1.4rem;
-  font-size: 17px;
-  line-height: 1.6;
+}
+
+/* O número fica na linha do título: a ordem é a do código ao lado. */
+.steps {
+  display: grid;
+  gap: 1.6rem;
+  margin-top: 2.6rem;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 28rem);
+  row-gap: 0.25rem;
+}
+
+.step-n,
+.step-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variation-settings: 'wdth' 84;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.step-n {
+  color: var(--accent);
+}
+
+.step-body {
+  grid-column: 2;
+  font-size: 16px;
+  line-height: 1.5;
   text-wrap: pretty;
   color: var(--color-bone-soft);
-}
-
-.checks {
-  display: grid;
-  gap: 0.9rem;
-  margin-top: 2.2rem;
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  font-size: 15px;
-}
-
-/* Os vistos se desenham em sequência quando a lista entra na tela. */
-.tick {
-  flex: none;
-  width: 1.1rem;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tick path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 0.7s var(--ease);
-  transition-delay: calc(0.4s + var(--i) * 0.18s);
-}
-
-.lp-reveal-in .tick path {
-  stroke-dashoffset: 0;
 }
 
 /* ── Painel de código ─────────────────────────────────────────────────── */
@@ -103,9 +73,16 @@
 }
 
 .tabs {
+  --tab: 5.5rem;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 5.5rem);
+  grid-template-columns: repeat(3, var(--tab));
+}
+
+@media (max-width: 359px) {
+  .tabs {
+    --tab: 4.6rem;
+  }
 }
 
 .tab {
@@ -123,16 +100,17 @@
 .tab-ink {
   position: absolute;
   bottom: -1px;
-  left: 1.25rem;
+  left: calc((var(--tab) - 3rem) / 2);
   width: 3rem;
   height: 2px;
   border-radius: 2px;
   background: var(--accent);
-  translate: calc(var(--at, 0) * 5.5rem) 0;
+  translate: calc(var(--at, 0) * var(--tab)) 0;
   transition: translate 0.5s var(--ease);
 }
 
 .copy {
+  align-self: stretch;
   font-family: var(--font-code);
   font-size: 11.5px;
   color: var(--color-bone-faint);

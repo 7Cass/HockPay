@@ -1,0 +1,279 @@
+/* A mesa: do outro lado do balcão a página vira papel. Dez cartões em cima
+   dela, o motor aponta, o carimbo decide. */
+
+:host {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: block;
+}
+
+.desk {
+  --lp-soft: #6d675c;
+  --lp-lede: #4d483f;
+  --lp-link: var(--color-night);
+  --lp-focus: var(--color-night);
+  --lp-pill-fill: var(--color-night);
+  --lp-pill-on: var(--color-bone);
+  background: var(--color-bone);
+  color: var(--color-night);
+}
+
+.hold {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 7rem clamp(1.25rem, 3vw, 2.5rem) 5rem;
+}
+
+.head {
+  display: grid;
+  gap: 1.4rem;
+}
+
+@media (min-width: 1024px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) 30rem;
+    align-items: end;
+    gap: 4rem;
+  }
+}
+
+/* ── Os dez cartões ───────────────────────────────────────────────────── */
+.row {
+  --cols: 5;
+  --gap: 0.5rem;
+  position: relative;
+  container-type: inline-size;
+  margin-top: 4.5rem;
+}
+
+@media (min-width: 760px) {
+  .row {
+    --cols: 10;
+    --gap: 0.7rem;
+  }
+}
+
+.cards {
+  --w: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  --h: calc(var(--w) / 1.586);
+  position: relative;
+  height: calc((10 / var(--cols)) * (var(--h) + var(--gap)) - var(--gap));
+}
+
+.card {
+  --col: mod(var(--place), var(--cols));
+  --line: round(down, var(--place) / var(--cols), 1);
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: var(--w);
+  height: var(--h);
+  padding: 0.5rem 0.65rem;
+  border: 1.5px solid var(--color-night);
+  border-radius: 9%/14%;
+  background: var(--color-bone);
+  transform: translate(
+    calc(var(--col) * (var(--w) + var(--gap))),
+    calc(var(--line) * (var(--h) + var(--gap)))
+  );
+  transition:
+    transform 0.9s var(--ease) 0.35s,
+    background-color 0.3s,
+    opacity 0.3s;
+}
+
+/* Decidido o caso, a prova recua e o carimbo fala. */
+.row.is-decided .card {
+  opacity: 0.32;
+}
+
+.card.is-declined {
+  background: var(--color-bad-bright);
+}
+
+.card.is-empty {
+  border-style: dashed;
+  border-color: #8c8678;
+  background: none;
+}
+
+.outcome {
+  font-size: 13px;
+}
+
+.tail {
+  align-self: end;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variation-settings: 'wdth' 78;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@media (max-width: 1023px) {
+  .outcome {
+    display: none;
+  }
+
+  .card {
+    justify-content: end;
+    padding: 0.3rem 0.4rem;
+  }
+
+  .tail {
+    font-size: 1.1rem;
+  }
+}
+
+/* O limiar corta a fileira entre o quinto e o sexto cartão. No celular são duas
+   fileiras de cinco, e a quebra entre elas já é a metade. */
+.limit {
+  position: absolute;
+  inset: -2.1rem auto -0.8rem calc(50% - 1px);
+  display: none;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--color-night);
+  font-size: 14px;
+  line-height: 1.2;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.row.is-raised .limit {
+  opacity: 1;
+  transition-delay: 1s;
+}
+
+@media (min-width: 760px) {
+  .limit {
+    display: block;
+  }
+}
+
+.stamp {
+  position: absolute;
+  top: 50%;
+  right: 1.5%;
+  padding: 0.1em 0.4em;
+  border: 0.09em solid currentColor;
+  border-radius: 0.2em;
+  font-size: clamp(2.4rem, 4.8vw, 4.6rem);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  mix-blend-mode: multiply;
+  translate: 0 -50%;
+  rotate: -7deg;
+  animation: thump 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stamp[data-verdict='confirmed'] {
+  color: #a82e15;
+}
+
+.stamp[data-verdict='dismissed'] {
+  color: #45413a;
+}
+
+@keyframes thump {
+  from {
+    opacity: 0;
+    transform: scale(1.7) rotate(9deg);
+  }
+}
+
+/* ── O caso ───────────────────────────────────────────────────────────── */
+.case {
+  display: grid;
+  gap: 1.2rem;
+  margin-top: 2.6rem;
+}
+
+@media (min-width: 1024px) {
+  .case {
+    display: flex;
+    align-items: center;
+    gap: 2.4rem;
+    min-height: 8.5rem;
+  }
+}
+
+.say {
+  max-width: 40rem;
+  font-size: clamp(1.25rem, 1.7vw, 1.55rem);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.rate {
+  font-size: clamp(5rem, 9.5vw, 8.6rem);
+  font-weight: 700;
+  font-variation-settings: 'wdth' 76;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+}
+
+.finding {
+  max-width: 17rem;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.kind {
+  font-weight: 700;
+}
+
+.ruling {
+  max-width: 27rem;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.trail-type {
+  display: block;
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+
+.after {
+  margin-top: 0.5rem;
+  color: var(--lp-lede);
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+@media (min-width: 1024px) {
+  .acts {
+    margin-left: auto;
+  }
+}
+
+.foot {
+  margin-top: 4rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid rgb(17 17 15 / 0.2);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--lp-lede);
+}
+
+.foot code {
+  font-family: var(--font-code);
+  font-size: 13.5px;
+  color: var(--color-night);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .limit {
+    transition: none;
+  }
+
+  .stamp {
+    animation: none;
+  }
+}

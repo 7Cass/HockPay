@@ -1,14 +1,6 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, ElementRef, computed, signal, viewChild } from '@angular/core';
 import { CURL_SAMPLE, NODE_SAMPLE, WEBHOOK_SAMPLE } from '../../domain/api-examples';
-import { Reveal } from '../reveal';
+import { copyFeedback } from '../copy-feedback';
 
 interface Token {
   readonly text: string;
@@ -25,23 +17,30 @@ function tokenize(line: string): readonly Token[] {
 }
 
 /**
- * "Integração": the pitch on the left, the request on the right. Switching
- * tabs slides the underline over and re-types the code line by line.
+ * The three steps on the left, the request that takes them on the right.
+ * Switching tabs slides the underline over and re-types the code line by line.
  */
 @Component({
   selector: 'app-api-showcase',
-  imports: [Reveal],
   templateUrl: './api-showcase.html',
   styleUrl: './api-showcase.css',
 })
 export class ApiShowcase {
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly code = viewChild.required<ElementRef<HTMLElement>>('code');
 
-  protected readonly checks = [
-    'Idempotency-Key nativo em toda escrita',
-    'Webhooks assinados com HMAC, retry e backoff',
-    'Chaves TEST e LIVE isoladas por loja',
+  protected readonly steps = [
+    {
+      title: 'Gere uma chave TEST',
+      body: 'Crie a conta e abra uma loja. TEST e LIVE ficam isolados desde o primeiro pedido.',
+    },
+    {
+      title: 'Crie a cobrança',
+      body: 'Um POST /payments devolve QR, copia e cola e validade. Nenhum banco entra no caminho.',
+    },
+    {
+      title: 'Escolha o final',
+      body: 'confirm, fail ou expire. O webhook sai assinado, e a sua aplicação reage.',
+    },
   ];
 
   protected readonly tabs = [
@@ -51,37 +50,17 @@ export class ApiShowcase {
   ];
 
   protected readonly activeTab = signal(this.tabs[0].id);
-  protected readonly copied = signal(false);
+  protected readonly clipboard = copyFeedback();
 
   protected readonly tabIndex = computed(() =>
     this.tabs.findIndex((tab) => tab.id === this.activeTab()),
   );
-  private readonly activeCode = computed(() => this.tabs[this.tabIndex()]?.code ?? '');
+  protected readonly activeCode = computed(() => this.tabs[this.tabIndex()]?.code ?? '');
   protected readonly activeLines = computed(() => this.activeCode().split('\n').map(tokenize));
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      for (const id of this.timers) clearTimeout(id);
-    });
-  }
 
   protected selectTab(id: string): void {
     this.activeTab.set(id);
-    this.copied.set(false);
+    this.clipboard.clear();
     this.code().nativeElement.scrollLeft = 0;
-  }
-
-  protected async copyCode(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.activeCode());
-      this.copied.set(true);
-      const id = setTimeout(() => {
-        this.timers.delete(id);
-        this.copied.set(false);
-      }, 1800);
-      this.timers.add(id);
-    } catch {
-      this.copied.set(false);
-    }
   }
 }

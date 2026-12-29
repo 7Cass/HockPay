@@ -1,0 +1,66 @@
+<div class="hold head">
+  <h2 class="lp-h2">Nem todo final <span class="lp-soft">é o fim.</span></h2>
+  <p class="lp-lede">
+    O cartão 0259 aprova e, dois minutos depois, o comprador diz ao banco que não fez a compra. O
+    valor sai do seu saldo na hora, com {{ fee }} de tarifa.
+  </p>
+</div>
+
+<div #sea class="sea" [style.--float]="buoyancy()">
+  <div class="hold water">
+    <p class="name">Disponível</p>
+    <p class="name name-held" [class.is-on]="holding()">Bloqueado</p>
+
+    <div class="half above" aria-hidden="true">
+      <p class="figure">{{ available() }}</p>
+      <p class="held" [class.is-on]="holding()">{{ blocked() }}</p>
+    </div>
+    <div class="half below" aria-hidden="true">
+      <p class="figure">{{ available() }}</p>
+    </div>
+
+    <div class="ask">
+      <p class="tale">{{ tale() }}</p>
+      <div #controls class="endings">
+        @if (closed()) {
+          <button type="button" class="lp-pill lp-pill-line" (click)="choose('open')">
+            Voltar à disputa aberta
+          </button>
+        } @else {
+          @for (ending of endings; track ending.stage) {
+            <button
+              type="button"
+              class="lp-pill lp-pill-line"
+              [attr.data-tone]="ending.tone"
+              [disabled]="stage() === 'approved'"
+              (click)="choose(ending.stage)"
+            >
+              {{ ending.label }}
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hold">
+  <ol class="statement">
+    @for (line of statement(); track $index) {
+      <li
+        class="entry"
+        [class.is-posted]="line.posted"
+        [attr.aria-hidden]="line.posted ? null : true"
+      >
+        <span class="entry-type">{{ line.entry.type }}</span>
+        <span class="entry-amount">{{ amountOf(line.entry) }}</span>
+        <span class="entry-note">{{ line.entry.note }}</span>
+      </li>
+    }
+  </ol>
+  <a [href]="links.dispute" class="lp-link" target="_blank" rel="noopener"
+    >Como simular uma disputa</a
+  >
+</div>
+
+<p class="sr-only" aria-live="polite">{{ spoken() }}</p>

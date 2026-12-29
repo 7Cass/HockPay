@@ -1,6 +1,4 @@
 <div class="page" [style.--accent]="accent()">
-  <app-custom-cursor />
-
   <!-- ─── Nav ──────────────────────────────────────────────────────────── -->
   <header class="nav" [class.is-stuck]="scrolled()" [class.is-hidden]="navHidden()">
     <div class="nav-bar">
@@ -22,12 +20,12 @@
 
       <div class="nav-actions">
         <a routerLink="/login" class="lp-roll nav-login" data-text="Entrar"><span>Entrar</span></a>
-        <a routerLink="/register" class="pill" appMagnetic data-cursor="começar">Criar conta</a>
+        <a routerLink="/register" class="lp-pill" appMagnetic>Criar conta</a>
         <button
           type="button"
           class="burger"
           [attr.aria-expanded]="menuOpen()"
-          aria-label="Abrir menu"
+          [attr.aria-label]="menuOpen() ? 'Fechar menu' : 'Abrir menu'"
           (click)="toggleMenu()"
         >
           <span></span><span></span>
@@ -38,11 +36,11 @@
     @if (menuOpen()) {
       <nav class="sheet" aria-label="Menu">
         @for (link of navLinks; track link.href; let i = $index) {
-          <a [href]="link.href" class="sheet-link" [style.--i]="i" (click)="toggleMenu()">
-            <span class="sheet-n">0{{ i + 1 }}</span
-            >{{ link.label }}
-          </a>
+          <a [href]="link.href" class="sheet-link" [style.--i]="i" (click)="toggleMenu()">{{
+            link.label
+          }}</a>
         }
+        <a routerLink="/login" class="sheet-login">Entrar</a>
       </nav>
     }
   </header>
@@ -50,12 +48,6 @@
   <main id="top">
     <!-- ─── Hero ───────────────────────────────────────────────────────── -->
     <section class="hero">
-      <div class="hero-meta">
-        <span>(test) gateway Pix simulado</span>
-        <span class="hide-sm">nenhum centavo real</span>
-        <span>São Paulo · {{ clock() }}</span>
-      </div>
-
       <!-- O título mora dentro do palco (projetado na área `copy`), ao lado do
            organismo cuja cor e desfecho ele repete. -->
       <app-payment-simulator id="simulador" class="hero-stage" (statusChange)="status.set($event)">
@@ -95,31 +87,31 @@
             ledger de verdade — dinheiro nenhum.
           </p>
           <div class="hero-ctas">
-            <a routerLink="/register" class="pill pill-lg" appMagnetic data-cursor="começar">
+            <a routerLink="/register" class="lp-pill lp-pill-lg" appMagnetic>
               Criar minha sandbox <span class="pill-arrow" aria-hidden="true">→</span>
             </a>
             <a href="#api" class="lp-roll" data-text="Ver a API"><span>Ver a API</span></a>
           </div>
+          <p class="hero-ask">
+            Simulador de gateway, para quem desenvolve. O cadastro pede nome, e-mail, CPF ou CNPJ e
+            senha.
+          </p>
         </div>
       </app-payment-simulator>
     </section>
 
-    <app-velocity-marquee [items]="marquee" />
-
     <!-- ─── Manifesto ──────────────────────────────────────────────────── -->
     <section class="section">
-      <p appReveal class="kicker">(01) O que é</p>
-      <app-scroll-words class="manifesto" [text]="manifesto" />
+      <app-scroll-words class="manifesto" [text]="manifesto" [tones]="manifestoTones" />
     </section>
 
     <!-- ─── Cenários ───────────────────────────────────────────────────── -->
     <section id="cenarios" class="section">
       <div class="section-head">
-        <p appReveal class="kicker">(02) Cenários</p>
-        <h2 [appReveal]="60" class="h2">
-          Os finais que quebram checkout, <span class="soft">sob demanda.</span>
+        <h2 class="lp-h2">
+          Os finais que quebram checkout, <span class="lp-soft">sob demanda.</span>
         </h2>
-        <p [appReveal]="120" class="section-lede">
+        <p class="lp-lede">
           Cada final manda um webhook assinado para a sua aplicação. Você vê como ela reage antes
           que um cliente veja.
         </p>
@@ -127,31 +119,28 @@
       <app-scenario-list [scenarios]="scenarios" />
     </section>
 
+    <!-- ─── O que só o HockPay tem: cartão, disputa e mesa ─────────────── -->
+    <section id="cartao" class="section">
+      <app-card-pile />
+    </section>
+
+    <section id="disputa" class="band">
+      <app-dispute-balance />
+    </section>
+
+    <section id="mesa">
+      <app-risk-desk />
+    </section>
+
     <!-- ─── API ────────────────────────────────────────────────────────── -->
     <section id="api" class="section">
       <app-api-showcase />
     </section>
 
-    <!-- ─── Como funciona ──────────────────────────────────────────────── -->
-    <app-pinned-steps [steps]="steps" />
-
-    <!-- ─── Recursos ───────────────────────────────────────────────────── -->
-    <section id="recursos" class="section">
-      <div class="section-head">
-        <p appReveal class="kicker">(05) Recursos</p>
-        <h2 [appReveal]="60" class="h2">
-          Um gateway inteiro, <span class="soft">em modo laboratório.</span>
-        </h2>
-      </div>
-
-      <app-feature-tiles [features]="features" />
-    </section>
-
     <!-- ─── CTA ────────────────────────────────────────────────────────── -->
     <section class="section">
-      <p appReveal class="kicker">(06) Sua vez</p>
-      <h2 [appReveal]="60" class="cta-title">
-        <span class="break" data-cursor="quebrar">
+      <h2 class="cta-title">
+        <span class="break">
           <span class="sr-only">Quebre</span>
           @for (shard of shards; track $index) {
             <span
@@ -164,43 +153,35 @@
             >
           }
         </span>
-        seu checkout <span class="soft">— de propósito.</span>
+        seu checkout <span class="lp-soft">de propósito.</span>
       </h2>
 
-      <div class="cta-row">
-        <div>
-          <p class="section-lede">
-            É melhor descobrir o comportamento estranho no seu simulador do que no extrato de um
-            cliente.
-          </p>
-          <a routerLink="/login" class="lp-roll cta-login" data-text="Já tenho conta">
-            <span>Já tenho conta</span>
+      <div class="cta-foot">
+        <div class="cta-ctas">
+          <a routerLink="/register" class="lp-pill cta-pill" appMagnetic="0.15">
+            Criar minha sandbox <span class="pill-arrow" aria-hidden="true">→</span>
           </a>
+          <a routerLink="/login" class="lp-link">Já tenho conta</a>
         </div>
 
-        <a
-          routerLink="/register"
-          class="badge"
-          appMagnetic="0.35"
-          data-cursor="bora"
-          aria-label="Criar minha sandbox"
-        >
-          <svg class="badge-ring" viewBox="0 0 200 200" aria-hidden="true">
-            <defs>
-              <path id="lp-badge-circle" d="M100 100m-80 0a80 80 0 1 1 160 0a80 80 0 1 1-160 0" />
-            </defs>
-            <text>
-              <textPath href="#lp-badge-circle">
-                criar minha sandbox ✳ criar minha sandbox ✳
-              </textPath>
-            </text>
-          </svg>
-          <span class="badge-core" aria-hidden="true">→</span>
-        </a>
+        <div class="cta-text">
+          <p class="lp-lede">
+            É melhor descobrir o comportamento estranho no seu simulador do que no extrato de um
+            cliente. O CPF ou CNPJ do cadastro pode ser de teste: só os dígitos são conferidos.
+          </p>
+          <p class="cta-links">
+            <a [href]="links.events" class="lp-link" target="_blank" rel="noopener"
+              >Eventos e webhooks</a
+            >
+            <a [href]="links.repo" class="lp-link" target="_blank" rel="noopener"
+              >Código no GitHub</a
+            >
+          </p>
+        </div>
       </div>
     </section>
   </main>
 
   <!-- ─── Footer ───────────────────────────────────────────────────────── -->
-  <app-site-footer [links]="navLinks" [clock]="clock()" />
+  <app-site-footer [links]="navLinks" />
 </div>
