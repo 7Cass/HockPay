@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { ApiClientService } from './api-client.service';
 import { AuthService, CurrentUser, LoginResponse } from './auth.service';
+import { sessionHint } from './session-hint';
 import { SessionSyncService } from './session-sync.service';
 
 describe('AuthService', () => {
@@ -70,6 +71,18 @@ describe('AuthService', () => {
     expect(api.get).toHaveBeenCalledWith('/merchants/me');
     expect(service.isAuthenticated()).toBe(true);
     expect(service.currentUser()).toEqual(fullUser);
+  });
+
+  it('leaves a hint of the session in this browser, until it is gone', async () => {
+    localStorage.clear();
+    api.post.mockReturnValueOnce(of({ expiresIn: 900, merchant: {} }));
+    api.get.mockReturnValueOnce(of(fullUser));
+
+    await firstValueFrom(service.login({ email: 'merchant@example.com', password: 'x' }));
+    expect(sessionHint.maybe()).toBe(true);
+
+    service.markSignedOut();
+    expect(sessionHint.maybe()).toBe(false);
   });
 
   it('hydrates when auth is true but current user is missing', async () => {

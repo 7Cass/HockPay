@@ -1,0 +1,112 @@
+/* Escuro em qualquer lugar da página, até sobre o papel da mesa: o foco e a
+   seleção de dentro também. */
+:host {
+  --lp-focus: var(--color-bone);
+  --lp-pill-on: var(--color-night);
+  display: block;
+  min-width: 0;
+}
+
+.card {
+  overflow: hidden;
+  border: 1px solid var(--color-night-line);
+  border-radius: 14px;
+  background: var(--color-night-2);
+  color: var(--color-bone);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 1.2rem;
+  border-bottom: 1px solid var(--color-night-line);
+  font-size: 0.875rem;
+  color: var(--color-bone-soft);
+}
+
+.bar > span {
+  flex: 1 1 0;
+  padding-block: 0.5rem;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.75rem;
+  padding-inline: 1rem 1.2rem;
+  font-weight: 500;
+  color: var(--color-bone);
+}
+
+.copy:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.copy:focus-visible {
+  outline-offset: -4px;
+}
+
+.by-hand {
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid var(--color-night-line);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.by-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .by-key {
+    display: none;
+  }
+
+  .by-touch {
+    display: inline;
+  }
+}
+
+.code {
+  padding: 1.1rem 1.2rem 1.3rem;
+}
+
+.line {
+  display: block;
+  min-height: 1.7em;
+  white-space: pre;
+}
+
+/* Cor fixa: a do desfecho mudaria o código de assunto, e em vermelho ele parece erro. */
+.t-str {
+  color: var(--color-ok-bright);
+}
+
+.t-comment {
+  color: var(--color-bone-soft);
+}
+
+/* O que a API responde sai em papel, como o comprovante do topo. */
+.slip {
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 2.4rem);
+  margin: -0.6rem 1.2rem 0 auto;
+  padding: 0.6rem 1rem 0.95rem;
+  background: var(--color-bone);
+  color: var(--color-night);
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  rotate: -0.8deg;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 10px 100%;
+}
+
+.slip strong {
+  margin-right: 0.6ch;
+}

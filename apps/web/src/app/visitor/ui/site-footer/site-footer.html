@@ -4,22 +4,22 @@
     desenvolvimento, demonstração e estudo.
   </p>
 
-  <nav class="links page-links" aria-label="Nesta página">
-    @for (link of links(); track link.href) {
-      <a [href]="link.href">{{ link.label }}</a>
-    }
-  </nav>
-
   <nav class="links" aria-label="Projeto">
     @for (link of project; track link.href) {
-      <a [href]="link.href" target="_blank" rel="noopener">{{ link.label }}</a>
+      <a [href]="link.href" appOut>{{ link.label }}</a>
     }
   </nav>
 
-  <nav class="links" aria-label="Conta">
-    <a routerLink="/register">Criar conta</a>
-    <a routerLink="/login">Entrar</a>
-  </nav>
+  @if (way() === 'sign-up') {
+    <nav class="links" aria-label="Conta">
+      <a routerLink="/register" appOpening>{{ says[way()] }}</a>
+      <a routerLink="/login" appOpening>Entrar</a>
+    </nav>
+  } @else if (way() === 'panel') {
+    <nav class="links" aria-label="Conta">
+      <a routerLink="/dashboard" appOpening>{{ says[way()] }}</a>
+    </nav>
+  }
 
   <p class="legal">© 2026 HockPay, licença MIT</p>
 </footer>

@@ -1,6 +1,6 @@
 <div class="bench">
   <div class="head">
-    <h2 class="lp-h2">No cartão, <span class="lp-soft">o final está no número.</span></h2>
+    <h2 class="lp-h2">No cartão, o final está no número.</h2>
     <p class="lp-lede">
       Oito cartões de teste, cada um com a resposta pronta. Repare no 201: ele volta até quando o
       cartão recusa. Quem só olha o código HTTP entrega o pedido sem receber.
@@ -21,20 +21,24 @@
             type="button"
             class="card"
             [attr.aria-pressed]="open() === i"
-            [attr.aria-label]="'Final ' + item.tail + ', ' + item.brand + ': ' + item.label"
+            [attr.aria-label]="nameOf(i)"
             (click)="pick(i)"
           >
             <span class="edge">
               <span class="label">{{ item.label }}</span>
               <span class="tail">{{ item.tail }}</span>
+              <span class="status"
+                ><span>201</span><span>{{ item.status }}</span></span
+              >
             </span>
+            <span class="advice">{{ item.check }}</span>
             <span class="number">
               @for (group of item.groups; track $index) {
                 <span class="group">{{ group }}</span>
               }
             </span>
             <span class="base">
-              <span>12/30</span>
+              <span>{{ item.expiry }}</span>
               <span>{{ item.brand }}</span>
             </span>
           </button>
@@ -43,27 +47,38 @@
     </ol>
   </div>
 
+  <div class="take-it">
+    @if (clipboard.failed()) {
+      <p class="by-hand" role="alert">
+        O navegador não deixou copiar. O número é
+        <span class="by-hand-text">{{ card().number }}</span>
+      </p>
+    }
+    <div class="tools">
+      <button type="button" class="lp-link take" (click)="clipboard.copy(card().number)">
+        <app-copy-icon [done]="clipboard.copied()" />
+        {{ clipboard.copied() ? 'Número copiado' : 'Copiar o número' }}
+      </button>
+      @if (card().tone === 'warn') {
+        <a [href]="'disputa' | section" class="lp-link">Ver a disputa</a>
+      } @else {
+        <a [href]="links.card" class="lp-link" appOut>Como cobrar no cartão</a>
+      }
+    </div>
+    <p class="where">
+      O número serve no formulário do checkout hospedado e, na API, em <code>card.number</code>.
+    </p>
+    <p class="sr-only" role="status">{{ clipboard.copied() ? 'Número copiado' : '' }}</p>
+  </div>
+
   <div class="answer" [attr.data-tone]="card().tone">
     <p class="check" aria-live="polite">{{ card().check }}</p>
 
     <div class="reply">
       <p class="reply-head"><span>POST /payments</span><strong>201 Created</strong></p>
       <pre
-        class="json"
+        class="lp-code json"
       ><code>@for (line of answer(); track $index) {<span class="line" [class.is-hot]="line.hot">{{ line.text }}</span>}</code></pre>
-    </div>
-
-    <div class="tools">
-      <button type="button" class="lp-link" (click)="clipboard.copy(card().number)">
-        {{ clipboard.copied() ? 'Número copiado' : 'Copiar o número' }}
-      </button>
-      @if (card().tone === 'warn') {
-        <a href="#disputa" class="lp-link">Ver a disputa</a>
-      } @else {
-        <a [href]="links.card" class="lp-link" target="_blank" rel="noopener"
-          >Como cobrar no cartão</a
-        >
-      }
     </div>
   </div>
 </div>

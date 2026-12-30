@@ -14,14 +14,15 @@ import {
   DISPUTE_FEE,
   DISPUTE_RESPONSE_DAYS,
   DisputeStage,
-  Entry,
   STATEMENTS,
   balanceAt,
 } from '../../domain/dispute-story';
 import { LINKS } from '../../domain/links';
 import { money } from '../../domain/money';
 import { clamp, prefersReducedMotion } from '../../motion/motion';
+import { freshPress } from '../fresh-press';
 import { handFocus } from '../hand-focus';
+import { OutLink } from '../out-link/out-link';
 
 /** Long enough to read the balance before the Disputa takes it. */
 const OPENS_AFTER = 1300;
@@ -36,7 +37,7 @@ const TALES: Readonly<Record<DisputeStage, string>> = {
   approved: `Compra de ${money(DISPUTED_AMOUNT)} aprovada.\nO comprador ainda não reclamou.`,
   open: `Você tem ${DISPUTE_RESPONSE_DAYS} dias para responder.\nEscolha como termina.`,
   won: 'A compra era legítima.\nO valor voltou, a tarifa não.',
-  lost: 'O comprador levou.\nAs próximas liberações cobrem o que falta.',
+  lost: 'O comprador levou.\nO que falta sai do que você tem a receber.',
   overdue: `Ninguém respondeu em ${DISPUTE_RESPONSE_DAYS} dias.\nDisputa sem resposta é disputa perdida.`,
 };
 
@@ -47,6 +48,7 @@ const TALES: Readonly<Record<DisputeStage, string>> = {
  */
 @Component({
   selector: 'app-dispute-balance',
+  imports: [OutLink],
   templateUrl: './dispute-balance.html',
   styleUrl: './dispute-balance.css',
 })
@@ -54,8 +56,11 @@ export class DisputeBalance {
   private readonly stageRef = viewChild.required<ElementRef<HTMLElement>>('sea');
   private readonly controls = viewChild.required<ElementRef<HTMLElement>>('controls');
   private readonly focusNext = handFocus(this.controls);
+  /** "Recomeçar" lands where the ending was pressed, and the endings where it was. */
+  private readonly fresh = freshPress();
   private readonly shown = signal<Balance>(balanceAt('approved'));
   private frame = 0;
+  private opening: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly links = LINKS;
   protected readonly fee = money(DISPUTE_FEE);
@@ -66,13 +71,26 @@ export class DisputeBalance {
   protected readonly endings = [
     { stage: 'won', label: 'Ganhar', tone: 'ok' },
     { stage: 'lost', label: 'Perder', tone: 'bad' },
-    { stage: 'overdue', label: 'Deixar vencer', tone: 'warn' },
+    { stage: 'overdue', label: 'Não responder', tone: 'warn' },
   ] as const;
 
-  /** Three lines from the start: the ones still to come only hold the room. */
+  /** Three lines from the start, ruled and blank until each one is posted. */
   protected readonly statement = computed(() => {
     const entries = STATEMENTS[this.stage()];
-    return STATEMENTS.won.map((room, i) => ({ entry: entries[i] ?? room, posted: i in entries }));
+    return STATEMENTS.won.map((_, i) => {
+      const entry = entries[i];
+      return entry
+        ? { ...entry, available: moved(entry.available), blocked: moved(entry.blocked) }
+        : null;
+    });
+  });
+  protected readonly before = {
+    available: money(BEFORE),
+    blocked: money(balanceAt('approved').blocked),
+  };
+  protected readonly now = computed(() => {
+    const { available, blocked } = balanceAt(this.stage());
+    return { available: money(available), blocked: money(blocked) };
   });
 
   /** At this size the sign needs a hair of space, or it touches the R. */
@@ -91,40 +109,69 @@ export class DisputeBalance {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    let observer: IntersectionObserver | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let observers: readonly IntersectionObserver[] = [];
+    const leave = () => observers.forEach((observer) => observer.disconnect());
 
     afterNextRender(() => {
       if (typeof IntersectionObserver === 'undefined') {
         this.go('open');
         return;
       }
-      observer = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
-          observer?.disconnect();
-          timer = setTimeout(() => this.go('open'), OPENS_AFTER);
-        },
-        { threshold: 0.6 },
-      );
-      observer.observe(this.stageRef().nativeElement);
+      const seen = ([entry]: readonly IntersectionObserverEntry[]) => {
+        if (!entry.isIntersecting) return;
+        leave();
+        this.openSoon();
+      };
+      observers = [
+        // All of it on screen, wherever that is.
+        new IntersectionObserver(seen, { threshold: 1 }),
+        // Or in the upper half of the window: a zoomed one shows less than the scene, and
+        // a jump may never stop with it right in the middle.
+        new IntersectionObserver(seen, { rootMargin: '0px 0px -50% 0px' }),
+      ];
+      observers.forEach((observer) => observer.observe(this.stageRef().nativeElement));
     });
 
     destroyRef.onDestroy(() => {
-      observer?.disconnect();
-      clearTimeout(timer);
+      leave();
+      clearTimeout(this.opening);
       cancelAnimationFrame(this.frame);
     });
   }
 
   protected choose(stage: DisputeStage): void {
+    if (!this.fresh()) return;
     this.go(stage);
     this.focusNext();
   }
 
-  protected amountOf(entry: Entry): string {
-    const moved = entry.available || entry.blocked;
-    return (moved > 0 ? '+' : '') + money(moved);
+  /** Back to the balance of before, to watch it sink again and end some other way. */
+  protected restart(): void {
+    if (!this.fresh()) return;
+    // Before the stage changes: this focus is ours, and not a reader who just got here.
+    this.controls().nativeElement.focus({ preventScroll: true });
+    cancelAnimationFrame(this.frame);
+    this.stage.set('approved');
+    this.shown.set(balanceAt('approved'));
+    this.openSoon();
+  }
+
+  /**
+   * The ways out only exist once there is a Disputa. The place they will take stops the
+   * keyboard until then, and the next Tab would walk past it: reaching it opens the
+   * Disputa at once, and gets the first one.
+   */
+  protected openNow(): void {
+    if (this.stage() !== 'approved') return;
+    clearTimeout(this.opening);
+    this.opening = undefined;
+    this.go('open');
+    if (document.activeElement === this.controls().nativeElement) this.focusNext();
+  }
+
+  private openSoon(): void {
+    if (this.opening !== undefined || this.stage() !== 'approved') return;
+    this.opening = setTimeout(() => this.openNow(), OPENS_AFTER);
   }
 
   private go(stage: DisputeStage): void {
@@ -148,6 +195,11 @@ export class DisputeBalance {
     };
     this.frame = requestAnimationFrame(step);
   }
+}
+
+/** What an entry did to a balance, signed. */
+function moved(cents: number): string {
+  return (cents > 0 ? '+' : '') + money(cents);
 }
 
 /** Where the amount floats: 1 stands on the line, 0 hangs under it, and zero is halfway. */

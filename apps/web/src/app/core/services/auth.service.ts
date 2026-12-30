@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import type { ApiEnvironment } from '../models/environment';
 import { ApiClientService } from './api-client.service';
+import { sessionHint } from './session-hint';
 import { SessionSyncService } from './session-sync.service';
 import {
   catchError,
@@ -147,6 +148,7 @@ export class AuthService {
   markSignedOut(): void {
     this.isAuthenticated.set(false);
     this.currentUser.set(null);
+    sessionHint.forget();
   }
 
   /**
@@ -157,6 +159,7 @@ export class AuthService {
       tap((user) => {
         this.isAuthenticated.set(true);
         this.currentUser.set(user);
+        sessionHint.remember();
       }),
     );
   }

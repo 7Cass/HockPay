@@ -1,0 +1,93 @@
+<a [href]="'top' | section" class="skip">Pular para o conteúdo</a>
+
+<header
+  class="nav"
+  [class.is-stuck]="scrolled()"
+  [class.is-hidden]="navHidden()"
+  (focusout)="focusLeft($event)"
+>
+  <div class="nav-bar">
+    <a [href]="'top' | section" class="brand" aria-label="HockPay, início">
+      <svg class="brand-mark" viewBox="-14 -14 28 28" aria-hidden="true">
+        <path [attr.d]="mark" />
+      </svg>
+      <span class="brand-word">hockpay</span>
+      <span class="brand-tag">simulado</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Seções">
+      @for (link of links(); track link.id) {
+        <a
+          [href]="link.id | section"
+          class="lp-roll nav-link"
+          [attr.data-text]="link.label"
+          [attr.aria-current]="current() === link.id ? 'location' : null"
+          (click)="jump()"
+        >
+          <span>{{ link.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="nav-actions" [class.is-offered]="offered() && !menuOpen()">
+      @if (way() === 'sign-up') {
+        <a routerLink="/login" class="nav-login" appOpening>Entrar</a>
+        <a routerLink="/register" class="lp-pill" appOpening>{{ says[way()] }}</a>
+      } @else if (way() === 'panel') {
+        <a routerLink="/dashboard" class="lp-pill" appOpening>{{ says[way()] }}</a>
+      } @else {
+        <a
+          [href]="'subir' | section"
+          class="lp-pill"
+          [class.is-far]="way() === 'elsewhere'"
+          (click)="jump()"
+          >{{ says[way()] }}</a
+        >
+        @if (way() === 'elsewhere') {
+          <app-send-link says="Enviar o link" />
+        }
+      }
+      <button
+        #burger
+        type="button"
+        class="burger"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-label]="menuOpen() ? 'Fechar menu' : 'Abrir menu'"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        <span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  @if (menuOpen()) {
+    <button
+      type="button"
+      class="veil"
+      tabindex="-1"
+      aria-hidden="true"
+      (click)="menuOpen.set(false)"
+    ></button>
+    <nav class="sheet" aria-label="Menu">
+      @for (link of links(); track link.id; let i = $index) {
+        <a
+          [href]="link.id | section"
+          class="sheet-link"
+          [style.--i]="i"
+          [attr.aria-current]="current() === link.id ? 'location' : null"
+          (click)="jump()"
+          >{{ link.label }}</a
+        >
+      }
+      @if (way() === 'sign-up') {
+        <a routerLink="/login" class="sheet-login" appOpening>Entrar</a>
+      }
+      <!-- Onde a barra não tem largura para o botão dela. -->
+      <app-start-link
+        class="sheet-start"
+        [class.is-kept]="way() === 'elsewhere'"
+        (click)="follow($event)"
+      />
+    </nav>
+  }
+</header>

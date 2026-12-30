@@ -1,0 +1,29 @@
+<div class="card">
+  <div class="bar">
+    <span>{{ place() }}</span>
+    <button type="button" class="copy" [attr.aria-label]="'Copiar: ' + does()" (click)="copy()">
+      <app-copy-icon [done]="clipboard.copied()" />
+      {{ clipboard.copied() ? 'Copiado' : 'Copiar' }}
+    </button>
+  </div>
+
+  @if (clipboard.failed()) {
+    <p class="by-hand" role="alert">
+      O navegador não deixou copiar. O código ficou selecionado:
+      <span class="by-key">copie pelo teclado.</span>
+      <span class="by-touch">toque e segure nele para copiar.</span>
+    </p>
+  }
+
+  <pre
+    #text
+    class="lp-code code"
+  ><code>@for (line of lines(); track $index) {<span class="line">@for (token of line; track $index) {<span [class]="'t-' + token.kind">{{ token.text }}</span>}</span>}</code></pre>
+</div>
+
+@if (answer(); as back) {
+  <p class="slip">
+    volta <strong>{{ back.status }}</strong> {{ back.says }}
+  </p>
+}
+<p class="sr-only" role="status">{{ clipboard.copied() ? 'Código copiado' : '' }}</p>

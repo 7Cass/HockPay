@@ -1,0 +1,312 @@
+:host {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+/* Só aparece para quem chega pelo teclado. */
+.skip {
+  position: fixed;
+  top: 0.8rem;
+  left: var(--gutter);
+  z-index: 60;
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  background: var(--color-bone);
+  color: var(--color-night);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  translate: 0 -200%;
+}
+
+.skip:focus-visible {
+  translate: 0 0;
+}
+
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  transition:
+    translate 0.5s var(--ease),
+    background 0.4s;
+}
+
+/* Sólida: ela passa por cima da mesa, que é clara. */
+.nav.is-stuck {
+  background: var(--color-night);
+}
+
+.nav.is-hidden {
+  translate: 0 -110%;
+}
+
+/* O teclado chegou nela: escondida, o foco andaria às cegas. */
+.nav:has(:focus-visible) {
+  translate: none;
+}
+
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 1.1rem var(--gutter);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+}
+
+/* O desenho tem folga em volta: puxado, ele encosta na margem da página. */
+.brand-mark {
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-left: -0.2rem;
+  fill: var(--accent);
+  transition:
+    rotate 0.8s var(--ease),
+    --accent 0.9s var(--ease);
+}
+
+.brand:hover .brand-mark {
+  rotate: 140deg;
+}
+
+.brand-word {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variation-settings: 'wdth' 85;
+  letter-spacing: -0.04em;
+}
+
+.brand-tag {
+  padding: 1px 7px;
+  border: 1px solid var(--color-night-line);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--color-bone-soft);
+}
+
+@media (max-width: 26.3em) {
+  .brand-tag {
+    display: none;
+  }
+}
+
+.nav-links {
+  display: none;
+  font-size: 0.875rem;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  font-size: 0.875rem;
+}
+
+/* A seção em que se está: acesa e sublinhada. A folga dos lados é do alvo, e o
+   sublinhado fica só no texto. */
+.nav-link {
+  --pad: 1.1rem;
+  padding-inline: var(--pad);
+  line-height: 2.75rem;
+  background: linear-gradient(var(--accent), var(--accent)) 0 calc(50% + 0.75rem) / 0 1.5px
+    no-repeat content-box;
+  transition: background-size 0.45s var(--ease);
+}
+
+.nav-link::after {
+  inset-inline: var(--pad);
+}
+
+.nav-link[aria-current] {
+  --lp-roll-color: var(--color-bone);
+  background-size: 100% 1.5px;
+}
+
+.nav-login {
+  display: none;
+  min-width: 4rem;
+  line-height: 2.75rem;
+  text-align: center;
+  color: var(--color-bone-soft);
+  transition: color 0.2s;
+}
+
+.nav-login:hover {
+  color: var(--color-bone);
+}
+
+@media (min-width: 56.25em) {
+  .nav-links {
+    display: flex;
+  }
+
+  .nav-login {
+    display: block;
+  }
+}
+
+/* O botão da própria página está na tela: dois iguais se atrapalham. */
+@media (max-width: 56.24em) {
+  .is-offered .lp-pill {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 23.43em) {
+  .nav-bar {
+    gap: 0.5rem;
+  }
+
+  .nav-actions {
+    --lp-pill-pad: 0.75rem;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Com muito zoom, ou com letra grande, não cabem os dois: fica o menu, e o botão
+   passa para dentro dele. */
+.sheet-start {
+  display: none;
+}
+
+@media (max-width: 19.93em) {
+  .nav-actions .lp-pill {
+    display: none;
+  }
+
+  .sheet-start {
+    display: block;
+    margin-top: 0.8rem;
+  }
+}
+
+/* "Rodar no meu computador" não cabe ao lado do menu: numa janela estreita, o lugar
+   dele é dentro. Num celular, que nem roda, a barra oferece enviar o link. */
+.sheet-start.is-kept {
+  display: block;
+  margin-top: 0.8rem;
+}
+
+@media (pointer: coarse) and (min-width: 19.94em) {
+  .sheet-start.is-kept {
+    display: none;
+  }
+}
+
+@media (max-width: 56.24em), (pointer: coarse) {
+  .nav-actions .is-far {
+    display: none;
+  }
+}
+
+.burger {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-night-line);
+  border-radius: 999px;
+}
+
+.burger span {
+  display: block;
+  width: 16px;
+  height: 1.5px;
+  background: var(--color-bone);
+  transition:
+    translate 0.4s var(--ease),
+    rotate 0.4s var(--ease);
+}
+
+.burger[aria-expanded='true'] span:first-child {
+  translate: 0 3.75px;
+  rotate: 45deg;
+}
+
+.burger[aria-expanded='true'] span:last-child {
+  translate: 0 -3.75px;
+  rotate: -45deg;
+}
+
+@media (min-width: 56.25em) {
+  .burger {
+    display: none;
+  }
+}
+
+/* Por baixo do menu e por cima da página: o toque fora fecha, e não atravessa. */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgb(17 17 15 / 0.7);
+  touch-action: none;
+}
+
+.sheet {
+  display: grid;
+  max-height: calc(100dvh - 4.95rem);
+  padding: 0.5rem var(--gutter) 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid var(--color-night-line);
+  background: var(--color-night);
+}
+
+.sheet-link {
+  padding: 0.5rem 0;
+  font-size: clamp(1.5rem, 5.4dvh, 2.6rem);
+  font-weight: 700;
+  font-variation-settings: 'wdth' 78;
+  letter-spacing: -0.012em;
+  animation: rise 0.6s var(--ease) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+.sheet-link[aria-current] {
+  text-decoration: underline 3px var(--accent);
+  text-underline-offset: 0.18em;
+}
+
+.sheet-login {
+  justify-self: start;
+  margin-top: 0.4rem;
+  padding: 0.7rem 0;
+  font-size: 1.0625rem;
+  color: var(--color-bone-soft);
+}
+
+@media (min-width: 56.25em) {
+  .sheet,
+  .veil {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(105%) rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav,
+  .nav-link,
+  .brand-mark {
+    transition: none;
+  }
+
+  .sheet-link {
+    animation: none;
+  }
+}

@@ -30,14 +30,19 @@
   font-size: clamp(2.4rem, 4.2vw, 3.6rem);
   font-weight: 700;
   font-variation-settings: 'wdth' 80;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.012em;
   line-height: 0.96;
   text-wrap: balance;
+}
+
+.au-title:focus {
+  outline: none;
 }
 
 .au-soft {
   font-weight: 300;
   font-variation-settings: 'wdth' 100;
+  letter-spacing: -0.03em;
   color: var(--color-bone-soft);
 }
 
@@ -145,7 +150,7 @@
 }
 
 .au-input::placeholder {
-  color: rgb(236 230 218 / 0.22);
+  color: var(--color-bone-faint);
 }
 
 /* O autofill do navegador pinta o campo de azul-claro; aqui ele some no carvão. */
@@ -237,7 +242,7 @@
   transition: transform 0.5s var(--ease);
 }
 
-.au-submit:hover:not(:disabled)::before {
+.au-submit:hover:not([aria-disabled='true'])::before {
   transform: none;
 }
 
@@ -246,7 +251,7 @@
   outline-offset: 3px;
 }
 
-.au-submit:disabled {
+.au-submit[aria-disabled='true'] {
   cursor: progress;
   opacity: 0.75;
 }
@@ -270,7 +275,7 @@
   transition: rotate 0.45s var(--ease);
 }
 
-.au-submit:hover:not(:disabled) .au-submit-icon svg {
+.au-submit:hover:not([aria-disabled='true']) .au-submit-icon svg {
   rotate: 0deg;
 }
 

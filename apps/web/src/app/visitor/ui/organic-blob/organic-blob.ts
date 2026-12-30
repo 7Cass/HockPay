@@ -13,13 +13,17 @@ import { clamp, damp, prefersReducedMotion } from '../../motion/motion';
 
 const RADIUS = 150;
 
+/** Left alone this long, it settles: whoever is reading beside it is not chased. */
+const RESTS_AFTER = 3000;
+
 /**
  * The charge as an organism. It drifts toward the mood it is given, leans
  * toward the pointer, and reacts to every change of mood: a pop when it
  * confirms, a shudder when it fails, a slump when it expires.
  *
  * Paths are written straight to the DOM from a rAF loop that only runs while
- * the shape is on screen. Reduced motion draws each mood once, still.
+ * the shape is on screen and awake: a new mood or the pointer wakes it. Reduced
+ * motion draws each mood once, still.
  */
 @Component({
   selector: 'app-organic-blob',
@@ -28,7 +32,6 @@ const RADIUS = 150;
     <svg #shape class="shape" viewBox="-210 -210 420 420" aria-hidden="true">
       <path #body class="body" />
       <path #shine class="shine" />
-      <path #rim class="rim" />
     </svg>
     <div class="core"><ng-content /></div>
   `,
@@ -41,7 +44,6 @@ export class OrganicBlob {
   private readonly shape = viewChild.required<ElementRef<SVGSVGElement>>('shape');
   private readonly body = viewChild.required<ElementRef<SVGPathElement>>('body');
   private readonly shine = viewChild.required<ElementRef<SVGPathElement>>('shine');
-  private readonly rim = viewChild.required<ElementRef<SVGPathElement>>('rim');
 
   private current: Mood = MOODS.idle;
   private time = 0;
@@ -52,26 +54,41 @@ export class OrganicBlob {
   private driftGoal = { x: 0, y: 0 };
   private still = false;
   private ready = false;
+  /** How much it moves: 1 awake, on its way to 0 when left alone. */
+  private energy = 1;
+  private stirredAt = 0;
 
   constructor() {
     const host = inject(ElementRef).nativeElement as HTMLElement;
     const destroyRef = inject(DestroyRef);
     let frame = 0;
     let last = 0;
+    let onScreen = false;
+    let resting = false;
     let observer: IntersectionObserver | undefined;
 
     effect(() => {
       const mood = this.mood();
       this.kick = 1;
-      if (this.ready && this.still) this.draw(MOODS[mood]);
+      if (!this.ready) return;
+      if (this.still) this.draw(MOODS[mood]);
+      else stir();
     });
 
     const tick = (now: number) => {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
       last = now;
 
+      const alone = now - this.stirredAt > RESTS_AFTER;
+      this.energy += ((alone ? 0 : 1) - this.energy) * damp(alone ? 1.6 : 6, dt);
+      if (alone && this.energy < 0.01) {
+        stop();
+        resting = true;
+        return;
+      }
+
       this.current = mixMood(this.current, MOODS[this.mood()], damp(3.2, dt));
-      this.time += dt * this.current.speed;
+      this.time += dt * this.current.speed * this.energy;
       this.kick *= Math.exp(-3.5 * dt);
 
       const turn = Math.atan2(
@@ -98,8 +115,14 @@ export class OrganicBlob {
       cancelAnimationFrame(frame);
       frame = 0;
     };
+    const stir = () => {
+      this.stirredAt = performance.now();
+      resting = false;
+      if (onScreen) start();
+    };
 
     const onPointer = (event: PointerEvent) => {
+      stir();
       const box = host.getBoundingClientRect();
       const dx = event.clientX - (box.left + box.width / 2);
       const dy = event.clientY - (box.top + box.height / 2);
@@ -119,7 +142,12 @@ export class OrganicBlob {
       if (this.still || typeof IntersectionObserver === 'undefined') return;
 
       window.addEventListener('pointermove', onPointer, { passive: true });
-      observer = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()));
+      this.stirredAt = performance.now();
+      observer = new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        if (!onScreen) stop();
+        else if (!resting) start();
+      });
       observer.observe(host);
     });
 
@@ -139,10 +167,6 @@ export class OrganicBlob {
 
     this.body().nativeElement.setAttribute('d', d);
     this.shine().nativeElement.setAttribute('d', d);
-    this.rim().nativeElement.setAttribute(
-      'd',
-      blobPath({ ...shaped, scale: shaped.scale * 1.08 }, this.time * 0.8 + 2, RADIUS, this.lean),
-    );
     this.shape().nativeElement.style.transform = `translate(${(this.drift.x + shudder).toFixed(1)}px, ${this.drift.y.toFixed(1)}px)`;
   }
 }

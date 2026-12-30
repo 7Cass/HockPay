@@ -3,6 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { RiskDesk } from './risk-desk';
 
 describe('RiskDesk', () => {
+  // Só o relógio que a mesa consulta: a tela segue no tempo de verdade.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['performance'] }));
+  afterEach(() => vi.useRealTimers());
+
   async function render() {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const fixture = TestBed.createComponent(RiskDesk);
@@ -10,12 +14,13 @@ describe('RiskDesk', () => {
     const page = fixture.nativeElement as HTMLElement;
 
     const press = async (label: string) => {
+      vi.advanceTimersByTime(1000);
       [...page.querySelectorAll('button')].find((el) => el.textContent.trim() === label)!.click();
       await fixture.whenStable();
     };
     /** Os cartões na ordem em que aparecem na mesa. */
     const row = () =>
-      [...page.querySelectorAll<HTMLElement>('.card')]
+      [...page.querySelectorAll<HTMLElement>('.cards .card')]
         .sort((a, b) => Number(placeOf(a)) - Number(placeOf(b)))
         .map((el) => el.querySelector('.outcome')?.textContent ?? 'vazio');
     const caseText = () => page.querySelector('.case')?.textContent.replace(/\s+/g, ' ');
@@ -52,6 +57,36 @@ describe('RiskDesk', () => {
 
     expect(page.querySelector('.stamp')?.textContent).toBe(stamp);
     expect(caseText()).toContain(trail);
+  });
+
+  it('tells who hears the page what happened, and not the names of the buttons', async () => {
+    const { page, press } = await render();
+    const said = () => page.querySelector('[role="status"]')?.textContent;
+    expect(said()).toBe('');
+
+    await press('Passar o décimo cartão');
+    expect(said()).toContain('70%');
+    expect(said()).not.toContain('Descartar');
+
+    await press('Descartar');
+    expect(said()).toContain('Descartada');
+  });
+
+  it('takes one step per press, and not two for a double click', async () => {
+    const { page, press, row } = await render();
+    const pressAgain = () => {
+      vi.advanceTimersByTime(200);
+      page.querySelector<HTMLButtonElement>('.acts button')!.click();
+    };
+
+    await press('Passar o décimo cartão');
+    pressAgain();
+    expect(page.querySelector('.stamp')).toBeNull();
+
+    await press('Descartar');
+    await press('Recomeçar');
+    pressAgain();
+    expect(row().at(-1)).toBe('vazio');
   });
 
   it('keeps the keyboard on the case, from one decision to the next', async () => {

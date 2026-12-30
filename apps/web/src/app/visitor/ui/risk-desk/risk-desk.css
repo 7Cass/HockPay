@@ -13,14 +13,31 @@
   --lp-focus: var(--color-night);
   --lp-pill-fill: var(--color-night);
   --lp-pill-on: var(--color-bone);
+  position: relative;
   background: var(--color-bone);
   color: var(--color-night);
+}
+
+/* O grão do papel, por cima de tudo que está na mesa. */
+.desk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .hold {
   max-width: 90rem;
   margin-inline: auto;
-  padding: 7rem clamp(1.25rem, 3vw, 2.5rem) 5rem;
+  padding: 4.5rem clamp(1.25rem, 3vw, 2.5rem) 3.5rem;
+}
+
+@media (min-width: 47.5em) {
+  .hold {
+    padding-block: 7rem 5rem;
+  }
 }
 
 .head {
@@ -28,7 +45,7 @@
   gap: 1.4rem;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .head {
     grid-template-columns: minmax(0, 1fr) 30rem;
     align-items: end;
@@ -45,7 +62,7 @@
   margin-top: 4.5rem;
 }
 
-@media (min-width: 760px) {
+@media (min-width: 47.5em) {
   .row {
     --cols: 10;
     --gap: 0.7rem;
@@ -79,16 +96,23 @@
   transition:
     transform 0.9s var(--ease) 0.35s,
     background-color 0.3s,
-    opacity 0.3s;
-}
-
-/* Decidido o caso, a prova recua e o carimbo fala. */
-.row.is-decided .card {
-  opacity: 0.32;
+    border-color 0.3s,
+    color 0.3s;
 }
 
 .card.is-declined {
   background: var(--color-bad-bright);
+}
+
+/* Decidido o caso, a prova recua e o carimbo fala: a tinta desbota, o número
+   continua legível. */
+.row.is-decided .card {
+  border-color: #bdb6a8;
+  color: #575146;
+}
+
+.row.is-decided .card.is-declined {
+  background: #efc4b1;
 }
 
 .card.is-empty {
@@ -97,31 +121,57 @@
   background: none;
 }
 
-.outcome {
-  font-size: 13px;
+.sign {
+  display: none;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
+.outcome {
+  font-size: 0.8125rem;
+}
+
+/* O número é do tamanho do cartão: com a letra grande do sistema, ele não vaza. */
 .tail {
   align-self: end;
-  font-size: 1.6rem;
+  font-size: min(1.6rem, var(--w) * 0.21);
   font-weight: 700;
   font-variation-settings: 'wdth' 78;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-@media (max-width: 1023px) {
+/* Sem largura para a palavra, o cartão leva o sinal dela; quem ouve a página
+   continua com a palavra. */
+@media (max-width: 63.99em) {
   .outcome {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Pequeno, tudo no cartão é uma parte dele: cabe em qualquer tela e com qualquer letra. */
+  .sign {
+    display: block;
+    width: calc(var(--w) * 0.17);
+    height: calc(var(--w) * 0.17);
   }
 
   .card {
-    justify-content: end;
-    padding: 0.3rem 0.4rem;
+    padding: calc(var(--w) * 0.06) calc(var(--w) * 0.09);
   }
 
   .tail {
-    font-size: 1.1rem;
+    font-size: calc(var(--w) * 0.27);
   }
 }
 
@@ -133,7 +183,7 @@
   display: none;
   padding-left: 0.6rem;
   border-left: 2px solid var(--color-night);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.2;
   opacity: 0;
   transition: opacity 0.4s;
@@ -144,26 +194,27 @@
   transition-delay: 1s;
 }
 
-@media (min-width: 760px) {
+@media (min-width: 47.5em) {
   .limit {
     display: block;
   }
 }
 
+/* Pega o alto dos cartões, e não os números: a prova carimbada ainda se lê. */
 .stamp {
   position: absolute;
-  top: 50%;
+  top: 0;
   right: 1.5%;
   padding: 0.1em 0.4em;
   border: 0.09em solid currentColor;
   border-radius: 0.2em;
-  font-size: clamp(2.4rem, 4.8vw, 4.6rem);
+  font-size: clamp(2.2rem, 3.7vw, 3.3rem);
   font-weight: 800;
   line-height: 1.1;
   text-transform: uppercase;
   mix-blend-mode: multiply;
-  translate: 0 -50%;
-  rotate: -7deg;
+  translate: 0 -66%;
+  rotate: -6deg;
   animation: thump 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -173,6 +224,15 @@
 
 .stamp[data-verdict='dismissed'] {
   color: #45413a;
+}
+
+/* Cartão pequeno, carimbo menor e mais alto. */
+@media (max-width: 63.99em) {
+  .stamp {
+    font-size: 1.75rem;
+    translate: 0 -88%;
+    rotate: -4deg;
+  }
 }
 
 @keyframes thump {
@@ -185,11 +245,12 @@
 /* ── O caso ───────────────────────────────────────────────────────────── */
 .case {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.2rem;
   margin-top: 2.6rem;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .case {
     display: flex;
     align-items: center;
@@ -209,13 +270,13 @@
   font-size: clamp(5rem, 9.5vw, 8.6rem);
   font-weight: 700;
   font-variation-settings: 'wdth' 76;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   line-height: 0.8;
 }
 
 .finding {
   max-width: 17rem;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.45;
 }
 
@@ -225,14 +286,15 @@
 
 .ruling {
   max-width: 27rem;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .trail-type {
   display: block;
   font-family: var(--font-code);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .after {
@@ -246,25 +308,30 @@
   gap: 0.7rem;
 }
 
-@media (min-width: 1024px) {
-  .acts {
+/* Quem decide decide ao lado da prova; o que recomeça a cena fica na outra ponta. */
+@media (min-width: 64em) {
+  .acts.is-aside {
     margin-left: auto;
   }
 }
 
 .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 3rem;
   margin-top: 4rem;
-  padding-top: 1.4rem;
+  padding-top: 1.8rem;
   border-top: 1px solid rgb(17 17 15 / 0.2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.6;
   color: var(--lp-lede);
 }
 
-.foot code {
-  font-family: var(--font-code);
-  font-size: 13.5px;
-  color: var(--color-night);
+.foot p {
+  max-width: 40rem;
+  text-wrap: pretty;
 }
 
 @media (prefers-reduced-motion: reduce) {

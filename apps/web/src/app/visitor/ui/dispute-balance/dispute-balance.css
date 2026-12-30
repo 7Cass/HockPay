@@ -27,10 +27,9 @@
   gap: 1.4rem;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .head {
     grid-template-columns: minmax(0, 1fr) 30rem;
-    align-items: end;
     gap: 4rem;
   }
 }
@@ -38,8 +37,9 @@
 /* ── O mar ────────────────────────────────────────────────────────────── */
 .sea {
   position: relative;
-  --size: clamp(4.1rem, 11.2vw, 10.4rem);
-  --half: calc(var(--size) * 1.5);
+  --size: clamp(min(4.1rem, 20.5vw), 11.2vw, 10.4rem);
+  /* O que o número suspenso pede, com o nome dele em cima. */
+  --half: calc(var(--size) * 1.1 + 1.6rem);
   margin-top: 3.5rem;
   background: linear-gradient(transparent var(--half), var(--color-night-3) var(--half));
 }
@@ -59,15 +59,27 @@
   content: '';
   position: absolute;
   inset: calc(var(--half) - 1px) 0 auto;
-  height: 2px;
-  background: var(--color-bone);
+  /* Borda, e não fundo: o alto contraste do sistema apaga os fundos. */
+  border-top: 2px solid var(--color-bone);
 }
 
+/* Embaixo do número, com a folga da perna do cifrão. */
 .name {
   position: absolute;
-  top: 0;
-  font-size: 15px;
+  top: calc(100% + var(--size) * 0.14);
+  left: 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  font-variation-settings: normal;
+  letter-spacing: 0;
+  line-height: 1.4;
   color: var(--color-bone-soft);
+}
+
+/* O que está suspenso tem a linha embaixo: o nome vai em cima. */
+.held .name {
+  inset: auto 0 calc(100% + 0.6rem) auto;
+  -webkit-text-stroke: 0;
 }
 
 .half {
@@ -100,7 +112,7 @@
   font-weight: 700;
   font-variation-settings: 'wdth' 76;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.012em;
   line-height: 0.72;
   white-space: nowrap;
 }
@@ -119,30 +131,27 @@
 .held {
   right: 3px;
   bottom: 0.2em;
-  color: var(--color-night);
-  -webkit-text-stroke: max(2px, 0.019em) var(--color-bone);
-  paint-order: stroke fill;
   letter-spacing: -0.01em;
   opacity: 0;
   transition: opacity 0.5s;
 }
 
 /* Onde os dois números não se cruzam, dá para ver o bloqueado se esvaziar. */
-@media (min-width: 480px) {
+@media (min-width: 30em) {
   .held:not(.is-on) {
     transition: opacity 1.3s ease-in;
   }
 }
 
-.held.is-on,
-.name-held.is-on {
+.held.is-on {
   opacity: 1;
 }
 
-.name-held {
-  right: clamp(1.25rem, 3vw, 2.5rem);
-  opacity: 0;
-  transition: opacity 0.5s;
+/* Onde se cruzam, ele espera o disponível afundar. */
+@media (max-width: 29.99em) {
+  .held.is-on {
+    transition-delay: 1.1s;
+  }
 }
 
 .ask {
@@ -158,18 +167,31 @@
 
 .tale {
   max-width: 26rem;
-  font-size: 19px;
+  font-size: 1.1875rem;
   line-height: 1.45;
   white-space: pre-line;
+  text-wrap: pretty;
 }
 
 .endings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
+  border-radius: 999px;
 }
 
-@media (max-width: 1023px) {
+/* "Recomeçar", sozinho na fileira dos três, não se estica. */
+.endings > :only-child {
+  justify-self: start;
+}
+
+.endings:not(.is-waiting):focus {
+  outline: none;
+}
+
+/* Antes da disputa não há como terminá-la: as saídas guardam o lugar. */
+.endings.is-waiting > * {
+  visibility: hidden;
+}
+
+@media (max-width: 63.99em) {
   .water {
     grid-template-rows: var(--half) var(--half) auto;
   }
@@ -185,59 +207,222 @@
   .tale {
     min-height: 3lh;
   }
+}
 
-  .endings {
-    gap: 0.5rem;
-  }
-
-  .endings .lp-pill {
-    padding-inline: 0.8rem;
-    font-size: 15px;
+/* Mais estreito que isso, o texto pede outra linha. */
+@media (max-width: 22.49em) {
+  .tale {
+    min-height: 4lh;
   }
 }
 
 /* ── O extrato ────────────────────────────────────────────────────────── */
-.statement {
-  display: grid;
-  gap: 1.6rem;
-  margin-block: 2.2rem 1.8rem;
-}
+/* Numa janela larga ele fica estreito, como um extrato: o valor perto do nome. */
+@media (min-width: 80em) {
+  .books {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 30rem;
+    gap: 4rem;
+    align-items: start;
+  }
 
-@media (min-width: 760px) {
-  .statement {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2rem;
+  .books > .next {
+    margin-top: 2.6rem;
   }
 }
 
-.entry {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.3rem 1rem;
-  opacity: 0;
-  transition: opacity 0.6s 0.5s;
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.8rem;
+  margin-top: 1.2rem;
 }
 
-.entry.is-posted {
-  opacity: 1;
+/* Cada lançamento diz o que fez em cada saldo: as colunas somam, e a soma é o
+   número lá de cima. */
+.ledger {
+  /* As colunas são as do cabeçalho, com ou sem lançamento embaixo. */
+  table-layout: fixed;
+  width: 100%;
+  margin-block: 2rem 0.8rem;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.35;
 }
 
-.entry-type,
-.entry-amount {
-  font-family: var(--font-code);
-  font-size: 13px;
+.ledger tr {
+  height: 3.6rem;
+  border-bottom: 1px solid var(--color-night-line);
 }
 
-.entry-note {
-  grid-column: 1 / -1;
-  font-size: 15px;
+.ledger th {
+  padding: 0.55rem 1rem 0.55rem 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.ledger td,
+.ledger thead th:not(:first-child) {
+  width: 11rem;
+  padding: 0.55rem 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledger td {
+  font-weight: 500;
+  font-variation-settings: 'wdth' 88;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger thead tr {
+  height: 2.6rem;
+}
+
+.ledger thead th {
+  font-size: 0.9375rem;
+  font-weight: 400;
   color: var(--color-bone-soft);
 }
 
+.ledger tfoot :is(th, td) {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.aside {
+  margin-left: 0.8rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-bone-soft);
+}
+
+.type {
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+}
+
+.blank {
+  color: var(--color-bone-faint);
+}
+
+.posted > * {
+  animation: post 0.6s 0.4s backwards;
+}
+
+@keyframes post {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 47.49em) {
+  .ledger {
+    font-size: 0.9375rem;
+  }
+
+  .ledger td,
+  .ledger thead th:not(:first-child) {
+    width: 5.9rem;
+  }
+
+  .ledger thead th {
+    font-size: 0.875rem;
+  }
+
+  .ledger tfoot :is(th, td) {
+    font-size: 1.05rem;
+  }
+
+  .aside {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+/* Estreito, um nome pode quebrar em duas linhas: a altura já conta com isso. */
+@media (max-width: 23.74em) {
+  .ledger tbody tr {
+    height: 4.9rem;
+  }
+
+  .ledger td,
+  .ledger thead th:not(:first-child) {
+    width: 5.1rem;
+  }
+}
+
+/* Com a letra do navegador bem maior, cada valor fica só com a largura dele. */
+@media (max-width: 19.93em) {
+  .ledger {
+    table-layout: auto;
+  }
+
+  .ledger td,
+  .ledger thead th:not(:first-child) {
+    width: auto;
+    padding-left: 0.4rem;
+  }
+
+  .ledger th[scope='row'],
+  .ledger thead th:first-child {
+    padding-right: 0;
+  }
+
+  .type {
+    display: none;
+  }
+}
+
+/* E com ela no dobro, nem assim cabem as três colunas: cada valor desce para baixo do
+   lançamento, com o nome da coluna ao lado. */
+@media (max-width: 14.99em) {
+  .ledger,
+  .ledger :is(tbody, tfoot, tr, th, td) {
+    display: block;
+  }
+
+  .ledger thead {
+    display: none;
+  }
+
+  /* A linha vazia já tem a altura da cheia: o nome e os dois valores. */
+  .ledger :is(tbody, tfoot) tr {
+    height: auto;
+    min-height: 5.1rem;
+    padding-block: 0.6rem;
+  }
+
+  .ledger :is(th, td) {
+    width: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .ledger td:not(:empty)::before {
+    float: left;
+    font-weight: 400;
+    color: var(--color-bone-soft);
+  }
+
+  .ledger td:nth-child(2):not(:empty)::before {
+    content: 'Disponível';
+  }
+
+  .ledger td:nth-child(3):not(:empty)::before {
+    content: 'Bloqueado';
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .posted > * {
+    animation: none;
+  }
+
   .held,
-  .name-held,
-  .entry {
+  .held.is-on {
     transition: none;
   }
 }

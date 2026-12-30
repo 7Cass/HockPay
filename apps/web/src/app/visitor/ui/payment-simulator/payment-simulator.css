@@ -1,5 +1,5 @@
-/* O palco da hero: o organismo à esquerda, as escolhas e o comprovante à
-   direita. As escolhas enchem de baixo para cima na cor do próprio desfecho. */
+/* O palco da hero: o título e as escolhas que o terminam de um lado, o
+   comprovante sobre o organismo do outro. */
 
 :host {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -16,254 +16,77 @@
   --tone: var(--color-warn-bright);
 }
 
-/* A home projeta o título na área `copy`: texto à esquerda e organismo à
-   direita na primeira dobra; embaixo, as escolhas e o comprovante. */
+/* O comprovante vem logo depois das escolhas: quem escolhe vê o que mudou sem
+   rolar. */
 .stage {
   display: grid;
-  grid-template-areas: 'copy' 'organism' 'deck' 'receipt';
-  gap: 3rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
 }
 
+/* O título mede a letra por esta coluna. */
 .copy {
-  grid-area: copy;
-  min-width: 0;
+  position: relative;
+  z-index: 1;
+  container-type: inline-size;
 }
 
-.organism {
-  grid-area: organism;
-  width: min(100%, 34rem);
-  margin-inline: auto;
+.next {
+  position: relative;
+  z-index: 1;
 }
 
-.deck {
-  grid-area: deck;
+/* O papel esconde o miolo do organismo: ele cresce para aparecer em volta, e o
+   reflexo, que ficaria pela metade, sai. */
+.charge {
+  --blob-zoom: 1.5;
+  --blob-shine: 0;
+  --blob-halo: none;
 }
 
-.receipt {
-  grid-area: receipt;
-  justify-self: center;
-  width: min(100%, 21rem);
-}
-
-@media (min-width: 1024px) {
+/* Largo e empilhado (tablet em pé), o organismo do tamanho da coluna empurraria
+   o papel para longe das escolhas. */
+@media (min-width: 37.5em) {
   .stage {
-    grid-template-columns: 1.15fr 0.85fr;
-    grid-template-areas:
-      'copy organism'
-      'deck receipt';
-    gap: 4rem 4.5rem;
+    gap: 3rem;
   }
 
-  .organism {
+  .charge {
+    width: min(100%, 28rem);
+    justify-self: center;
+  }
+}
+
+/* Lado a lado também em janela baixa: empilhado, o papel sairia da tela. */
+@media (min-width: 64em), (min-width: 47.5em) and (orientation: landscape) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(20.5rem, 32%, 28rem));
+    grid-template-rows: 1fr auto auto 1fr;
+    gap: 0 clamp(1.8rem, 4vw, 3rem);
+  }
+
+  .copy {
+    grid-area: 2 / 1;
+  }
+
+  .next {
+    grid-area: 3 / 1;
+    margin-top: 2.2rem;
+  }
+
+  .charge {
+    --blob-zoom: 1.6;
+    grid-area: 1 / 2 / -1;
     align-self: center;
   }
-
-  .receipt {
-    justify-self: end;
-    align-self: start;
-  }
 }
 
-/* ── Miolo do organismo ───────────────────────────────────────────────── */
-.core {
-  color: var(--color-bone);
-  transition: color 0.6s;
+.choices {
+  margin-top: 1.7rem;
 }
 
-.core[data-status='confirmed'],
-.core[data-status='failed'],
-.core[data-status='expired'] {
-  color: var(--color-night);
-}
-
-.core-label,
-.core-state,
-.core-meta {
-  font-family: var(--font-code);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.core-amount {
-  margin: 0.6rem 0 0.8rem;
-  font-size: clamp(2.6rem, 6vw, 4rem);
-  font-weight: 700;
-  font-variation-settings: 'wdth' 82;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1;
-}
-
-.core-state {
-  display: inline-block;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-}
-
-.core-meta {
-  margin-top: 0.7rem;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  opacity: 0.7;
-}
-
-/* ── Escolhas ─────────────────────────────────────────────────────────── */
-.deck-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-night-line);
-}
-
-.deck-label {
-  font-family: var(--font-code);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-bone-faint);
-}
-
-.deck-hint {
-  font-size: 14px;
-  color: var(--color-bone-soft);
-}
-
-.choice-row {
-  border-bottom: 1px solid var(--color-night-line);
-}
-
-.choice {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: 2.2rem 1fr auto 1.5rem;
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-  padding: 1.1rem 0.9rem;
-  overflow: hidden;
-  text-align: left;
-  color: var(--color-bone);
-  transition:
-    color 0.35s var(--ease),
-    translate 0.45s var(--ease);
-}
-
-.choice::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--tone);
-  transform: scaleY(0);
-  transform-origin: bottom;
-  transition: transform 0.5s var(--ease);
-}
-
-.choice:hover:not(:disabled),
-.choice.is-active {
-  color: var(--color-night);
-}
-
-.choice:hover:not(:disabled)::before,
-.choice.is-active::before {
-  transform: scaleY(1);
-}
-
-.choice:focus-visible {
-  outline: 2px solid var(--tone);
-  outline-offset: -2px;
-}
-
-.choice:disabled:not(.is-active) {
-  opacity: 0.55;
-}
-
-.choice-n,
-.choice-code {
-  font-family: var(--font-code);
-  font-size: 11.5px;
-  opacity: 0.65;
-}
-
-/* A palavra se alarga no eixo de largura da fonte variável. */
-.choice-label {
-  font-size: clamp(1.7rem, 3.2vw, 2.7rem);
-  font-weight: 600;
-  font-variation-settings: 'wdth' 76;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  transition: font-variation-settings 0.55s var(--ease);
-}
-
-.choice:hover:not(:disabled) .choice-label,
-.choice.is-active .choice-label {
-  font-variation-settings: 'wdth' 100;
-}
-
-.choice-arrow {
-  width: 1.4rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  rotate: -45deg;
-  transition: rotate 0.45s var(--ease);
-}
-
-.choice:hover:not(:disabled) .choice-arrow,
-.choice.is-active .choice-arrow {
-  rotate: 0deg;
-}
-
-/* Tela estreita: a legenda ganha linha própria e o nome da ação sai. Sem isso,
-   um desfecho de nome comprido quebra a linha e empurra as opções. */
-@media (max-width: 400px) {
-  .deck-head {
-    flex-direction: column;
-  }
-
-  .choice {
-    grid-template-columns: 2.2rem minmax(0, 1fr) 1.5rem;
-  }
-
-  .choice-code {
-    display: none;
-  }
-}
-
-.reset {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-top: 1rem;
-  font-family: var(--font-code);
-  font-size: 12px;
-  color: var(--color-bone-faint);
-  transition: color 0.2s;
-}
-
-.reset:hover:not(:disabled) {
-  color: var(--color-bone);
-}
-
-.reset-icon {
-  display: inline-block;
-  transition: rotate 0.5s var(--ease);
-}
-
-.reset:hover:not(:disabled) .reset-icon {
-  rotate: -180deg;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .choice-label,
-  .choice-arrow,
-  .reset-icon {
-    transition: none;
+@media (max-width: 37.49em) {
+  .choices {
+    margin-top: 1.3rem;
   }
 }

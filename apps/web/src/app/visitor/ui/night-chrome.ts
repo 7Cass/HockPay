@@ -13,10 +13,12 @@ export function applyNightChrome(): void {
   const document = inject(DOCUMENT);
   const meta = inject(Meta);
   const root = document.documentElement;
+  const bar = meta.getTag('name="theme-color"');
   const previous = {
     background: document.body.style.backgroundColor,
     scheme: root.style.colorScheme,
-    themeColor: meta.getTag('name="theme-color"')?.content,
+    // Opened here, `index.html` already painted the bar, and left the light color on it.
+    themeColor: bar?.dataset['day'] ?? bar?.content,
   };
 
   afterNextRender(() => {

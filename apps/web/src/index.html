@@ -7,19 +7,78 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="HockPay é um gateway de pagamento simulado para desenvolvedores. Crie a cobrança, no Pix ou no cartão, e escolha o final: confirmada, recusada ou expirada. Webhook, taxa e saldo reagem. O dinheiro é que não existe."
+      content="HockPay é um gateway de pagamento simulado para desenvolvedores. Crie a cobrança, no Pix ou no cartão, e escolha o final: confirmada, com falha ou expirada. Webhook, taxa e saldo reagem. O dinheiro é que não existe."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="HockPay" />
+    <meta property="og:title" content="HockPay — o gateway que obedece" />
+    <meta
+      property="og:description"
+      content="Gateway de pagamento simulado, para quem desenvolve. Você decide como a cobrança termina e vê a sua aplicação reagir."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/7Cass/HockPay/main/apps/web/public/og.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Todo pagamento termina como você mandar, ao lado do comprovante de uma cobrança simulada."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#faf9f6" />
     <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      href="fonts/bricolage-grotesque-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
+    <link
+      rel="preload"
+      href="fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <!-- A landing e a entrada são escuras: até a primeira tela montar, o fundo já é o delas. -->
+    <style>
+      .night:not(:has(app-root > router-outlet + *)) {
+        background: #11110f;
+      }
+      noscript {
+        display: block;
+        min-height: 100vh;
+        padding: 20vh max(1.5rem, 50vw - 17rem);
+        background: #11110f;
+        color: #ece6da;
+        font:
+          18px/1.6 system-ui,
+          sans-serif;
+      }
+      noscript a {
+        color: inherit;
+        text-decoration: underline;
+      }
+    </style>
+    <script>
+      if (/^\/(login|register)?$/.test(location.pathname)) {
+        document.documentElement.classList.add('night');
+        const bar = document.querySelector('meta[name="theme-color"]');
+        bar.dataset.day = bar.content;
+        bar.content = '#11110f';
+      }
+    </script>
   </head>
   <body>
     <app-root></app-root>
+    <noscript>
+      O HockPay precisa de JavaScript para abrir. O código e a documentação estão em
+      <a href="https://github.com/7Cass/HockPay">github.com/7Cass/HockPay</a>.
+    </noscript>
   </body>
 </html>

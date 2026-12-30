@@ -10,39 +10,38 @@
   max-width: 90rem;
   margin-inline: auto;
   padding: 3.5rem clamp(1.25rem, 3vw, 2.5rem) 2.5rem;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .footer {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: clamp(2.5rem, 5vw, 5rem);
   }
 }
 
-@media (max-width: 899px) {
+/* Em fileira, e não em grade: a nota, larga, decidiria a largura das colunas. */
+@media (max-width: 56.24em) {
   .footer {
-    grid-template-columns: repeat(2, auto);
-    justify-content: start;
-    column-gap: 4rem;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: clamp(1rem, 12vw - 1.5rem, 4rem);
   }
 
-  .note {
-    grid-column: 1 / -1;
-  }
-
-  .page-links {
-    grid-row: 2 / span 2;
+  .note,
+  .legal {
+    flex: 0 0 100%;
   }
 }
 
 .note {
-  max-width: 26rem;
+  padding-right: max(0px, 100% - 26rem);
   line-height: 1.6;
   color: var(--color-bone-soft);
 }
 
-/* Cada link ocupa uma linha de 2,75rem: alvo de toque, sem buraco entre eles. */
+/* Cada link ocupa uma linha de 2,75rem, e "Entrar" a mesma largura: alvo de toque,
+   sem buraco entre eles. */
 .links {
   display: grid;
   align-content: start;
@@ -51,21 +50,15 @@
 
 .links a {
   justify-self: start;
+  min-width: 2.75rem;
   padding-block: 0.75rem;
-  line-height: 1.25;
+  line-height: 1.25rem;
   color: var(--color-bone-soft);
   transition: color 0.2s;
 }
 
 .links a:hover {
   color: var(--color-bone);
-}
-
-@media (min-width: 900px) {
-  .page-links {
-    grid-template-columns: repeat(2, auto);
-    column-gap: 2.5rem;
-  }
 }
 
 .legal {

@@ -6,21 +6,22 @@ import {
   declineRate,
   declinedIn,
 } from '../../domain/decline-watch';
-import { LINKS } from '../../domain/links';
+import { freshPress } from '../fresh-press';
 import { handFocus } from '../hand-focus';
+import { SectionHref } from '../section-href';
 
 type Verdict = 'confirmed' | 'dismissed';
 
 const VERDICTS: Readonly<Record<Verdict, { stamp: string; trail: string; after: string }>> = {
   confirmed: {
     stamp: 'Confirmada',
-    trail: 'Teste de cartão: sete recusas em uma hora.',
+    trail: 'teste de cartão, sete recusas em uma hora.',
     after: 'Confirmar não mexe na loja. Suspender é outra decisão, também sua.',
   },
   dismissed: {
     stamp: 'Descartada',
-    trail: 'Emissor fora do ar, a loja avisou antes.',
-    after: 'A loja segue como estava, e o motivo fica escrito na trilha.',
+    trail: 'emissor fora do ar, a loja avisou antes.',
+    after: 'A loja segue como estava, e o motivo fica no registro da mesa.',
   },
 };
 
@@ -31,16 +32,18 @@ const VERDICTS: Readonly<Record<Verdict, { stamp: string; trail: string; after: 
  */
 @Component({
   selector: 'app-risk-desk',
+  imports: [SectionHref],
   templateUrl: './risk-desk.html',
   styleUrl: './risk-desk.css',
 })
 export class RiskDesk {
   private readonly controls = viewChild.required<ElementRef<HTMLElement>>('controls');
   private readonly focusNext = handFocus(this.controls);
+  /** Each button here takes the place of the one before: one press, one step. */
+  private readonly fresh = freshPress();
   private readonly played = signal(MIN_SAMPLE - 1);
   private readonly attempts = computed(() => ATTEMPTS.slice(0, this.played()));
 
-  protected readonly links = LINKS;
   protected readonly threshold = THRESHOLD;
   protected readonly total = MIN_SAMPLE;
   protected readonly declined = computed(() => declinedIn(this.attempts()));
@@ -51,6 +54,15 @@ export class RiskDesk {
   protected readonly ruling = computed(() => {
     const verdict = this.verdict();
     return verdict && VERDICTS[verdict];
+  });
+
+  /** The case for who hears it: the finding, then the decision, without the buttons. */
+  protected readonly spoken = computed(() => {
+    if (!this.raised()) return '';
+    const ruling = this.ruling();
+    return ruling
+      ? `${ruling.stamp}. ${ruling.after}`
+      : `Suspeita, Taxa de Recusa: ${this.rate()}%. ${this.declined()} de ${this.total} tentativas recusadas na última hora.`;
   });
 
   /**
@@ -72,16 +84,19 @@ export class RiskDesk {
   });
 
   protected playTenth(): void {
+    if (!this.fresh()) return;
     this.played.set(MIN_SAMPLE);
     this.focusNext();
   }
 
   protected decide(verdict: Verdict): void {
+    if (!this.fresh()) return;
     this.verdict.set(verdict);
     this.focusNext();
   }
 
   protected restart(): void {
+    if (!this.fresh()) return;
     this.verdict.set(null);
     this.played.set(MIN_SAMPLE - 1);
     this.focusNext();

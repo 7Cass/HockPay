@@ -1,7 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject } from '@angular/core';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { OrganicBlob } from '../../ui/organic-blob/organic-blob';
 import { MOODS, MoodName, blobPath } from '../../motion/blob';
+import { arrival } from '../../ui/arrival';
 import { applyNightChrome } from '../../ui/night-chrome';
 import { AuthStage } from './auth-stage';
 
@@ -23,6 +24,10 @@ const ACCENTS: Partial<Record<MoodName, string>> = {
   styleUrl: './auth-layout.css',
 })
 export class AuthLayout {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+
   protected readonly stage = inject(AuthStage);
   protected readonly accent = computed(() => ACCENTS[this.stage.mood()] ?? 'var(--color-bone)');
 
@@ -31,5 +36,18 @@ export class AuthLayout {
 
   constructor() {
     applyNightChrome();
+  }
+
+  /**
+   * Quem vem do fim da landing traz a rolagem de lá, e cairia no meio do formulário.
+   * O link que trouxe a pessoa ficou na tela de antes: o teclado e o leitor de tela
+   * recomeçam no título desta.
+   */
+  protected arrive(): void {
+    scrollTo({ top: 0, behavior: 'instant' });
+    if (arrival(this.router) === 'address') return;
+    afterNextRender(() => this.host.querySelector('h1')?.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
 }

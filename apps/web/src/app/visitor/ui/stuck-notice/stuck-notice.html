@@ -1,0 +1,21 @@
+@if (why(); as reason) {
+  <div class="notice" [class.is-back]="reason === 'online'">
+    <p role="alert">
+      @switch (reason) {
+        @case ('offline') {
+          Você está sem conexão, e a tela não abriu.
+        }
+        @case ('online') {
+          A conexão voltou.
+        }
+        @default {
+          A tela não abriu. O site pode ter mudado enquanto você lia.
+        }
+      }
+    </p>
+    @if (reason !== 'offline') {
+      <a [href]="wanted()" class="lp-link">Tentar de novo</a>
+    }
+    <button type="button" class="lp-link" (click)="dismiss()">Fechar</button>
+  </div>
+}

@@ -1,15 +1,23 @@
 <p appReveal class="au-kicker">(test) criar conta</p>
 
-<h1 [appReveal]="60" class="au-title">Sua sandbox em <span class="au-soft">dois minutos.</span></h1>
+<h1 [appReveal]="60" class="au-title" tabindex="-1">
+  Sua sandbox em <span class="au-soft">dois minutos.</span>
+</h1>
 
 <p [appReveal]="110" class="au-lede">
-  Nome, e-mail e documento. Você sai daqui com um par de chaves TEST e nenhum contrato com
-  adquirente.
+  Nome, e-mail, senha e CPF ou CNPJ. O documento pode ser de teste, como {{ testDocument }}, e não
+  há contrato com adquirente.
 </p>
 
-<form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="au-form" novalidate>
+@if (apiUp() === false) {
+  <p class="au-failure" role="alert">{{ silent }}</p>
+}
+
+<form #form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="au-form" novalidate>
   <div [appReveal]="150" class="au-field" [class.is-invalid]="showError('name')">
-    <label class="au-label" for="name"><span class="au-n">01</span>Nome completo</label>
+    <label class="au-label" for="name"
+      ><span class="au-n" aria-hidden="true">01</span>Nome completo</label
+    >
     <div class="au-control">
       <input
         id="name"
@@ -30,7 +38,9 @@
   </div>
 
   <div [appReveal]="185" class="au-field" [class.is-invalid]="showError('email')">
-    <label class="au-label" for="email"><span class="au-n">02</span>E-mail</label>
+    <label class="au-label" for="email"
+      ><span class="au-n" aria-hidden="true">02</span>E-mail</label
+    >
     <div class="au-control">
       <input
         id="email"
@@ -53,7 +63,7 @@
 
   <div [appReveal]="220" class="au-field" [class.is-invalid]="showError('document')">
     <label class="au-label" for="document">
-      <span class="au-n">03</span>Documento
+      <span class="au-n" aria-hidden="true">03</span>Documento
       <span class="au-hint">CPF / CNPJ</span>
     </label>
     <div class="au-control">
@@ -76,7 +86,9 @@
 
   <div [appReveal]="255" class="au-pair">
     <div class="au-field" [class.is-invalid]="showError('password')">
-      <label class="au-label" for="password"><span class="au-n">04</span>Senha</label>
+      <label class="au-label" for="password"
+        ><span class="au-n" aria-hidden="true">04</span>Senha</label
+      >
       <div class="au-control">
         <input
           id="password"
@@ -97,7 +109,9 @@
     </div>
 
     <div class="au-field" [class.is-invalid]="showError('confirmPassword') || showMismatch()">
-      <label class="au-label" for="confirm-password"><span class="au-n">05</span>Confirmar</label>
+      <label class="au-label" for="confirm-password"
+        ><span class="au-n" aria-hidden="true">05</span>Confirmar</label
+      >
       <div class="au-control">
         <input
           id="confirm-password"
@@ -120,8 +134,8 @@
   </div>
 
   <div [appReveal]="290" class="au-actions">
-    <button type="submit" class="au-submit" [disabled]="isLoading()">
-      <span>{{ isLoading() ? 'Criando…' : 'Criar minha sandbox' }}</span>
+    <button type="submit" class="au-submit" [attr.aria-disabled]="isLoading()">
+      <span>{{ isLoading() ? 'Criando…' : 'Criar sandbox' }}</span>
       <span class="au-submit-icon" aria-hidden="true">
         @if (isLoading()) {
           <span class="au-spin"></span>
@@ -141,6 +155,4 @@
   <a routerLink="/login" class="lp-roll au-roll" data-text="Entrar"><span>Entrar</span></a>
 </p>
 
-<p [appReveal]="360" class="au-fine">
-  ao criar a conta você ganha chaves TEST · nenhum centavo real circula por aqui
-</p>
+<p [appReveal]="360" class="au-fine">nenhum centavo real circula por aqui</p>

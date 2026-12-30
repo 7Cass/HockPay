@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -12,10 +12,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NgxMaskDirective, provideNgxMask } from 'ngx-mask';
 
 import { MerchantService, apiErrorMessage } from '../../domain/api-contracts';
+import {
+  API_BROKEN,
+  API_SILENT,
+  SECOND_TEST_DOCUMENT,
+  TEST_DOCUMENT,
+} from '../../domain/api-examples';
+import { apiPulse } from '../../ui/api-pulse';
 import { Reveal } from '../../ui/reveal';
 import { AuthStage } from '../../layouts/auth-layout/auth-stage';
+import { firstError } from '../first-error';
 
 type FieldName = 'name' | 'email' | 'document' | 'password' | 'confirmPassword';
+
+/** O CPF de teste que a página sugere só serve uma vez. */
+const TAKEN = `já existe conta com este e-mail ou com este documento. entre nela, ou troque os dois: outro CPF de teste é ${SECOND_TEST_DOCUMENT}`;
 
 function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
   const password: unknown = control.get('password')?.value;
@@ -35,7 +46,13 @@ export class Register {
   private readonly merchantService = inject(MerchantService);
   private readonly router = inject(Router);
   private readonly stage = inject(AuthStage);
+  private readonly form = viewChild.required<ElementRef<HTMLElement>>('form');
+  private readonly toFirstError = firstError(this.form);
 
+  protected readonly testDocument = TEST_DOCUMENT;
+  /** Asked before anyone types: `false` once the API on this computer did not answer. */
+  protected readonly apiUp = apiPulse();
+  protected readonly silent = API_SILENT;
   protected readonly isLoading = signal(false);
   protected readonly showPassword = signal(false);
   /** What the server said when it refused, kept on screen until the form changes. */
@@ -85,6 +102,7 @@ export class Register {
 
     if (this.registerForm.invalid) {
       this.registerForm.markAllAsTouched();
+      this.toFirstError();
       this.stage.settle({
         ok: false,
         status: 400,
@@ -109,7 +127,7 @@ export class Register {
             status: 201,
             state: 'CREATED',
             event: 'merchant.created',
-            note: 'chaves TEST emitidas',
+            note: 'agora entre e crie a loja',
           });
           // O login abre com o e-mail preenchido; pelo estado da navegação, não pela URL.
           setTimeout(
@@ -119,16 +137,22 @@ export class Register {
         },
         error: (err: HttpErrorResponse) => {
           this.isLoading.set(false);
+          const raw = apiErrorMessage(err);
+          // A API responde em inglês, e não diz qual dos dois se repetiu. O texto cru
+          // do servidor fica no log do palco, que é para devs.
           const message =
-            apiErrorMessage(err) ||
-            (err.status === 0 ? 'o servidor não respondeu' : 'não foi possível criar a conta');
+            err.status === 409
+              ? TAKEN
+              : err.status >= 500
+                ? API_BROKEN
+                : raw || (err.status === 0 ? API_SILENT : 'não foi possível criar a conta');
           this.failure.set(message);
           this.stage.settle({
             ok: false,
             status: err.status,
             state: 'REJECTED',
             event: 'merchant.rejected',
-            note: message,
+            note: raw || message,
           });
         },
       });

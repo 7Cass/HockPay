@@ -6,6 +6,8 @@ HockPay is a developer-first **simulated Pix payments platform**: a full-stack T
 
 > **No real money moves through HockPay.** Pix charges, payment links, checkout and withdrawals are simulated for development, demos and study. Pix is Brazil's instant payment system, so the product UI is in Brazilian Portuguese.
 
+**Em português:** [como rodar, passo a passo](./docs/RUNBOOK.md) · [eventos e webhooks](./docs/EVENTS.md)
+
 ![Merchant dashboard overview](docs/assets/dashboard-overview.png)
 
 ## Highlights
@@ -70,7 +72,7 @@ flowchart LR
 
 ## Quick Start
 
-Requirements: Node.js, pnpm 9 and Docker.
+Requirements: Node.js 22.12 or newer, pnpm 9 and Docker.
 
 ```bash
 pnpm install
@@ -85,8 +87,10 @@ The API runs at `http://localhost:3000/api/v1`. Copy `.env.example` to `.env` to
 To load a demo merchant with sample data:
 
 ```bash
-pnpm run seed:demo
+pnpm run seed:demo --email you@example.com
 ```
+
+The account has to exist. The script asks for its password and creates a store with six months of sales.
 
 ## Testing and CI
 

@@ -4,6 +4,9 @@ import { AuthLayout } from './visitor/layouts/auth-layout/auth-layout';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
 
+/**
+ * Todo caminho tem título: sem um, a aba fica com o da tela de onde se veio.
+ */
 export const routes: Routes = [
   // ─── Visitante ─────────────────────────────────────────────────────────
   // Quem chega sem sessão: a landing, o login e o cadastro do lojista. A pasta
@@ -15,6 +18,7 @@ export const routes: Routes = [
     children: [
       {
         path: '',
+        title: 'HockPay — o gateway que obedece',
         loadComponent: () => import('./visitor/pages/home/home').then((m) => m.Home),
       },
     ],
@@ -26,10 +30,12 @@ export const routes: Routes = [
     children: [
       {
         path: 'login',
+        title: 'Entrar — HockPay',
         loadComponent: () => import('./visitor/pages/login/login').then((m) => m.Login),
       },
       {
         path: 'register',
+        title: 'Criar sandbox — HockPay',
         loadComponent: () => import('./visitor/pages/register/register').then((m) => m.Register),
       },
     ],
@@ -44,6 +50,7 @@ export const routes: Routes = [
   // também é a fronteira do que se baixa.
   {
     path: 'operator',
+    title: 'Mesa do operador — HockPay',
     loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   // ─── Console do lojista ─────────────────────────────────────────────
@@ -51,7 +58,21 @@ export const routes: Routes = [
   // terminou, e com ela a convivência de duas cascas no mesmo prefixo.
   {
     path: 'dashboard',
+    title: 'Painel — HockPay',
     canActivate: [authGuard],
     loadChildren: () => import('./merchant/merchant.routes').then((m) => m.CONSOLE_ROUTES),
+  },
+  // ─── Endereço que não existe ────────────────────────────────────────
+  // Sem esta, a pessoa fica diante de uma tela vazia. É a última: ela aceita tudo.
+  {
+    path: '**',
+    component: PublicLayout,
+    children: [
+      {
+        path: '',
+        title: 'Página não encontrada — HockPay',
+        loadComponent: () => import('./visitor/pages/not-found/not-found').then((m) => m.NotFound),
+      },
+    ],
   },
 ];

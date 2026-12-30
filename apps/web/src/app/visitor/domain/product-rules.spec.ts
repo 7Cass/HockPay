@@ -8,6 +8,8 @@ import {
   STATEMENTS,
   balanceAt,
 } from './dispute-story';
+import { CHARGE_MINUTES, OPERATOR_SAMPLE, SIMULATE_CALLS } from './api-examples';
+import { BUYER_SCREENS } from './buyer-screens';
 import { LINKS } from './links';
 import { CARD_NET_AMOUNT, TEST_CARDS, cardAnswer } from './test-cards';
 
@@ -66,6 +68,7 @@ describe('regras do produto na landing', () => {
       expect(approved).toContain('"status": "CONFIRMED"');
       expect(approved).toContain(`"netAmount": ${CARD_NET_AMOUNT}`);
       expect(declined).toContain('"status": "FAILED"');
+      expect(declined).toContain('"amount": 25000');
       expect(declined).toContain('"failedReason": "insufficient_funds"');
     });
   });
@@ -95,7 +98,7 @@ describe('regras do produto na landing', () => {
       expect(balanceAt('won')).toEqual({ available: before - DISPUTE_FEE, blocked: 0 });
     });
 
-    it('perder e deixar vencer custam o mesmo', () => {
+    it('perder e não responder custam o mesmo', () => {
       expect(balanceAt('lost')).toEqual({ available: balanceAt('open').available, blocked: 0 });
       expect(balanceAt('overdue')).toEqual(balanceAt('lost'));
     });
@@ -122,9 +125,49 @@ describe('regras do produto na landing', () => {
       expect(trail).toContain("'store.suspicion_dismissed'");
     });
 
-    it('o comando que cria o operador existe', () => {
-      expect(readRepo('package.json')).toContain('"operator:create":');
+    it('o comando que cria o operador é o do RUNBOOK, e pede senha do tamanho que a mesa diz', () => {
+      expect(readRepo('docs/RUNBOOK.md')).toContain(`\n${OPERATOR_SAMPLE}\n`);
+      expect(readRepo('scripts/operator-create.mjs')).toContain('MIN_PASSWORD_LENGTH = 12;');
     });
+  });
+
+  it('os pedidos que forçam cada final existem na API, com o motivo na recusa', () => {
+    const api = readRepo('apps/api/src/modules/payment/dev.controller.ts');
+    const actions = Object.values(SIMULATE_CALLS).map(
+      (call) => /^POST \/dev\/simulate\/(:id\/\w+)/.exec(call)?.[1],
+    );
+
+    expect(actions.filter((action) => !action || !api.includes(`@Post('${action}')`))).toEqual([]);
+    expect(api).toContain("@Controller('dev/simulate')");
+    expect(api).toContain('?reason=insufficient_funds');
+  });
+
+  it('o QR vale o tempo que a API dá quando o pedido não diz outro', () => {
+    const charge = readRepo('packages/core/src/application/use-cases/create-payment.use-case.ts');
+
+    expect(charge).toContain(
+      `input.expiresAt ?? new Date(Date.now() + ${CHARGE_MINUTES} * 60 * 1000)`,
+    );
+  });
+
+  it('a foto da tela do comprador é a do checkout: se isto quebrar, fotografar de novo', () => {
+    const checkout = readRepo('apps/checkout/src/components/checkout/CheckoutPage.tsx');
+    const said = Object.values(BUYER_SCREENS).flatMap(({ title, text }) => [title, text]);
+    const files = Object.values(BUYER_SCREENS).flatMap(({ file }) => [file, `${file}-celular`]);
+
+    expect(said.filter((words) => !checkout.includes(words))).toEqual([]);
+    expect(files.filter((file) => !readRepo(`apps/web/public/${file}.webp`))).toEqual([]);
+  });
+
+  it('sem terminal, os botões são os do link de pagamento no painel', () => {
+    const panel = readRepo(
+      'apps/web/src/app/merchant/pages/payment-link-detail/payment-link-detail.html',
+    );
+    const page = readRepo('apps/web/src/app/visitor/pages/home/home.html');
+    const named = [...page.matchAll(/<b>(.+?)<\/b>/g)].map(([, label]) => label);
+
+    expect(named).toEqual(['Simular pagamento', 'Simular falha']);
+    expect(named.filter((label) => !panel.includes(label))).toEqual([]);
   });
 
   it('os links de documentação caem em arquivo e título que existem', () => {
@@ -132,7 +175,9 @@ describe('regras do produto na landing', () => {
       .filter((link) => link.startsWith(`${LINKS.repo}/blob/main/`))
       .filter((link) => {
         const [file, anchor] = link.slice(`${LINKS.repo}/blob/main/`.length).split('#');
-        return anchor ? !anchorsOf(readRepo(file)).includes(anchor) : !readRepo(file);
+        return anchor
+          ? !anchorsOf(readRepo(file)).includes(decodeURIComponent(anchor))
+          : !readRepo(file);
       });
 
     expect(broken).toEqual([]);

@@ -8,91 +8,102 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { CHARGE_ID } from '../../domain/api-examples';
-import { Magnetic } from '../../motion/magnetic';
+import { CHARGE_ID, CHARGE_MINUTES, EVENT_EXAMPLES } from '../../domain/api-examples';
+import { money } from '../../domain/money';
+import { prefersReducedMotion } from '../../motion/motion';
 import { EventReceipt, ReceiptLine } from '../event-receipt/event-receipt';
 import { OrganicBlob } from '../organic-blob/organic-blob';
 
 /** The three endings a developer can force on a simulated charge. */
 type Outcome = 'confirmed' | 'failed' | 'expired';
-export type SimStatus = 'idle' | 'pending' | Outcome;
-type Tone = ReceiptLine['tone'];
+export type SimStatus = 'pending' | Outcome;
 
-interface StatusFace {
-  readonly label: string;
-  readonly caption: string;
-}
+const { amount, netAmount } = EVENT_EXAMPLES.confirmed.data;
+const { failedReason } = EVENT_EXAMPLES.failed.data;
 
-const COUNTDOWN_SECONDS = 300;
+/** What each ending prints on the receipt, and what a screen reader hears. */
+const ENDINGS: Readonly<Record<Outcome, { note: string; spoken: string }>> = {
+  confirmed: {
+    note: `líquido de ${money(netAmount)}`,
+    spoken: `Cobrança de ${money(amount)} confirmada. Líquido de ${money(netAmount)}.`,
+  },
+  failed: {
+    note: failedReason,
+    spoken: `Cobrança de ${money(amount)} falhou por saldo insuficiente. Nada foi cobrado.`,
+  },
+  expired: {
+    note: 'QR vencido, nada cobrado',
+    spoken: `Cobrança de ${money(amount)} expirada. Nada foi cobrado.`,
+  },
+};
 
-/** Until someone takes over, the stage keeps showing every ending, in turn. */
-const DEMO_CYCLE: readonly Outcome[] = ['confirmed', 'failed', 'expired'];
+const TONES = { confirmed: 'ok', failed: 'bad', expired: 'warn' } as const;
+
+const COUNTDOWN_SECONDS = CHARGE_MINUTES * 60;
+
+/**
+ * Shown once to whoever arrives, after the time it takes to read the title: the
+ * same title, ending two ways. Then the charge waits for them.
+ */
+const LAP: readonly Outcome[] = ['confirmed', 'failed'];
+const LAP_STARTS = 2800;
+const LAP_HOLDS = 1700;
+
+/** A new charge is seen waiting for this long before it ends. */
+const REOPENS = 380;
 
 /**
  * The landing's centerpiece: a Pix charge whose ending the visitor picks.
  *
- * While nobody has touched it and it is on screen, it cycles through the
- * endings on its own; it pauses when scrolled away, and waits while a pointer or
- * the keyboard is on the choices. The first click hands the controls over for
- * good.
+ * It ends twice by itself and then stops, with a charge still waiting; the first
+ * pick ends that lap for good, and less motion skips it. As in the product, an
+ * ending is final: picking another one opens a new charge.
  */
 @Component({
   selector: 'app-payment-simulator',
-  imports: [OrganicBlob, EventReceipt, Magnetic],
+  imports: [OrganicBlob, EventReceipt],
   templateUrl: './payment-simulator.html',
   styleUrl: './payment-simulator.css',
 })
 export class PaymentSimulator {
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  /** What is still to happen, in order: each timer with what it brings. */
+  private readonly timers = new Map<ReturnType<typeof setTimeout>, () => void>();
   private countdown: ReturnType<typeof setInterval> | null = null;
   private sequence = 0;
-  private readonly touched = signal(false);
-  private visible = false;
-  private held = false;
-  private demoStep = 0;
+  private step = 0;
+  private readonly secondsLeft = signal(COUNTDOWN_SECONDS);
+  private readonly mine = signal(false);
+  private readonly lapping = signal(false);
 
-  readonly chargeId = CHARGE_ID;
+  protected readonly outcomes = [
+    { id: 'confirmed', label: 'Confirmar', tone: TONES.confirmed },
+    { id: 'failed', label: 'Falhar', tone: TONES.failed },
+    { id: 'expired', label: 'Expirar', tone: TONES.expired },
+  ] as const;
 
-  readonly status = signal<SimStatus>('idle');
-  readonly events = signal<readonly ReceiptLine[]>([]);
-  readonly busy = signal(false);
-  readonly secondsLeft = signal(COUNTDOWN_SECONDS);
+  readonly chargeId = signal(CHARGE_ID);
+  readonly status = signal<SimStatus>('pending');
+  readonly events = signal<readonly ReceiptLine[]>([this.created()]);
+  /** The choice that is on: it answers the click before the charge does. */
+  readonly picked = signal<Outcome | null>(null);
 
-  /** The buttons lock only while the visitor's own action runs: the demo never blocks a click. */
-  readonly locked = computed(() => this.busy() && this.touched());
-
-  /** Every change of status, so the page around the stage can take the ending's color. */
+  /** Every change of ending, so the page around the stage can take its color. */
   readonly statusChange = output<SimStatus>();
-
-  readonly outcomes = [
-    { id: 'confirmed' as const, action: 'confirm', label: 'Confirmar', tone: 'ok' },
-    { id: 'failed' as const, action: 'fail', label: 'Recusar', tone: 'bad' },
-    { id: 'expired' as const, action: 'expire', label: 'Expirar', tone: 'warn' },
-  ];
-
-  readonly settled = computed(() => {
-    const status = this.status();
-    return status !== 'idle' && status !== 'pending';
-  });
 
   readonly clock = computed(() => {
     const total = this.secondsLeft();
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
   });
 
-  readonly face = computed<StatusFace>(() => {
-    switch (this.status()) {
-      case 'confirmed':
-        return { label: 'CONFIRMED', caption: 'Confirmado · líquido R$ 247,02' };
-      case 'failed':
-        return { label: 'FAILED', caption: 'Recusado · insufficient_funds' };
-      case 'expired':
-        return { label: 'EXPIRED', caption: 'QR vencido · nada foi cobrado' };
-      case 'pending':
-        return { label: 'PENDING', caption: 'Aguardando o seu desfecho' };
-      default:
-        return { label: 'IDLE', caption: 'Nenhuma cobrança criada' };
-    }
+  /** What the receipt says while nobody decides. During the lap, the page does. */
+  protected readonly prompt = computed(() =>
+    this.lapping() || this.picked() ? '' : 'escolha o final',
+  );
+
+  /** The lap is silent: only what the visitor did is announced. */
+  protected readonly spoken = computed(() => {
+    const status = this.status();
+    return this.mine() && status !== 'pending' ? ENDINGS[status].spoken : '';
   });
 
   constructor() {
@@ -101,15 +112,11 @@ export class PaymentSimulator {
     let observer: IntersectionObserver | undefined;
 
     afterNextRender(() => {
+      if (prefersReducedMotion()) this.step = LAP.length;
       if (typeof IntersectionObserver === 'undefined') return;
 
       observer = new IntersectionObserver(
-        ([entry]) => {
-          this.visible = entry.isIntersecting;
-          if (this.touched()) return;
-          if (this.visible) this.later(() => this.demo(), 600);
-          else this.pause();
-        },
+        ([entry]) => (entry.isIntersecting ? this.resume() : this.pause()),
         { threshold: 0.25 },
       );
       observer.observe(host);
@@ -117,129 +124,106 @@ export class PaymentSimulator {
 
     destroyRef.onDestroy(() => {
       observer?.disconnect();
-      this.stopCountdown();
       this.clearTimers();
+      this.stopCountdown();
     });
   }
 
-  /** Creates the charge and leaves it hanging, waiting for a chosen ending. */
-  charge(manual = true): void {
-    if (manual) this.takeOver();
+  choose(outcome: Outcome): void {
+    this.mine.set(true);
+    this.lapping.set(false);
     this.clearTimers();
-    this.busy.set(true);
-    this.setStatus('idle');
-    this.events.set([]);
+    this.picked.set(outcome);
 
-    this.later(() => {
-      this.setStatus('pending');
-      this.push('payment.created', 'Cobrança Pix gerada · QR válido por 5 min', 'neutral');
-      this.busy.set(false);
-      this.startCountdown();
-    }, 420);
-  }
-
-  /** Forces one of the three endings, streaming the events it produces. */
-  settle(outcome: Outcome, manual = true): void {
-    if (manual) this.takeOver();
-    if (this.busy()) return;
-
-    if (this.status() === 'idle') {
-      this.charge(manual);
-      this.later(() => this.settle(outcome, false), 700);
+    if (this.status() === 'pending') {
+      this.settle(outcome);
       return;
     }
-
-    this.clearTimers();
-    this.busy.set(true);
-    this.stopCountdown();
-
-    this.later(() => {
-      this.setStatus(outcome);
-      this.busy.set(false);
-
-      if (outcome === 'confirmed') {
-        this.push('payment.confirmed', 'Pagamento confirmado · líquido R$ 247,02', 'ok');
-      } else if (outcome === 'failed') {
-        this.push('payment.failed', 'Recusa forçada · insufficient_funds', 'bad');
-      } else {
-        this.push('payment.expired', 'QR vencido · nenhuma cobrança gerada', 'warn');
-      }
-
-      this.later(
-        () => this.push('webhook.delivered', 'POST /webhooks/hockpay · 200 OK · 118 ms', 'neutral'),
-        620,
-      );
-    }, 760);
+    this.open();
+    this.later(() => this.settle(outcome), REOPENS);
   }
 
-  reset(): void {
-    this.takeOver();
-    this.clearTimers();
-    this.stopCountdown();
-    this.busy.set(false);
-    this.setStatus('idle');
-    this.events.set([]);
-    this.secondsLeft.set(COUNTDOWN_SECONDS);
+  private playLap(): void {
+    const outcome = LAP[this.step];
+    this.picked.set(outcome);
+    this.settle(outcome);
+    this.later(() => this.turnLap(), LAP_HOLDS);
   }
 
-  /** Someone is about to choose: the demo finishes its step and decides nothing else. */
-  protected hold(): void {
-    this.held = true;
+  /** On to the next ending of the lap. After the last, the charge stays open. */
+  private turnLap(): void {
+    this.step++;
+    this.open();
+    if (this.step < LAP.length) {
+      this.picked.set(LAP[this.step]);
+      this.later(() => this.playLap(), REOPENS);
+      return;
+    }
+    this.lapping.set(false);
+    this.picked.set(null);
+    this.statusChange.emit('pending');
   }
 
-  /** They left without choosing: the demo picks up with a fresh charge. */
-  protected release(): void {
-    this.held = false;
-    if (this.touched() || !this.visible) return;
-    this.pause();
-    this.later(() => this.demo(), 1400);
-  }
-
-  /** The first touch stops the demo wherever it is, so that click is never swallowed. */
-  private takeOver(): void {
-    if (this.touched()) return;
-    this.touched.set(true);
-    this.clearTimers();
-    this.stopCountdown();
-    this.busy.set(false);
-  }
-
-  private demo(): void {
-    if (this.touched() || this.held || !this.visible) return;
-    const outcome = DEMO_CYCLE[this.demoStep++ % DEMO_CYCLE.length];
-
-    this.charge(false);
-    this.later(() => {
-      if (this.held) return;
-      this.settle(outcome, false);
-      this.later(() => this.demo(), 3800);
-    }, 1400);
-  }
-
-  /** Freezes the demo where it is; it picks up with a fresh charge when back on screen. */
+  /**
+   * Off screen nothing moves: the lap and the clock wait for whoever scrolled
+   * away. What they chose does not: it ends at once, and they come back to it.
+   */
   private pause(): void {
+    if (this.mine()) this.finish();
     this.clearTimers();
     this.stopCountdown();
-    this.busy.set(false);
   }
 
-  private setStatus(status: SimStatus): void {
-    this.status.set(status);
-    this.statusChange.emit(status);
+  private resume(): void {
+    const waiting = this.status() === 'pending';
+    if (waiting) this.startCountdown();
+    if (this.mine() || this.step >= LAP.length) return;
+
+    this.lapping.set(true);
+    this.later(() => (waiting ? this.playLap() : this.turnLap()), LAP_STARTS);
   }
 
-  private push(name: string, note: string, tone: Tone): void {
+  /** A new charge, waiting for its ending. */
+  private open(): void {
+    this.chargeId.set(newChargeId());
+    this.events.set([this.created()]);
+    this.status.set('pending');
+    this.secondsLeft.set(COUNTDOWN_SECONDS);
+    this.startCountdown();
+  }
+
+  private settle(outcome: Outcome): void {
+    this.stopCountdown();
+    this.status.set(outcome);
+    this.statusChange.emit(outcome);
+    this.print(`payment.${outcome}`, ENDINGS[outcome].note, TONES[outcome]);
+    this.later(
+      () => this.print('POST /seu-webhook', 'sua aplicação respondeu 200', 'neutral'),
+      620,
+    );
+  }
+
+  private print(name: string, note: string, tone: ReceiptLine['tone']): void {
+    this.events.update((lines) => [...lines, this.line(name, note, tone)]);
+  }
+
+  private created(): ReceiptLine {
+    return this.line('payment.created', `QR válido por ${CHARGE_MINUTES} min`, 'neutral');
+  }
+
+  private line(name: string, note: string, tone: ReceiptLine['tone']): ReceiptLine {
     const time = new Date().toLocaleTimeString('pt-BR', { hour12: false });
-    this.events.update((list) => [...list, { id: ++this.sequence, name, note, tone, time }]);
+    return { id: ++this.sequence, name, note, tone, time };
   }
 
+  /** Nobody decided in time: it expires, as a Pix charge does. */
   private startCountdown(): void {
     this.stopCountdown();
-    this.secondsLeft.set(COUNTDOWN_SECONDS);
     this.countdown = setInterval(() => {
-      const next = this.secondsLeft() - 1;
-      this.secondsLeft.set(Math.max(next, 0));
-      if (next <= 0) this.stopCountdown();
+      this.secondsLeft.update((seconds) => seconds - 1);
+      if (this.secondsLeft() > 0) return;
+      this.picked.set('expired');
+      this.settle('expired');
     }, 1000);
   }
 
@@ -254,11 +238,31 @@ export class PaymentSimulator {
       this.timers.delete(id);
       fn();
     }, ms);
-    this.timers.add(id);
+    this.timers.set(id, fn);
+  }
+
+  /** Everything still to happen, now. One step may bring another. */
+  private finish(): void {
+    while (this.timers.size > 0) {
+      const [[id, fn]] = this.timers;
+      clearTimeout(id);
+      this.timers.delete(id);
+      fn();
+    }
   }
 
   private clearTimers(): void {
-    for (const id of this.timers) clearTimeout(id);
+    for (const id of this.timers.keys()) clearTimeout(id);
     this.timers.clear();
   }
+}
+
+const ID_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+
+function newChargeId(): string {
+  const letters = Array.from(
+    { length: 10 },
+    () => ID_LETTERS[Math.floor(Math.random() * ID_LETTERS.length)],
+  );
+  return `pay_${letters.join('')}`;
 }

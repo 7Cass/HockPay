@@ -25,9 +25,13 @@ describe('SessionSyncService', () => {
   beforeEach(() => {
     FakeChannel.open = [];
     vi.stubGlobal('BroadcastChannel', FakeChannel);
+    history.replaceState(null, '', '/dashboard');
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', '/');
+  });
 
   function tab(): SessionSyncService {
     TestBed.resetTestingModule();
@@ -63,6 +67,17 @@ describe('SessionSyncService', () => {
 
     expect(announcing.reload).not.toHaveBeenCalled();
     expect(other.reload).toHaveBeenCalledWith('/dashboard');
+  });
+
+  // Quem segue os passos da página inicial entra na conta pela outra aba, e volta para cá.
+  it('a página inicial fica onde está: ela não mostra nada da sessão', () => {
+    history.replaceState(null, '', '/?utm_source=dev#api');
+    const entering = tab();
+    const landing = tab();
+
+    entering.changed('/dashboard');
+
+    expect(landing.reload).not.toHaveBeenCalled();
   });
 
   it('ignora mensagem que não é um destino conhecido', () => {

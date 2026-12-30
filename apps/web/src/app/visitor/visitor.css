@@ -4,7 +4,27 @@
    por uma cópia da regra.
 
    `--ease` vem do `:host` de cada componente da landing; o fallback é o mesmo
-   valor, para a regra não depender de quem a usa. */
+   valor, para a regra não depender de quem a usa.
+
+   Os limites de largura da landing são em `em`, e não em pixels: quem aumenta a letra
+   do navegador passa para o desenho mais estreito antes de o texto perder o lugar. */
+
+/* ── Foco e seleção: uma cor só, a do texto em volta ──────────────────── */
+.lp-page :focus-visible {
+  outline: 2px solid var(--lp-focus, var(--color-bone));
+  outline-offset: 3px;
+}
+
+/* A barra volta quando a página sobe: andando para trás com o teclado, o foco pararia
+   atrás dela. */
+.lp-page main :focus-visible {
+  scroll-margin-top: 5.5rem;
+}
+
+.lp-page ::selection {
+  background: var(--lp-focus, var(--color-bone));
+  color: var(--lp-pill-on, var(--color-night));
+}
 
 /* ── Link que rola: o texto sobe e uma cópia entra por baixo ──────────── */
 .lp-roll {
@@ -21,8 +41,10 @@
   transition: translate 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
+/* A cópia é só do efeito: sem texto alternativo, o leitor de tela a leria também. */
 .lp-roll::after {
   content: attr(data-text);
+  content: attr(data-text) / '';
   position: absolute;
   inset: 0;
   translate: 0 105%;
@@ -42,9 +64,19 @@
   font-size: clamp(2.3rem, 5.2vw, 4.8rem);
   font-weight: 700;
   font-variation-settings: 'wdth' 80;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.012em;
   line-height: 0.98;
   text-wrap: balance;
+}
+
+/* Onde o que vem embaixo é que é grande: o título só apresenta. */
+.lp-h2.lp-h2-quiet {
+  max-width: 24ch;
+  font-size: clamp(1.7rem, 2.9vw, 2.6rem);
+  font-weight: 600;
+  font-variation-settings: 'wdth' 88;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
 }
 
 .lp-soft {
@@ -55,17 +87,25 @@
 
 .lp-lede {
   max-width: 30rem;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.6;
   text-wrap: pretty;
   color: var(--lp-lede, var(--color-bone-soft));
 }
 
+/* Dinheiro que não se pode gastar: só o contorno. O preenchimento, por cima,
+   esconde o traço de dentro das letras. */
+.lp-hollow {
+  color: var(--lp-hollow, var(--color-night));
+  -webkit-text-stroke: max(2px, 0.019em) var(--color-bone);
+  paint-order: stroke fill;
+}
+
 /* ── Link no meio do texto, e botão que se comporta como um ───────────── */
 .lp-link {
   display: inline-block;
-  padding-block: 0.6rem;
-  font-size: 15px;
+  padding-block: 0.7rem;
+  font-size: 0.9375rem;
   color: var(--lp-link, var(--color-bone));
   text-decoration: underline 1px;
   text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
@@ -77,6 +117,19 @@
   text-decoration-color: currentColor;
 }
 
+/* No meio de uma frase: o mesmo traço, sem a altura de um alvo solto. */
+.lp-in {
+  color: var(--color-bone);
+  text-decoration: underline max(1px, 0.03em);
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-underline-offset: 0.16em;
+  transition: text-decoration-color 0.2s;
+}
+
+.lp-in:hover {
+  text-decoration-color: currentColor;
+}
+
 /* ── Pílula: a cor sobe por dentro no hover ───────────────────────────── */
 .lp-pill {
   position: relative;
@@ -85,16 +138,17 @@
   align-items: center;
   gap: 0.6rem;
   height: 2.75rem;
-  padding: 0 1.3rem;
+  padding: 0 var(--lp-pill-pad, 1.3rem);
   overflow: hidden;
   border-radius: 999px;
   background: var(--color-bone);
   color: var(--color-night);
   font-weight: 600;
   white-space: nowrap;
-  transition:
-    translate 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
-    color 0.3s;
+  /* Some aqui, e aparece no alto contraste do sistema, que apaga os fundos. */
+  outline: 1.5px solid transparent;
+  outline-offset: -1.5px;
+  transition: color 0.3s;
 }
 
 .lp-pill::before {
@@ -102,7 +156,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--lp-pill-fill, var(--tone, var(--accent)));
+  background: var(--lp-pill-fill, var(--tone, var(--color-ok-bright)));
   transform: translateY(101%);
   transition: transform 0.5s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
@@ -119,17 +173,72 @@
   opacity: 0.45;
 }
 
-.lp-pill:focus-visible,
-.lp-link:focus-visible {
-  outline: 2px solid var(--lp-focus, var(--color-bone));
-  outline-offset: 3px;
+/* A escolha que está valendo fica com a cor que o hover mostra. */
+.lp-pill.lp-pill-on {
+  color: var(--lp-pill-on, var(--color-night));
 }
 
-/* Só o contorno, na cor do texto em volta. */
+.lp-pill.lp-pill-on::before {
+  transform: none;
+}
+
+/* Para frente, na mesma aba. */
+.lp-arrow {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: translate 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.lp-pill:hover .lp-arrow {
+  translate: 0.2em 0;
+}
+
+/* Para fora: o link abre em outra aba. O sinal fica fora do fluxo, na folga à
+   direita: assim ele não cai sozinho na linha de baixo. */
+.lp-out {
+  padding-right: 1.25em;
+}
+
+.lp-out-sign {
+  position: absolute;
+  /* `inline`: é o que põe o sinal depois da última palavra, e não embaixo dela. */
+  display: inline;
+  width: 0.95em;
+  height: 1lh;
+  margin-left: 0.285em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Só o contorno, na cor do texto em volta. É sombra, e não borda: o preenchimento
+   passa por cima dela, e a pílula escolhida fica do tamanho das outras. */
 .lp-pill-line {
-  border: 1.5px solid currentColor;
+  --tone: var(--color-bone);
   background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
   color: inherit;
+}
+
+/* No alto contraste do sistema as cores somem, e com elas a escolha: ela usa a
+   cor de seleção de lá. */
+@media (forced-colors: active) {
+  .lp-pill.lp-pill-on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .lp-pill.lp-pill-on::before {
+    display: none;
+  }
 }
 
 /* Sobre o papel claro da mesa. */
@@ -139,10 +248,150 @@
   color: var(--color-bone);
 }
 
+/* ── Os finais, lado a lado: no topo, na disputa e no passo da API ─────── */
+/* No celular cabem numa fileira só, que não muda de altura com a escolha. */
+.lp-endings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.lp-ending {
+  padding-inline: 1.1rem 1.25rem;
+  font-size: 1rem;
+}
+
+/* A cor do final, antes da escolha. */
+.lp-ending::after {
+  content: '';
+  order: -1;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
+  transition: background-color 0.3s;
+}
+
+.lp-ending:hover::after,
+.lp-ending.lp-pill-on::after {
+  background: var(--color-night);
+}
+
+@media (forced-colors: active) {
+  .lp-ending::after,
+  .lp-ending:hover::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .lp-ending.lp-pill-on::after {
+    background: HighlightText;
+  }
+}
+
+@media (max-width: 37.49em) {
+  .lp-endings {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 0.4rem;
+  }
+
+  .lp-ending {
+    justify-content: center;
+    gap: 0.4rem;
+    padding-inline: 0.4rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 22.49em) {
+  .lp-ending {
+    gap: 0.3rem;
+    padding-inline: 0.2rem;
+    font-size: 0.875rem;
+  }
+}
+
 .lp-pill-lg {
   height: 3.6rem;
   padding: 0 1.8rem;
-  font-size: 16px;
+  font-size: 1rem;
+}
+
+/* O texto não quebra em duas linhas: na tela mais estreita, quem cede é a folga. */
+@media (max-width: 22.49em) {
+  .lp-pill-lg {
+    padding-inline: 1.1rem;
+  }
+}
+
+/* A do fim da página, do tamanho do título dela. */
+.lp-pill-xl {
+  height: 5rem;
+  padding: 0 clamp(1.4rem, 6vw, 2.4rem);
+  font-size: clamp(1rem, 5.2vw, 1.5rem);
+  letter-spacing: -0.02em;
+}
+
+/* Com muito zoom, ou com a letra do navegador bem maior, o texto da pílula ocupa
+   duas linhas, em vez de sair da tela, e os finais deixam de caber numa fileira. */
+@media (max-width: 19.93em) {
+  .lp-endings {
+    display: flex;
+  }
+
+  .lp-ending {
+    padding-inline: 0.9rem;
+  }
+
+  .lp-pill {
+    height: auto;
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    white-space: normal;
+  }
+
+  .lp-pill-lg {
+    min-height: 3.6rem;
+  }
+
+  .lp-pill-xl {
+    min-height: 5rem;
+  }
+}
+
+/* ── Trecho de código que pode rolar para o lado ───────────────────────── */
+/* A borda direita esmaece enquanto houver código para rolar. Sem nada para
+   rolar, a linha do tempo não corre e a máscara fica fora da caixa. */
+.lp-code {
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: var(--color-bone);
+  scrollbar-width: thin;
+  mask: linear-gradient(to right, #000 calc(100% - 3rem), transparent) no-repeat 0 0 /
+    calc(100% + 3rem) 100%;
+  animation: lp-code-edge linear;
+  animation-timeline: scroll(self inline);
+}
+
+/* O reset do Tailwind dá outra fonte a todo `code`. */
+.lp-code code {
+  font: inherit;
+}
+
+/* `===` e `--` como se digitam: em código para copiar, ligadura é um sinal a mais. */
+.lp-page code {
+  font-variant-ligatures: none;
+}
+
+@keyframes lp-code-edge {
+  from,
+  90% {
+    mask-size: 100% 100%;
+  }
 }
 
 /* ── Revelação das telas de entrada: a classe que o `appReveal` põe e tira ─ */
@@ -159,10 +408,23 @@
   transform: none;
 }
 
+/* Sem o movimento, fica a troca de cor. */
 @media (prefers-reduced-motion: reduce) {
   .lp-reveal {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+
+  .lp-pill,
+  .lp-pill::before,
+  .lp-arrow,
+  .lp-roll > span,
+  .lp-roll::after {
+    transition: none;
+  }
+
+  .lp-pill:hover .lp-arrow {
+    translate: none;
   }
 }

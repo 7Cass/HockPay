@@ -1,49 +1,236 @@
-<div class="split">
-  <div>
-    <h2 class="lp-h2">
-      Uma chave, um POST, <span class="lp-soft">o&nbsp;final que você quiser.</span>
-    </h2>
-    <p class="lp-lede">
-      REST, JSON e cabeçalhos que você já conhece. Aqui você treina a lógica: assinatura, reentrega
-      e idempotência. No gateway que contratar, mudam os nomes dos campos.
-    </p>
+<div class="head">
+  <h2 class="lp-h2">Uma chave, um POST, o&nbsp;final que você quiser.</h2>
+  <p class="lp-lede">
+    Do clone ao webhook conferido, em cinco passos. No gateway que você contratar, mudam os nomes e
+    os detalhes; a lógica é esta.
+  </p>
+</div>
 
-    <ol class="steps">
-      @for (step of steps; track step.title; let i = $index) {
-        <li class="step">
-          <span class="step-n" aria-hidden="true">{{ i + 1 }}</span>
-          <h3 class="step-title">{{ step.title }}</h3>
-          <p class="step-body">{{ step.body }}</p>
-        </li>
-      }
-    </ol>
-  </div>
+<p class="sr-only" role="status">{{ news() }}</p>
 
-  <div class="code-card">
-    <div class="bar">
-      <div class="tabs" role="tablist" [style.--at]="tabIndex()">
-        @for (tab of tabs; track tab.id) {
-          <button
-            type="button"
-            role="tab"
-            class="tab"
-            [attr.aria-selected]="activeTab() === tab.id"
-            [class.is-active]="activeTab() === tab.id"
-            (click)="selectTab(tab.id)"
-          >
-            {{ tab.label }}
-          </button>
+<ol #steps class="steps" [class.is-brief]="way() === 'elsewhere' && !ahead()">
+  <li class="step" id="subir">
+    <div class="tell">
+      <h3 class="title"><span class="n" aria-hidden="true">1</span>Suba o projeto</h3>
+      @if (here && up() === false) {
+        <p class="mark is-down">
+          <svg class="sign" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3.5 2.8 19.5h18.4zM12 10v4M12 16.8v.1" />
+          </svg>
+          Você abriu a página em {{ here }}, mas a API não está no ar.
+        </p>
+        <p>
+          Se o pnpm run dev ainda estiver aberto num terminal, aperte Ctrl+C nele. Depois, com o
+          Docker aberto, rode isto na pasta do projeto: esta página percebe sozinha quando a API
+          responder.
+        </p>
+      } @else {
+        <p>Com Node {{ node }} ou mais novo, pnpm 9 e o Docker aberto. No Windows, use o WSL.</p>
+        @if (!up()) {
+          <p>
+            Tudo roda no seu computador, nas portas {{ ports }}. Se já houver um Postgres ou um
+            Redis aberto nele, pare antes: ele responderia no lugar do nosso.
+          </p>
         }
-        <span class="tab-ink" aria-hidden="true"></span>
-      </div>
-      <button type="button" class="copy" (click)="clipboard.copy(activeCode())">
-        {{ clipboard.copied() ? 'copiado' : 'copiar' }}
-      </button>
+        @if (way() === 'elsewhere') {
+          <p>
+            A primeira vez leva alguns minutos, para baixar as dependências e as imagens do Docker.
+            Está pronto quando esta mesma página abrir em localhost:4200: siga por lá, e deixe o
+            terminal aberto.
+          </p>
+          <app-send-link />
+        }
+        @if (up()) {
+          <p class="mark">
+            <svg class="sign" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            Este já está feito: você abriu a página em {{ here }}, e a API respondeu.
+          </p>
+        }
+      }
+      <p class="help">
+        <a [href]="links.runbook" class="lp-link" appOut>Guia completo</a>
+        <a [href]="links.problem" class="lp-link" appOut>Relatar um problema</a>
+      </p>
     </div>
 
-    <pre
-      #code
-      class="code"
-    ><code>@for (line of activeLines(); track activeTab() + $index) {<span class="line" [style.--i]="$index">@for (token of line; track $index) {<span [class]="'t-' + token.kind">{{ token.text }}</span>}</span>}</code></pre>
+    @if (!here) {
+      <app-code-block place="Terminal" does="subir o projeto" [code]="setup" />
+    } @else if (up() === false) {
+      <app-code-block
+        place="Terminal, na pasta do projeto"
+        does="subir o projeto de novo"
+        [code]="restart"
+      />
+    } @else {
+      <details class="again">
+        <summary>
+          Ver os comandos
+          <svg class="fold" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h16" />
+            <path class="fold-bar" d="M12 4v16" />
+          </svg>
+        </summary>
+        <app-code-block place="Terminal" does="subir o projeto" [code]="setup" />
+      </details>
+    }
+  </li>
+
+  <li class="step" id="conta">
+    <div class="tell">
+      <h3 class="title" tabindex="-1"><span class="n" aria-hidden="true">2</span>Crie a conta</h3>
+      <p>
+        A sandbox é a sua conta de teste. Na saída do cadastro, entre com a mesma senha: o painel
+        abre pronto para o passo 3.
+      </p>
+      @if (way() === 'panel') {
+        <p class="mark">
+          <svg class="sign" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          Este já está feito: você entrou na sua conta neste navegador.
+        </p>
+      }
+    </div>
+    <div class="door">
+      <a
+        [href]="door().href"
+        target="_blank"
+        class="lp-pill lp-pill-lg"
+        [class.lp-pill-line]="!door().open"
+        [class.is-local]="way() === 'elsewhere'"
+      >
+        {{ door().says }}
+        <svg class="lp-arrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 17 17 7M8 7h9v9" />
+        </svg>
+      </a>
+      <p>{{ door().note }}</p>
+    </div>
+  </li>
+
+  <li class="step" id="loja">
+    <div class="tell">
+      <h3 class="title"><span class="n" aria-hidden="true">3</span>Prepare a loja</h3>
+      <p>São três coisas no painel: a loja, para onde vai o webhook e a chave da API.</p>
+      <p>A chave e o segredo do webhook aparecem uma vez só: guarde os dois.</p>
+      <p>
+        Prefere um painel já cheio? Na pasta do projeto, rode <code>{{ demo.command }}</code> com o
+        seu e-mail: ele pede a senha e cria outra loja, com {{ demo.months }} de vendas.
+      </p>
+    </div>
+    <div class="todo">
+      <dl>
+        <div class="item">
+          <dt>Loja</dt>
+          <dd>No alto do menu, abra <b>Selecionar loja</b> e dê um nome à sua.</dd>
+        </div>
+        <div class="item">
+          <dt>Webhook</dt>
+          <dd>
+            Em Webhooks, <b>Novo destino</b> leva à sua aplicação, até em http://localhost. Sem
+            servidor no ar, a <b>Caixa de teste</b> guarda a entrega para você ler.
+          </dd>
+        </div>
+        <div class="item">
+          <dt>Chave</dt>
+          <dd>
+            Cole o comando abaixo num terminal, e a última linha fica à espera. Em API,
+            <b>Criar chave</b>: cole-a depois do sinal de igual e aperte Enter.
+          </dd>
+        </div>
+      </dl>
+      <app-code-block place="Em outro terminal" does="guardar o endereço e a chave" [code]="key" />
+    </div>
+  </li>
+
+  <li class="step" id="cobranca">
+    <div class="tell">
+      <h3 class="title"><span class="n" aria-hidden="true">4</span>Cobre e escolha o final</h3>
+      <p>
+        O primeiro pedido cria um Pix de {{ price }} e guarda a resposta em cobranca.json, com o QR
+        e o copia e cola. O segundo decide como ele termina.
+      </p>
+      <p>Um final não volta atrás: para ver outro, cole os dois de novo.</p>
+    </div>
+    <div class="pair">
+      <app-code-block
+        place="No mesmo terminal"
+        does="criar a cobrança"
+        [code]="charge"
+        [answer]="charged"
+      />
+      <div>
+        <div class="lp-endings endings" role="group" aria-label="Final do segundo pedido">
+          @for (ending of endings; track ending.verb) {
+            <button
+              type="button"
+              class="lp-pill lp-pill-line lp-ending"
+              [attr.data-tone]="ending.tone"
+              [class.lp-pill-on]="picked() === ending"
+              [attr.aria-pressed]="picked() === ending"
+              (click)="picked.set(ending)"
+            >
+              {{ ending.label }}
+            </button>
+          }
+        </div>
+        <app-code-block
+          place="No mesmo terminal"
+          does="terminar a cobrança"
+          [code]="ending()"
+          [answer]="ended()"
+        />
+      </div>
+    </div>
+  </li>
+
+  <li class="step" id="assinatura">
+    <div class="tell">
+      <h3 class="title"><span class="n" aria-hidden="true">5</span>Confira a assinatura</h3>
+      <p>
+        O webhook chega assinado com o segredo do passo 3. Esta função diz se ele veio mesmo do
+        HockPay, e a conta é a mesma em qualquer linguagem.
+      </p>
+      <a [href]="links.signature" class="lp-link" appOut>Como conferir a assinatura</a>
+    </div>
+    <details class="again">
+      <summary>
+        Ver a função
+        <svg class="fold" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 12h16" />
+          <path class="fold-bar" d="M12 4v16" />
+        </svg>
+      </summary>
+      <app-code-block
+        place="Na sua aplicação, em Node"
+        does="conferir a assinatura"
+        [code]="signature"
+      />
+    </details>
+  </li>
+</ol>
+
+@if (way() === 'elsewhere' && !ahead()) {
+  <button type="button" class="lp-pill lp-pill-line show-ahead" (click)="lookAhead()">
+    Ver os passos por dentro
+  </button>
+}
+
+<section class="step is-last" id="operador">
+  <div class="tell">
+    <h3 class="title">Se quiser, sente na mesa</h3>
+    <p>
+      Nada acima depende dela, e ela só depende do passo 1. Crie o seu operador, com senha de 12
+      caracteres ou mais, e entre em
+      @if (here) {
+        <a href="/operator" class="lp-in" appOut>{{ here }}/operator</a>.
+      } @else {
+        localhost:4200/operator.
+      }
+    </p>
+    <a [href]="links.desk" class="lp-link" appOut>Como abrir a mesa</a>
   </div>
-</div>
+  <app-code-block place="Terminal, na pasta do projeto" does="criar o operador" [code]="operator" />
+</section>

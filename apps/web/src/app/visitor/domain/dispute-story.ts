@@ -24,36 +24,37 @@ export interface Balance {
 /** Um lançamento do extrato, com o que ele move em cada saldo. */
 export interface Entry extends Balance {
   readonly type: string;
-  readonly note: string;
+  /** O que ele é, para quem nunca viu o extrato. */
+  readonly label: string;
 }
 
 const OPENED: readonly Entry[] = [
   {
     type: 'DISPUTE_OPENED',
+    label: 'Disputa aberta',
     available: -DISPUTED_AMOUNT,
     blocked: DISPUTED_AMOUNT,
-    note: 'Sai do disponível e fica bloqueado.',
   },
   {
     type: 'FEE_CHARGED',
+    label: 'Tarifa de disputa',
     available: -DISPUTE_FEE,
     blocked: 0,
-    note: 'A tarifa não volta, nem se você ganhar.',
   },
 ];
 
 const WON: Entry = {
   type: 'DISPUTE_WON',
+  label: 'Disputa ganha',
   available: DISPUTED_AMOUNT,
   blocked: -DISPUTED_AMOUNT,
-  note: 'Volta do bloqueado para o disponível.',
 };
 
 const LOST: Entry = {
   type: 'DISPUTE_LOST',
+  label: 'Disputa perdida',
   available: 0,
   blocked: -DISPUTED_AMOUNT,
-  note: 'Sai do bloqueado e não volta.',
 };
 
 export const STATEMENTS: Readonly<Record<DisputeStage, readonly Entry[]>> = {

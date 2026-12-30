@@ -1,58 +1,35 @@
 <div class="stage">
-  <div class="copy"><ng-content /></div>
+  <div class="copy">
+    <ng-content select="h1" />
+    <ng-content select="p" />
 
-  <div class="organism">
-    <app-organic-blob [mood]="status()">
-      <div class="core" [attr.data-status]="status()">
-        <p class="core-label">Cobrança Pix</p>
-        <p class="core-amount">R$ 250,00</p>
-        <p class="core-state" role="status" aria-live="polite">{{ face().label }}</p>
-        <p class="core-meta">
-          {{ status() === 'pending' ? 'expira em ' + clock() : chargeId }}
-        </p>
-      </div>
-    </app-organic-blob>
-  </div>
-
-  <div
-    class="deck"
-    (pointerenter)="hold()"
-    (pointerleave)="release()"
-    (focusin)="hold()"
-    (focusout)="release()"
-  >
-    <div class="deck-head">
-      <p class="deck-label">Escolha o final</p>
-      <p class="deck-hint">{{ face().caption }}</p>
-    </div>
-
-    <ol>
-      @for (outcome of outcomes; track outcome.id; let i = $index) {
-        <li class="choice-row">
-          <button
-            type="button"
-            class="choice"
-            appMagnetic="0.08"
-            [attr.data-tone]="outcome.tone"
-            [class.is-active]="status() === outcome.id"
-            [disabled]="locked()"
-            (click)="settle(outcome.id)"
-          >
-            <span class="choice-n">0{{ i + 1 }}</span>
-            <span class="choice-label">{{ outcome.label }}</span>
-            <span class="choice-code">{{ outcome.action }}()</span>
-            <svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </button>
-        </li>
+    <div class="lp-endings choices" role="group" aria-label="Final da cobrança">
+      @for (outcome of outcomes; track outcome.id) {
+        <button
+          type="button"
+          class="lp-pill lp-pill-line lp-ending"
+          [attr.data-tone]="outcome.tone"
+          [class.lp-pill-on]="picked() === outcome.id"
+          [attr.aria-pressed]="picked() === outcome.id"
+          (click)="choose(outcome.id)"
+        >
+          {{ outcome.label }}
+        </button>
       }
-    </ol>
-
-    <button type="button" class="reset" [disabled]="locked()" (click)="reset()">
-      <span class="reset-icon" aria-hidden="true">↺</span> reset()
-    </button>
+    </div>
   </div>
 
-  <app-event-receipt class="receipt" [lines]="events()" [status]="status()" />
+  <app-organic-blob class="charge" [mood]="status()">
+    <app-event-receipt
+      [chargeId]="chargeId()"
+      [lines]="events()"
+      [status]="status()"
+      [clock]="clock()"
+      [prompt]="prompt()"
+    />
+  </app-organic-blob>
+
+  <div class="next"><ng-content /></div>
 </div>
+
+<p class="sr-only" aria-live="polite">{{ spoken() }}</p>

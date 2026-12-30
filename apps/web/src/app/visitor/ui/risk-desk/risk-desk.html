@@ -1,7 +1,7 @@
 <div class="desk">
   <div class="hold">
     <div class="head">
-      <h2 class="lp-h2">Agora troque de lado: <span class="lp-soft">o gateway é você.</span></h2>
+      <h2 class="lp-h2">Agora troque de lado: o gateway é você.</h2>
       <p class="lp-lede">
         Na mesa do operador você aprova loja, muda taxa e decide disputa. O motor de risco aponta o
         que parece errado; quem julga é gente.
@@ -18,6 +18,9 @@
             [style.--place]="card.place"
           >
             @if (card.played) {
+              <svg class="sign" viewBox="0 0 12 12" aria-hidden="true">
+                <path [attr.d]="card.declined ? 'M2 2l8 8M10 2l-8 8' : 'M1.5 6.5l3 3 6-7'" />
+              </svg>
               <span class="outcome">{{ card.declined ? 'recusou' : 'passou' }}</span>
               <span class="tail">{{ card.tail }}</span>
             }
@@ -30,13 +33,14 @@
       }
     </div>
 
-    <div #controls class="case" aria-live="polite">
+    <p class="sr-only" role="status">{{ spoken() }}</p>
+    <div #controls class="case">
       @if (!raised()) {
         <p class="say">
-          Nove cartões em uma hora, seis recusados. O motor ainda não diz nada: ele só julga a
-          partir de dez.
+          Uma loja em LIVE (simulado), o modo de produção: nove cartões em uma hora, seis recusados.
+          O motor ainda não diz nada, ele só julga a partir de dez.
         </p>
-        <div class="acts">
+        <div class="acts is-aside">
           <button type="button" class="lp-pill lp-pill-ink" (click)="playTenth()">
             Passar o décimo cartão
           </button>
@@ -54,11 +58,11 @@
           <div class="ruling">
             <p class="trail">
               <span class="trail-type">store.suspicion_{{ verdict() }}</span>
-              {{ decided.trail }}
+              Motivo: {{ decided.trail }}
             </p>
             <p class="after">{{ decided.after }}</p>
           </div>
-          <div class="acts">
+          <div class="acts is-aside">
             <button type="button" class="lp-pill lp-pill-line" (click)="restart()">
               Recomeçar
             </button>
@@ -76,10 +80,12 @@
       }
     </div>
 
-    <p class="foot">
-      A mesa não tem cadastro: quem roda o projeto cria o próprio operador com
-      <code>pnpm operator:create</code>.
-      <a [href]="links.desk" class="lp-link" target="_blank" rel="noopener">Como abrir a mesa</a>
-    </p>
+    <div class="foot">
+      <p>
+        O motor só vigia lojas em LIVE (simulado); em TEST, recuse quantos cartões de teste quiser.
+        Com o projeto no ar, esta mesa também abre para você.
+      </p>
+      <a [href]="'operador' | section" class="lp-link">Criar o seu operador</a>
+    </div>
   </div>
 </div>

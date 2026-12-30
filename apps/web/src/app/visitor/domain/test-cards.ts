@@ -21,14 +21,14 @@ export const TEST_CARDS: readonly TestCard[] = [
     number: '4242424242424242',
     brand: 'Visa',
     tone: 'ok',
-    label: 'Aprova',
+    label: 'Aprova, Visa',
     check: 'Aprova na hora. O líquido entra a receber e fica disponível em 30 dias.',
   },
   {
     number: '5555555555554444',
     brand: 'Mastercard',
     tone: 'ok',
-    label: 'Aprova',
+    label: 'Aprova, Mastercard',
     check: 'Aprova igual, com outra bandeira. Confira o que o seu recibo mostra.',
   },
   {
@@ -89,10 +89,11 @@ export function cardAnswer(card: TestCard): readonly string[] {
     '{',
     '  "payment": {',
     `    "status": "${card.failedReason ? 'FAILED' : 'CONFIRMED'}",`,
+    '    "amount": 25000,',
     card.failedReason
       ? `    "failedReason": "${card.failedReason}",`
       : `    "netAmount": ${CARD_NET_AMOUNT},`,
-    `    "card": { "brand": "${card.brand.toUpperCase()}", "last4": "${card.number.slice(-4)}", … },`,
+    `    "card": { "last4": "${card.number.slice(-4)}", … },`,
     card.tone === 'warn' ? '    "dispute": null, …' : '    …',
     '  }',
     '}',

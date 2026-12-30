@@ -1,22 +1,28 @@
-/* Papel térmico: osso sobre o carvão da página, a única superfície clara. */
+/* Papel térmico: osso sobre a cor do organismo. Toda linha tem 19px e todo
+   respiro é inteiro: com altura quebrada, um fio de 1px fecha o serrilhado. */
 
 :host {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ink: #1b1a17;
+  --ink-soft: rgb(27 26 23 / 0.74);
+  container-type: inline-size;
   display: block;
+  width: min(100%, 21.5rem);
+  margin-inline: auto;
+  text-align: left;
   /* A sombra mora no host: a máscara do serrilhado cortaria um box-shadow. */
-  filter: drop-shadow(0 26px 30px rgb(0 0 0 / 0.55));
+  filter: drop-shadow(0 26px 30px rgb(0 0 0 / 0.45));
 }
 
 .paper {
   position: relative;
-  padding: 1.5rem 1.4rem 2.4rem;
+  padding: 24px 22px 40px;
   background:
     repeating-linear-gradient(0deg, rgb(0 0 0 / 0.03) 0 1px, transparent 1px 3px), var(--color-bone);
   color: var(--ink);
   font-family: var(--font-code);
-  font-size: 11.5px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 19px;
   rotate: -1.6deg;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
   transition: rotate 0.6s var(--ease);
@@ -26,61 +32,84 @@
   rotate: 0deg;
 }
 
-.brand {
+.top {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  color: var(--ink-soft);
+}
+
+.top > :nth-child(even) {
+  text-align: right;
+}
+
+.shop {
   font-weight: 700;
-  letter-spacing: 0.14em;
+  color: var(--ink);
 }
 
-.dim {
-  color: rgb(27 26 23 / 0.55);
+.price {
+  margin-top: 18px;
+  padding-bottom: 20px;
+  border-bottom: 1px dashed rgb(27 26 23 / 0.45);
+  font-family: var(--font-brico);
+  font-size: 46px;
+  font-weight: 700;
+  font-variation-settings: 'wdth' 80;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  line-height: 42px;
 }
 
-.rule {
-  margin: 0.9rem 0;
-  border-top: 1px dashed rgb(27 26 23 / 0.4);
-}
-
+/* ── Os eventos, do primeiro ao webhook ───────────────────────────────── */
+/* Espaço para os três desde o começo: imprimir não muda o tamanho do papel. */
 .lines {
   display: grid;
-  gap: 0.55rem;
-  min-height: 7.5rem;
+  align-content: start;
+  gap: 10px;
+  min-height: 134px;
+  margin-block: 18px;
 }
 
-.line {
+.entry {
   display: grid;
   grid-template-columns: auto 1fr;
-  column-gap: 0.8rem;
-  animation: print 0.55s steps(6) both;
+  column-gap: 12px;
+  animation: print 0.5s steps(6) both;
+}
+
+.time,
+.note {
+  color: var(--ink-soft);
 }
 
 .name {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 7px;
   font-weight: 700;
 }
 
 .name::before {
   content: '';
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border: 1px solid var(--ink);
   background: var(--tone, transparent);
 }
 
-.line[data-tone='ok'] {
+.entry[data-tone='ok'] {
   --tone: #7cc23b;
 }
-.line[data-tone='bad'] {
+.entry[data-tone='bad'] {
   --tone: #e5533a;
 }
-.line[data-tone='warn'] {
+.entry[data-tone='warn'] {
   --tone: #e0a52b;
 }
 
 .note {
   grid-column: 2;
-  color: rgb(27 26 23 / 0.62);
 }
 
 @keyframes print {
@@ -92,8 +121,19 @@
   }
 }
 
+.prompt {
+  padding-left: calc(8ch + 12px);
+  font-weight: 700;
+}
+
 .caret {
-  animation: blink 1s steps(1) infinite;
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 5px;
+  background: var(--ink);
+  vertical-align: -2px;
+  animation: blink 1s steps(1) 5;
 }
 
 @keyframes blink {
@@ -102,51 +142,53 @@
   }
 }
 
+/* ── A conta ──────────────────────────────────────────────────────────── */
+.sum {
+  padding-top: 16px;
+  border-top: 1px dashed rgb(27 26 23 / 0.45);
+}
+
 .sum div {
   display: flex;
   justify-content: space-between;
 }
 
-.total {
-  margin-top: 0.3rem;
+.sum div:last-child {
   font-weight: 700;
-  font-size: 13px;
 }
 
 .foot {
-  margin-top: 1.1rem;
+  margin-top: 16px;
   text-align: center;
-  letter-spacing: 0.1em;
-  color: rgb(27 26 23 / 0.55);
+  color: var(--ink-soft);
 }
 
-/* O carimbo cai de cima, torto, e tinge o papel como tinta. */
+/* O carimbo cai de cima, torto, e tinge o papel ao lado do preço. */
 .stamp {
   position: absolute;
-  right: 1.1rem;
-  top: 42%;
-  padding: 0.15rem 0.7rem;
-  border: 3px solid currentColor;
-  border-radius: 6px;
+  top: 86px;
+  right: 12px;
+  padding: 3px 8px;
+  border: 2.5px solid currentColor;
+  border-radius: 5px;
   font-family: var(--font-brico);
-  font-size: 1.9rem;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  line-height: 1.1;
-  rotate: -14deg;
-  opacity: 0.82;
+  line-height: 21px;
+  text-transform: uppercase;
+  rotate: -9deg;
   mix-blend-mode: multiply;
-  animation: thump 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation: thump 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .stamp[data-status='confirmed'] {
-  color: #3d7a14;
+  color: #35700f;
 }
 .stamp[data-status='failed'] {
-  color: #c23a1f;
+  color: #b3301a;
 }
 .stamp[data-status='expired'] {
-  color: #9a6300;
+  color: #845300;
 }
 
 @keyframes thump {
@@ -156,8 +198,60 @@
   }
 }
 
+/* Num celular, a conta e o rodapé saem, e o papel cabe na primeira tela entre as
+   escolhas e o cadastro: o líquido já está na linha do evento. */
+@media (max-width: 37.49em) {
+  .paper {
+    padding-block: 20px 32px;
+  }
+
+  .price {
+    margin-top: 12px;
+    padding-bottom: 14px;
+  }
+
+  .lines {
+    margin-block: 14px;
+  }
+
+  .sum {
+    display: none;
+  }
+
+  .foot {
+    display: none;
+  }
+
+  .stamp {
+    top: 76px;
+  }
+}
+
+/* Em papel estreito, a linha mais longa ainda cabe inteira: quebrada, ele
+   cresceria. */
+@container (max-width: 335px) {
+  .paper {
+    font-size: 12px;
+  }
+}
+
+@container (max-width: 300px) {
+  .paper {
+    padding-inline: 14px;
+    font-size: 11.5px;
+  }
+
+  .entry {
+    column-gap: 6px;
+  }
+
+  .prompt {
+    padding-left: calc(8ch + 6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .line,
+  .entry,
   .caret,
   .stamp {
     animation: none;

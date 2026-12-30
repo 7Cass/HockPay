@@ -25,7 +25,7 @@ describe('CardPile', () => {
   it('opens on a decline, and shows that the API answers 201 to it', async () => {
     const { page, open } = await render();
 
-    expect(open()).toEqual(['Final 9995, Visa: Saldo insuficiente']);
+    expect(open()).toEqual(['Final 9995: Saldo insuficiente, número 4000 0000 0000 9995']);
     expect(page.querySelector('.reply')?.textContent).toContain('201 Created');
     expect(page.querySelector('.json')?.textContent).toContain('insufficient_funds');
   });
@@ -35,7 +35,7 @@ describe('CardPile', () => {
 
     await press(card('4242'));
 
-    expect(open()).toEqual(['Final 4242, Visa: Aprova']);
+    expect(open()).toEqual(['Final 4242: Aprova, Visa, número 4242 4242 4242 4242']);
     expect(page.querySelector('.json')?.textContent).toContain('CONFIRMED');
     expect(page.querySelector('.json')?.textContent).not.toContain('failedReason');
   });
@@ -45,7 +45,7 @@ describe('CardPile', () => {
 
     await press(card('0259'));
 
-    expect(page.querySelector('.tools a')?.getAttribute('href')).toBe('#disputa');
+    expect(page.querySelector('.tools a')?.getAttribute('href')).toMatch(/^\/.*#disputa$/);
   });
 
   describe('copying the number', () => {
@@ -70,14 +70,42 @@ describe('CardPile', () => {
       expect(button.textContent.trim()).toBe('Copiar o número');
     });
 
-    it('does not claim a copy the browser refused', async () => {
-      const { page, press } = await render();
-      writeText.mockRejectedValue(new Error('denied'));
-      const button = page.querySelector<HTMLButtonElement>('.tools button')!;
+    describe('when the browser refuses the clipboard', () => {
+      beforeEach(() => {
+        writeText.mockRejectedValue(new Error('denied'));
+      });
+      afterEach(() => {
+        Reflect.deleteProperty(document, 'execCommand');
+      });
 
-      await press(button);
+      it('copies the old way', async () => {
+        const { page, press } = await render();
+        let taken = '';
+        document.execCommand = () => {
+          taken = (document.activeElement as HTMLTextAreaElement).value;
+          return true;
+        };
+        const button = page.querySelector<HTMLButtonElement>('.tools button')!;
 
-      expect(button.textContent.trim()).toBe('Copiar o número');
+        await press(button);
+
+        await vi.waitFor(() => expect(button.textContent.trim()).toBe('Número copiado'));
+        expect(taken).toBe('4000000000009995');
+      });
+
+      it('claims no copy when that fails too, and hands the number over', async () => {
+        const { page, press } = await render();
+        const button = page.querySelector<HTMLButtonElement>('.tools button')!;
+
+        await press(button);
+
+        await vi.waitFor(() =>
+          expect(page.querySelector('[role="alert"]')?.textContent).toContain('4000000000009995'),
+        );
+        // Embaixo do botão, com a seção no alto da janela, o aviso nasceria fora da tela.
+        expect(page.querySelector('[role="alert"]')?.nextElementSibling?.className).toBe('tools');
+        expect(button.textContent.trim()).toBe('Copiar o número');
+      });
     });
   });
 });

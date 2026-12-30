@@ -1,8 +1,23 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runInNewContext } from 'node:vm';
+import { promisify } from 'node:util';
 import { environment } from './api-contracts';
-import { CURL_SAMPLE, EVENT_EXAMPLES, NODE_SAMPLE, WEBHOOK_SAMPLE } from './api-examples';
+import {
+  CHARGE_SAMPLE,
+  DEMO,
+  EVENT_EXAMPLES,
+  KEY_SAMPLE,
+  NODE_NEEDED,
+  PORTS,
+  RESTART_SAMPLE,
+  SETUP_SAMPLE,
+  SIGNATURE_SAMPLE,
+  endingSample,
+} from './api-examples';
 
 /**
  * A landing ensina a integrar, então o que ela mostra tem que ser o que a API
@@ -15,7 +30,7 @@ interface Envelope {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-const EVENTS_DOC = readFileSync(findEventsDoc(), 'utf8');
+const EVENTS_DOC = readRepo('docs/EVENTS.md');
 
 describe('exemplos da API na landing', () => {
   const published = publishedEvents();
@@ -36,56 +51,155 @@ describe('exemplos da API na landing', () => {
     expect(example.data.status).toBe(real?.data['status']);
   });
 
-  it('o webhook mostra o envelope inteiro e só cabeçalho documentado', () => {
-    const [head, body] = WEBHOOK_SAMPLE.split('\n\n');
-    const headers = head.match(/^X-[\w-]+/gm) ?? [];
-    const shown = JSON.parse(body.replace(/,\n\s+…/, '')) as Envelope;
-
-    expect(headers).not.toEqual([]);
-    expect(headers.filter((name) => !EVENTS_DOC.includes(`| \`${name}\` |`))).toEqual([]);
-    expect(Object.keys(shown)).toEqual(Object.keys(published.get(shown.type) ?? {}));
+  it('a conferência da assinatura é a que o documento publica', () => {
+    expect(EVENTS_DOC).toContain(`\`\`\`js\n${SIGNATURE_SAMPLE}\n\`\`\``);
   });
 
-  it('o exemplo em Node roda até o fim, com a chave nos dois pedidos', async () => {
-    const calls: { url: string; key: string | null }[] = [];
-    const fetch = (url: string, init: RequestInit) => {
-      calls.push({ url, key: new Headers(init.headers).get('authorization') });
-      const body = { payment: { id: 'abc' }, customerCreated: true };
-      return Promise.resolve({ json: () => Promise.resolve(body) });
+  it('para subir o projeto, o README manda o mesmo, na mesma ordem', () => {
+    const quickStart = /## Quick Start[\s\S]*?```bash\n([\s\S]*?)```/.exec(
+      readRepo('README.md'),
+    )?.[1];
+    const commands = quickStart?.split('\n').map((line) => line.replace(/\s+#.*/, ''));
+
+    // As duas primeiras linhas são o clone e o .env, que o README conta em prosa.
+    expect(SETUP_SAMPLE.split(' &&\n').slice(2)).toEqual(commands?.filter(Boolean));
+  });
+
+  it('o Node que a página pede é o que o mais exigente dos projetos aceita', () => {
+    const { engines } = JSON.parse(
+      readFileSync(join(process.cwd(), 'node_modules/@angular/cli/package.json'), 'utf8'),
+    ) as { engines: { node: string } };
+
+    expect(engines.node.split(' || ')).toContain(`^${NODE_NEEDED}.0`);
+    expect(readRepo('README.md')).toContain(`Node.js ${NODE_NEEDED} or newer`);
+  });
+
+  it('as portas que a página manda liberar são as que o projeto abre', () => {
+    const processes = readRepo('docs/RUNBOOK.md') + readRepo('apps/worker/src/main.ts');
+    const database = readRepo('infrastructure/docker/docker-compose.yml');
+
+    const opened = (port: number) =>
+      processes.includes(`localhost:${port}`) ||
+      processes.includes(`PORT ?? ${port}`) ||
+      database.includes(`127.0.0.1:${port}}`);
+    expect(PORTS.filter((port) => !opened(port))).toEqual([]);
+  });
+
+  it('o comando que enche uma loja existe, e conta os meses que a página promete', () => {
+    const { scripts } = JSON.parse(readRepo('package.json')) as {
+      scripts: Readonly<Record<string, string>>;
     };
-    const process = { env: { HOCKPAY_TEST_KEY: 'hk_test_x' } };
+    const [, script] = DEMO.command.split(' ');
 
-    // Rodar é o jeito de saber que nada no exemplo ficou sem definir.
-    await runInNewContext(`(async () => {${NODE_SAMPLE}\n})()`, { fetch, process });
-
-    expect(calls).toEqual([
-      { url: `${environment.apiBaseUrl}/payments`, key: 'Bearer hk_test_x' },
-      {
-        url: `${environment.apiBaseUrl}/dev/simulate/abc/fail?reason=insufficient_funds`,
-        key: 'Bearer hk_test_x',
-      },
-    ]);
+    expect(Object.keys(scripts)).toContain(script);
+    expect(readRepo('scripts/seed-merchant-demo.mjs')).toContain("months: '6'");
+    expect(DEMO.months).toBe('seis meses');
   });
 
-  it('cada cURL leva a chave e o endereço inteiro, e cola em qualquer terminal', () => {
-    const commands = CURL_SAMPLE.split(/^curl /m).slice(1);
+  it('para subir de novo, bastam comandos que a primeira vez já usou', () => {
+    const first = SETUP_SAMPLE.split(' &&\n');
 
-    expect(commands).toHaveLength(2);
-    expect(CURL_SAMPLE).not.toMatch(/^\s*#/m);
-    for (const command of commands) {
-      expect(command).toMatch(/^-X POST \$BASE\/[\w/$]+ \\$/m);
-      expect(command).toContain('-H "Authorization: Bearer $HOCKPAY_TEST_KEY"');
+    expect(RESTART_SAMPLE.split(' &&\n').filter((line) => !first.includes(line))).toEqual([]);
+  });
+
+  // O `pnpm run dev` colado de novo não termina: o erro do meio sumiria acima da saída dele.
+  it.each([
+    ['do clone', SETUP_SAMPLE],
+    ['de novo', RESTART_SAMPLE],
+  ])('para subir %s, o que falha segura o que vem depois', async (_name, sample) => {
+    const ran = async (broken: string) => {
+      // Cada comando só diz o próprio nome, e o que está quebrado falha.
+      const pretend = ['git', 'cd', 'cp', 'pnpm', 'docker']
+        .map((name) => `${name}() { echo "${name} $*"; [[ "${name} $*" != *"${broken}"* ]]; }`)
+        .join('\n');
+      const run = promisify(execFile)('bash', ['-c', `${pretend}\n${sample}`]);
+      const { stdout } = await run.catch((error: { stdout: string }) => error);
+      return stdout;
+    };
+
+    expect(await ran('nada quebrado')).toContain('pnpm run dev');
+    expect(await ran('docker compose')).not.toContain('pnpm run d');
+  });
+
+  describe('colados num terminal, com a chave de quem lê', () => {
+    /** Cola os blocos em ordem e devolve o que a API recebeu e o que a tela mostrou. */
+    async function paste(
+      blocks: readonly string[],
+      answer: (path: string) => { status: number; body: object },
+    ) {
+      const calls: string[] = [];
+      const keys: string[] = [];
+      const api = createServer((request, response) => {
+        calls.push(`${request.method} ${request.url} ${request.headers.authorization}`);
+        keys.push(String(request.headers['idempotency-key'] ?? ''));
+        const { status, body } = answer(request.url ?? '');
+        response.writeHead(status).end(JSON.stringify(body));
+      });
+      await new Promise<void>((ready) => api.listen(0, '127.0.0.1', ready));
+      const address = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+      const folder = mkdtempSync(join(tmpdir(), 'hockpay-lp-'));
+
+      try {
+        // A chave se cola onde o primeiro bloco termina.
+        const typed = [`${KEY_SAMPLE}hk_test_x`, ...blocks]
+          .join('\n')
+          .replace(environment.apiBaseUrl, address);
+        const { stdout } = await promisify(execFile)('bash', ['-e', '-c', typed], { cwd: folder });
+        return { calls, keys, printed: stdout.trim().split('\n') };
+      } finally {
+        api.close();
+        rmSync(folder, { recursive: true });
+      }
+    }
+
+    it.each([
+      ['confirm', 'CONFIRMED', ''],
+      ['fail', 'FAILED', '?reason=insufficient_funds'],
+      ['expire', 'EXPIRED', ''],
+    ] as const)('a cobrança termina em %s, e a tela mostra só isso', async (verb, status, why) => {
+      const { calls, keys, printed } = await paste([CHARGE_SAMPLE, endingSample(verb)], (path) =>
+        path === '/payments'
+          ? {
+              status: 201,
+              body: { payment: { id: 'abc', status: 'PENDING', pixQrCode: 'data:…' } },
+            }
+          : { status: 200, body: { payment: { id: 'abc', status } } },
+      );
+
+      expect(calls).toEqual([
+        'POST /payments Bearer hk_test_x',
+        `POST /dev/simulate/abc/${verb}${why} Bearer hk_test_x`,
+      ]);
+      // Cada vez que se cola é outra cobrança: chave fixa devolveria a de antes, já terminada.
+      expect(keys[0]).toMatch(/^order_\d{10}$/);
+      expect(printed).toEqual(['201 PENDING', `200 ${status}`]);
+    });
+
+    it('com a chave errada, a tela diz o motivo', async () => {
+      const { printed } = await paste([CHARGE_SAMPLE], () => ({
+        status: 401,
+        body: { error: { code: 'UNAUTHORIZED', message: 'Invalid API key' } },
+      }));
+
+      expect(printed).toEqual(['401 Invalid API key']);
+    });
+  });
+
+  it('nenhum bloco de terminal leva comentário, que o zsh do Mac toma por comando', () => {
+    const typed = [SETUP_SAMPLE, RESTART_SAMPLE, KEY_SAMPLE, CHARGE_SAMPLE, endingSample('fail')];
+    for (const sample of typed) {
+      expect(sample).not.toMatch(/^\s*#/m);
     }
   });
 });
 
-function findEventsDoc(): string {
-  const found = ['../../docs/EVENTS.md', 'docs/EVENTS.md']
-    .map((path) => join(process.cwd(), path))
+function readRepo(file: string): string {
+  const found = ['../..', '.']
+    .map((root) => join(process.cwd(), root, file))
     .find((path) => existsSync(path));
 
-  if (!found) throw new Error(`nao achei docs/EVENTS.md a partir de ${process.cwd()}`);
-  return found;
+  if (!found) throw new Error(`nao achei ${file} a partir de ${process.cwd()}`);
+  return readFileSync(found, 'utf8');
 }
 
 /** Todo bloco JSON do documento que é um evento inteiro, pelo tipo. */

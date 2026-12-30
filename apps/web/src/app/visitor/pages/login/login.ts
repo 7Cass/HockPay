@@ -1,12 +1,16 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { AuthService, apiErrorMessage } from '../../domain/api-contracts';
+import { API_BROKEN, API_SILENT } from '../../domain/api-examples';
+import { apiPulse } from '../../ui/api-pulse';
+import { handedOver } from '../../ui/arrival';
 import { Reveal } from '../../ui/reveal';
 import { AuthStage } from '../../layouts/auth-layout/auth-stage';
+import { firstError } from '../first-error';
 
 type FieldName = 'email' | 'password';
 
@@ -21,13 +25,20 @@ export class Login {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly stage = inject(AuthStage);
+  private readonly form = viewChild.required<ElementRef<HTMLElement>>('form');
+  private readonly toFirstError = firstError(this.form);
 
+  /** Asked before anyone types: `false` once the API on this computer did not answer. */
+  protected readonly apiUp = apiPulse();
+  protected readonly silent = API_SILENT;
   protected readonly isLoading = signal(false);
   protected readonly showPassword = signal(false);
   /** What the server said when it refused, kept on screen until the form changes. */
   protected readonly failure = signal('');
   /** Arrived straight from register: the e-mail is already filled in, and the page says so. */
   protected readonly justCreated = signal(false);
+  /** Was on the way to the panel, and the server said the session is over. */
+  protected readonly ended = signal(false);
 
   protected readonly loginForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -37,7 +48,8 @@ export class Login {
   constructor() {
     this.stage.open('Sessão', 'POST /auth/login');
 
-    const created: unknown = this.router.currentNavigation()?.extras.state?.['email'];
+    const { ended, email: created } = handedOver(this.router);
+    this.ended.set(ended === true);
     if (typeof created === 'string' && created) {
       this.loginForm.patchValue({ email: created });
       this.justCreated.set(true);
@@ -66,6 +78,7 @@ export class Login {
 
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
+      this.toFirstError();
       this.stage.settle({
         ok: false,
         status: 400,
@@ -88,7 +101,7 @@ export class Login {
           status: 200,
           state: 'AUTHORIZED',
           event: 'session.created',
-          note: 'abrindo o dashboard',
+          note: 'abrindo o painel',
         });
         setTimeout(() => this.router.navigate(['/dashboard']), this.stage.linger());
       },
@@ -100,7 +113,9 @@ export class Login {
         const message =
           err.status === 401
             ? 'e-mail ou senha incorretos'
-            : raw || (err.status === 0 ? 'o servidor não respondeu' : 'não foi possível entrar');
+            : err.status >= 500
+              ? API_BROKEN
+              : raw || (err.status === 0 ? API_SILENT : 'não foi possível entrar');
         this.failure.set(message);
         this.stage.settle({
           ok: false,

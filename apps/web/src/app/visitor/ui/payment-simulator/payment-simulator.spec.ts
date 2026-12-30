@@ -1,160 +1,213 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PaymentSimulator } from './payment-simulator';
+import { money } from '../../domain/money';
+import { PaymentSimulator, SimStatus } from './payment-simulator';
+
+/** Da escolha ao webhook, numa cobrança que já terminou uma vez. */
+const REOPEN = 380;
+const WEBHOOK = 620;
+/** Quando a demonstração começa, e quanto dura inteira. */
+const LAP_STARTS = 2800;
+const LAP = 6800;
 
 describe('PaymentSimulator', () => {
-  function createComponent() {
+  let scrollTo = (_onScreen: boolean) => {};
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+          scrollTo = (isIntersecting) => notify([{ isIntersecting }]);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function render() {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
-    return TestBed.createComponent(PaymentSimulator).componentInstance;
+    const fixture = TestBed.createComponent(PaymentSimulator);
+    const simulator = fixture.componentInstance;
+    const endings: SimStatus[] = [];
+    simulator.statusChange.subscribe((status) => endings.push(status));
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const printed = () => simulator.events().map((event) => event.name);
+    const spoken = () => {
+      fixture.detectChanges();
+      return page.querySelector('[aria-live]')?.textContent;
+    };
+    return { simulator, endings, page, printed, spoken };
   }
 
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  it('creates the charge first when a desfecho is picked from idle', () => {
-    const simulator = createComponent();
-
-    simulator.settle('failed');
-    vi.advanceTimersByTime(420);
+  it('starts with a charge already waiting for its ending', () => {
+    const { simulator, printed } = render();
 
     expect(simulator.status()).toBe('pending');
-    expect(simulator.events().map((event) => event.name)).toEqual(['payment.created']);
+    expect(printed()).toEqual(['payment.created']);
   });
 
-  it('settles on the chosen outcome and delivers the webhook after it', () => {
-    const simulator = createComponent();
+  it('ends the charge on the ending that was picked, and the webhook comes after it', () => {
+    const { simulator, endings, printed } = render();
 
-    simulator.settle('expired');
-    vi.advanceTimersByTime(420 + 700 + 760);
+    simulator.choose('expired');
 
     expect(simulator.status()).toBe('expired');
-    expect(simulator.settled()).toBe(true);
-    expect(simulator.events().at(-1)?.name).toBe('payment.expired');
+    expect(endings).toEqual(['expired']);
+    expect(printed()).toEqual(['payment.created', 'payment.expired']);
 
-    vi.advanceTimersByTime(620);
-
-    expect(simulator.events().map((event) => event.name)).toEqual([
-      'payment.created',
-      'payment.expired',
-      'webhook.delivered',
-    ]);
+    vi.advanceTimersByTime(WEBHOOK);
+    expect(printed()).toEqual(['payment.created', 'payment.expired', 'POST /seu-webhook']);
   });
 
-  it('confirms with the net of a new store Pix, in the words of the glossary', () => {
-    const simulator = createComponent();
+  it('confirms with the net of a new store Pix', () => {
+    const { simulator } = render();
 
-    simulator.settle('confirmed');
-    vi.advanceTimersByTime(420 + 700 + 760);
+    simulator.choose('confirmed');
 
     // R$ 250,00 a 1,19%: taxa de R$ 2,98.
-    const shown = [simulator.face().caption, simulator.events().at(-1)?.note];
-    expect(shown).toEqual([
-      'Confirmado · líquido R$ 247,02',
-      'Pagamento confirmado · líquido R$ 247,02',
-    ]);
+    expect(simulator.events().at(-1)?.note).toBe(`líquido de ${money(24_702)}`);
   });
 
-  it('counts the charge down only while it is pending', () => {
-    const simulator = createComponent();
+  it('opens a new charge to end it another way, because an ending is final', () => {
+    const { simulator, endings, printed } = render();
+    simulator.choose('confirmed');
+    vi.advanceTimersByTime(WEBHOOK);
+    const first = simulator.chargeId();
 
-    simulator.charge();
-    vi.advanceTimersByTime(420 + 3000);
-    expect(simulator.clock()).toBe('4:57');
+    simulator.choose('failed');
 
-    simulator.settle('confirmed');
-    vi.advanceTimersByTime(760);
-    const frozen = simulator.clock();
+    expect(simulator.chargeId()).not.toBe(first);
+    expect(simulator.picked()).toBe('failed');
+    expect(printed()).toEqual(['payment.created']);
 
-    vi.advanceTimersByTime(5000);
-    expect(simulator.clock()).toBe(frozen);
+    vi.advanceTimersByTime(REOPEN);
+    expect(printed()).toEqual(['payment.created', 'payment.failed']);
+    // Do confirmado à falha sem passar pelo título de espera.
+    expect(endings).toEqual(['confirmed', 'failed']);
   });
 
-  it('reset clears the charge and its events', () => {
-    const simulator = createComponent();
+  it('ends only once when two endings are pressed in a row', () => {
+    const { simulator, printed } = render();
+    simulator.choose('confirmed');
 
-    simulator.settle('confirmed');
-    vi.advanceTimersByTime(420 + 700 + 760 + 620);
-    simulator.reset();
+    simulator.choose('failed');
+    simulator.choose('expired');
+    vi.advanceTimersByTime(REOPEN + WEBHOOK);
 
-    expect(simulator.status()).toBe('idle');
-    expect(simulator.events()).toEqual([]);
-    expect(simulator.settled()).toBe(false);
+    expect(printed()).toEqual(['payment.created', 'payment.expired', 'POST /seu-webhook']);
   });
 
-  it('lets the first click take over a demo that is mid-flight', () => {
-    const simulator = createComponent();
+  it('announces what the visitor did, and never the demonstration', () => {
+    const { simulator, spoken } = render();
+    scrollTo(true);
 
-    simulator.charge(false);
-    expect(simulator.busy()).toBe(true);
-    expect(simulator.locked()).toBe(false);
+    vi.advanceTimersByTime(LAP_STARTS);
+    expect(simulator.status()).toBe('confirmed');
+    expect(spoken()).toBe('');
 
-    simulator.settle('failed');
-    vi.advanceTimersByTime(420 + 700 + 760);
-
-    expect(simulator.status()).toBe('failed');
+    simulator.choose('failed');
+    vi.advanceTimersByTime(REOPEN);
+    expect(spoken()).toContain('falhou por saldo insuficiente');
   });
 
-  describe('while the demo runs', () => {
-    let comeIntoView = () => {};
+  describe('the demonstration', () => {
+    it('ends two ways within five seconds, and rests on a charge that waits', () => {
+      const { simulator, endings } = render();
+      scrollTo(true);
 
-    beforeEach(() => {
-      vi.stubGlobal(
-        'IntersectionObserver',
-        class {
-          constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
-            comeIntoView = () => notify([{ isIntersecting: true }]);
-          }
-          observe() {}
-          disconnect() {}
-        },
-      );
+      vi.advanceTimersByTime(LAP);
+      expect(endings).toEqual(['confirmed', 'failed', 'pending']);
+
+      vi.advanceTimersByTime(60_000);
+      expect(endings).toHaveLength(3);
+      expect(simulator.status()).toBe('pending');
     });
-    afterEach(() => vi.unstubAllGlobals());
 
-    /** On screen, with the first charge already waiting for its ending. */
-    function startDemo() {
-      TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
-      const fixture = TestBed.createComponent(PaymentSimulator);
-      fixture.detectChanges();
-      comeIntoView();
-      vi.advanceTimersByTime(600 + 420);
+    it('stops for good on the first pick', () => {
+      const { simulator, endings } = render();
+      scrollTo(true);
+      vi.advanceTimersByTime(LAP_STARTS - 1);
 
-      const deck = (fixture.nativeElement as HTMLElement).querySelector('.deck')!;
-      return { simulator: fixture.componentInstance, deck };
+      simulator.choose('failed');
+      vi.advanceTimersByTime(60_000);
+
+      expect(endings).toEqual(['failed']);
+    });
+
+    it('waits off screen, and goes on from where it was', () => {
+      const { simulator, endings } = render();
+      scrollTo(true);
+      vi.advanceTimersByTime(LAP_STARTS);
+
+      scrollTo(false);
+      vi.advanceTimersByTime(60_000);
+      expect(endings).toEqual(['confirmed']);
+
+      scrollTo(true);
+      vi.advanceTimersByTime(LAP);
+      expect(endings).toEqual(['confirmed', 'failed', 'pending']);
+      expect(simulator.status()).toBe('pending');
+    });
+
+    it('does not lose what the visitor chose when they scroll away at once', () => {
+      const { simulator, printed } = render();
+      scrollTo(true);
+      simulator.choose('confirmed');
+      vi.advanceTimersByTime(WEBHOOK);
+
+      simulator.choose('failed');
+      scrollTo(false);
+
+      expect(simulator.status()).toBe('failed');
+      expect(printed()).toEqual(['payment.created', 'payment.failed', 'POST /seu-webhook']);
+    });
+
+    it('does not play for who asked for less motion', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      const { endings } = render();
+      scrollTo(true);
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(endings).toEqual([]);
+    });
+  });
+
+  describe('the clock of the QR', () => {
+    function waiting() {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      const view = render();
+      scrollTo(true);
+      return view;
     }
 
-    it('settles on its own when nobody is there', () => {
-      const { simulator } = startDemo();
+    it('runs only while the charge waits', () => {
+      const { simulator } = waiting();
 
-      vi.advanceTimersByTime(1400 + 760);
+      vi.advanceTimersByTime(3000);
+      expect(simulator.clock()).toBe('29:57');
 
-      expect(simulator.settled()).toBe(true);
+      simulator.choose('confirmed');
+      vi.advanceTimersByTime(5000);
+      expect(simulator.clock()).toBe('29:57');
     });
 
-    it.each([
-      ['a pointer', 'pointerenter', 'pointerleave'],
-      ['the keyboard', 'focusin', 'focusout'],
-    ])('decides nothing while %s is on the choices, and goes on after it', (_, enter, leave) => {
-      const { simulator, deck } = startDemo();
+    it('expires the charge when nobody decides', () => {
+      const { simulator, printed } = waiting();
 
-      deck.dispatchEvent(new Event(enter));
-      vi.advanceTimersByTime(60_000);
-      expect(simulator.status()).toBe('pending');
-
-      deck.dispatchEvent(new Event(leave));
-      vi.advanceTimersByTime(1400 + 420 + 1400 + 760);
-      expect(simulator.settled()).toBe(true);
-    });
-
-    it('keeps the chosen ending after they leave', () => {
-      const { simulator, deck } = startDemo();
-
-      deck.dispatchEvent(new Event('pointerenter'));
-      simulator.settle('expired');
-      deck.dispatchEvent(new Event('pointerleave'));
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(30 * 60_000);
 
       expect(simulator.status()).toBe('expired');
+      expect(printed()).toContain('payment.expired');
     });
   });
 });

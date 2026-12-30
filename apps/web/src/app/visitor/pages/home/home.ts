@@ -1,22 +1,37 @@
-import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, afterNextRender, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { keepPlace } from '../../ui/keep-place';
 import { applyNightChrome } from '../../ui/night-chrome';
 import { ApiShowcase } from '../../ui/api-showcase/api-showcase';
 import { CardPile } from '../../ui/card-pile/card-pile';
 import { DisputeBalance } from '../../ui/dispute-balance/dispute-balance';
+import { OpeningLink } from '../../ui/opening-link/opening-link';
+import { OutLink } from '../../ui/out-link/out-link';
+import { PanelShot } from '../../ui/panel-shot/panel-shot';
 import { PaymentSimulator, SimStatus } from '../../ui/payment-simulator/payment-simulator';
 import { RiskDesk } from '../../ui/risk-desk/risk-desk';
 import { Scenario, ScenarioList } from '../../ui/scenario-list/scenario-list';
-import { ScrollWords } from '../../ui/scroll-words/scroll-words';
+import { SectionHref } from '../../ui/section-href';
+import { Seen } from '../../ui/seen';
 import { SiteFooter } from '../../ui/site-footer/site-footer';
-import { EVENT_EXAMPLES, REPLAY_SAMPLE, excerpt } from '../../domain/api-examples';
+import { SiteNav } from '../../ui/site-nav/site-nav';
+import { StartLink } from '../../ui/start-link/start-link';
+import { StuckNotice } from '../../ui/stuck-notice/stuck-notice';
+import { wayIn } from '../../ui/way-in';
+import {
+  EVENT_EXAMPLES,
+  NODE_NEEDED,
+  REPLAY_CALL,
+  REPLAY_SAMPLE,
+  SIMULATE_CALLS,
+  TEST_DOCUMENT,
+  excerpt,
+} from '../../domain/api-examples';
+import { BUYER_SCREENS } from '../../domain/buyer-screens';
 import { LINKS } from '../../domain/links';
-import { MOODS, blobPath } from '../../motion/blob';
-import { Magnetic } from '../../motion/magnetic';
 
 /** A página toma a cor do desfecho escolhido no simulador. */
 const ACCENTS: Record<SimStatus, string> = {
-  idle: 'var(--color-bone)',
   pending: 'var(--color-bone)',
   confirmed: 'var(--color-ok-bright)',
   failed: 'var(--color-bad-bright)',
@@ -25,43 +40,48 @@ const ACCENTS: Record<SimStatus, string> = {
 
 /** A última linha do título: como a cobrança terminou, ou a promessa enquanto não termina. */
 const ENDINGS: Record<SimStatus, string> = {
-  idle: 'como você mandar.',
   pending: 'como você mandar.',
   confirmed: 'confirmado.',
-  failed: 'recusado.',
+  failed: 'em falha.',
   expired: 'expirado.',
 };
 
-/** Para onde cada letra de "Quebre" voa no hover: [x, y, giro]. */
+/** Onde cada letra de "Quebre" para depois que a palavra se quebra: [x, y, giro], em em e graus. */
 const SHARDS: readonly (readonly [number, number, number])[] = [
-  [-8, -16, -14],
-  [5, 12, 10],
-  [-4, -22, -7],
-  [9, 8, 16],
-  [-12, 14, -11],
-  [6, -12, 8],
+  [-0.04, -0.05, -9],
+  [0.01, 0.07, 6],
+  [0.02, -0.1, -8],
+  [0.05, 0.05, 9],
+  [0.08, -0.07, -7],
+  [0.1, 0.08, 13],
 ];
 
 @Component({
   selector: 'app-home',
   imports: [
     RouterLink,
-    Magnetic,
     ApiShowcase,
     CardPile,
     DisputeBalance,
+    OpeningLink,
+    OutLink,
+    PanelShot,
     PaymentSimulator,
     RiskDesk,
     ScenarioList,
-    ScrollWords,
+    SectionHref,
+    Seen,
     SiteFooter,
+    SiteNav,
+    StartLink,
+    StuckNotice,
   ],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home {
   // ── Estado que pinta a página ─────────────────────────────────────────────
-  protected readonly status = signal<SimStatus>('idle');
+  protected readonly status = signal<SimStatus>('pending');
   protected readonly accent = computed(() => ACCENTS[this.status()]);
   protected readonly ending = computed(() => ENDINGS[this.status()]);
   protected readonly endingWords = computed(() =>
@@ -74,105 +94,72 @@ export class Home {
     text.split(' '),
   );
 
-  // ── Navegação ─────────────────────────────────────────────────────────────
-  protected readonly scrolled = signal(false);
-  protected readonly navHidden = signal(false);
-  protected readonly menuOpen = signal(false);
-
   protected readonly navLinks = [
-    { href: '#simulador', label: 'Simulador' },
-    { href: '#cenarios', label: 'Cenários' },
-    { href: '#cartao', label: 'Cartão' },
-    { href: '#disputa', label: 'Disputa' },
-    { href: '#mesa', label: 'Mesa' },
-    { href: '#api', label: 'API' },
+    { id: 'cenarios', label: 'Cenários' },
+    { id: 'cartao', label: 'Cartão' },
+    { id: 'disputa', label: 'Disputa' },
+    { id: 'mesa', label: 'Operador' },
+    { id: 'api', label: 'API' },
   ] as const;
   protected readonly links = LINKS;
-
-  /** A marca: um organismo pequeno, parado, na cor da página. */
-  protected readonly mark = blobPath(MOODS.confirmed, 0.8, 11);
+  protected readonly way = wayIn();
+  protected readonly testDocument = TEST_DOCUMENT;
+  protected readonly node = NODE_NEEDED;
 
   // ── Conteúdo ──────────────────────────────────────────────────────────────
   protected readonly lead = ['Todo', 'pagamento', 'termina'];
 
-  protected readonly manifesto =
-    'HockPay é um gateway de pagamento *simulado.* Você cria a cobrança, no Pix ou no cartão, e ' +
-    'escolhe o final: *confirmada,* *recusada* ou *expirada.* Webhook, taxa e saldo reagem. ' +
-    'O dinheiro é que *não* *existe.*';
-
-  /** No manifesto, cada final tem a cor que ele dá à página. */
-  protected readonly manifestoTones = {
-    confirmada: 'ok',
-    recusada: 'bad',
-    expirada: 'warn',
-  } as const;
-
   protected readonly scenarios: readonly Scenario[] = [
     {
-      action: 'confirm',
       state: 'Confirmado',
       tone: 'ok',
-      event: EVENT_EXAMPLES.confirmed.type,
-      validates: 'Liberação de acesso, recibo, saldo e fechamento do pedido.',
-      payload: excerpt(EVENT_EXAMPLES.confirmed),
+      asks: 'O pedido é liberado, e uma vez só?',
+      sent: { label: 'Você chama', code: SIMULATE_CALLS.confirmed },
+      seen: BUYER_SCREENS.confirmed,
+      got: { label: 'Chega no seu webhook', code: excerpt(EVENT_EXAMPLES.confirmed) },
     },
     {
-      action: 'fail',
-      state: 'Recusado',
+      state: 'Falhou',
       tone: 'bad',
-      event: EVENT_EXAMPLES.failed.type,
-      validates: 'Mensagem de erro, nova tentativa e carrinho intacto.',
-      payload: excerpt(EVENT_EXAMPLES.failed),
+      asks: 'O pedido continua aberto para outra tentativa?',
+      sent: { label: 'Você chama', code: SIMULATE_CALLS.failed },
+      seen: BUYER_SCREENS.failed,
+      got: { label: 'Chega no seu webhook', code: excerpt(EVENT_EXAMPLES.failed) },
     },
     {
-      action: 'expire',
       state: 'Expirado',
       tone: 'warn',
-      event: EVENT_EXAMPLES.expired.type,
-      validates: 'Timer, tela de expiração e geração de uma nova cobrança.',
-      payload: excerpt(EVENT_EXAMPLES.expired),
+      asks: 'O item volta para o estoque?',
+      sent: { label: 'Você chama', code: SIMULATE_CALLS.expired },
+      seen: BUYER_SCREENS.expired,
+      got: { label: 'Chega no seu webhook', code: excerpt(EVENT_EXAMPLES.expired) },
     },
     {
-      action: 'replay',
-      state: 'Idempotente',
+      state: 'Repetido',
       tone: 'neutral',
-      event: 'nenhum evento novo',
-      validates: 'Mesma Idempotency-Key devolve o mesmo Payment, nunca dois.',
-      payload: REPLAY_SAMPLE,
+      asks: 'Dois cliques em pagar criam uma cobrança só?',
+      sent: { label: 'Você chama de novo, com a mesma Idempotency-Key', code: REPLAY_CALL },
+      got: { label: 'Volta a mesma resposta, e nenhum webhook', code: REPLAY_SAMPLE },
     },
   ];
 
   protected readonly shards = Array.from('Quebre', (ch, i) => ({
     ch,
-    x: `${SHARDS[i][0]}px`,
-    y: `${SHARDS[i][1]}px`,
+    x: `${SHARDS[i][0]}em`,
+    y: `${SHARDS[i][1]}em`,
     r: `${SHARDS[i][2]}deg`,
   }));
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    let lastY = 0;
-
-    const onScroll = () => {
-      const y = window.scrollY;
-      this.scrolled.set(y > 12);
-      if (Math.abs(y - lastY) > 6) {
-        this.navHidden.set(y > lastY && y > 160 && !this.menuOpen());
-        lastY = y;
-      }
-    };
-
     applyNightChrome();
-
-    afterNextRender(() => {
-      onScroll();
-      window.addEventListener('scroll', onScroll, { passive: true });
-    });
-
-    destroyRef.onDestroy(() => window.removeEventListener('scroll', onScroll));
+    keepPlace();
+    afterNextRender(() => fetchEntryScreens());
   }
+}
 
-  protected toggleMenu(): void {
-    this.menuOpen.update((open) => !open);
-  }
+/** Login and register come along once the page is up: the click finds them here, network or not. */
+function fetchEntryScreens(): void {
+  setTimeout(() => {
+    void Promise.allSettled([import('../login/login'), import('../register/register')]);
+  }, 1500);
 }

@@ -1,0 +1,38 @@
+.notice {
+  --lp-link: var(--color-night);
+  --lp-focus: var(--color-night);
+  --gutter: clamp(1.25rem, 3vw, 2.5rem);
+  position: fixed;
+  inset: auto var(--gutter) 1.2rem;
+  z-index: 80;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: 0.5rem 1.4rem;
+  border-radius: 14px;
+  background: var(--color-bad-bright);
+  color: var(--color-night);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  /* Um anel da cor da página: ele se destaca também da mancha vermelha. */
+  box-shadow: 0 0 0 3px var(--color-night);
+}
+
+.notice.is-back {
+  background: var(--color-ok-bright);
+}
+
+.notice p {
+  flex: 1 1 16rem;
+  padding-block: 0.5rem;
+}
+
+/* No celular, embaixo é onde estão os botões do topo e do fim da página. */
+@media (max-width: 47.49em) {
+  .notice {
+    inset-block: 5.4rem auto;
+  }
+}

@@ -14,11 +14,9 @@ import { lucideChevronLeft } from '@ng-icons/lucide';
  *     </ng-container>
  *   </adm-page-header>
  *
- * O irmão do lojista (`shared/ui/page-header`) põe o título em `--font-display`,
- * uma serifa — é a voz da marca, e ela está certa numa tela que alguém escolhe
- * visitar. Aqui o título é sans, 17px, semibold: quem lê esta tela não está
- * sendo convencido de nada, está trabalhando, e uma serifa de 34px só empurra a
- * primeira linha da tabela para baixo da dobra.
+ * O título é sans, 17px, semibold: quem lê esta tela não está sendo convencido
+ * de nada, está trabalhando, e um título de 34px só empurra a primeira linha da
+ * tabela para baixo da dobra.
  */
 @Component({
   selector: 'adm-page-header',

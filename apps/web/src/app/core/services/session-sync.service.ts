@@ -26,6 +26,9 @@ export class SessionSyncService implements OnDestroy {
     if (this.channel) {
       this.channel.onmessage = (event: MessageEvent<{ target?: SessionChangeTarget }>) => {
         const target = event.data?.target;
+        // A página inicial não mostra nada da sessão, e quem entra por outra aba deixou
+        // aberta nesta a lista de passos: recarregar só tiraria a pessoa de lá.
+        if (location.pathname === '/') return;
         if (target === '/dashboard' || target === '/login') {
           this.reload(target);
         }

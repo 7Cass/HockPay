@@ -1,57 +1,13 @@
-<div class="page" [style.--accent]="accent()">
-  <!-- ─── Nav ──────────────────────────────────────────────────────────── -->
-  <header class="nav" [class.is-stuck]="scrolled()" [class.is-hidden]="navHidden()">
-    <div class="nav-bar">
-      <a href="#top" class="brand" aria-label="HockPay, início">
-        <svg class="brand-mark" viewBox="-14 -14 28 28" aria-hidden="true">
-          <path [attr.d]="mark" />
-        </svg>
-        <span class="brand-word">hockpay</span>
-        <span class="brand-tag">test</span>
-      </a>
+<div class="page lp-page" [style.--accent]="accent()">
+  <app-site-nav [links]="navLinks" [offer]="ctas" />
 
-      <nav class="nav-links" aria-label="Seções">
-        @for (link of navLinks; track link.href) {
-          <a [href]="link.href" class="lp-roll" [attr.data-text]="link.label">
-            <span>{{ link.label }}</span>
-          </a>
-        }
-      </nav>
-
-      <div class="nav-actions">
-        <a routerLink="/login" class="lp-roll nav-login" data-text="Entrar"><span>Entrar</span></a>
-        <a routerLink="/register" class="lp-pill" appMagnetic>Criar conta</a>
-        <button
-          type="button"
-          class="burger"
-          [attr.aria-expanded]="menuOpen()"
-          [attr.aria-label]="menuOpen() ? 'Fechar menu' : 'Abrir menu'"
-          (click)="toggleMenu()"
-        >
-          <span></span><span></span>
-        </button>
-      </div>
-    </div>
-
-    @if (menuOpen()) {
-      <nav class="sheet" aria-label="Menu">
-        @for (link of navLinks; track link.href; let i = $index) {
-          <a [href]="link.href" class="sheet-link" [style.--i]="i" (click)="toggleMenu()">{{
-            link.label
-          }}</a>
-        }
-        <a routerLink="/login" class="sheet-login">Entrar</a>
-      </nav>
-    }
-  </header>
-
-  <main id="top">
+  <main id="top" tabindex="-1">
     <!-- ─── Hero ───────────────────────────────────────────────────────── -->
     <section class="hero">
-      <!-- O título mora dentro do palco (projetado na área `copy`), ao lado do
-           organismo cuja cor e desfecho ele repete. -->
-      <app-payment-simulator id="simulador" class="hero-stage" (statusChange)="status.set($event)">
-        <h1 class="headline" [attr.aria-label]="'Todo pagamento termina ' + ending()">
+      <!-- O título mora dentro do palco: a última linha dele é o que as escolhas
+           mudam. O nome fica parado para quem ouve a página. -->
+      <app-payment-simulator class="hero-stage" (statusChange)="status.set($event)">
+        <h1 class="headline" aria-label="Todo pagamento termina como você mandar.">
           <span class="lead" aria-hidden="true">
             @for (word of lead; track word; let i = $index) {
               <span class="line-mask"
@@ -65,7 +21,7 @@
             @for (words of endingRooms; track $index) {
               <span class="ending-room">
                 @for (word of words; track $index) {
-                  <span class="word">{{ word }}</span>
+                  <span class="word">{{ word }}</span>&ngsp;
                 }
               </span>
             }
@@ -74,49 +30,92 @@
                 <span class="word">
                   @for (ch of word; track $index) {
                     <span class="ch" [style.--i]="w * 4 + $index">{{ ch }}</span>
-                  }
-                </span>
+                  }</span
+                >&ngsp;
               }
             </span>
           </span>
         </h1>
 
+        <p class="hero-lede">
+          Gateway de pagamento simulado, sem contrato com ninguém. Escolha o final e veja o que a
+          sua aplicação recebe.
+        </p>
+
         <div class="hero-foot">
-          <p class="hero-lede">
-            Crie a cobrança, escolha o final e veja sua aplicação reagir. Webhook, idempotência e
-            ledger de verdade — dinheiro nenhum.
-          </p>
-          <div class="hero-ctas">
-            <a routerLink="/register" class="lp-pill lp-pill-lg" appMagnetic>
-              Criar minha sandbox <span class="pill-arrow" aria-hidden="true">→</span>
-            </a>
-            <a href="#api" class="lp-roll" data-text="Ver a API"><span>Ver a API</span></a>
+          <div #ctas class="hero-ctas">
+            <app-start-link size="lp-pill-lg" />
+            <!-- Quando o botão já leva aos passos da API, o segundo leva a outro lugar. -->
+            @if (way() === 'bring-up' || way() === 'elsewhere') {
+              <a [href]="'cenarios' | section" class="lp-link">Ver os cenários</a>
+            } @else {
+              <a [href]="'api' | section" class="lp-link">Ver a API</a>
+            }
           </div>
-          <p class="hero-ask">
-            Simulador de gateway, para quem desenvolve. O cadastro pede nome, e-mail, CPF ou CNPJ e
-            senha.
-          </p>
+          <div class="hero-ask">
+            <p>
+              O HockPay é grátis, de
+              <a [href]="links.repo" class="lp-in" appOut>código aberto</a> e roda no seu
+              computador.
+            </p>
+            @if (way() === 'elsewhere') {
+              <p>Precisa de Node {{ node }} ou mais novo, pnpm 9 e Docker.</p>
+            } @else {
+              <!-- As duas frases ocupam o mesmo lugar: a resposta da API chega com a página já
+                   aberta, e nada anda quando ela troca uma pela outra. -->
+              <div class="either">
+                <p [class.is-away]="way() === 'bring-up'">
+                  @if (way() === 'panel') {
+                    Você já entrou neste navegador.
+                  } @else {
+                    A sandbox é a sua conta de teste. No cadastro, use um CPF de teste, como
+                    {{ testDocument }}.
+                  }
+                </p>
+                <p [class.is-away]="way() !== 'bring-up'">
+                  A API não está no ar: primeiro, suba o projeto.
+                </p>
+              </div>
+            }
+          </div>
         </div>
       </app-payment-simulator>
     </section>
 
     <!-- ─── Manifesto ──────────────────────────────────────────────────── -->
     <section class="section">
-      <app-scroll-words class="manifesto" [text]="manifesto" [tones]="manifestoTones" />
+      <p class="manifesto">
+        O HockPay tem loja, chave, cobrança,
+        <a [href]="'cenarios' | section" class="lp-in">checkout hospedado</a>,
+        <a [href]="'sem-codigo' | section" class="lp-in">link de pagamento</a>, webhook assinado,
+        taxa, saldo, disputa e saque.
+        <span class="manifesto-end">Só não tem <span class="lp-hollow">dinheiro.</span></span>
+      </p>
+      <p class="lp-lede beyond">
+        Um cartão de teste abre a <a [href]="'disputa' | section" class="lp-in">disputa</a> sozinho,
+        dois minutos depois da compra. E a
+        <a [href]="'mesa' | section" class="lp-in">mesa de quem opera</a> o gateway também é sua.
+      </p>
+      <app-panel-shot />
     </section>
 
     <!-- ─── Cenários ───────────────────────────────────────────────────── -->
     <section id="cenarios" class="section">
       <div class="section-head">
-        <h2 class="lp-h2">
-          Os finais que quebram checkout, <span class="lp-soft">sob demanda.</span>
-        </h2>
+        <h2 class="lp-h2 lp-h2-quiet">Os cenários que quebram checkout, sob demanda.</h2>
         <p class="lp-lede">
-          Cada final manda um webhook assinado para a sua aplicação. Você vê como ela reage antes
-          que um cliente veja.
+          Cada um faz uma pergunta à sua aplicação. Abra e veja a tela do comprador, no checkout
+          hospedado, e o webhook, o aviso que a sua aplicação recebe.
         </p>
       </div>
       <app-scenario-list [scenarios]="scenarios" />
+      <section id="sem-codigo" class="no-code">
+        <p class="lp-lede">
+          Sem escrever código também dá: no painel, crie um link de pagamento e aperte
+          <b>Simular pagamento</b> ou <b>Simular falha</b>.
+        </p>
+        <app-start-link />
+      </section>
     </section>
 
     <!-- ─── O que só o HockPay tem: cartão, disputa e mesa ─────────────── -->
@@ -125,7 +124,7 @@
     </section>
 
     <section id="disputa" class="band">
-      <app-dispute-balance />
+      <app-dispute-balance><app-start-link /></app-dispute-balance>
     </section>
 
     <section id="mesa">
@@ -140,7 +139,7 @@
     <!-- ─── CTA ────────────────────────────────────────────────────────── -->
     <section class="section">
       <h2 class="cta-title">
-        <span class="break">
+        <span class="break" appSeen>
           <span class="sr-only">Quebre</span>
           @for (shard of shards; track $index) {
             <span
@@ -156,32 +155,27 @@
         seu checkout <span class="lp-soft">de propósito.</span>
       </h2>
 
-      <div class="cta-foot">
-        <div class="cta-ctas">
-          <a routerLink="/register" class="lp-pill cta-pill" appMagnetic="0.15">
-            Criar minha sandbox <span class="pill-arrow" aria-hidden="true">→</span>
-          </a>
-          <a routerLink="/login" class="lp-link">Já tenho conta</a>
-        </div>
-
-        <div class="cta-text">
-          <p class="lp-lede">
-            É melhor descobrir o comportamento estranho no seu simulador do que no extrato de um
-            cliente. O CPF ou CNPJ do cadastro pode ser de teste: só os dígitos são conferidos.
-          </p>
-          <p class="cta-links">
-            <a [href]="links.events" class="lp-link" target="_blank" rel="noopener"
-              >Eventos e webhooks</a
-            >
-            <a [href]="links.repo" class="lp-link" target="_blank" rel="noopener"
-              >Código no GitHub</a
-            >
-          </p>
-        </div>
+      <p class="cta-why">
+        É melhor descobrir o comportamento estranho no seu simulador do&nbsp;que no extrato de um
+        cliente.
+      </p>
+      <div class="cta-ctas">
+        <app-start-link size="lp-pill-xl" after />
+        @if (way() === 'sign-up') {
+          <a routerLink="/login" class="lp-link" appOpening>Entrar</a>
+        }
       </div>
+      @if (way() === 'sign-up') {
+        <p class="lp-lede">
+          O CPF ou CNPJ do cadastro pode ser de teste: conferimos se o número é válido, não de quem
+          ele é.
+        </p>
+      }
     </section>
   </main>
 
   <!-- ─── Footer ───────────────────────────────────────────────────────── -->
-  <app-site-footer [links]="navLinks" />
+  <app-site-footer />
+
+  <app-stuck-notice />
 </div>

@@ -1,27 +1,60 @@
-<ol class="rows" (pointermove)="follow($event)" (pointerleave)="active.set(-1)">
-  @for (row of scenarios(); track row.action; let i = $index) {
-    <li
-      class="row"
-      [attr.data-tone]="row.tone"
-      [class.is-active]="active() === i"
-      (pointerenter)="active.set(i)"
-    >
-      <span class="n">0{{ i + 1 }}</span>
-      <span class="state">{{ row.state }}</span>
-      <span class="action">{{ row.action }}()</span>
-      <span class="detail">
-        <span class="event">{{ row.event }}</span>
-        {{ row.validates }}
-      </span>
+<ul class="rows">
+  @for (row of scenarios(); track row.state; let i = $index) {
+    <li class="row" [id]="'cenario-' + i" [attr.data-tone]="row.tone" [class.is-open]="isOpen(i)">
+      <h3>
+        <button
+          type="button"
+          class="head"
+          [attr.aria-expanded]="isOpen(i)"
+          [attr.aria-controls]="'gaveta-' + i"
+          (click)="toggle(i)"
+        >
+          <span class="state">{{ row.state }}</span>
+          <span class="asks">{{ row.asks }}</span>
+          <svg class="sign" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h16" />
+            <path class="sign-bar" d="M12 4v16" />
+          </svg>
+        </button>
+      </h3>
+
+      <div class="drawer" [id]="'gaveta-' + i" [inert]="!isOpen(i)">
+        <div class="drawer-in">
+          <div class="parts" [class.has-screen]="row.seen">
+            <div class="sent">
+              <p class="what">{{ row.sent.label }}</p>
+              <pre class="lp-code">{{ row.sent.code }}</pre>
+            </div>
+            @if (row.seen; as seen) {
+              <figure class="seen">
+                <figcaption class="what">O comprador vê, no checkout hospedado</figcaption>
+                <picture>
+                  <source
+                    media="(max-width: 34.99em), (min-width: 56.25em) and (max-width: 77.49em)"
+                    [srcset]="seen.file + '-celular.webp 3x'"
+                    width="326"
+                    [attr.height]="seen.tall"
+                  />
+                  <img
+                    class="screen"
+                    [src]="seen.file + '.webp'"
+                    [srcset]="seen.file + '.webp 2x'"
+                    width="512"
+                    height="345"
+                    loading="lazy"
+                    decoding="async"
+                    [alt]="seen.title + ' ' + seen.text"
+                  />
+                </picture>
+              </figure>
+            }
+            <div class="got">
+              <p class="what">{{ row.got.label }}</p>
+              <pre class="lp-code">{{ row.got.code }}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
     </li>
   }
-</ol>
-
-<div #peek class="peek" [class.is-on]="active() >= 0" aria-hidden="true">
-  @if (current(); as row) {
-    <p class="peek-head" [attr.data-tone]="row.tone">
-      <span class="peek-dot"></span>{{ row.event }}
-    </p>
-    <pre class="peek-code">{{ row.payload }}</pre>
-  }
-</div>
+</ul>

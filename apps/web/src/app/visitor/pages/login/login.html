@@ -2,19 +2,29 @@
   {{ justCreated() ? '(201) conta criada' : '(test) entrar' }}
 </p>
 
-<h1 [appReveal]="60" class="au-title">De volta ao <span class="au-soft">laboratório.</span></h1>
+<h1 [appReveal]="60" class="au-title" tabindex="-1">
+  De volta ao <span class="au-soft">laboratório.</span>
+</h1>
 
 <p [appReveal]="110" class="au-lede">
   @if (justCreated()) {
-    Sua sandbox está pronta. Entre com a senha que você acabou de criar.
+    Sua conta está pronta. Entre com a senha que você acabou de criar e dê um nome à primeira loja.
+  } @else if (ended()) {
+    Sua sessão terminou. Entre de novo para abrir o painel.
   } @else {
-    Entre para abrir seu dashboard, suas chaves e a fila de webhooks.
+    Entre para abrir o painel, as suas chaves e a fila de webhooks.
   }
 </p>
 
-<form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="au-form" novalidate>
+@if (apiUp() === false) {
+  <p class="au-failure" role="alert">{{ silent }}</p>
+}
+
+<form #form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="au-form" novalidate>
   <div [appReveal]="160" class="au-field" [class.is-invalid]="showError('email')">
-    <label class="au-label" for="email"><span class="au-n">01</span>E-mail</label>
+    <label class="au-label" for="email"
+      ><span class="au-n" aria-hidden="true">01</span>E-mail</label
+    >
     <div class="au-control">
       <input
         id="email"
@@ -22,7 +32,7 @@
         type="email"
         formControlName="email"
         placeholder="voce@empresa.com"
-        autocomplete="email"
+        autocomplete="username"
         autocapitalize="none"
         autocorrect="off"
         spellcheck="false"
@@ -36,7 +46,9 @@
   </div>
 
   <div [appReveal]="200" class="au-field" [class.is-invalid]="showError('password')">
-    <label class="au-label" for="password"><span class="au-n">02</span>Senha</label>
+    <label class="au-label" for="password"
+      ><span class="au-n" aria-hidden="true">02</span>Senha</label
+    >
     <div class="au-control">
       <input
         id="password"
@@ -57,7 +69,7 @@
   </div>
 
   <div [appReveal]="240" class="au-actions">
-    <button type="submit" class="au-submit" [disabled]="isLoading()">
+    <button type="submit" class="au-submit" [attr.aria-disabled]="isLoading()">
       <span>{{ isLoading() ? 'Entrando…' : 'Entrar' }}</span>
       <span class="au-submit-icon" aria-hidden="true">
         @if (isLoading()) {
@@ -75,9 +87,11 @@
 
 <p [appReveal]="290" class="au-switch">
   Ainda não tem conta?
-  <a routerLink="/register" class="lp-roll au-roll" data-text="Criar minha sandbox">
-    <span>Criar minha sandbox</span>
+  <a routerLink="/register" class="lp-roll au-roll" data-text="Criar sandbox">
+    <span>Criar sandbox</span>
   </a>
 </p>
 
-<p [appReveal]="320" class="au-fine">suas chaves TEST continuam onde você deixou</p>
+@if (!justCreated()) {
+  <p [appReveal]="320" class="au-fine">suas chaves TEST continuam onde você deixou</p>
+}
