@@ -360,7 +360,7 @@ export function CheckoutPage({ initialSession, token }: CheckoutPageProps) {
               </>
             ) : (
               <p className="text-gray-600 mb-4">
-                Pagamento simulado registrado. Nenhum e-mail ou Pix real e enviado.
+                Pagamento simulado registrado. Nenhum e-mail ou Pix real é enviado.
               </p>
             )}
             {isRedirecting && (
