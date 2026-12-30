@@ -1,11 +1,11 @@
-# Catalogo de eventos
+# Catálogo de eventos
 
-<!-- Arquivo gerado. Nao edite a mao: mude `EVENT_CATALOG` em
+<!-- Arquivo gerado. Não edite à mão: mude `EVENT_CATALOG` em
 `packages/core/src/domain/constants/event-catalog.ts` (ou os exemplos em
 `event-catalog-examples.ts`) e rode `pnpm docs:events`. -->
 
-Este e o contrato externo dos webhooks do Hockpay. Todo evento assinavel nasce
-no outbox, e entregue pelo worker e chega no endpoint do lojista dentro do
+Este é o contrato externo dos webhooks do Hockpay. Todo evento assinável nasce
+no outbox, é entregue pelo worker e chega no endpoint do lojista dentro do
 mesmo envelope.
 
 ## Envelope
@@ -24,27 +24,27 @@ mesmo envelope.
 
 | Campo | Significado |
 | --- | --- |
-| `id` | Id do evento no outbox. Estavel entre retries: use para deduplicar. |
+| `id` | Id do evento no outbox. Estável entre retries: use para deduplicar. |
 | `type` | Tipo do evento, um dos listados abaixo. |
-| `version` | Versao do contrato **deste tipo**, congelada quando o evento foi produzido. |
-| `created_at` | Quando o evento nasceu, nao quando foi entregue. |
+| `version` | Versão do contrato **deste tipo**, congelada quando o evento foi produzido. |
+| `created_at` | Quando o evento nasceu, não quando foi entregue. |
 | `data` | O objeto do agregado. `storeId` sempre presente. |
 
 ### Sobre `version`
 
-A versao e por tipo, nao global: `payment.confirmed` pode estar em v2 enquanto
-`withdrawal.created` segue em v1. Ela e gravada junto com o evento, entao uma
-reentrega feita meses depois — inclusive a partir da DLQ — chega com a versao
-sob a qual o evento nasceu, e nao com a versao que o codigo tem hoje.
+A versão é por tipo, não global: `payment.confirmed` pode estar em v2 enquanto
+`withdrawal.created` segue em v1. Ela é gravada junto com o evento, então uma
+reentrega feita meses depois — inclusive a partir da DLQ — chega com a versão
+sob a qual o evento nasceu, e não com a versão que o código tem hoje.
 
-A versao sobe quando a forma de `data` muda de um jeito que quebra quem ja
+A versão sobe quando a forma de `data` muda de um jeito que quebra quem já
 consome: campo removido, renomeado, ou com o tipo trocado. Campo novo e
-opcional nao sobe versao — trate `data` como aberto para extensao.
+opcional não sobe versão — trate `data` como aberto para extensão.
 
-## Metodo e cartao
+## Método e cartão
 
-Todo evento `payment.*` traz `paymentMethod`: `PIX` ou `CREDIT_CARD`. No cartao,
-`card` traz so a Bandeira, o final e a validade:
+Todo evento `payment.*` traz `paymentMethod`: `PIX` ou `CREDIT_CARD`. No cartão,
+`card` traz só a Bandeira, o final e a validade:
 
 ```json
 {
@@ -55,30 +55,30 @@ Todo evento `payment.*` traz `paymentMethod`: `PIX` ou `CREDIT_CARD`. No cartao,
 }
 ```
 
-O numero inteiro e o CVV nunca saem do Hockpay: nao sao gravados e nao entram em
-evento nenhum. O cartao nasce decidido, sem `pixCharge` e sem `expiresAt`: aprovado
+O número inteiro e o CVV nunca saem do Hockpay: não são gravados e não entram em
+evento nenhum. O cartão nasce decidido, sem `pixCharge` e sem `expiresAt`: aprovado
 sai `payment.confirmed`, recusado sai `payment.failed` com o motivo da Recusa em
-`failedReason` e o instante em `failedAt` (o exemplo de `payment.failed` abaixo e
-uma Recusa). Nao existe evento so de cartao.
+`failedReason` e o instante em `failedAt` (o exemplo de `payment.failed` abaixo é
+uma Recusa). Não existe evento só de cartão.
 
 Pagamento que nasceu no checkout hospedado traz `checkoutSessionId`. No checkout,
-um cartao recusado nao fecha a sessao: cada tentativa sai como `payment.failed`
-com o mesmo `checkoutSessionId`, e a que fecha (cartao aprovado ou Pix gerado) e a
-que a sessao aponta em `paymentId`.
+um cartão recusado não fecha a sessão: cada tentativa sai como `payment.failed`
+com o mesmo `checkoutSessionId`, e a que fecha (cartão aprovado ou Pix gerado) é a
+que a sessão aponta em `paymentId`.
 
-## Cabecalhos
+## Cabeçalhos
 
-| Cabecalho | Conteudo |
+| Cabeçalho | Conteúdo |
 | --- | --- |
 | `X-Hockpay-Signature` | `sha256=` e o HMAC-SHA256 da entrega, em hexadecimal: veja [Conferir a assinatura](#conferir-a-assinatura). |
-| `X-Hockpay-Timestamp` | Momento do envio em segundos unix (ex.: `1778846400`), o mesmo valor que entra na assinatura. Vale para entrega, reentrega manual e teste; rejeite valores longe do seu relogio (ex.: mais de 300 s) para barrar replay. |
+| `X-Hockpay-Timestamp` | Momento do envio em segundos unix (ex.: `1778846400`), o mesmo valor que entra na assinatura. Vale para entrega, reentrega manual e teste; rejeite valores longe do seu relógio (ex.: mais de 300 s) para barrar replay. |
 | `X-Hockpay-Webhook-Id` | Id da tentativa de entrega. |
 | `X-Request-ID` | Request que originou o evento, quando houver. |
 
 ## Conferir a assinatura
 
-O HMAC-SHA256 e calculado sobre tres coisas juntas, sem separador: o secret do
-webhook, o `X-Hockpay-Timestamp` e o corpo cru, como chegou. O mesmo secret e a
+O HMAC-SHA256 é calculado sobre três coisas juntas, sem separador: o secret do
+webhook, o `X-Hockpay-Timestamp` e o corpo cru, como chegou. O mesmo secret é a
 chave. Um corpo que passou por `JSON.parse` e voltou a ser texto pode ter mudado,
 e a conta deixa de bater.
 
@@ -106,25 +106,25 @@ export function isFromHockpay(headers, body) {
 
 ## Todos os eventos
 
-| Tipo | Versao | Agregado | O que aconteceu |
+| Tipo | Versão | Agregado | O que aconteceu |
 | --- | --- | --- | --- |
-| `payment.created` | v1 | `Payment` | Uma cobranca Pix foi criada e o QR code ja pode ser apresentado ao pagador. |
-| `payment.confirmed` | v1 | `Payment` | O pagamento foi confirmado e o valor liquido entrou no saldo pendente da loja. |
-| `payment.failed` | v1 | `Payment` | Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartao recusado com o motivo em `failedReason`. |
-| `payment.expired` | v1 | `Payment` | A cobranca expirou sem pagamento e nao aceita mais tentativas. |
-| `payment.released` | v1 | `Payment` | O valor saiu do saldo pendente e virou saldo disponivel para saque. |
+| `payment.created` | v1 | `Payment` | Uma cobrança Pix foi criada e o QR code já pode ser apresentado ao pagador. |
+| `payment.confirmed` | v1 | `Payment` | O pagamento foi confirmado e o valor líquido entrou no saldo pendente da loja. |
+| `payment.failed` | v1 | `Payment` | Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartão recusado com o motivo em `failedReason`. |
+| `payment.expired` | v1 | `Payment` | A cobrança expirou sem pagamento e não aceita mais tentativas. |
+| `payment.released` | v1 | `Payment` | O valor saiu do saldo pendente e virou saldo disponível para saque. |
 | `payment.refunded` | v1 | `Payment` | O pagamento foi estornado, total ou parcialmente. |
-| `payment_link.created` | v1 | `PaymentLink` | Um Payment Link foi criado e ja pode ser compartilhado. |
-| `payment_link.paid` | v1 | `PaymentLink` | Um Payment Link foi pago e esta fechado. |
+| `payment_link.created` | v1 | `PaymentLink` | Um Payment Link foi criado e já pode ser compartilhado. |
+| `payment_link.paid` | v1 | `PaymentLink` | Um Payment Link foi pago e está fechado. |
 | `payment_link.expired` | v1 | `PaymentLink` | Um Payment Link expirou sem ser pago. |
 | `payment_link.cancelled` | v1 | `PaymentLink` | Um Payment Link foi cancelado pelo lojista antes de ser pago. |
 | `withdrawal.created` | v1 | `Withdrawal` | Um saque foi solicitado e o valor ficou reservado no saldo da loja. |
 | `withdrawal.processing` | v1 | `Withdrawal` | O saque entrou em processamento. |
-| `withdrawal.completed` | v1 | `Withdrawal` | O saque foi concluido e o valor saiu do saldo da loja. |
-| `withdrawal.failed` | v1 | `Withdrawal` | O saque falhou e o valor reservado voltou para o saldo disponivel. |
-| `dispute.opened` | v1 | `Dispute` | O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada. |
-| `dispute.evidence_submitted` | v1 | `Dispute` | A loja respondeu a Disputa com a Evidencia, e a decisao agora e de outro. |
-| `dispute.won` | v1 | `Dispute` | A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta. |
+| `withdrawal.completed` | v1 | `Withdrawal` | O saque foi concluído e o valor saiu do saldo da loja. |
+| `withdrawal.failed` | v1 | `Withdrawal` | O saque falhou e o valor reservado voltou para o saldo disponível. |
+| `dispute.opened` | v1 | `Dispute` | O emissor contestou um pagamento de cartão: o valor não estornado ficou bloqueado e a Tarifa de Disputa foi cobrada. |
+| `dispute.evidence_submitted` | v1 | `Dispute` | A loja respondeu à Disputa com a Evidência, e a decisão agora é de outro. |
+| `dispute.won` | v1 | `Dispute` | A loja ganhou a Disputa: o valor bloqueado voltou ao disponível. A tarifa não volta. |
 | `dispute.lost` | v1 | `Dispute` | A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam. |
 
 ## Payment
@@ -133,9 +133,9 @@ export function isFromHockpay(headers, body) {
 
 **v1** · agregado `Payment`
 
-Uma cobranca Pix foi criada e o QR code ja pode ser apresentado ao pagador.
+Uma cobrança Pix foi criada e o QR code já pode ser apresentado ao pagador.
 
-_Quando:_ Na criacao do pagamento Pix, seja por API, checkout session ou Payment Link. O cartao nao emite: ele nasce decidido e sai direto `payment.confirmed` ou `payment.failed`.
+_Quando:_ Na criação do pagamento Pix, seja por API, checkout session ou Payment Link. O cartão não emite: ele nasce decidido e sai direto `payment.confirmed` ou `payment.failed`.
 
 ```json
 {
@@ -188,9 +188,9 @@ _Quando:_ Na criacao do pagamento Pix, seja por API, checkout session ou Payment
 
 **v1** · agregado `Payment`
 
-O pagamento foi confirmado e o valor liquido entrou no saldo pendente da loja.
+O pagamento foi confirmado e o valor líquido entrou no saldo pendente da loja.
 
-_Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento no ledger. No cartao, na propria criacao, quando o Cartao de teste aprova.
+_Quando:_ Na liquidação da cobrança, junto da emissão do recibo e do lançamento no ledger. No cartão, na própria criação, quando o Cartão de teste aprova.
 
 ```json
 {
@@ -245,9 +245,9 @@ _Quando:_ Na liquidacao da cobranca, junto da emissao do recibo e do lancamento 
 
 **v1** · agregado `Payment`
 
-Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartao recusado com o motivo em `failedReason`.
+Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartão recusado com o motivo em `failedReason`.
 
-_Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou na propria criacao do cartao, quando o Cartao de teste recusa. Cada Recusa traz `failedReason` com o motivo (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`) e `failedAt`.
+_Quando:_ Quando a tentativa Pix é marcada como falha (simulação ou recusa), ou na própria criação do cartão, quando o Cartão de teste recusa. Cada Recusa traz `failedReason` com o motivo (`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`) e `failedAt`.
 
 ```json
 {
@@ -290,9 +290,9 @@ _Quando:_ Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou 
 
 **v1** · agregado `Payment`
 
-A cobranca expirou sem pagamento e nao aceita mais tentativas.
+A cobrança expirou sem pagamento e não aceita mais tentativas.
 
-_Quando:_ Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou pela primeira operacao que encontra o pagamento PENDING ja vencido: a confirmacao, `GET /payments/:id` e `GET /customer-history/customers/:customerExternalId/payments/:paymentId`. Todos expiram pelo mesmo caminho, na mesma transacao que trava o pagamento, entao o evento sai uma vez so, com o mesmo payload, seja qual for o caminho.
+_Quando:_ Pelo job de expiração no worker, pelo endpoint TEST de simulação, ou pela primeira operação que encontra o pagamento PENDING já vencido: a confirmação, `GET /payments/:id` e `GET /customer-history/customers/:customerExternalId/payments/:paymentId`. Todos expiram pelo mesmo caminho, na mesma transação que trava o pagamento, então o evento sai uma vez só, com o mesmo payload, seja qual for o caminho.
 
 ```json
 {
@@ -345,9 +345,9 @@ _Quando:_ Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou p
 
 **v1** · agregado `Payment`
 
-O valor saiu do saldo pendente e virou saldo disponivel para saque.
+O valor saiu do saldo pendente e virou saldo disponível para saque.
 
-_Quando:_ Na liberacao do repasse, apos o periodo de retencao.
+_Quando:_ Na liberação do repasse, após o período de retenção.
 
 ```json
 {
@@ -405,7 +405,7 @@ _Quando:_ Na liberacao do repasse, apos o periodo de retencao.
 
 O pagamento foi estornado, total ou parcialmente.
 
-_Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
+_Quando:_ Na conclusão do estorno, com o lançamento de débito já no ledger.
 
 ```json
 {
@@ -462,9 +462,9 @@ _Quando:_ Na conclusao do estorno, com o lancamento de debito ja no ledger.
 
 **v1** · agregado `PaymentLink`
 
-Um Payment Link foi criado e ja pode ser compartilhado.
+Um Payment Link foi criado e já pode ser compartilhado.
 
-_Quando:_ Na criacao do link, por API ou pelo dashboard — util para quem cria links fora do proprio backend.
+_Quando:_ Na criação do link, por API ou pelo dashboard — útil para quem cria links fora do próprio backend.
 
 ```json
 {
@@ -479,7 +479,7 @@ _Quando:_ Na criacao do link, por API ou pelo dashboard — util para quem cria 
     "currency": "BRL",
     "environment": "TEST",
     "title": "Camiseta Hockpay",
-    "description": "Tamanho P, entrega em 5 dias uteis",
+    "description": "Tamanho P, entrega em 5 dias úteis",
     "internal_reference": "pedido-4471",
     "checkout_url": "https://checkout.hockpay.dev/pay/9f2c1ba0e7d4",
     "pix_charge_id": "pch_4b1d77e0",
@@ -514,9 +514,9 @@ _Quando:_ Na criacao do link, por API ou pelo dashboard — util para quem cria 
 
 **v1** · agregado `PaymentLink`
 
-Um Payment Link foi pago e esta fechado.
+Um Payment Link foi pago e está fechado.
 
-_Quando:_ Na liquidacao da tentativa que confirmou o link, logo apos o `payment.confirmed` correspondente.
+_Quando:_ Na liquidação da tentativa que confirmou o link, logo após o `payment.confirmed` correspondente.
 
 ```json
 {
@@ -531,7 +531,7 @@ _Quando:_ Na liquidacao da tentativa que confirmou o link, logo apos o `payment.
     "currency": "BRL",
     "environment": "TEST",
     "title": "Camiseta Hockpay",
-    "description": "Tamanho P, entrega em 5 dias uteis",
+    "description": "Tamanho P, entrega em 5 dias úteis",
     "internal_reference": "pedido-4471",
     "checkout_url": "https://checkout.hockpay.dev/pay/9f2c1ba0e7d4",
     "pix_charge_id": "pch_4b1d77e0",
@@ -568,7 +568,7 @@ _Quando:_ Na liquidacao da tentativa que confirmou o link, logo apos o `payment.
 
 Um Payment Link expirou sem ser pago.
 
-_Quando:_ Quando a cobranca por tras do link expira: pelo job de expiracao, por simulacao TEST (expirar ou confirmar uma tentativa vencida), pela leitura de uma tentativa vencida (as mesmas de `payment.expired`) ou quando o pagar/falhar publico do link encontra a cobranca vencida -- neste ultimo caso mesmo sem nenhuma tentativa. Atencao: o job varre `Payment`, nao `PaymentLink` -- um link que venceu sem nenhuma tentativa e sem ninguem chamar pagar/falhar depois aparece como EXPIRED na leitura, mas nao produz este evento. Enquanto o status do link for derivado e nao houver varredura por link, conte com a leitura para esse caso.
+_Quando:_ Quando a cobrança por trás do link expira: pelo job de expiração, por simulação TEST (expirar ou confirmar uma tentativa vencida), pela leitura de uma tentativa vencida (as mesmas de `payment.expired`) ou quando o pagar/falhar público do link encontra a cobrança vencida -- neste último caso mesmo sem nenhuma tentativa. Atenção: o job varre `Payment`, não `PaymentLink` -- um link que venceu sem nenhuma tentativa e sem ninguém chamar pagar/falhar depois aparece como EXPIRED na leitura, mas não produz este evento. Enquanto o status do link for derivado e não houver varredura por link, conte com a leitura para esse caso.
 
 ```json
 {
@@ -583,7 +583,7 @@ _Quando:_ Quando a cobranca por tras do link expira: pelo job de expiracao, por 
     "currency": "BRL",
     "environment": "TEST",
     "title": "Camiseta Hockpay",
-    "description": "Tamanho P, entrega em 5 dias uteis",
+    "description": "Tamanho P, entrega em 5 dias úteis",
     "internal_reference": "pedido-4471",
     "checkout_url": "https://checkout.hockpay.dev/pay/9f2c1ba0e7d4",
     "pix_charge_id": "pch_4b1d77e0",
@@ -620,7 +620,7 @@ _Quando:_ Quando a cobranca por tras do link expira: pelo job de expiracao, por 
 
 Um Payment Link foi cancelado pelo lojista antes de ser pago.
 
-_Quando:_ No cancelamento do link, que tambem cancela a cobranca aberta. Sai uma vez por link: cancelar de novo, ou cancelar um link cuja cobranca ja expirou, e no-op e nao emite.
+_Quando:_ No cancelamento do link, que também cancela a cobrança aberta. Sai uma vez por link: cancelar de novo, ou cancelar um link cuja cobrança já expirou, é no-op e não emite.
 
 ```json
 {
@@ -635,7 +635,7 @@ _Quando:_ No cancelamento do link, que tambem cancela a cobranca aberta. Sai uma
     "currency": "BRL",
     "environment": "TEST",
     "title": "Camiseta Hockpay",
-    "description": "Tamanho P, entrega em 5 dias uteis",
+    "description": "Tamanho P, entrega em 5 dias úteis",
     "internal_reference": "pedido-4471",
     "checkout_url": "https://checkout.hockpay.dev/pay/9f2c1ba0e7d4",
     "pix_charge_id": "pch_4b1d77e0",
@@ -674,7 +674,7 @@ _Quando:_ No cancelamento do link, que tambem cancela a cobranca aberta. Sai uma
 
 Um saque foi solicitado e o valor ficou reservado no saldo da loja.
 
-_Quando:_ Na criacao do saque, com a reserva de saldo ja aplicada.
+_Quando:_ Na criação do saque, com a reserva de saldo já aplicada.
 
 ```json
 {
@@ -734,9 +734,9 @@ _Quando:_ Quando o worker assume o saque para processar.
 
 **v1** · agregado `Withdrawal`
 
-O saque foi concluido e o valor saiu do saldo da loja.
+O saque foi concluído e o valor saiu do saldo da loja.
 
-_Quando:_ Na conclusao do saque simulado, com o debito lancado no ledger.
+_Quando:_ Na conclusão do saque simulado, com o débito lançado no ledger.
 
 ```json
 {
@@ -767,9 +767,9 @@ _Quando:_ Na conclusao do saque simulado, com o debito lancado no ledger.
 
 **v1** · agregado `Withdrawal`
 
-O saque falhou e o valor reservado voltou para o saldo disponivel.
+O saque falhou e o valor reservado voltou para o saldo disponível.
 
-_Quando:_ Na falha do processamento, apos a devolucao da reserva.
+_Quando:_ Na falha do processamento, após a devolução da reserva.
 
 ```json
 {
@@ -801,9 +801,9 @@ _Quando:_ Na falha do processamento, apos a devolucao da reserva.
 
 **v1** · agregado `Dispute`
 
-O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.
+O emissor contestou um pagamento de cartão: o valor não estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.
 
-_Quando:_ Na abertura da Disputa, com o valor ja movido do disponivel para o bloqueado e a tarifa ja debitada do disponivel, que pode ficar negativo. Duas origens: em TEST, `POST /payments/:id/simulate/dispute`; em TEST e LIVE, o DisputeJob do worker, cerca de 2 minutos depois de um pagamento aprovado com o Cartao de teste `4000000000000259`, com motivo `fraudulent`. O `respondBy` diz ate quando a loja responde.
+_Quando:_ Na abertura da Disputa, com o valor já movido do disponível para o bloqueado e a tarifa já debitada do disponível, que pode ficar negativo. Duas origens: em TEST, `POST /payments/:id/simulate/dispute`; em TEST e LIVE, o DisputeJob do worker, cerca de 2 minutos depois de um pagamento aprovado com o Cartão de teste `4000000000000259`, com motivo `fraudulent`. O `respondBy` diz até quando a loja responde.
 
 ```json
 {
@@ -852,9 +852,9 @@ _Quando:_ Na abertura da Disputa, com o valor ja movido do disponivel para o blo
 
 **v1** · agregado `Dispute`
 
-A loja respondeu a Disputa com a Evidencia, e a decisao agora e de outro.
+A loja respondeu à Disputa com a Evidência, e a decisão agora é de outro.
 
-_Quando:_ Quando a Evidencia e enviada por `POST /disputes/:id/evidence` ou pelo dashboard, com a Disputa ja em `UNDER_REVIEW`. Sai uma vez por Disputa: a loja responde uma vez so.
+_Quando:_ Quando a Evidência é enviada por `POST /disputes/:id/evidence` ou pelo dashboard, com a Disputa já em `UNDER_REVIEW`. Sai uma vez por Disputa: a loja responde uma vez só.
 
 ```json
 {
@@ -874,7 +874,7 @@ _Quando:_ Quando a Evidencia e enviada por `POST /disputes/:id/evidence` ou pelo
     "currency": "BRL",
     "respondBy": "2026-05-27T09:00:00.000Z",
     "evidence": {
-      "text": "Pedido entregue no endereco do comprador, com assinatura.",
+      "text": "Pedido entregue no endereço do comprador, com assinatura.",
       "trackingCode": "BR123456789",
       "deliveredAt": "2026-05-17T16:00:00.000Z",
       "orderUrl": "https://loja.example.com/pedidos/4471",
@@ -909,9 +909,9 @@ _Quando:_ Quando a Evidencia e enviada por `POST /disputes/:id/evidence` ou pelo
 
 **v1** · agregado `Dispute`
 
-A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta.
+A loja ganhou a Disputa: o valor bloqueado voltou ao disponível. A tarifa não volta.
 
-_Quando:_ No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja no ledger: pela mesa, que decide uma Disputa `UNDER_REVIEW` com motivo (`decision.by` `OPERATOR`), ou, em TEST, por `POST /disputes/:id/simulate/win` (`SIMULATION`). Depois dele o pagamento volta a aceitar estorno.
+_Quando:_ No desfecho da Disputa como ganha, com o lançamento `DISPUTE_WON` já no ledger: pela mesa, que decide uma Disputa `UNDER_REVIEW` com motivo (`decision.by` `OPERATOR`), ou, em TEST, por `POST /disputes/:id/simulate/win` (`SIMULATION`). Depois dele o pagamento volta a aceitar estorno.
 
 ```json
 {
@@ -931,7 +931,7 @@ _Quando:_ No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja n
     "currency": "BRL",
     "respondBy": "2026-05-27T09:00:00.000Z",
     "evidence": {
-      "text": "Pedido entregue no endereco do comprador, com assinatura.",
+      "text": "Pedido entregue no endereço do comprador, com assinatura.",
       "trackingCode": "BR123456789",
       "deliveredAt": "2026-05-17T16:00:00.000Z",
       "orderUrl": "https://loja.example.com/pedidos/4471",
@@ -973,7 +973,7 @@ _Quando:_ No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja n
 
 A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam.
 
-_Quando:_ No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` ja no ledger. Tres origens: o prazo, quando o DisputeJob encontra uma Disputa `OPEN` com o `respondBy` vencido (em TEST e LIVE, `decision.by` `SYSTEM`, com o motivo "Prazo de resposta vencido sem Evidencia"); a mesa, que decide uma `UNDER_REVIEW` com motivo (`OPERATOR`); e, em TEST, `POST /disputes/:id/simulate/lose` (`SIMULATION`). Depois dele o pagamento nao aceita estorno.
+_Quando:_ No desfecho da Disputa como perdida, com o lançamento `DISPUTE_LOST` já no ledger. Três origens: o prazo, quando o DisputeJob encontra uma Disputa `OPEN` com o `respondBy` vencido (em TEST e LIVE, `decision.by` `SYSTEM`, com o motivo "Prazo de resposta vencido sem Evidencia"); a mesa, que decide uma `UNDER_REVIEW` com motivo (`OPERATOR`); e, em TEST, `POST /disputes/:id/simulate/lose` (`SIMULATION`). Depois dele o pagamento não aceita estorno.
 
 ```json
 {
@@ -993,7 +993,7 @@ _Quando:_ No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` j
     "currency": "BRL",
     "respondBy": "2026-05-27T09:00:00.000Z",
     "evidence": {
-      "text": "Pedido entregue no endereco do comprador, com assinatura.",
+      "text": "Pedido entregue no endereço do comprador, com assinatura.",
       "trackingCode": "BR123456789",
       "deliveredAt": "2026-05-17T16:00:00.000Z",
       "orderUrl": "https://loja.example.com/pedidos/4471",
@@ -1031,10 +1031,10 @@ _Quando:_ No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` j
 
 ## Disparos de teste
 
-Nao sao assinaveis e nao passam pelo outbox: so acontecem quando o lojista pede
-um teste. Hoje eles **nao** usam o envelope acima — vao com um corpo proprio,
-mais simples. Entao um teste bem-sucedido prova que a URL responde e que a
-assinatura confere, mas nao exercita o parser do evento real.
+Não são assináveis e não passam pelo outbox: só acontecem quando o lojista pede
+um teste. Hoje eles **não** usam o envelope acima — vão com um corpo próprio,
+mais simples. Então um teste bem-sucedido prova que a URL responde e que a
+assinatura confere, mas não exercita o parser do evento real.
 
 ### `webhook.test`
 
@@ -1042,7 +1042,7 @@ assinatura confere, mas nao exercita o parser do evento real.
 
 Disparo de teste para o lojista validar assinatura e endpoint.
 
-_Quando:_ Somente quando o lojista pede um teste no dashboard ou pela API. Nao passa pelo outbox e nao carrega o envelope.
+_Quando:_ Somente quando o lojista pede um teste no dashboard ou pela API. Não passa pelo outbox e não carrega o envelope.
 
 ```json
 {
@@ -1059,7 +1059,7 @@ _Quando:_ Somente quando o lojista pede um teste no dashboard ou pela API. Nao p
 
 Disparo de teste para o lojista validar um canal de alerta.
 
-_Quando:_ Somente quando o lojista pede um teste de alerta. Vai pelo canal do alerta (Discord), nao por webhook.
+_Quando:_ Somente quando o lojista pede um teste de alerta. Vai pelo canal do alerta (Discord), não por webhook.
 
 ```json
 {

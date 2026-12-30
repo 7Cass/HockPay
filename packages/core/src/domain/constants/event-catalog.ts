@@ -45,29 +45,29 @@ export const EVENT_CATALOG = {
   'payment.created': {
     version: 1,
     aggregateType: 'Payment',
-    summary: 'Uma cobranca Pix foi criada e o QR code ja pode ser apresentado ao pagador.',
+    summary: 'Uma cobrança Pix foi criada e o QR code já pode ser apresentado ao pagador.',
     emittedWhen:
-      'Na criacao do pagamento Pix, seja por API, checkout session ou Payment Link. O cartao ' +
-      'nao emite: ele nasce decidido e sai direto `payment.confirmed` ou `payment.failed`.',
+      'Na criação do pagamento Pix, seja por API, checkout session ou Payment Link. O cartão ' +
+      'não emite: ele nasce decidido e sai direto `payment.confirmed` ou `payment.failed`.',
     delivery: 'subscribable',
   },
   'payment.confirmed': {
     version: 1,
     aggregateType: 'Payment',
-    summary: 'O pagamento foi confirmado e o valor liquido entrou no saldo pendente da loja.',
+    summary: 'O pagamento foi confirmado e o valor líquido entrou no saldo pendente da loja.',
     emittedWhen:
-      'Na liquidacao da cobranca, junto da emissao do recibo e do lancamento no ledger. No ' +
-      'cartao, na propria criacao, quando o Cartao de teste aprova.',
+      'Na liquidação da cobrança, junto da emissão do recibo e do lançamento no ledger. No ' +
+      'cartão, na própria criação, quando o Cartão de teste aprova.',
     delivery: 'subscribable',
   },
   'payment.failed': {
     version: 1,
     aggregateType: 'Payment',
     summary:
-      'Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartao recusado com o motivo em `failedReason`.',
+      'Uma tentativa de pagamento falhou: um Pix marcado como falho, ou um cartão recusado com o motivo em `failedReason`.',
     emittedWhen:
-      'Quando a tentativa Pix e marcada como falha (simulacao ou recusa), ou na propria criacao ' +
-      'do cartao, quando o Cartao de teste recusa. Cada Recusa traz `failedReason` com o motivo ' +
+      'Quando a tentativa Pix é marcada como falha (simulação ou recusa), ou na própria criação ' +
+      'do cartão, quando o Cartão de teste recusa. Cada Recusa traz `failedReason` com o motivo ' +
       '(`insufficient_funds`, `stolen_card`, `incorrect_cvc`, `expired_card`, `generic_decline`) ' +
       'e `failedAt`.',
     delivery: 'subscribable',
@@ -75,44 +75,44 @@ export const EVENT_CATALOG = {
   'payment.expired': {
     version: 1,
     aggregateType: 'Payment',
-    summary: 'A cobranca expirou sem pagamento e nao aceita mais tentativas.',
+    summary: 'A cobrança expirou sem pagamento e não aceita mais tentativas.',
     emittedWhen:
-      'Pelo job de expiracao no worker, pelo endpoint TEST de simulacao, ou pela primeira ' +
-      'operacao que encontra o pagamento PENDING ja vencido: a confirmacao, ' +
+      'Pelo job de expiração no worker, pelo endpoint TEST de simulação, ou pela primeira ' +
+      'operação que encontra o pagamento PENDING já vencido: a confirmação, ' +
       '`GET /payments/:id` e `GET /customer-history/customers/:customerExternalId/payments/:paymentId`. ' +
-      'Todos expiram pelo mesmo caminho, na mesma transacao que trava o pagamento, entao o ' +
-      'evento sai uma vez so, com o mesmo payload, seja qual for o caminho.',
+      'Todos expiram pelo mesmo caminho, na mesma transação que trava o pagamento, então o ' +
+      'evento sai uma vez só, com o mesmo payload, seja qual for o caminho.',
     delivery: 'subscribable',
   },
   'payment.released': {
     version: 1,
     aggregateType: 'Payment',
-    summary: 'O valor saiu do saldo pendente e virou saldo disponivel para saque.',
-    emittedWhen: 'Na liberacao do repasse, apos o periodo de retencao.',
+    summary: 'O valor saiu do saldo pendente e virou saldo disponível para saque.',
+    emittedWhen: 'Na liberação do repasse, após o período de retenção.',
     delivery: 'subscribable',
   },
   'payment.refunded': {
     version: 1,
     aggregateType: 'Payment',
     summary: 'O pagamento foi estornado, total ou parcialmente.',
-    emittedWhen: 'Na conclusao do estorno, com o lancamento de debito ja no ledger.',
+    emittedWhen: 'Na conclusão do estorno, com o lançamento de débito já no ledger.',
     delivery: 'subscribable',
   },
 
   'payment_link.created': {
     version: 1,
     aggregateType: 'PaymentLink',
-    summary: 'Um Payment Link foi criado e ja pode ser compartilhado.',
+    summary: 'Um Payment Link foi criado e já pode ser compartilhado.',
     emittedWhen:
-      'Na criacao do link, por API ou pelo dashboard — util para quem cria links fora do proprio backend.',
+      'Na criação do link, por API ou pelo dashboard — útil para quem cria links fora do próprio backend.',
     delivery: 'subscribable',
   },
   'payment_link.paid': {
     version: 1,
     aggregateType: 'PaymentLink',
-    summary: 'Um Payment Link foi pago e esta fechado.',
+    summary: 'Um Payment Link foi pago e está fechado.',
     emittedWhen:
-      'Na liquidacao da tentativa que confirmou o link, logo apos o `payment.confirmed` correspondente.',
+      'Na liquidação da tentativa que confirmou o link, logo após o `payment.confirmed` correspondente.',
     delivery: 'subscribable',
   },
   'payment_link.expired': {
@@ -120,13 +120,13 @@ export const EVENT_CATALOG = {
     aggregateType: 'PaymentLink',
     summary: 'Um Payment Link expirou sem ser pago.',
     emittedWhen:
-      'Quando a cobranca por tras do link expira: pelo job de expiracao, por simulacao TEST ' +
+      'Quando a cobrança por trás do link expira: pelo job de expiração, por simulação TEST ' +
       '(expirar ou confirmar uma tentativa vencida), pela leitura de uma tentativa vencida ' +
-      '(as mesmas de `payment.expired`) ou quando o pagar/falhar publico do link ' +
-      'encontra a cobranca vencida -- neste ultimo caso mesmo sem nenhuma tentativa. ' +
-      'Atencao: o job varre `Payment`, nao `PaymentLink` -- um link que venceu sem nenhuma ' +
-      'tentativa e sem ninguem chamar pagar/falhar depois aparece como EXPIRED na leitura, mas ' +
-      'nao produz este evento. Enquanto o status do link for derivado e nao houver varredura ' +
+      '(as mesmas de `payment.expired`) ou quando o pagar/falhar público do link ' +
+      'encontra a cobrança vencida -- neste último caso mesmo sem nenhuma tentativa. ' +
+      'Atenção: o job varre `Payment`, não `PaymentLink` -- um link que venceu sem nenhuma ' +
+      'tentativa e sem ninguém chamar pagar/falhar depois aparece como EXPIRED na leitura, mas ' +
+      'não produz este evento. Enquanto o status do link for derivado e não houver varredura ' +
       'por link, conte com a leitura para esse caso.',
     delivery: 'subscribable',
   },
@@ -135,8 +135,8 @@ export const EVENT_CATALOG = {
     aggregateType: 'PaymentLink',
     summary: 'Um Payment Link foi cancelado pelo lojista antes de ser pago.',
     emittedWhen:
-      'No cancelamento do link, que tambem cancela a cobranca aberta. Sai uma vez por link: ' +
-      'cancelar de novo, ou cancelar um link cuja cobranca ja expirou, e no-op e nao emite.',
+      'No cancelamento do link, que também cancela a cobrança aberta. Sai uma vez por link: ' +
+      'cancelar de novo, ou cancelar um link cuja cobrança já expirou, é no-op e não emite.',
     delivery: 'subscribable',
   },
 
@@ -144,7 +144,7 @@ export const EVENT_CATALOG = {
     version: 1,
     aggregateType: 'Withdrawal',
     summary: 'Um saque foi solicitado e o valor ficou reservado no saldo da loja.',
-    emittedWhen: 'Na criacao do saque, com a reserva de saldo ja aplicada.',
+    emittedWhen: 'Na criação do saque, com a reserva de saldo já aplicada.',
     delivery: 'subscribable',
   },
   'withdrawal.processing': {
@@ -157,15 +157,15 @@ export const EVENT_CATALOG = {
   'withdrawal.completed': {
     version: 1,
     aggregateType: 'Withdrawal',
-    summary: 'O saque foi concluido e o valor saiu do saldo da loja.',
-    emittedWhen: 'Na conclusao do saque simulado, com o debito lancado no ledger.',
+    summary: 'O saque foi concluído e o valor saiu do saldo da loja.',
+    emittedWhen: 'Na conclusão do saque simulado, com o débito lançado no ledger.',
     delivery: 'subscribable',
   },
   'withdrawal.failed': {
     version: 1,
     aggregateType: 'Withdrawal',
-    summary: 'O saque falhou e o valor reservado voltou para o saldo disponivel.',
-    emittedWhen: 'Na falha do processamento, apos a devolucao da reserva.',
+    summary: 'O saque falhou e o valor reservado voltou para o saldo disponível.',
+    emittedWhen: 'Na falha do processamento, após a devolução da reserva.',
     delivery: 'subscribable',
   },
 
@@ -173,30 +173,30 @@ export const EVENT_CATALOG = {
     version: 1,
     aggregateType: 'Dispute',
     summary:
-      'O emissor contestou um pagamento de cartao: o valor nao estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.',
+      'O emissor contestou um pagamento de cartão: o valor não estornado ficou bloqueado e a Tarifa de Disputa foi cobrada.',
     emittedWhen:
-      'Na abertura da Disputa, com o valor ja movido do disponivel para o bloqueado e a tarifa ' +
-      'ja debitada do disponivel, que pode ficar negativo. Duas origens: em TEST, ' +
+      'Na abertura da Disputa, com o valor já movido do disponível para o bloqueado e a tarifa ' +
+      'já debitada do disponível, que pode ficar negativo. Duas origens: em TEST, ' +
       '`POST /payments/:id/simulate/dispute`; em TEST e LIVE, o DisputeJob do worker, cerca de 2 ' +
-      'minutos depois de um pagamento aprovado com o Cartao de teste `4000000000000259`, com ' +
-      'motivo `fraudulent`. O `respondBy` diz ate quando a loja responde.',
+      'minutos depois de um pagamento aprovado com o Cartão de teste `4000000000000259`, com ' +
+      'motivo `fraudulent`. O `respondBy` diz até quando a loja responde.',
     delivery: 'subscribable',
   },
   'dispute.evidence_submitted': {
     version: 1,
     aggregateType: 'Dispute',
-    summary: 'A loja respondeu a Disputa com a Evidencia, e a decisao agora e de outro.',
+    summary: 'A loja respondeu à Disputa com a Evidência, e a decisão agora é de outro.',
     emittedWhen:
-      'Quando a Evidencia e enviada por `POST /disputes/:id/evidence` ou pelo dashboard, com a ' +
-      'Disputa ja em `UNDER_REVIEW`. Sai uma vez por Disputa: a loja responde uma vez so.',
+      'Quando a Evidência é enviada por `POST /disputes/:id/evidence` ou pelo dashboard, com a ' +
+      'Disputa já em `UNDER_REVIEW`. Sai uma vez por Disputa: a loja responde uma vez só.',
     delivery: 'subscribable',
   },
   'dispute.won': {
     version: 1,
     aggregateType: 'Dispute',
-    summary: 'A loja ganhou a Disputa: o valor bloqueado voltou ao disponivel. A tarifa nao volta.',
+    summary: 'A loja ganhou a Disputa: o valor bloqueado voltou ao disponível. A tarifa não volta.',
     emittedWhen:
-      'No desfecho da Disputa como ganha, com o lancamento `DISPUTE_WON` ja no ledger: pela mesa, ' +
+      'No desfecho da Disputa como ganha, com o lançamento `DISPUTE_WON` já no ledger: pela mesa, ' +
       'que decide uma Disputa `UNDER_REVIEW` com motivo (`decision.by` `OPERATOR`), ou, em TEST, ' +
       'por `POST /disputes/:id/simulate/win` (`SIMULATION`). Depois dele o pagamento volta a ' +
       'aceitar estorno.',
@@ -208,11 +208,11 @@ export const EVENT_CATALOG = {
     summary:
       'A loja perdeu a Disputa: o valor bloqueado saiu de vez. Nem a tarifa nem a taxa do pagamento voltam.',
     emittedWhen:
-      'No desfecho da Disputa como perdida, com o lancamento `DISPUTE_LOST` ja no ledger. Tres ' +
+      'No desfecho da Disputa como perdida, com o lançamento `DISPUTE_LOST` já no ledger. Três ' +
       'origens: o prazo, quando o DisputeJob encontra uma Disputa `OPEN` com o `respondBy` vencido ' +
       '(em TEST e LIVE, `decision.by` `SYSTEM`, com o motivo "Prazo de resposta vencido sem ' +
       'Evidencia"); a mesa, que decide uma `UNDER_REVIEW` com motivo (`OPERATOR`); e, em TEST, ' +
-      '`POST /disputes/:id/simulate/lose` (`SIMULATION`). Depois dele o pagamento nao aceita ' +
+      '`POST /disputes/:id/simulate/lose` (`SIMULATION`). Depois dele o pagamento não aceita ' +
       'estorno.',
     delivery: 'subscribable',
   },
@@ -222,7 +222,7 @@ export const EVENT_CATALOG = {
     aggregateType: 'WebhookConfig',
     summary: 'Disparo de teste para o lojista validar assinatura e endpoint.',
     emittedWhen:
-      'Somente quando o lojista pede um teste no dashboard ou pela API. Nao passa pelo outbox e nao carrega o envelope.',
+      'Somente quando o lojista pede um teste no dashboard ou pela API. Não passa pelo outbox e não carrega o envelope.',
     delivery: 'manual',
   },
   'alert.test': {
@@ -230,7 +230,7 @@ export const EVENT_CATALOG = {
     aggregateType: 'AlertConfig',
     summary: 'Disparo de teste para o lojista validar um canal de alerta.',
     emittedWhen:
-      'Somente quando o lojista pede um teste de alerta. Vai pelo canal do alerta (Discord), nao por webhook.',
+      'Somente quando o lojista pede um teste de alerta. Vai pelo canal do alerta (Discord), não por webhook.',
     delivery: 'manual',
   },
 } as const satisfies Record<string, EventDefinition>;

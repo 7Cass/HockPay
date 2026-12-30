@@ -132,7 +132,7 @@ const linkData: PaymentLinkEventData = {
   currency: 'BRL',
   environment: Environment.TEST,
   title: 'Camiseta Hockpay',
-  description: 'Tamanho P, entrega em 5 dias uteis',
+  description: 'Tamanho P, entrega em 5 dias úteis',
   internal_reference: 'pedido-4471',
   checkout_url: 'https://checkout.hockpay.dev/pay/9f2c1ba0e7d4',
   pix_charge_id: EXAMPLE_CHARGE_ID,
@@ -216,7 +216,7 @@ const underReviewDispute: DisputeView = {
   ...openDispute,
   status: 'UNDER_REVIEW',
   evidence: {
-    text: 'Pedido entregue no endereco do comprador, com assinatura.',
+    text: 'Pedido entregue no endereço do comprador, com assinatura.',
     trackingCode: 'BR123456789',
     deliveredAt: new Date('2026-05-17T16:00:00.000Z'),
     orderUrl: 'https://loja.example.com/pedidos/4471',
