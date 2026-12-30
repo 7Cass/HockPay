@@ -358,20 +358,26 @@
   "
   (closed)="closeSheet()"
 >
-  <mer-field label="URL" note="https, e acessível pela internet">
+  <mer-field
+    label="URL"
+    note="https e acessível pela internet, ou http://localhost na sua máquina"
+    [error]="urlError()"
+  >
     <input
+      id="hook-url"
       type="url"
       placeholder="https://sua-loja.com.br/hockpay/webhook"
       [value]="url()"
-      (input)="url.set($any($event.target).value); formError.set('')"
+      [attr.aria-invalid]="!!urlError()"
+      (input)="setUrl($any($event.target).value)"
     />
   </mer-field>
 
-  <mer-event-picker [selected]="events()" [disabled]="creating()" (changed)="setEvents($event)" />
-
   @if (formError()) {
-    <mer-notice tone="bad">{{ formError() }}</mer-notice>
+    <mer-notice class="hook-refused" tone="bad">{{ formError() }}</mer-notice>
   }
+
+  <mer-event-picker [selected]="events()" [disabled]="creating()" (changed)="setEvents($event)" />
 
   <ng-container sheetActions>
     <button merButton type="button" [disabled]="creating()" (click)="closeSheet()">Cancelar</button>

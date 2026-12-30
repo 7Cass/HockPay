@@ -86,7 +86,10 @@
 
   <div class="grid">
     <div class="column">
-      <mer-panel heading="Linha do tempo" [note]="timeline().length + ' evento(s)'">
+      <mer-panel
+        heading="Linha do tempo"
+        [note]="timeline().length === 1 ? '1 evento' : timeline().length + ' eventos'"
+      >
         @if (timeline().length === 0) {
           <p class="quiet">Nenhum evento registrado.</p>
         } @else {

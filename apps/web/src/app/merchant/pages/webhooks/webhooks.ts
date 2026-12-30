@@ -1,4 +1,13 @@
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 
 import {
   type Webhook,
@@ -18,6 +27,7 @@ import {
   outcomeTone,
 } from '../../domain/delivery';
 import { eventLabel, eventSummary } from '../../domain/webhook-events';
+import { WEBHOOK_URL_REFUSED, webhookUrlBlocker } from '../../domain/webhook-url';
 import {
   MerButton,
   MerChip,
@@ -84,6 +94,8 @@ const OUTCOMES = [
 export class ConsoleWebhooks {
   private readonly commands = integrationCommands();
   private readonly toast = inject(MerToastService);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly session = inject(MerchantSession);
   protected readonly hooks = webhooksResource();
@@ -140,6 +152,7 @@ export class ConsoleWebhooks {
   protected readonly url = signal('');
   protected readonly events = signal<readonly string[]>([]);
   protected readonly creating = signal(false);
+  protected readonly urlError = signal('');
   protected readonly formError = signal('');
 
   /** O segredo de assinatura, que a API entrega uma vez só. */
@@ -152,7 +165,7 @@ export class ConsoleWebhooks {
   protected openSheet(): void {
     this.url.set('');
     this.events.set([]);
-    this.formError.set('');
+    this.clearErrors();
     this.sheetOpen.set(true);
   }
 
@@ -164,16 +177,15 @@ export class ConsoleWebhooks {
   protected async create(): Promise<void> {
     const url = this.url().trim();
 
-    if (!url) {
-      this.formError.set('Cole a URL que vai receber as entregas.');
-      return;
-    }
-    if (!/^https:\/\//i.test(url)) {
-      this.formError.set('A URL precisa ser https: a entrega vai assinada, mas não vai em claro.');
+    const blocker = webhookUrlBlocker(url);
+
+    this.clearErrors();
+    if (blocker) {
+      this.refuseUrl(blocker);
       return;
     }
     if (this.events().length === 0) {
-      this.formError.set('Escolha pelo menos um evento para receber.');
+      this.refuse('Escolha pelo menos um evento para receber.');
       return;
     }
 
@@ -182,7 +194,9 @@ export class ConsoleWebhooks {
     this.creating.set(false);
 
     if (!result.ok) {
-      this.formError.set(result.failure.message);
+      const { code, message } = result.failure;
+      if (code === WEBHOOK_URL_REFUSED.code) this.refuseUrl(WEBHOOK_URL_REFUSED.says);
+      else this.refuse(message);
       return;
     }
 
@@ -296,9 +310,44 @@ export class ConsoleWebhooks {
     this.tab.set(tab);
   }
 
+  protected setUrl(url: string): void {
+    this.url.set(url);
+    this.clearErrors();
+  }
+
   protected setEvents(events: readonly string[]): void {
     this.events.set(events);
+    this.clearErrors();
+  }
+
+  private clearErrors(): void {
+    this.urlError.set('');
     this.formError.set('');
+  }
+
+  /* A lista de eventos é mais alta que a tela, e "Criar destino" fica sempre à
+     vista: sem ir até o erro, o botão parece não ter feito nada. */
+  private refuseUrl(message: string): void {
+    this.urlError.set(message);
+    this.afterRender(() => {
+      const field = this.find('#hook-url');
+      field?.focus();
+      // Quem já estava no campo e rolou a lista não volta só com o foco.
+      field?.scrollIntoView({ block: 'center' });
+    });
+  }
+
+  private refuse(message: string): void {
+    this.formError.set(message);
+    this.afterRender(() => this.find('.hook-refused')?.scrollIntoView({ block: 'center' }));
+  }
+
+  private afterRender(go: () => void): void {
+    afterNextRender(go, { injector: this.injector });
+  }
+
+  private find(selector: string): HTMLElement | null {
+    return this.element.nativeElement.querySelector(selector);
   }
 
   protected reload(): void {
